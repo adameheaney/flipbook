@@ -24,7 +24,7 @@ npm run pack                     # writes the app to a folder in desktop/dist/, 
 | A Mac with Intel | `Flipbook-Mac-Intel.dmg` |
 | Linux, 64-bit Intel or AMD | `Flipbook-Linux.deb`, for Ubuntu, Debian and systems based on them |
 
-GitHub makes all four (`.github/workflows/installers.yml`): when a pull request changes `desktop/` or that file, when someone starts it by hand, and for a tag such as `v0.1.0`. Each one is installed there, opened by an agent's connector and asked for a picture of a design (`desktop/trial/installed.mjs`). For a tag it also puts them in a draft release, titled as a beta and with the words of `.github/release-notes.md`, which nobody else sees until someone publishes it. A tag that is moved replaces its draft; a published release is never replaced. Do not mark a release as a pre-release on GitHub: the download links skip those.
+GitHub makes all four (`.github/workflows/installers.yml`): when a pull request changes `desktop/` or that file, when someone starts it by hand, and for a tag such as `v0.1.0`. Each one is installed there, opened by an agent's connector and asked for a picture of a design (`desktop/trial/installed.mjs`). For a tag it also puts them in a draft release, titled as a beta, with what changed and how to install it ([Versions and releases](releases.md)), which nobody else sees until someone publishes it. A tag that is moved replaces its draft; a published release is never replaced. Do not mark a release as a pre-release on GitHub: the download links skip those.
 
 ### Windows
 
@@ -49,7 +49,7 @@ On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
 
 ## Updates
 
-The installed app asks GitHub for Flipbook's latest release when it opens, once setup is done, and about every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
+The installed app asks GitHub for Flipbook's latest release when it opens, once setup is done, and about every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. A message says so, and its **What's new** opens the website's changelog at that version. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
 
 - **What it sends:** a plain request to `api.github.com`, as opening the releases page would, with the version of Flipbook in it. Nothing about you, your app or your designs.
 - **Without a connection** nothing new is shown, and it tries again about half an hour later.

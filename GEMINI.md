@@ -9,8 +9,9 @@ change, keep all three files in sync.
 
 ## Trust the code, not memory
 
-The code is the only source of truth. There are no ADRs and no changelog on purpose: they described the past and
-misled agents. When a doc and the code disagree, the code wins, and you fix the doc in the same change. Do not
+The code is the only source of truth. There are no ADRs, and no changelog in the docs, on purpose: they described the past
+and misled agents. The only record of changes is what each release says to people using Flipbook, in
+`site/changelog/versions.ts` ([Versions and releases](docs/releases.md)). When a doc and the code disagree, the code wins, and you fix the doc in the same change. Do not
 describe a feature from memory or from an old conversation; read the code first.
 
 **Changing behavior means updating the doc that describes it, in the same change.** The docs describe Flipbook as it
@@ -29,6 +30,7 @@ is today, never its history:
 | `docs/workspaces.md` | Folders, what to commit, versions, disk space and Clean up |
 | `docs/reference.md` | Environment variables, project layout, view addresses |
 | `docs/limitations.md` | What Flipbook does not do yet |
+| `docs/releases.md` | How versions are numbered, where their changes are written, making a release |
 | `docs/website.md` | Flipbook's own website in `site/`: working on it, its launch details, publishing it |
 | `docs/flavors.md`, `libraries.md`, `references.md`, `patterns.md` | Research behind the built-in directions |
 

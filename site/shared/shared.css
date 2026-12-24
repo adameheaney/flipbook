@@ -153,14 +153,16 @@ body { margin: 0; }
   & > .site-brand { margin-inline-end: 0.3em; }
 }
 .site-top a[aria-current] { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+@container site (max-width: 56rem) {
+  .site-top { justify-content: start; }
+  .site-top > nav:first-child { margin-inline-start: 0.5rem; }
+}
 @container site (max-width: 40rem) {
   .site-get { inline-size: min(100%, 21rem); box-sizing: border-box; }
   .site-get > .site-btn { flex: 1 0 100%; }
-  .site-top { justify-content: start; }
-  .site-top > nav:first-child { margin-inline-start: 0.5rem; }
   .site-top > nav:last-child { inset-inline-end: 0.5rem; }
   .site-top :is(a, button) { padding-inline: 0.625rem; }
-  .site-top [data-to='compare']:not([aria-current]), .site-top [data-to='compare'][aria-current] + [data-to='pricing'] { display: none; }
+  .site-top :is([data-to='compare'], [data-to='pricing']):not([aria-current]), .site-top [data-to][aria-current] ~ [data-to='docs'] { display: none; }
   .site-top nav a > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .site-foot > div:first-child > div { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
 }

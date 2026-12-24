@@ -70,7 +70,7 @@ Browse flavors, libraries, references and motion patterns. Pin what you like to 
 | **Every version kept** | Go back to any earlier look of anything you approved. |
 | **Checked as it is drawn** | Flipbook lints each design and renders it to catch overlap, clipping and overflow. |
 | **Plain files** | Tokens, rules and components live in a `.flipbook/` folder you can commit. No database. |
-| **Local** | No account and no API key. Flipbook runs no AI model: your own agent does the designing, on its own plan. |
+| **Local** | No account and no API key. Flipbook runs no AI model: you guide the design, and your own agent carries it out on its own plan. |
 
 ## Get started
 
@@ -108,7 +108,7 @@ More ways to install it, every script and a five-minute tour are in [Install and
 
 The ideas and the research behind them: [flavors](docs/flavors.md), [libraries](docs/libraries.md), [references](docs/references.md) and [patterns](docs/patterns.md).
 
-Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)).
+Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)), and [Versions and releases](docs/releases.md) says how a new version is made.
 
 ## License
 

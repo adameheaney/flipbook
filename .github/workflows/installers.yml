@@ -93,6 +93,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
       - uses: actions/download-artifact@v4
         with:
           pattern: installer-*
@@ -100,10 +103,11 @@ jobs:
           path: installers
       - run: |
           [ "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")" ] || { echo "The tag must be v and the version in package.json."; exit 1; }
+          node scripts/release.mjs --notes > notes.md
           case "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null || true)" in
             true) gh release delete "$GITHUB_REF_NAME" --yes ;;
             false) echo "This version is published already. Give the next one a new version."; exit 1 ;;
           esac
-          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag --title "Flipbook ${GITHUB_REF_NAME#v} beta" --notes-file .github/release-notes.md
+          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag --title "Flipbook ${GITHUB_REF_NAME#v} beta" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

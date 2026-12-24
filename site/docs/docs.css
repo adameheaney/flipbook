@@ -81,7 +81,7 @@
   & [data-look='C'] i:first-child { grid-row: span 2; block-size: auto; background: #1f6b52; }
   & [data-look='C'] i:last-child { inline-size: auto; }
   & p { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
-  & svg { inline-size: 1.125rem; block-size: 1.125rem; color: var(--color-gold); }
+  & svg { inline-size: 1.125rem; block-size: 1.125rem; color: #a87400; }
 }
 .site-turn {
   display: flex;

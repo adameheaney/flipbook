@@ -58,6 +58,19 @@ test('a plain message leaves soon, one with something to press stays longer', ()
   assert.equal(t.get(), null);
 });
 
+test('a message that stays is there until it is closed', () => {
+  const clock = fakeClock();
+  const toasts = createToasts(clock);
+  toasts.show({ text: 'Downloading', stays: true });
+  clock.pass(SLOW * 10);
+  toasts.hold('pointer');
+  toasts.release('pointer');
+  clock.pass(SLOW * 10);
+  assert.equal(toasts.get()?.text, 'Downloading');
+  toasts.close();
+  assert.equal(toasts.get(), null);
+});
+
 test('a new message takes the place of the last one and gets its own full time', () => {
   const clock = fakeClock();
   const t = createToasts(clock);

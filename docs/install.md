@@ -38,7 +38,7 @@ Flipbook is not on npm yet, but a checkout can be packed into one and installed 
 ```
 npm install
 npm pack                          # builds the app first (prepack), then writes flipbook-<version>.tgz
-npm install -g ./flipbook-0.1.0.tgz
+npm install -g ./flipbook-<version>.tgz
 flipbook                            # the last workspace you had open, or the sample workspace
 flipbook ../my-product              # open a folder (relative or full path), as **Open another folder** does in the app
 ```

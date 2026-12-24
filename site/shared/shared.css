@@ -165,7 +165,9 @@ body { margin: 0; }
   .site-top :is([data-to='compare'], [data-to='pricing']):not([aria-current]), .site-top [data-to][aria-current] ~ [data-to='docs'] { display: none; }
   .site-top nav a > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .site-foot > div:first-child > div { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .site-foot nav { flex-wrap: wrap; gap: 1.5rem clamp(1.5rem, 12cqi, 3rem); }
 }
 @keyframes site-logo-in { to { visibility: visible; } }
 @media (scripting: none) { .site .site-logo[data-hidden] .site-flippy { visibility: visible !important; } }
 @container site (max-width: 24.25rem) { .site-top [aria-label='GitHub'] { display: none; } }
+@container site (max-width: 22rem) { .site-top small { display: none; } }

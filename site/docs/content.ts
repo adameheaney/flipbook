@@ -22,18 +22,18 @@ export const DOCS: Doc[] = [
         ],
       },
       {
+        id: 'choose',
+        title: 'Choose what to work on',
+        body: [{ list: ['**Start something new** asks what you’re making and how it should feel, and gives it its own folder.', '**Bring an app I have** links a React app, so designs use its real components.', '**Look around a sample blog first** opens an example to look around in.'] }],
+      },
+      {
         id: 'connect',
         title: 'Connect your agent',
         body: [
-          'The first time you open Flipbook, it lists the agents it can connect: Claude Code, Codex and Antigravity. Press **Connect** next to yours.',
+          'Flipbook then lists Claude Code, Codex and Antigravity. Press **Connect** next to yours. If you chose the sample, connect in **Settings**, under **Your agent**.',
           'Then start a new chat with your agent. A chat that was already open can’t see Flipbook.',
           'Your agent works on the plan you already have. Flipbook has no account and no AI model of its own.',
         ],
-      },
-      {
-        id: 'choose',
-        title: 'Choose what to work on',
-        body: [{ list: ['**Start something new** makes a folder for a new product, then asks what it is and how it should feel.', '**Bring an app I have** links a React app, so designs use its real components.', '**Look around a sample blog first** opens an example to look around in.'] }],
       },
       {
         id: 'ask',
@@ -67,7 +67,7 @@ export const DOCS: Doc[] = [
     lead: 'Compare the options, try them at real sizes, and keep the one you want.',
     sections: [
       { id: 'compare', title: 'Compare the options', body: ['Flip through them one at a time, or press **All side by side** to see them together. **Now** shows the design you already have.'], options: 0 },
-      { id: 'sizes', title: 'Try each size and theme', body: ['See a page on a phone, tablet, laptop or monitor, in light, dark or both at once. The page is live: click it, type in it and open its menus.', '**Problems** appears when something overflows or gets cut off, with a request you can copy to have it fixed.'] },
+      { id: 'sizes', title: 'Try each size and theme', body: ['See a page on a phone, tablet, laptop or monitor, in light, dark or both at once. The page is live: click it, type in it and open its menus.', 'A button such as **2 problems** appears when something overflows or gets cut off, with a request you can copy to have it fixed.'] },
       { id: 'approve', title: 'Approve', body: ['Approving makes an option your design. The one before it stays as a version, and the options you didn’t pick stay in the round.'] },
       { id: 'back', title: 'Go back', body: ['**Versions** shows how a design looked each time it changed. **Use this again** brings one back.', '**Ctrl+Z** undoes what you did in Flipbook. For a change your agent made, ask your agent to take it back.'] },
       { id: 'keys', title: 'Keys', body: [{ keys: [['Left, Right', 'Flip through the options'], ['A to F', 'Go to that option'], ['X', 'Flip between an option and what you have now'], ['M', 'Comment on something in the option'], ['Ctrl+K', 'Search everything'], ['?', 'See every key']] }] },
@@ -91,10 +91,10 @@ export const DOCS: Doc[] = [
     title: 'Use your existing app',
     lead: 'Link a React app and design new screens with the components it already has.',
     sections: [
-      { id: 'link', title: 'Link it', body: ['Choose **Bring an app I have**, then your app’s folder. **Link it** has Claude Code or Codex read your code and set up Flipbook, on your own plan. With another agent, copy the request into its chat.', 'It writes only in the `.flipbook` folder. Your app’s code isn’t changed or copied.'] },
-      { id: 'sync', title: 'Keep up with your code', body: ['A linked component is drawn from its own file, so a change in your code shows in Flipbook. **Sync with your app** brings in what’s new.'] },
+      { id: 'link', title: 'Link it', body: ['Choose **Bring an app I have**, then your app’s folder. **Link it with Claude Code** or **Codex** has that agent read your code and set up Flipbook, on your own plan. It can write only in the `.flipbook` folder. With another agent, copy the request into its chat.', 'Your app’s components stay where they are. Nothing is copied.'] },
+      { id: 'sync', title: 'Keep up with your code', body: ['A linked component is drawn from its own file, so a change in your code shows in Flipbook. **Sync with your app** updates what changed and lists what’s new, which your agent can then add.'] },
       { id: 'build', title: 'Build a design into your app', body: ['Approving doesn’t change your app. When you want a design in it, ask:', { ask: 'Build the approved settings page into my app, then link it in Flipbook.' }] },
-      { id: 'check', title: 'Check what was built', body: ['Open the design and press **Compare with the design**. Flip between the two, see them side by side, or see only the differences.'] },
+      { id: 'check', title: 'Check what was built', body: ['Once it’s linked, open the design and press **Compare with the design**, under **In your app**. Flip between the two, see them side by side, or see only the differences.', 'Some whole pages can’t be compared, and then the button isn’t there.'] },
     ],
   },
   {
@@ -103,10 +103,10 @@ export const DOCS: Doc[] = [
     title: 'Updates, privacy and help',
     lead: 'How to update, what goes online, and what to do when something goes wrong.',
     sections: [
-      { id: 'update', title: 'Update', body: ['When a new version is out, a button at the top of Flipbook downloads it in your browser. Close Flipbook, then open the file. Your designs and your agent’s connection stay.', 'The [changelog](changelog) lists what changed. The last number goes up for fixes, and the middle one when something is new.'] },
-      { id: 'online', title: 'What goes online', body: [{ list: ['The app asks GitHub if there’s a newer version. On Linux it may also download a spelling dictionary.', 'Your agent talks to its own service, as it always does.', 'A design can load a picture or a font from the web.'] }, 'Flipbook sends nothing about you or your work.'] },
+      { id: 'update', title: 'Update', body: ['When a new version is out, a button at the top of Flipbook downloads it in your browser. Close Flipbook, then open the file. On a Mac, drag the new Flipbook into Applications and choose **Replace**.', 'Your designs stay, and your agent stays connected. Start a new chat with it afterward.', 'The [changelog](changelog) lists what changed. The last number goes up for fixes, and the middle one when something is new.'] },
+      { id: 'online', title: 'What goes online', body: [{ list: ['The app asks GitHub if there’s a newer version. On Linux it may also download a spelling dictionary.', 'Your agent talks to its own service, as it always does.', 'A design can load a picture or a font from the web.'] }, 'Flipbook itself sends nothing about you or your work. A design’s code could put some of it in an address it loads, so use agents you trust.'] },
       { id: 'safe', title: 'Code from your agent', body: ['Designs are code, and Flipbook runs them on your computer, apart from the rest of the app. Use agents and folders you trust.'] },
-      { id: 'fix', title: 'When something’s wrong', body: [{ list: ['**Your agent can’t see Flipbook.** Check that it says **Connected** in **Settings**, then start a new chat.', '**Your agent went quiet.** Press **Copy for your agent** and paste it in the chat. It finishes what’s left.', '**A design can’t be drawn.** The message says why. **Copy for your agent** asks for a fix.', '**The folder is gone.** Type where it is now, or open the sample.'] }] },
+      { id: 'fix', title: 'When something’s wrong', body: [{ list: ['**Your agent can’t see Flipbook.** Open **Settings**. If your agent has a **Connect** button, press it. If it says **Added** or **Connected**, start a new chat.', '**Your agent went quiet.** Press **Copy for your agent** and paste it in the chat. It finishes what’s left.', '**A design can’t be drawn.** The message says why. **Copy for your agent** asks for a fix.', '**The folder is gone.** Type where it is now, or open the sample.'] }] },
       { id: 'limits', title: 'What to know about the beta', body: ['Flipbook has been used most on Windows 11. On Mac and Linux it has only been through automatic checks. If something is off, [tell us on GitHub](issues).'] },
     ],
   },

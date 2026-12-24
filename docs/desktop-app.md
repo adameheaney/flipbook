@@ -49,7 +49,7 @@ On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
 
 ## Updates
 
-The installed app asks GitHub for Flipbook's latest release when it opens, once setup is done, and about every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. A message says so, and its **What's new** opens the website's changelog at that version. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
+The installed app asks GitHub for Flipbook's latest release when it opens, once setup is done, and about every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. A message says so and stays until you close it. Its **What's new** opens the website's changelog at that version. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
 
 - **What it sends:** a plain request to `api.github.com`, as opening the releases page would, with the version of Flipbook in it. Nothing about you, your app or your designs.
 - **Without a connection** nothing new is shown, and it tries again about half an hour later.

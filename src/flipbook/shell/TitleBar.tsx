@@ -83,7 +83,7 @@ function UpdateButton() {
   const update = useUpdate();
   if (!update) return null;
   return (
-    <a href={update.url} target="_blank" rel="noreferrer" title={`Download Flipbook ${update.version} in your browser`} onClick={() => toasts.show({ text: 'Downloading in your browser. When it’s done, close Flipbook and open the file.', action: { label: 'What’s new', run: () => window.open(update.news, '_blank', 'noreferrer') } })}>
+    <a href={update.url} target="_blank" rel="noreferrer" title={`Download Flipbook ${update.version} in your browser`} onClick={() => toasts.show({ text: 'Downloading in your browser. When it’s done, close Flipbook and open the file.', stays: true, action: { label: 'What’s new', run: () => window.open(update.news, '_blank', 'noreferrer') } })}>
       <Download aria-hidden />
       Update to {update.version}
     </a>

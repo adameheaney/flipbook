@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, ArrowRight, Menu } from '../icons';
+import { ArrowLeft, ArrowRight, Download, Menu } from '../icons';
 import { placeOf } from './address';
 import { useLive, useShortcuts, useTools } from './context';
 import { hexOf, inDesktop } from './desktop';
 import { isTyping } from './shortcuts';
 import { go } from './useAddress';
+import { useUpdate } from './useUpdate';
 
 type History = EventTarget & { canGoBack: boolean; canGoForward: boolean; back: () => { finished: Promise<unknown> }; forward: () => { finished: Promise<unknown> } };
 const trail = () => (window as unknown as { navigation: History }).navigation;
@@ -77,6 +78,18 @@ function MenuButton({ plain }: { plain: boolean }) {
   );
 }
 
+function UpdateButton() {
+  const { toasts } = useTools();
+  const update = useUpdate();
+  if (!update) return null;
+  return (
+    <a href={update.url} target="_blank" rel="noreferrer" title={`Download Flipbook ${update.version} in your browser`} onClick={() => toasts.show({ text: `Downloading in your browser. When it’s done, close Flipbook and open the file.` })}>
+      <Download aria-hidden />
+      Update to {update.version}
+    </a>
+  );
+}
+
 function Bar({ plain }: { plain: boolean }) {
   const { theme } = useTools();
   const { workspace } = useLive();
@@ -109,6 +122,7 @@ function Bar({ plain }: { plain: boolean }) {
         </>
       )}
       <span>{plain ? 'Flipbook' : workspace?.current.name}</span>
+      {!plain && <UpdateButton />}
     </header>
   );
 }

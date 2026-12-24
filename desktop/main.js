@@ -3,11 +3,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, Menu, dialog, nativeTheme, protocol, screen, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, Menu, dialog, nativeTheme, net, protocol, screen, session, shell, utilityProcess } from 'electron';
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
 import { shootPage } from './shoot.js';
+import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
 import { zoomAfter } from './zoom.js';
 
@@ -22,6 +23,7 @@ const STOP_MS = 3000;
 const PRESS_MS = 5000;
 const LOOK_MS = 4000;
 const STUCK_LOOKS = 3;
+const ASK_MS = 15000;
 const BAR = 36;
 const MAC = process.platform === 'darwin';
 
@@ -36,6 +38,9 @@ const quits = process.argv.includes(TO_QUIT);
 const first = app.requestSingleInstanceLock({ quits: quits && process.execPath });
 if (!first || quits) app.exit(0);
 
+const updates = createUpdates({ version: app.getVersion(), installer: installerFor(process.platform, process.arch, app.runningUnderARM64Translation), ask: (url) => net.fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(ASK_MS) }) });
+const tellUpdate = async () => Response.json({ update: app.isPackaged && !TRIAL ? await updates() : null });
+
 function answer(request) {
   const url = new URL(request.url);
   const from = request.initiatorOrigin;
@@ -47,6 +52,7 @@ function answer(request) {
   }
   if (!designs && url.pathname === START) return startPage(HERE);
   if (!designs && url.pathname === MENU) return request.method === 'POST' ? showMenu(url.searchParams) : new Response('Not found.', { status: 404 });
+  if (!designs && url.pathname === UPDATE) return tellUpdate();
   return new Promise((resolve, reject) => {
     const { origin: _origin, ...kept } = Object.fromEntries(request.headers);
     const headers = { ...kept, host: designs ? 'localhost' : '127.0.0.1', 'sec-fetch-site': 'same-origin' };

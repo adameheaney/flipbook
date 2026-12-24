@@ -1,6 +1,6 @@
 **This is a beta.** Flipbook works, but expect rough edges, and things may change between versions.
 
-Flipbook is a design tool that runs on your computer, where your own agent does the designing.
+Flipbook is a design tool that runs on your computer: you guide the design, and your own agent carries it out.
 
 | Your computer | Download |
 | --- | --- |

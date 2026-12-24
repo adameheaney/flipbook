@@ -62,7 +62,7 @@ describe('createFlipbook on a plain node:http server, with no Vite', () => {
     assert.equal(res.headers.get('content-type'), 'application/json');
     assert.equal(res.headers.get('cache-control'), 'no-cache');
     const body = await res.json();
-    assert.deepEqual(Object.keys(body).sort(), ['approvedOnce', 'artifacts', 'designBrief', 'product', 'standards', 'tokens']);
+    assert.deepEqual(Object.keys(body).sort(), ['approvedOnce', 'artifacts', 'designBrief', 'hasApp', 'product', 'standards', 'tokens']);
     const etag = res.headers.get('etag');
     assert.match(etag, /^"[^"]+"$/);
     const again = await send('GET', '/api/project', undefined, { 'If-None-Match': etag });

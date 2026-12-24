@@ -10,6 +10,7 @@ import { clearScanCache, scanRepo } from '../server/scan/scan.js';
 import { learnShortcuts } from '../server/scan/shortcuts.js';
 import { nameFromFile } from '../server/scan/source.js';
 import { addToLibrary, planLibrary, writeLibrary, groupOf, libraryNow, libraryProblems, linkCode, searchLibrary } from '../server/app/library.js';
+import { builtState } from '../server/app/builtState.js';
 import { createCompiler } from '../server/compile/compiler.js';
 import { deleteArtifact, renameArtifact } from '../server/artifacts.js';
 import { plainSource } from '../server/scan/source.js';
@@ -211,6 +212,56 @@ test('a design the agent has built into the app gives way to the app\'s own comp
   for (const rel of ['src/built', 'src/pages/Seals.jsx', 'src/pages/Ribbons.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
   for (const name of ['Seal', 'Ribbon']) fs.rmSync(S.artifactDir('component', name), { recursive: true });
   clearScanCache();
+});
+
+test('a design built under another name or file is linked to where the agent says it is', async () => {
+  const design = (name) => {
+    fs.mkdirSync(S.artifactDir('component', name), { recursive: true });
+    S.writeText(path.join(S.artifactDir('component', name), `${name}.tsx`), `export const ${name} = () => <b />;\n`);
+    S.saveSpec('component', name, { status: 'approved', approvedFrom: { run: 'gone', variant: 'a' }, props: [], examples: [], states: [], transitions: [] });
+  };
+  const built = (args) => say('flipbook_library', { action: 'built', ...args });
+  const codeOf = (name) => fs.readFileSync(path.join(S.artifactDir('component', name), `${name}.tsx`), 'utf8');
+  for (const name of ['PlanCard', 'Ticket', 'Spare']) design(name);
+  put('src/billing/Pricing.jsx', 'export const PricingCard = () => <b>plan</b>;\nexport const PricingRow = () => <i>row</i>;\n');
+  put('src/one/Ticket.jsx', 'export const Ticket = () => <b>one</b>;\n');
+  put('src/two/Ticket.jsx', 'export const Ticket = () => <b>two</b>;\n');
+  put('src/pages/Plans.jsx', "import { PricingCard, PricingRow } from '../billing/Pricing';\nimport { Ticket } from '../one/Ticket';\nimport { Ticket as Other } from '../two/Ticket';\nexport const Plans = () => <main><PricingCard /><PricingRow /><Ticket /><Other /></main>;\n");
+  clearScanCache();
+
+  const waiting = (await say('flipbook_read', { kind: 'component', name: 'PlanCard' })).json();
+  assert.match(waiting.inTheApp, /^Not built yet\..*action "built"/);
+  assert.match((await built({ ids: ['PlanCard'] })).text, /builtAt/);
+  assert.match((await built({ builtAt: { PlanCard: 'src/billing/Pricing.jsx' } })).text, /Pricing\.jsx#PricingCard/);
+  assert.match((await built({ builtAt: { PlanCard: 'src/nowhere.jsx' } })).text, /found no component/);
+  assert.doesNotMatch(codeOf('PlanCard'), /@app/);
+
+  const done = (await built({ ids: ['plancard'], builtAt: { PlanCard: '@app/src/billing/Pricing.jsx#PricingCard' } })).json();
+  assert.deepEqual(done.showsTheAppAgain, ['PlanCard']);
+  assert.equal(done.approvedDesign, undefined, 'a round that is gone is not named');
+  assert.match(codeOf('PlanCard'), /PricingCard as PlanCard.*@app\/src\/billing\/Pricing/);
+  assert.match((await say('flipbook_read', { kind: 'component', name: 'PlanCard' })).json().inTheApp, /app's own src\/billing\/Pricing\.jsx/);
+  assert.match((await built({ builtAt: { Spare: 'src/billing/Pricing.jsx#PricingCard' } })).text, /already shown as PlanCard/);
+
+  const several = await built({ ids: ['Ticket'] });
+  assert.equal(several.error, true);
+  assert.match(several.text, /src\/one\/Ticket\.jsx#Ticket, src\/two\/Ticket\.jsx#Ticket/);
+  assert.deepEqual((await built({ builtAt: { Ticket: 'src/two/Ticket' } })).json().showsTheAppAgain, ['Ticket']);
+  assert.match(codeOf('Ticket'), /@app\/src\/two\/Ticket/);
+
+  for (const rel of ['src/billing', 'src/one', 'src/two', 'src/pages/Plans.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
+  for (const name of ['PlanCard', 'Ticket', 'Spare']) fs.rmSync(S.artifactDir('component', name), { recursive: true });
+  clearScanCache();
+});
+
+test('an approved design waits until the app has it, and only when an app is connected', () => {
+  const item = (spec, kind = 'component') => ({ kind, hasCode: true, spec: { status: 'approved', ...spec } });
+  const from = { approvedFrom: { run: 'r', variant: 'a' } };
+  assert.equal(builtState(item(from), true), 'waiting');
+  assert.equal(builtState(item(from), false), null);
+  assert.equal(builtState(item(from, 'page'), true), null);
+  assert.equal(builtState(item({}), true), null, 'a shell written from the app\'s parts');
+  assert.equal(builtState(item({ link: { file: 'src/A.tsx', export: 'A' } }), true), 'live');
 });
 
 test('renaming, moving, deleting and leaving out a linked component keep the page right', async () => {

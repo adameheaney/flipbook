@@ -158,14 +158,16 @@ async function statusOf(seconds) {
 }
 
 async function built(args) {
-  const names = Array.isArray(args.ids) ? args.ids.map(String) : [];
+  const builtAt = args.builtAt && typeof args.builtAt === 'object' && !Array.isArray(args.builtAt) ? args.builtAt : {};
+  const names = [...new Map([...(Array.isArray(args.ids) ? args.ids.map(String) : []), ...Object.keys(builtAt)].map((n) => [n.toLowerCase(), n])).values()];
   if (!names.length) return fail('Name what you built into the app in ids, by its name in Flipbook.');
-  const out = await backToTheApp(names);
+  const out = await backToTheApp(names, { builtAt });
   return (out.linked.length || !out.unknown.length ? ok : fail)({
     ...(out.linked.length ? { showsTheAppAgain: out.linked } : {}),
+    ...(Object.keys(out.approved).length ? { approvedDesign: out.approved } : {}),
     ...(out.notes.length ? { notes: out.notes } : {}),
     ...(out.unknown.length ? { notFound: out.unknown } : {}),
-    ...(out.linked.length ? { next: 'Call flipbook_library with action "status" to see that they draw, then look at them beside the approved design. When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json.' } : {}),
+    ...(out.linked.length ? { next: 'The app\'s code is now the only copy: make later changes there. Call flipbook_library with action "status" and these ids to see that they draw, then look at each beside the approved design (approvedDesign names its round) and fix the app where it differs. When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json. If you cannot get one to draw, put the approved design back with flipbook_restore_version and tell the person.' } : {}),
   });
 }
 
@@ -176,7 +178,7 @@ function turnedDown(ids, now) {
 }
 
 export async function libraryTool(args, { job } = {}) {
-  if (!S.repoRoot()) return fail(NO_APP);
+  if (!S.repoRoot()) return fail(args.action === 'built' ? 'No app is connected to this workspace, so there is no app code to show. The approved design stays.' : NO_APP);
   if (args.action === 'built') return job?.items ? fail('A sync leaves the designs that are here as they are. Only the person has a design go back to the app.') : built(args);
   if (args.action !== 'add') {
     const seconds = Math.max(0, Math.min(50, args.waitSeconds === undefined ? 40 : Number(args.waitSeconds) || 0));

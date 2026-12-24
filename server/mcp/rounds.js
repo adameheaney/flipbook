@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { atomically } from '../history/history.js';
+import { HAND_OVER } from '../app/guide.js';
 import { startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
 import { refuseDismissed } from '../rounds/dropped.js';
 import { recommendAsk, wantsRecommend } from '../rounds/recommend.js';
@@ -323,7 +324,7 @@ const roundsOf = (run) => S.listAllRuns().filter((r) => r.kind === run.kind && r
 const learnedFrom = (run) => (roundsOf(run) > 1 ? { rules: 'The person corrected this design on the way. When a correction holds for other designs too (how controls line up, how much text, what may be loud), suggest it as a rule in a line, in their words, and add it with flipbook_rules only when they say yes. Leave out what fits this design alone, and what a rule already says.' } : {});
 
 const TOKENS_KEPT = 'The tokens are now the workspace\'s tokens, in Flipbook. Changing the product\'s own code to use them is a separate request the person makes.';
-const designKept = (run) => `The design now lives in Flipbook as the workspace's ${nounOf(run.kind)} ${run.name}: that is what an approval makes. Building it into the product's own code is a separate request the person makes.${S.repoRoot() && run.kind !== 'page' ? ' Once you have built it there, call flipbook_library with action "built", so that Flipbook shows the app\'s own again.' : ''}`;
+const designKept = (run) => `The design now lives in Flipbook as the workspace's ${nounOf(run.kind)} ${run.name}: that is what an approval makes. Building it into the product's own code is a separate request the person makes.${S.repoRoot() && run.kind !== 'page' ? ` When they do: ${HAND_OVER}` : ''}`;
 
 export const SCREENS = ['home', 'tokens', 'rules'];
 

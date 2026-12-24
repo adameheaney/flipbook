@@ -874,7 +874,7 @@ describe('health, size and what reaches the agent', () => {
     assert.match(text, /Edit product\.md and design-brief\.md only from the person's words/);
     assert.match(text, /Undo is the person's: take back your change with the reverse change\./);
     assert.match(text, /Clear Needs review only after you saw the render, never in bulk\./);
-    assert.match(text, /Approved is the deliverable; building it into the product's code is a separate request\./);
+    assert.match(text, /Approved is the deliverable; build it in the app only when asked, then flipbook_library \(built\)\./);
     assert.match(text, /deleting an item is the person's\./);
     const source = fs.readdirSync(path.join(FLIPBOOK_DIR, 'server', 'mcp')).map((f) => fs.readFileSync(path.join(FLIPBOOK_DIR, 'server', 'mcp', f), 'utf8')).join('\n');
     assert.doesNotMatch(source, /can undo/);

@@ -158,7 +158,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'GET /api/project': {
       const tokens = S.getTokens();
       const artifacts = S.listArtifacts().map((a) => (a.imported ? { ...a, imported: { ...a.imported, rawLeft: liveRawLeft(a) } } : a));
-      return { tokens: { raw: tokens.raw, flat: tokens.flat, hash: tokens.hash, checkBasis: S.checkBasis(), ...(tokens.broken ? { broken: true, error: tokens.error } : {}), problems: tokens.problems || [] }, standards: S.getStandards(), product: S.getProduct(), designBrief: S.getDesignBrief(), artifacts, approvedOnce: S.hasApproved() };
+      return { tokens: { raw: tokens.raw, flat: tokens.flat, hash: tokens.hash, checkBasis: S.checkBasis(), ...(tokens.broken ? { broken: true, error: tokens.error } : {}), problems: tokens.problems || [] }, standards: S.getStandards(), product: S.getProduct(), designBrief: S.getDesignBrief(), artifacts, approvedOnce: S.hasApproved(), hasApp: Boolean(S.repoRoot()) };
     }
     case 'PUT /api/tokens':
       if (body.hash && body.hash !== S.getTokens().hash) throw new S.HttpError(409, 'The tokens changed since you opened them, so nothing was saved.');

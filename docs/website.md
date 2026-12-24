@@ -2,7 +2,7 @@
 
 Flipbook's own website is in `site/`: Home, Compare, Pricing, Download and a page for an address that does not exist. It is built with Vite and React and saved as finished HTML, so a page can be read before its scripts arrive, and any host for plain files can serve it. It is not part of the app or of the package. Back to the [README](../README.md).
 
-It is not published yet. The address, the repository link, the downloads and the prompt for agents are set in `site/release.ts`, and some of them are still placeholders.
+It is not published yet. The address, the repository link, the downloads and the prompt for agents are set in `site/release.ts`. The prompt sends an agent to [its own steps](install-with-an-agent.md), so those can change without publishing the site again.
 
 ## Work on it
 
@@ -35,7 +35,7 @@ The opening animation on Home plays once per browser tab, and never for someone 
 
 ## Publish it
 
-1. Have an installer for Windows, Mac and Linux. The pages promise all three, and no step below can tell what a download really is. Update [The desktop app](desktop-app.md) and [Known limitations](limitations.md), which say there are none yet.
+1. Publish a release with all four installers ([The installers](desktop-app.md#the-installers)): push a tag such as `v0.1.0`, then publish the draft it makes. The download links answer only after that. Put the sizes GitHub prints for each installer in `site/release.ts`, and update [The desktop app](desktop-app.md), [Known limitations](limitations.md) and the README, which say there is no download yet.
 2. Publish from this repository. GitHub Pages serves a site under the name of the repository that publishes it, which is why `SITE` ends in `/flipbook/`.
 3. Fill in `site/release.ts`. If the site gets its own address, change `SITE`, keeping the `/` at the end: the paths in every page follow it.
 4. Run `npm run site:build -- --publish`. It stops and lists what is missing while there is a placeholder, while a download names another version than `package.json`, or while the repository, the license or a download does not answer.

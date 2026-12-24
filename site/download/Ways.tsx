@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import { Ask } from '../shared/Page';
 import { LINKS, PROMPT } from '../release';
 import { Draw, STEPS, said } from './Steps';
-import { NAMES, SYSTEMS, SystemLogo, type System } from './Systems';
+import { NAMES, NOTES, SYSTEMS, SystemLogo, type System } from './Systems';
 
 export function Ways({ system, onSystem }: { system: System; onSystem: (to: System) => void }) {
   const [started, setStarted] = useState<System>();
@@ -18,7 +18,8 @@ export function Ways({ system, onSystem }: { system: System; onSystem: (to: Syst
           <div role="group" aria-label="Your computer">{SYSTEMS.map((id) => <button key={id} type="button" aria-pressed={id === system} onClick={() => onSystem(id)}><SystemLogo of={id} />{NAMES[id]}</button>)}</div>
           <p role="status">{started === system && <b>Your download has started. The steps are below.</b>}</p>
           <a href={LINKS[system]} className="site-btn" onClick={() => setStarted(system)}><Download aria-hidden />Download for {NAMES[system]}</a>
-          <noscript><p>Or for {SYSTEMS.filter((id) => id !== system).map((id, i) => <span key={id}>{i > 0 && ' or '}<a href={LINKS[id]}>{NAMES[id]}</a></span>)}.</p></noscript>
+          {NOTES[system] && <p className="site-fits">{NOTES[system]}{system === 'mac' && <> <a href={LINKS.macIntel} onClick={() => setStarted(system)}>Download for a Mac with Intel</a></>}</p>}
+          <noscript><p>Or for {SYSTEMS.filter((id) => id !== system).map((id, i) => <span key={id}>{i > 0 && ' or '}<a href={LINKS[id]}>{NAMES[id]}</a></span>)}, or <a href={LINKS.macIntel}>a Mac with Intel</a>.</p></noscript>
         </article>
         <article>
           <h2>Let your agent do it</h2>

@@ -11,7 +11,7 @@ type Said = { name: string; about: string };
 const INSTALL: Record<System, string> = {
   windows: 'Open the installer you downloaded. Windows may warn you, because Flipbook isn’t signed yet. To go on, choose More info, then Run anyway.',
   mac: 'Open the file you downloaded and drag Flipbook into Applications.',
-  linux: 'Open the installer you downloaded.',
+  linux: 'Open the installer you downloaded. If nothing happens, run sudo apt install ./Flipbook-Linux.deb in the folder it’s in.',
 };
 const OPEN: Record<System, string> = {
   windows: 'It’s in your Start menu.',

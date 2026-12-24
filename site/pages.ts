@@ -2,7 +2,7 @@ import { SITE } from './release.ts';
 
 export const PAGES = {
   home: { path: '', file: 'index.html', title: 'Flipbook, a design tool your own agent works in', description: 'See your app’s colors, components and screens in one place, and design new ones with the agent you already use. Free, with no account.' },
-  compare: { path: 'compare/', file: 'compare/index.html', title: 'What makes Flipbook different', description: 'How Flipbook compares with Figma, Lovable, v0, 21st, Storybook and using your agent alone.' },
+  compare: { path: 'compare/', file: 'compare/index.html', title: 'What makes Flipbook different', description: 'How Flipbook compares with Figma, Subframe, Onlook, Lovable, v0, 21st, Storybook and Claude Code.' },
   pricing: { path: 'pricing/', file: 'pricing/index.html', title: 'Flipbook pricing: $0', description: 'Four plans, and every one is $0. No card, no account and no trial.' },
   download: { path: 'download/', file: 'download/index.html', title: 'Download the Flipbook beta for Windows, Mac or Linux', description: 'Run the installer, or give your agent a prompt and let it install Flipbook for you.' },
   docs: { path: 'docs/', file: 'docs/index.html', title: 'Get started with Flipbook', description: 'Install Flipbook, connect the agent you already use, and make your first design.' },

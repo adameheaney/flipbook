@@ -9,7 +9,7 @@ export function newsOf(library: Library | null | undefined, ready: boolean): New
   if (!library || !ready) return null;
   const { shown, new: fresh, changed, gone, scenes } = library;
   const noun = scenes ? 'design' : 'component';
-  if (!shown && fresh) return { title: `Your app has ${some(fresh, 'component')}`, line: `Sync to bring in the building blocks, or add them yourself under Left out.${gone ? ` ${some(gone, noun)} listed here ${gone === 1 ? 'is' : 'are'} gone from it.` : ''}` };
+  if (!shown && !scenes && fresh) return { title: `Your app has ${some(fresh, 'component')}`, line: `Sync to bring in the building blocks, or add them yourself under Left out.${gone ? ` ${some(gone, noun)} listed here ${gone === 1 ? 'is' : 'are'} gone from it.` : ''}` };
   const also = [changed && fresh && `${fresh} new under Left out.`, (changed || fresh) && gone && `${gone} more ${gone === 1 ? 'is' : 'are'} gone from it.`].filter(Boolean).join(' ');
   if (changed) return { title: `${some(changed, noun)} changed in your app`, line: also || 'They’re drawn from the app’s own files. This updates their props.', update: true };
   if (fresh) return { title: `${some(fresh, 'new component')} in your app`, line: ['Sync to have your agent pick, or add what you want under Left out.', also].filter(Boolean).join(' ') };

@@ -184,6 +184,11 @@ describe('deleteArtifact and renameArtifact', () => {
     assert.equal(A.renameClassesIn('.ds-badge, .ds-badge-dot, .ds-badges, .ds-badge-group-x', 'Badge', 'Pill', ['BadgeGroup']), '.ds-pill, .ds-pill-dot, .ds-badges, .ds-badge-group-x');
   });
 
+  test('renameInCode leaves what comes from the app alone', () => {
+    const code = "import { OrdersRow, type Orders as Shape } from '@app/src/orders/OrdersRow';\nimport { Orders } from '@app/src/Orders';\nconst OrdersBar = () => <OrdersRow><Orders /></OrdersRow>;\n";
+    assert.equal(A.renameInCode(code, 'Orders', 'Sales'), "import { OrdersRow, type Orders as Shape } from '@app/src/orders/OrdersRow';\nimport { Orders as Sales } from '@app/src/Orders';\nconst SalesBar = () => <OrdersRow><Sales /></OrdersRow>;\n");
+  });
+
   test('renameInCode', () => {
     assert.equal(A.renameInCode('BadgeProps Badge Badges ds-badge-x ds-badges', 'Badge', 'Pill'), 'PillProps Pill Badges ds-pill-x ds-badges');
     assert.equal(A.renameInCode('.ds-text-button {}', 'TextButton', 'LinkButton'), '.ds-link-button {}');

@@ -139,6 +139,7 @@ export async function startRound(args) {
   const count = asked ? asked.decisions.reduce((n, d) => n + d.options.length, 0) : Math.max(1, Math.min(4, Number(args.count) || Math.max(variantCount(flavors, allDirections()), refining || isWide(kind) ? 1 : DEFAULT_NEW_VARIANTS)));
   const linked = fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
   if (linked && !linked.access) args = { ...args, replaces: args.replaces || `${linked.file}#${linked.export}`, fromCurrent: false };
+  if (linked && S.repoRoot() && !fs.existsSync(path.join(S.repoRoot(), linked.file))) return fail(`${name} shows the app's ${linked.file}, which the app no longer has. When it moved, flipbook_library with action "add" and no ids follows it. Otherwise put the last design back with flipbook_restore_version, then start this round again.`);
   let replaces = null;
   if (args.replaces) {
     if (!S.repoRoot()) return fail('No app is connected, so there is no component to replace. Leave replaces out.');
@@ -147,6 +148,8 @@ export async function startRound(args) {
     if (replaces.error) return fail(replaces.error);
     const taken = alreadyReplaced(replaces, name, S.getRoot());
     if (taken) return fail(taken);
+    const scene = kind !== 'page' && S.listArtifacts().find((a) => a.kind === 'page' && a.spec.link?.file === replaces.file && a.spec.link.export === replaces.export);
+    if (scene) return fail(`${replaces.file} (${replaces.export}) is what the scene ${scene.name} shows. To redesign it, start the round on that scene.`);
   }
   let created = false;
   if (!fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json'))) {

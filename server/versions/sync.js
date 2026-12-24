@@ -5,6 +5,7 @@ import { ITEM_KINDS } from '../kinds.js';
 import { DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, tokensUnder, inWords, summarize } from './changes.js';
 import { kebab } from '../text.js';
+import { besideAppImports } from '../appImports.js';
 import { removeInside } from '../paths.js';
 
 const COALESCE_MS = 10 * 60 * 1000;
@@ -125,6 +126,7 @@ function namesItem(d, kind, name) {
       return kind === 'product';
     case 'approved':
     case 'tuned':
+    case 'built-in-app':
       return d.kind === kind && d.name === name;
     case 'undo':
     case 'redo':
@@ -156,6 +158,9 @@ function provenance(kind, name, changes, records) {
       const run = runOf(by.run);
       return { label: by.label || what, source: { type: 'approved', run: by.run, variant: by.variant }, note: noteOf(run, by.variant), request: requestOf(run) };
     }
+    case 'built-in-app':
+      if (by.kept) break;
+      return { label: 'Drawn from the app’s own code', source: { type: 'linked' }, note: 'The design was built into the app, so Flipbook shows the app’s file from here on.' };
     case 'tuned':
       return { label: `Tuned ${(by.tuned || []).join(', ')}`, source: { type: 'edit' } };
     case 'tokens-changed':
@@ -187,7 +192,8 @@ function seed(kind, name, files) {
   return index;
 }
 
-const renameInCode = (text, from, to) => text.replace(new RegExp(`\\b${from}(?=[A-Z0-9_]|\\b)`, 'g'), to).replace(new RegExp(`ds-${kebab(from)}(?![a-z0-9])`, 'g'), `ds-${kebab(to)}`);
+const renameInCode = (text, from, to) => besideAppImports(text, from, to, (code, theirs) => renamed(code, from, to, theirs));
+const renamed = (text, from, to, theirs) => text.replace(new RegExp(`\\b${from}(?=[A-Z0-9_]|\\b)`, 'g'), (match, at) => (theirs.some((n) => n.startsWith(from) && text.startsWith(n, at)) ? match : to)).replace(new RegExp(`ds-${kebab(from)}(?![a-z0-9])`, 'g'), `ds-${kebab(to)}`);
 
 function moveVersions(kind, from, to, rewrite) {
   const src = itemDir(kind, from);
@@ -299,6 +305,14 @@ function syncOne(kind, name, mark, wanted = true) {
 export function sync(kind, name, mark = logMark()) {
   checkKind(kind);
   return syncOne(kind, name, mark);
+}
+
+export function keepBooks(kind, name) {
+  const index = sync(kind, name);
+  const head = index && byId(index, index.head);
+  if (!head) return;
+  head.kept = bookkeeping(kind, name);
+  writeIndex(kind, name, index);
 }
 
 export function headOf(kind, name, mark = logMark()) {

@@ -3,7 +3,7 @@ import type { Kind } from './types';
 
 export type VersionKind = Kind | 'tokens' | 'rules' | 'product';
 export type VersionSource = {
-  type: 'approved' | 'edit' | 'restore' | 'undo' | 'external' | 'seed';
+  type: 'approved' | 'edit' | 'restore' | 'undo' | 'external' | 'linked' | 'seed';
   run?: string;
   variant?: string;
   version?: string;
@@ -44,6 +44,8 @@ export function sourceText(v: Version): string {
       return v.source.part === 'look' ? 'The look of an earlier version, under the examples of that day' : 'An earlier version, made current again';
     case 'undo':
       return 'After an undo';
+    case 'linked':
+      return 'Built into your app';
     case 'external':
       return 'Edited outside Flipbook';
     case 'seed':

@@ -22,6 +22,7 @@ export function findComponent(args) {
   return ok({ matches: found.matches, note: 'These match by words. When none fits, call this once without a query: it lists all components of the app, to judge by what each is for.' });
 }
 
+const scenesIn = (now) => [...now.entries.map((e) => e.item), ...now.gone].filter((i) => i?.kind === 'page');
 const onThePage = (now) => now.entries.filter((e) => e.item && e.item.kind !== 'page');
 
 function summary(now) {
@@ -46,7 +47,7 @@ export function librarySummary() {
   const now = libraryNow();
   if (!now) return null;
   const count = (state) => now.entries.filter((e) => e.state === state && (e.item || e.kind !== 'page')).length;
-  const scenes = [...now.entries.filter((e) => e.state === 'changed').map((e) => e.item), ...now.gone].filter((i) => i.kind === 'page').length;
+  const scenes = scenesIn(now).length;
   return { shown: onThePage(now).length, ...(scenes ? { scenes } : {}), new: count('new'), changed: count('changed'), gone: now.gone.length, goneNames: now.gone.map((g) => g.name) };
 }
 
@@ -56,14 +57,14 @@ export function libraryLine() {
   if (!now?.entries.length) return {};
   const s = summary(now);
   const count = (list) => (list ? list.length : 0);
-  if (!s.shown) return { library: { shown: 0, found: now.entries.filter((e) => e.state === 'new' || e.state === 'needs a stand-in').length, next: 'The app\'s building blocks are not on the Components page yet. Once app/preview.tsx is written, flipbook_library with action "add" lists its components for you to pick from.' } };
+  if (!s.shown && !scenesIn(now).length) return { library: { shown: 0, found: now.entries.filter((e) => e.state === 'new' || e.state === 'needs a stand-in').length, next: 'The app\'s building blocks are not on the Components page yet. Once app/preview.tsx is written, flipbook_library with action "add" lists its components for you to pick from.' } };
   if (!count(s.new) && !count(s.changedInTheApp) && !count(s.gone)) return { library: { shown: s.shown } };
   return { library: { ...s, next: `${UP_TO_DATE} Ask the person before you delete one that is gone.` } };
 }
 
 const FIX_SETUP = 'app/preview.tsx lacks what they need: add the provider, router or element to it, and all of them draw.';
 const FIX_STYLES = 'The app\'s styles did not compile. When its bundler adds something before each Sass file, or has a shortcut Flipbook did not find, name it in the workspace\'s app/config.json (sass, aliases: flipbook_guide topic "app"), not in a config.json elsewhere.';
-const FIX_DEMO = 'Give it what it needs: sample values in components/<Name>/<Name>.demo.tsx, an answer in app/answers.json for what it fetches, or a stand-in when it cannot run here.';
+const FIX_DEMO = 'Give it what it needs: sample values in its <Name>.demo.tsx (in components/<Name>/, or pages/<Name>/ for a scene), an answer in app/answers.json for what it fetches, or a stand-in when it cannot run here.';
 
 const setupNews = tellOnce();
 const sharedNews = (seen) => setupNews.fresh(seen.causes, `${S.getRoot()}\n${S.appFolderHash()}`);

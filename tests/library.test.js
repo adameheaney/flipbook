@@ -249,7 +249,7 @@ test('a design built under another name or file is linked to where the agent say
   assert.match((await built({ builtAt: { Spare: 'src/billing/Theme.jsx' } })).text, /is a provider/);
   const twice = (await built({ builtAt: { Spare: 'src/billing/Total.jsx#TotalCard', Extra: 'src/billing/Total.jsx#default' } })).json();
   assert.deepEqual(twice.showsTheAppAgain, ['Spare']);
-  assert.match(twice.notFound[0], /already shown as Spare/);
+  assert.match(twice.notFound[0], /already shown as the component Spare/);
   design('Spare');
   const ready = path.join(S.getRoot(), 'app', 'preview.tsx');
   const preview = fs.readFileSync(ready);
@@ -258,7 +258,7 @@ test('a design built under another name or file is linked to where the agent say
   assert.match((await built({ builtAt: { Spare: 'src/billing/Total.jsx' } })).text, /The approved design stays until then/);
   fs.writeFileSync(ready, preview);
   S.forget(ready);
-  assert.match((await built({ builtAt: { Spare: 'src/billing/Pricing.jsx#PricingCard' } })).text, /already shown as PlanCard/);
+  assert.match((await built({ builtAt: { Spare: 'src/billing/Pricing.jsx#PricingCard' } })).text, /already shown as the component PlanCard/);
 
   const several = await built({ ids: ['Ticket'] });
   assert.equal(several.error, true);
@@ -581,8 +581,11 @@ test('a scene built into the app is drawn from its view there, and keeps its dem
   put('src/refunds/RefundsView.jsx', 'export const RefundsView = ({ rows, busy }) => <main aria-busy={busy}>{rows.length} built</main>;\n');
   clearScanCache();
   assert.deepEqual([librarySummary().changed, librarySummary().scenes, librarySummary().shown], [1, 1, shownBefore]);
+  assert.match((await say('flipbook_find_component', { query: 'RefundsView' })).text, /scene Refunds/);
+  assert.match((await say('flipbook_start_round', { kind: 'component', name: 'RefundsView', brief: 'x', count: 1, replaces: 'src/refunds/RefundsView.jsx#RefundsView' })).text, /what the scene Refunds shows/);
   assert.deepEqual((await addToLibrary()).updated, ['Refunds']);
-  assert.equal(librarySummary().scenes, undefined);
+  assert.equal(librarySummary().changed, 0);
+  assert.equal(V.list('page', 'Refunds').versions[0].source.type, 'linked');
   assert.equal(fs.readFileSync(path.join(dir, 'Refunds.demo.tsx'), 'utf8'), demo);
 
   const { runId, folders } = JSON.parse((await callTool('flipbook_start_round', { kind: 'scene', name: 'Refunds', brief: 'Louder.', count: 1 })).content[0].text);
@@ -601,6 +604,55 @@ test('a scene built into the app is drawn from its view there, and keeps its dem
   deleteArtifact('page', 'Refunds');
   assert.doesNotMatch(S.readText(path.join(S.getRoot(), 'library.json')) ?? '', /RefundsView/);
   clearScanCache();
+});
+
+test('a scene keeps what its demo needs, and its mark follows the version it was made for', async () => {
+  const dir = (kind, name) => S.artifactDir(kind, name);
+  const make = (kind, name, files = {}) => {
+    fs.mkdirSync(dir(kind, name), { recursive: true });
+    for (const [f, text] of Object.entries({ [`${name}.tsx`]: `export const ${name} = () => <b />;\n`, ...files })) S.writeText(path.join(dir(kind, name), f), text);
+    S.saveSpec(kind, name, { status: 'approved', approvedFrom: { run: 'gone', variant: 'a' }, props: [], examples: [], states: [], transitions: [] });
+  };
+  const built = (args) => say('flipbook_library', { action: 'built', ...args });
+  put('src/tills/TillsView.jsx', 'export const TillsView = () => <main>tills</main>;\n');
+  put('src/pages/Tills.jsx', "import { TillsView } from '../tills/TillsView';\nexport const Tills = () => <TillsView />;\n");
+  clearScanCache();
+  make('page', 'Tills', { 'Tills.css': '.x {}\n', 'Tills.demo.tsx': "import { Tills } from './Tills';\nimport { Sample } from './Sample';\nexport default () => <Sample><Tills /></Sample>;\n", 'Sample.tsx': "import { Deep } from './Deep';\nimport './sample.css';\nexport const Sample = Deep;\n", 'Deep.tsx': 'export const Deep = ({ children }: any) => <i>{children}</i>;\n', 'sample.css': '.y {}\n' });
+
+  const at = { Tills: 'src/pages/Tills.jsx' };
+  assert.equal((await built({ builtAt: at, keepDesign: 'whole' })).error, false);
+  const [marked] = V.list('page', 'Tills').versions;
+  S.writeText(path.join(dir('page', 'Tills'), 'Tills.tsx'), 'export const Tills = () => <u />;\n');
+  const { builtInApp, ...next } = S.getArtifact('page', 'Tills').spec;
+  S.saveSpec('page', 'Tills', next);
+  V.sync('page', 'Tills');
+  V.restore('page', 'Tills', marked.id);
+  assert.deepEqual(S.getArtifact('page', 'Tills').spec.builtInApp, builtInApp);
+  assert.equal(builtState({ hasCode: true, spec: { builtInApp: { file: 'src/pages/Gone.jsx' } } }, APP), 'gone');
+
+  make('component', 'Tills');
+  const view = 'src/tills/TillsView.jsx#TillsView';
+  assert.match((await built({ builtAt: { Tills: view } })).text, /component and a scene|scene and a component/);
+  assert.deepEqual((await built({ builtAt: { 'scene Tills': view } })).json().showsTheAppAgain, ['Tills']);
+  assert.ok(S.getArtifact('page', 'Tills').spec.link);
+  assert.match((await built({ builtAt: { Tills: view } })).text, /already shown as the scene Tills/);
+  assert.deepEqual(fs.readdirSync(dir('page', 'Tills')).filter((f) => /\.(tsx|css)$/.test(f)).sort(), ['Deep.tsx', 'Sample.tsx', 'Tills.demo.tsx', 'Tills.tsx', 'sample.css']);
+  fs.rmSync(dir('component', 'Tills'), { recursive: true });
+
+  V.sync('page', 'Tills');
+  const linkedVersion = V.list('page', 'Tills').versions.find((v) => v.source.type === 'linked');
+  renameArtifact('page', 'Tills', 'Counters');
+  V.restore('page', 'Counters', marked.id);
+  V.restore('page', 'Counters', linkedVersion.id);
+  assert.match(fs.readFileSync(path.join(dir('page', 'Counters'), 'Counters.tsx'), 'utf8'), /TillsView as Counters.*@app\/src\/tills\/TillsView/);
+
+  make('page', 'Draft');
+  S.saveSpec('page', 'Draft', { ...S.getArtifact('page', 'Draft').spec, status: 'draft' });
+  assert.match((await built({ builtAt: { Draft: 'src/pages/Tills.jsx' } })).text, /not approved yet/);
+  for (const rel of ['src/tills', 'src/pages/Tills.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
+  clearScanCache();
+  assert.match((await say('flipbook_start_round', { kind: 'scene', name: 'Counters', brief: 'x', count: 1 })).text, /the app no longer has/);
+  for (const name of ['Counters', 'Draft']) fs.rmSync(dir('page', name), { recursive: true });
 });
 
 test('a round on a linked component starts from the app\'s code, however the agent asks', async () => {

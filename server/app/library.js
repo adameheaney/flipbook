@@ -12,6 +12,7 @@ import { flipbookPartName } from '../scan/compounds.js';
 import { forgetScans, sourceOf } from '../port/source.js';
 import { buildDemo, buildSpec, findUsages, forgetSources } from '../port/spec.js';
 import { forgetCleaned, transplant } from '../port/transplant.js';
+import { slash } from '../paths.js';
 import { sharingLookups } from '../compile/packages.js';
 
 const hashOf = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('base64url').slice(0, 12);
@@ -377,20 +378,46 @@ export function writeLibrary(plan) {
 
 export const addToLibrary = async (options = {}) => writeLibrary(await planLibrary(options));
 
-export const backToTheApp = (names, repo = S.repoRoot()) => linkedAgain(names, repo).finally(forgetLinking);
+export const backToTheApp = (names, { builtAt = {}, repo = S.repoRoot() } = {}) => linkedAgain(names, builtAt, repo).finally(forgetLinking);
 
-async function linkedAgain(names, repo) {
+function entryAt(place, item, now, repo) {
+  const [given, wanted = ''] = String(place).trim().replace(/^@app\//, '').split('#');
+  const file = slash(path.relative(repo, path.resolve(repo, given))).toLowerCase();
+  const inFile = now.entries.filter((e) => [e.component.file, withoutExt(e.component.file)].some((f) => f.toLowerCase() === file));
+  const found = wanted ? inFile.filter((e) => [e.component.exportName, e.component.name].includes(wanted) || e.component.id.endsWith(`#${wanted}`) || (wanted === 'default' && inFile.length === 1)) : inFile.length > 1 ? inFile.filter((e) => same(itemName(e.component.name), item.name)) : inFile;
+  if (found.length !== 1) return { problem: inFile.length ? `name the one it is after a #: ${given} has ${inFile.map((e) => e.component.id).join(', ')}` : `Flipbook found no component in ${given}. Give the path from the app's folder, such as src/ui/Card.tsx#Card` };
+  if (found[0].item && found[0].item.name !== item.name) return { problem: `${found[0].component.id} is already shown as ${found[0].item.name}` };
+  const { why } = found[0];
+  if (why && why !== CLOSED) return { problem: `${found[0].component.id} is ${why}. Name the file of the component itself` };
+  return { entry: found[0] };
+}
+
+const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
+
+function entryFor(item, place, now, repo) {
+  if (place) return entryAt(place, item, now, repo);
+  const own = now.entries.find((e) => e.item && e.item.kind === item.kind && e.item.name === item.name);
+  if (own) return { entry: own };
+  const free = now.entries.filter((e) => !e.item && (e.kind === item.kind || (item.kind === 'shell' && e.kind === 'component')));
+  const named = free.filter((e) => same(itemName(e.component.name), item.name));
+  if (named.length === 1) return { entry: named[0] };
+  const alike = named.length ? named : free.filter((e) => same(e.component.exportName, item.name));
+  if (alike.length) return { problem: `say in builtAt which of these it is: ${alike.map((e) => e.component.id).join(', ')}` };
+  return { problem: `${item.spec.replaces ? `the app no longer has ${item.spec.replaces.file} (${item.spec.replaces.export})` : 'no component of the app has that name'}. Say where you built it in builtAt` };
+}
+
+async function linkedAgain(names, builtAt, repo) {
   const root = S.getRoot();
   const now = libraryNow(repo);
   if (!now) throw new Error('No app is connected.');
-  const out = { linked: [], notes: [], unknown: [] };
+  const out = { linked: [], approved: {}, notes: [], unknown: [] };
+  const places = new Map(Object.entries(builtAt).map(([name, place]) => [name.toLowerCase(), place]));
   for (const asked of names) {
-    const same = (n) => String(n ?? '').toLowerCase() === asked.toLowerCase();
-    const item = S.listArtifacts().find((a) => a.kind !== 'page' && same(a.name));
-    const entry = now.entries.find((e) => e.item && e.item.kind === item?.kind && e.item.name === item?.name) ?? now.entries.find((e) => !e.item && item && (e.kind === item.kind || (item.kind === 'shell' && e.kind === 'component')) && same(itemName(e.component.name)));
+    const item = S.listArtifacts().find((a) => a.kind !== 'page' && same(a.name, asked));
+    const { entry, problem } = item && !item.spec.link ? entryFor(item, places.get(item.name.toLowerCase()), now, repo) : {};
     if (!item) out.unknown.push(`${asked}: Flipbook has no component or app shell with that name`);
     else if (item.spec.link) out.notes.push(`${item.name}: it already shows the app's own file`);
-    else if (!entry) out.unknown.push(`${item.name}: ${item.spec.replaces ? `the app no longer has ${item.spec.replaces.file} (${item.spec.replaces.export})` : 'no component of the app has that name'}`);
+    else if (!entry) out.unknown.push(`${item.name}: ${problem}`);
     else if (needsStandIn(entry.component, repo)) out.notes.push(`${item.name}: ${entry.component.file} is not React, so its stand-in has to be written first`);
     else if (!entry.component.other && (item.kind === 'shell' || entry.kind === 'frame') && !takesChildren(entry.component)) out.notes.push(`${item.name}: ${entry.component.file} does not take its screen as children, so scenes could not be drawn in it. Keep this design, or write the shell from the app's parts (flipbook_guide topic "app", The app shell)`);
     else {
@@ -413,6 +440,8 @@ async function linkedAgain(names, repo) {
       S.saveSpec(kind, name, { ...had, ...(made.spec.uses ? { uses: made.spec.uses } : {}), props: made.spec.props, link: made.spec.link });
       S.logDecision({ action: 'built-in-app', kind, name });
       out.linked.push(name);
+      entry.item = { kind, name };
+      if (approvedFrom && fs.existsSync(S.variantDir(approvedFrom.run, approvedFrom.variant))) out.approved[name] = { runId: approvedFrom.run, variant: approvedFrom.variant };
     }
   }
   return out;

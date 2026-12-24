@@ -9,6 +9,8 @@ import { entryLine } from './guide.js';
 import { kindOf, ok, fail, aNounOf, folderWord, fileList, kindWord } from './kit.js';
 import { roundSummary } from './overview.js';
 import { editDistance } from '../text.js';
+import { HAND_OVER } from '../app/guide.js';
+import { builtState } from '../app/builtState.js';
 
 function itemNames(kind) {
   const base = path.join(S.getRoot(), S.KIND_DIR[kind]);
@@ -36,6 +38,15 @@ function itemMissing(kind, name) {
   return `${name} not found: no component, scene or app shell has that name. flipbook_overview lists what the workspace has.`;
 }
 
+function inTheApp(art) {
+  const state = builtState(art);
+  const { file, export: name } = art.spec.link ?? {};
+  if (state === 'live') return { inTheApp: `This is the app's own ${file} (${name}). Make small changes there.` };
+  if (state === 'standIn') return { inTheApp: `Drawn from the stand-in for the app's ${file}. Make small changes in both.` };
+  if (state === 'gone') return { inTheApp: `The app no longer has ${file} (${name}). When it moved, flipbook_library with action "add" and no ids follows it.` };
+  return state === 'waiting' ? { inTheApp: `Not built yet. When the person asks for that: ${HAND_OVER}` } : {};
+}
+
 export function read(args) {
   if (args.what) return fail('Read the workspace files themselves: tokens.css (one token per line, roles first) or tokens.json, standards.json, product.md and design-brief.md, in ' + folderWord(S.getRoot()) + '.');
   if (args.runId) {
@@ -54,7 +65,7 @@ export function read(args) {
     if (missing) return fail(missing);
     const art = S.getArtifact(kind, name);
     const dir = S.artifactDir(kind, art.name);
-    return ok({ kind, name: art.name, status: art.spec.status || 'draft', needsReview: art.stale.map((r) => r.text), checks: S.checksState(kind, art.name), folder: folderWord(dir), files: fileList(dir) });
+    return ok({ kind, name: art.name, status: art.spec.status || 'draft', needsReview: art.stale.map((r) => r.text), checks: S.checksState(kind, art.name), folder: folderWord(dir), files: fileList(dir), ...inTheApp(art) });
   }
   return fail('Say what to read: kind and name for an item, or runId (and variant) for a round. Read files in the workspace directly.');
 }

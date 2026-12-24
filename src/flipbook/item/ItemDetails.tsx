@@ -50,6 +50,12 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
           </div>
         </section>
       )}
+      {now && artifact.inApp && (
+        <section>
+          <h3>In your app</h3>
+          <InApp state={artifact.inApp} file={artifact.spec.link?.file} />
+        </section>
+      )}
       {rows.length > 0 && (now || shell) && (
         <section>
           <h3>App shell</h3>
@@ -69,6 +75,13 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
       {kind === 'shell' && <Links title="Scenes in it" items={usersOf(artifact, artifacts)} />}
     </>
   );
+}
+
+function InApp({ state, file }: { state: NonNullable<Artifact['inApp']>; file?: string }) {
+  if (state === 'waiting') return <p>Not built yet. Ask your agent to build it, and this page will show your app’s own code.</p>;
+  if (state === 'gone') return <p>Your app no longer has <code>{file}</code>, so there is nothing to show.</p>;
+  if (state === 'standIn') return <p>Drawn from a stand-in for <code>{file}</code>, which your agent keeps up to date.</p>;
+  return <p>Live from your app: <code>{file}</code></p>;
 }
 
 const Uses = ({ names }: { names: string[] }) => <Links title="Built from" items={names.map((name) => ({ kind: 'component', name }))} />;

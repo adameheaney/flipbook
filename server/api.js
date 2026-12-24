@@ -1,4 +1,5 @@
 import { appReady } from './app/guide.js';
+import { builtState } from './app/builtState.js';
 import { libraryNow, planLibrary, writeLibrary } from './app/library.js';
 import { leftOutList } from './app/candidates.js';
 import { librarySummary } from './mcp/library.js';
@@ -157,7 +158,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
   switch (route) {
     case 'GET /api/project': {
       const tokens = S.getTokens();
-      const artifacts = S.listArtifacts().map((a) => (a.imported ? { ...a, imported: { ...a.imported, rawLeft: liveRawLeft(a) } } : a));
+      const artifacts = S.listArtifacts().map((a) => {
+        const inApp = builtState(a);
+        return { ...a, ...(inApp ? { inApp } : {}), ...(a.imported ? { imported: { ...a.imported, rawLeft: liveRawLeft(a) } } : {}) };
+      });
       return { tokens: { raw: tokens.raw, flat: tokens.flat, hash: tokens.hash, checkBasis: S.checkBasis(), ...(tokens.broken ? { broken: true, error: tokens.error } : {}), problems: tokens.problems || [] }, standards: S.getStandards(), product: S.getProduct(), designBrief: S.getDesignBrief(), artifacts, approvedOnce: S.hasApproved() };
     }
     case 'PUT /api/tokens':

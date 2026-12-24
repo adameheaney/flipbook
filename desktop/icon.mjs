@@ -31,3 +31,17 @@ sizes.forEach((size, i) => {
 });
 fs.writeFileSync(path.join(HERE, 'icon.ico'), Buffer.concat([head, ...pictures]));
 fs.writeFileSync(path.join(HERE, 'icon.png'), await png(512));
+
+const mac = large.replace('viewBox="0 0 160 160"', 'viewBox="-19.4 -19.4 198.8 198.8"');
+const macPng = (size) => sharp(Buffer.from(mac), { density: 72 * Math.ceil(size / 16) }).resize(size, size).png().toBuffer();
+const entries = await Promise.all(Object.entries({ ic11: 32, ic12: 64, ic07: 128, ic13: 256, ic08: 256, ic14: 512, ic09: 512, ic10: 1024 }).map(async ([type, size]) => {
+  const picture = await macPng(size);
+  const start = Buffer.alloc(8);
+  start.write(type, 0, 'ascii');
+  start.writeUInt32BE(picture.length + 8, 4);
+  return Buffer.concat([start, picture]);
+}));
+const icns = Buffer.alloc(8);
+icns.write('icns', 0, 'ascii');
+icns.writeUInt32BE(8 + entries.reduce((sum, entry) => sum + entry.length, 0), 4);
+fs.writeFileSync(path.join(HERE, 'icon.icns'), Buffer.concat([icns, ...entries]));

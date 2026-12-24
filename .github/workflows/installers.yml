@@ -1,0 +1,105 @@
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/installers.yml']
+
+concurrency:
+  group: installers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, on: windows-latest }
+          - { name: Mac with Apple silicon, on: macos-latest }
+          - { name: Mac with Intel, on: macos-15-intel }
+          - { name: Linux, on: ubuntu-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run installer
+        working-directory: desktop
+      - name: Install it
+        working-directory: desktop/dist
+        run: |
+          case "$RUNNER_OS" in
+            Windows)
+              MSYS_NO_PATHCONV=1 ./Flipbook-Setup.exe /S
+              dir="$(cygpath -u "$LOCALAPPDATA")/Programs/flipbook"; program="$dir/Flipbook.exe" ;;
+            macOS)
+              at="$(hdiutil attach -nobrowse -readonly Flipbook-Mac-*.dmg | grep -o '/Volumes/.*')"
+              ditto "$at/Flipbook.app" /Applications/Flipbook.app
+              hdiutil detach "$at"
+              dir=/Applications/Flipbook.app; program="$dir/Contents/MacOS/Flipbook"
+              codesign --verify --deep --strict --verbose=2 "$dir" ;;
+            Linux)
+              sudo apt-get update -q
+              sudo apt-get install -y ./Flipbook-Linux.deb
+              dir=/opt/Flipbook; program="$dir/flipbook" ;;
+          esac
+          echo "PROGRAM=$program" >> "$GITHUB_ENV"
+          for file in Flipbook-*.{exe,dmg,deb}; do
+            [ -f "$file" ] && echo "- $file: $(( $(wc -c < "$file") / 1000000 )) MB, $(( $(du -sk "$dir" | cut -f1) * 1024 / 1000000 )) MB installed" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit 0
+      - name: Use it as an agent does
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node desktop/trial/installed.mjs "$PROGRAM" pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.on }}
+          path: pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.on }}
+          path: |
+            desktop/dist/Flipbook-*.exe
+            desktop/dist/Flipbook-*.dmg
+            desktop/dist/Flipbook-*.deb
+          compression-level: 0
+          if-no-files-found: error
+
+  draft:
+    name: Draft the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: make
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: installers
+      - run: |
+          [ "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")" ] || { echo "The tag must be v and the version in package.json."; exit 1; }
+          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag --title "Flipbook ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

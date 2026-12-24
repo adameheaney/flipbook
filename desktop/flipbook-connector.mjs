@@ -5,7 +5,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { FROM_AGENT, greetingFile, pipePath } from './place.js';
+import { FROM_AGENT, greetingFile, pipePath, withScreen } from './place.js';
 
 const START_MS = 45_000;
 const STEP_MS = 150;
@@ -52,7 +52,7 @@ function greet() {
 }
 
 function openFlipbook() {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name === 'CLAUDE_CONFIG_DIR' || !/^(?:ELECTRON_RUN_AS_NODE$|CLAUDE|ANTHROPIC_|MCP_)/.test(name)));
+  const env = withScreen(Object.fromEntries(Object.entries(process.env).filter(([name]) => name === 'CLAUDE_CONFIG_DIR' || !/^(?:ELECTRON_RUN_AS_NODE$|CLAUDE|ANTHROPIC_|MCP_)/.test(name))), known()?.screen);
   const packaged = !/[\\/]node_modules[\\/]/.test(process.execPath);
   const args = [...(packaged ? [] : [path.dirname(fileURLToPath(import.meta.url))]), FROM_AGENT];
   const child = spawn(process.execPath, args, { env, cwd: os.homedir(), detached: true, stdio: 'ignore' });

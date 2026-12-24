@@ -17,7 +17,7 @@ npm start
 
 Open http://127.0.0.1:5199. The port is 5199 unless `PORT` says otherwise; if it is taken, Flipbook uses the next free one and prints it. Build again after you pull a change to Flipbook, then restart.
 
-On Windows it can also run as [a desktop app](desktop-app.md) with no browser and no port.
+It can also run as [a desktop app](desktop-app.md) with no browser and no port.
 
 To work on Flipbook itself, run `npm run dev` instead: the same app and API in a Vite development server, which reloads as you edit. Its port is set in `vite.config.js`, with the same next-free-port rule.
 

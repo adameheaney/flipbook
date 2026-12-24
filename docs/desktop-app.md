@@ -1,6 +1,6 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
 
 ## Get it
 
@@ -8,14 +8,25 @@ Flipbook as an app of its own, in Electron, for Windows. It shows the same scree
 npm install                      # in the Flipbook folder
 npm run build
 cd desktop && npm install
-npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbook.exe
+npm run pack                     # writes the app to a folder in desktop/dist/, such as Flipbook-win32-x64/
 ```
 
 `npm start` in `desktop/` runs it from the checkout instead. To update it, pull, then run `npm run build` and `npm run pack` again with the app closed.
 
-## The Windows installer
+## The installers
 
-`npm run installer` in `desktop/` does what `npm run pack` does, then makes `desktop/dist/Flipbook-Setup.exe` from that folder. It takes a few minutes, and works only on Windows.
+`npm run installer` in `desktop/` does what `npm run pack` does, then makes an installer for the computer it runs on, in `desktop/dist/`. It takes a few minutes. The version comes from `package.json` in the Flipbook folder.
+
+| Made on | Installer |
+| --- | --- |
+| Windows | `Flipbook-Setup.exe` |
+| A Mac with Apple silicon | `Flipbook-Mac-Apple-silicon.dmg` |
+| A Mac with Intel | `Flipbook-Mac-Intel.dmg` |
+| Linux, 64-bit Intel or AMD | `Flipbook-Linux.deb`, for Ubuntu, Debian and systems based on them |
+
+GitHub makes all four (`.github/workflows/installers.yml`): when a pull request changes `desktop/` or that file, when someone starts it by hand, and for a tag such as `v0.1.0`. Each one is installed there, opened by an agent's connector and asked for a picture of a design (`desktop/trial/installed.mjs`). For a tag it also puts them in a draft release, which nobody else sees until someone publishes it.
+
+### Windows
 
 - **It installs for you alone**, in `%LOCALAPPDATA%\Programs\flipbook`, and asks for no administrator rights and no choices. It adds Flipbook to the Start menu and to Windows' list of installed apps, then opens it. If another copy of Flipbook is already open, that one comes forward instead.
 - **To update, run a newer installer.** Flipbook stays in the same folder, so your agents stay connected to it and nothing has to be connected again.
@@ -23,7 +34,18 @@ npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbo
 - **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay. So does Flipbook's entry in your agents' settings: press **Disconnect** first to remove it.
 - **It is not signed yet**, so Windows may say it protected your PC. **More info**, then **Run anyway**, goes on.
 
-The version comes from `package.json` in the Flipbook folder.
+### Mac
+
+- Open the `.dmg` and drag Flipbook into **Applications**. Opened from anywhere it only runs for now (the disk image, or the temporary place macOS starts a downloaded app from), it asks to move there, so your agents always find it in the same place.
+- **Apple has not checked it.** It has no Apple developer signature, so macOS stops it the first time. Open **System Settings**, then **Privacy & Security**, and press **Open Anyway**.
+- **To update,** quit Flipbook, then drag the newer one over it and choose **Replace**. **To uninstall,** move it to the Trash.
+
+### Linux
+
+- `sudo apt install ./Flipbook-Linux.deb` installs it in `/opt/Flipbook`, or open the file with your software installer. A newer one installs over it. `sudo apt remove flipbook` removes it.
+- Quit Flipbook before you update it.
+
+On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
 
 ## Its config folder
 
@@ -33,10 +55,10 @@ The app uses the same config folder (`~/.flipbook`) as the browser version, so i
 
 **Connect** under **Your agent**, in Setup or in Settings, adds Flipbook to the agent's own settings with the agent's own command. An entry for the browser version's address is replaced. **Use a different agent** shows the settings to paste into any other MCP client. Then start a new chat.
 
-The entry starts a small program, `flipbook-connector.mjs`, with the app's own `Flipbook.exe`. It names the app by its full path, so connect again after you move the app's folder.
+The entry starts a small program, `flipbook-connector.mjs`, with the app's own program (`Flipbook.exe` on Windows). It names the app by its full path, so connect again after you move the app's folder.
 
 - **Starting a chat does not open Flipbook.** While the app is closed, the connector answers the agent's greeting and its list of tools from `mcp-greeting.json` in the config folder, which Flipbook writes each time it starts.
-- **Using a tool does.** The first call opens Flipbook without taking the keyboard from what you are doing, and waits up to 45 seconds for it.
+- **Using a tool does.** The first call opens Flipbook without taking the keyboard from what you are doing, and waits up to 45 seconds for it. On Linux, an agent such as Codex starts the connector without saying which screen you use, so the connector takes that from `mcp-greeting.json` too: open Flipbook yourself once first.
 - **Closing the window quits Flipbook.** The agent's next call opens it again.
 
 ## What differs from the browser version
@@ -46,6 +68,7 @@ The entry starts a small program, `flipbook-connector.mjs`, with the app's own `
 - **Links.** Web links open in your browser. **Open in its own window** (**Open in new tab** in a browser) opens a design in a second Flipbook window, with a bar that names the design. A picture on the mood board opens the same way. Neither happens unless you clicked or pressed a key just before, so a design cannot open them by itself. A link to a Flipbook screen always opens in the same window: holding Ctrl, Shift or Alt changes nothing, and the middle button does nothing.
 - **The window** has a bar across the top with **Menu**, **Back**, **Forward** and the workspace's name. Drag it to move the window.
 - **Menu** (the three lines) opens **File** (show the workspace folder, Settings, close, quit), **Edit** (undo, redo, cut, copy, paste, select all), **View** (back, forward, zoom, full screen) and **Help** (how a round works, keyboard shortcuts). While you type in a field, or after you click in a design, its Undo and Redo change only text; anywhere else they take back or repeat your last change in Flipbook. During the first setup, and when Flipbook cannot open, the items that lead to a screen are gray.
+- **On a Mac,** the Edit menu is the system's own, at the top of the screen, and the zoom keys below use Cmd instead of Ctrl.
 - **Keys.** Ctrl and + or - zoom Flipbook, and Ctrl+0 puts it back. Ctrl+R draws the design you are looking at again, and does not reload Flipbook. Alt+Left and Alt+Right go back and forward. F11 fills the screen.
 - **Starting.** The window opens at once, in the black of the rail, and Flippy and Booky, the white note behind him, trade places: the front one slides out and tucks in behind while the other comes forward. As soon as your designs are read he flies to his place in the rail and the black draws back after him. A normal start takes about a second; in a slow one they keep trading places until Flipbook is ready, and he leaves from the front. With less motion set in your system he stands still and fades away.
 - **Opening it again.** The window opens where you left it. Opening Flipbook twice shows the window that is already open.
@@ -53,13 +76,13 @@ The entry starts a small program, `flipbook-connector.mjs`, with the app's own `
 
 ## How it is private
 
-There is no port, so no other device can reach Flipbook, and no page in your browser can either. A website shown inside a design is refused: Electron says where each request comes from. The window loads `flipbook://localhost`, an address that exists only inside the app, and each request goes to the server over a named pipe, one per config folder (`desktop/place.js`). Windows lets only your account, administrators and the system write to that pipe. Programs that run as you can still call Flipbook, as they can already change your files.
+There is no port, so no other device can reach Flipbook, and no page in your browser can either. A website shown inside a design is refused: Electron says where each request comes from. The window loads `flipbook://localhost`, an address that exists only inside the app, and each request goes to the server over a named pipe, one per config folder (`desktop/place.js`). Windows lets only your account, administrators and the system write to that pipe. On a Mac and on Linux it is a socket file in the config folder, `flipbook.sock`, that only your account can use. Programs that run as you can still call Flipbook, as they can already change your files.
 
 Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 12 to 16 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`).
 
 ## What the package leaves out
 
-`npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs `Flipbook.exe` as plain Node.
+`npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs Flipbook's program as plain Node.
 
 ## The files
 
@@ -75,11 +98,12 @@ desktop/windowPlace.js          Where the window opens.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
-desktop/installer.mjs           Wraps the packaged app in the Windows installer, with electron-builder.
-desktop/installer.nsh           What the installer does its own way: closing Flipbook before it changes any files.
+desktop/installer.mjs           Wraps the packaged app in an installer for the system it runs on, with electron-builder.
+desktop/installer.nsh           What the Windows installer does its own way: closing Flipbook before it changes any files.
 desktop/closeFlipbook.ps1       How it closes Flipbook. installer.mjs puts it in the installer as one line, so each line must
                                 be a whole statement, without double quotes or backticks.
 desktop/trial/probe.js          Checks the app from inside.
+desktop/trial/installed.mjs     Checks an installed app from outside, through its connector: node installed.mjs <program> <folder for the picture>.
 server/host.js                  What the app gives the server: the connector and the screenshots.
 ```
 

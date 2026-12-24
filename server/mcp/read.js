@@ -39,8 +39,11 @@ function itemMissing(kind, name) {
 }
 
 function inTheApp(art) {
-  const state = builtState(art, Boolean(S.repoRoot()));
-  if (state === 'live') return { inTheApp: `This is the app's own ${art.spec.link.file} (${art.spec.link.export}). Make small changes there.` };
+  const state = builtState(art);
+  const { file, export: name } = art.spec.link ?? {};
+  if (state === 'live') return { inTheApp: `This is the app's own ${file} (${name}). Make small changes there.` };
+  if (state === 'standIn') return { inTheApp: `Drawn from the stand-in for the app's ${file}. Make small changes in both.` };
+  if (state === 'gone') return { inTheApp: `The app no longer has ${file} (${name}). When it moved, flipbook_library with action "add" and no ids follows it.` };
   return state === 'waiting' ? { inTheApp: `Not built yet. When the person asks for that: ${HAND_OVER}` } : {};
 }
 

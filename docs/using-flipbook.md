@@ -152,7 +152,7 @@ The **Details** tab of the side panel has what applies to the design in view:
 - **This example** edits or deletes the example in view.
 - **Worth another look** says what changed under the design. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
 - **App shell** chooses which shell a scene sits in. **Hide it while I look** hides the shell for now.
-- **In your app** says whether an approved component or app shell is **Live from your app**, and from which file, or **Not built yet**. It shows only when an app is connected. Older designs that you already built say **Not built yet** until your agent links them.
+- **In your app** says whether an approved component or app shell is **Live from your app**, and from which file, or **Not built yet**. It also says when your app no longer has the file, and when a component that is not React is drawn from its stand-in. It shows only when an app is connected. Older designs that you already built say **Not built yet** until your agent links them.
 - **Built from**, **Used inside** and **Scenes in it** link to related designs.
 
 **Hide panel** closes the side panel, and **Show panel** brings it back.

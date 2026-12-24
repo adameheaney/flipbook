@@ -1,7 +1,6 @@
 import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
-import { builtState } from '../../../server/app/builtState.js';
 import { staleLine } from '../../status';
 import { Check, Copy } from '../icons';
 import { addressOf, itemPlace } from '../shell/address';
@@ -27,7 +26,6 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
   const { kind, name } = artifact;
   const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
   const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
-  const built = now ? builtState(artifact, Boolean(project!.hasApp)) : null;
   const move = (row: ShellRow) =>
     doing('shell', async () => {
       const { step } = await api.put<{ step?: string }>('spec', { kind, name, spec: { shell: row.shell } });
@@ -52,10 +50,10 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
           </div>
         </section>
       )}
-      {built && (
+      {now && artifact.inApp && (
         <section>
           <h3>In your app</h3>
-          <p>{built === 'live' ? <>Live from your app: <code>{artifact.spec.link!.file}</code></> : 'Not built yet. Ask your agent to build it, and this page will show your app’s own code.'}</p>
+          <InApp state={artifact.inApp} file={artifact.spec.link?.file} />
         </section>
       )}
       {rows.length > 0 && (now || shell) && (
@@ -77,6 +75,13 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
       {kind === 'shell' && <Links title="Scenes in it" items={usersOf(artifact, artifacts)} />}
     </>
   );
+}
+
+function InApp({ state, file }: { state: NonNullable<Artifact['inApp']>; file?: string }) {
+  if (state === 'waiting') return <p>Not built yet. Ask your agent to build it, and this page will show your app’s own code.</p>;
+  if (state === 'gone') return <p>Your app no longer has <code>{file}</code>, so there is nothing to show.</p>;
+  if (state === 'standIn') return <p>Drawn from a stand-in for <code>{file}</code>, which your agent keeps up to date.</p>;
+  return <p>Live from your app: <code>{file}</code></p>;
 }
 
 const Uses = ({ names }: { names: string[] }) => <Links title="Built from" items={names.map((name) => ({ kind: 'component', name }))} />;

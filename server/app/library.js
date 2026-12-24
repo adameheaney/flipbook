@@ -384,9 +384,11 @@ function entryAt(place, item, now, repo) {
   const [given, wanted = ''] = String(place).trim().replace(/^@app\//, '').split('#');
   const file = slash(path.relative(repo, path.resolve(repo, given))).toLowerCase();
   const inFile = now.entries.filter((e) => [e.component.file, withoutExt(e.component.file)].some((f) => f.toLowerCase() === file));
-  const found = wanted ? inFile.filter((e) => e.component.exportName === wanted || e.component.id.endsWith(`#${wanted}`)) : inFile.length > 1 ? inFile.filter((e) => same(itemName(e.component.name), item.name)) : inFile;
+  const found = wanted ? inFile.filter((e) => [e.component.exportName, e.component.name].includes(wanted) || e.component.id.endsWith(`#${wanted}`) || (wanted === 'default' && inFile.length === 1)) : inFile.length > 1 ? inFile.filter((e) => same(itemName(e.component.name), item.name)) : inFile;
   if (found.length !== 1) return { problem: inFile.length ? `name the one it is after a #: ${given} has ${inFile.map((e) => e.component.id).join(', ')}` : `Flipbook found no component in ${given}. Give the path from the app's folder, such as src/ui/Card.tsx#Card` };
   if (found[0].item && found[0].item.name !== item.name) return { problem: `${found[0].component.id} is already shown as ${found[0].item.name}` };
+  const { why } = found[0];
+  if (why && why !== CLOSED) return { problem: `${found[0].component.id} is ${why}. Name the file of the component itself` };
   return { entry: found[0] };
 }
 
@@ -438,6 +440,7 @@ async function linkedAgain(names, builtAt, repo) {
       S.saveSpec(kind, name, { ...had, ...(made.spec.uses ? { uses: made.spec.uses } : {}), props: made.spec.props, link: made.spec.link });
       S.logDecision({ action: 'built-in-app', kind, name });
       out.linked.push(name);
+      entry.item = { kind, name };
       if (approvedFrom && fs.existsSync(S.variantDir(approvedFrom.run, approvedFrom.variant))) out.approved[name] = { runId: approvedFrom.run, variant: approvedFrom.variant };
     }
   }

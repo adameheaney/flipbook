@@ -241,6 +241,22 @@ test('a design built under another name or file is linked to where the agent say
   assert.equal(done.approvedDesign, undefined, 'a round that is gone is not named');
   assert.match(codeOf('PlanCard'), /PricingCard as PlanCard.*@app\/src\/billing\/Pricing/);
   assert.match((await say('flipbook_read', { kind: 'component', name: 'PlanCard' })).json().inTheApp, /app's own src\/billing\/Pricing\.jsx/);
+  put('src/billing/Total.jsx', 'export default function TotalCard() { return <b>9</b>; }\n');
+  put('src/billing/Theme.jsx', 'export const ThemeProvider = ({ children }) => <div>{children}</div>;\n');
+  design('Extra');
+  clearScanCache();
+  assert.match((await built({ builtAt: { Spare: 'src/billing/Theme.jsx' } })).text, /is a provider/);
+  const twice = (await built({ builtAt: { Spare: 'src/billing/Total.jsx#TotalCard', Extra: 'src/billing/Total.jsx#default' } })).json();
+  assert.deepEqual(twice.showsTheAppAgain, ['Spare']);
+  assert.match(twice.notFound[0], /already shown as Spare/);
+  design('Spare');
+  const ready = path.join(S.getRoot(), 'app', 'preview.tsx');
+  const preview = fs.readFileSync(ready);
+  fs.rmSync(ready);
+  S.forget(ready);
+  assert.match((await built({ builtAt: { Spare: 'src/billing/Total.jsx' } })).text, /The approved design stays until then/);
+  fs.writeFileSync(ready, preview);
+  S.forget(ready);
   assert.match((await built({ builtAt: { Spare: 'src/billing/Pricing.jsx#PricingCard' } })).text, /already shown as PlanCard/);
 
   const several = await built({ ids: ['Ticket'] });
@@ -250,18 +266,21 @@ test('a design built under another name or file is linked to where the agent say
   assert.match(codeOf('Ticket'), /@app\/src\/two\/Ticket/);
 
   for (const rel of ['src/billing', 'src/one', 'src/two', 'src/pages/Plans.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
-  for (const name of ['PlanCard', 'Ticket', 'Spare']) fs.rmSync(S.artifactDir('component', name), { recursive: true });
+  for (const name of ['PlanCard', 'Ticket', 'Spare', 'Extra']) fs.rmSync(S.artifactDir('component', name), { recursive: true });
   clearScanCache();
 });
 
 test('an approved design waits until the app has it, and only when an app is connected', () => {
   const item = (spec, kind = 'component') => ({ kind, hasCode: true, spec: { status: 'approved', ...spec } });
   const from = { approvedFrom: { run: 'r', variant: 'a' } };
-  assert.equal(builtState(item(from), true), 'waiting');
-  assert.equal(builtState(item(from), false), null);
-  assert.equal(builtState(item(from, 'page'), true), null);
-  assert.equal(builtState(item({}), true), null, 'a shell written from the app\'s parts');
-  assert.equal(builtState(item({ link: { file: 'src/A.tsx', export: 'A' } }), true), 'live');
+  assert.equal(builtState(item(from), APP), 'waiting');
+  assert.equal(builtState(item(from), null), null);
+  assert.equal(builtState(item(from, 'page'), APP), null);
+  assert.equal(builtState(item({}), APP), null, 'a shell written from the app\'s parts');
+  const linked = (file) => builtState(item({ link: { file, export: 'A' } }), APP);
+  put('src/A.vue', '<template><b /></template>\n');
+  assert.deepEqual([linked('src/App.jsx'), linked('src/A.vue'), linked('src/No.jsx')], ['live', 'standIn', 'gone']);
+  fs.rmSync(path.join(APP, 'src/A.vue'));
 });
 
 test('renaming, moving, deleting and leaving out a linked component keep the page right', async () => {

@@ -158,6 +158,7 @@ async function statusOf(seconds) {
 }
 
 async function built(args) {
+  if (!appReady()) return fail('Write app/preview.tsx first, so that the app\'s own code gets its styles, fonts and providers: flipbook_guide topic "app" says how. Then call this again. The approved design stays until then.');
   const builtAt = args.builtAt && typeof args.builtAt === 'object' && !Array.isArray(args.builtAt) ? args.builtAt : {};
   const names = [...new Map([...(Array.isArray(args.ids) ? args.ids.map(String) : []), ...Object.keys(builtAt)].map((n) => [n.toLowerCase(), n])).values()];
   if (!names.length) return fail('Name what you built into the app in ids, by its name in Flipbook.');
@@ -167,7 +168,7 @@ async function built(args) {
     ...(Object.keys(out.approved).length ? { approvedDesign: out.approved } : {}),
     ...(out.notes.length ? { notes: out.notes } : {}),
     ...(out.unknown.length ? { notFound: out.unknown } : {}),
-    ...(out.linked.length ? { next: 'The app\'s code is now the only copy: make later changes there. Call flipbook_library with action "status" and these ids to see that they draw, then look at each beside the approved design (approvedDesign names its round) and fix the app where it differs. When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json. If you cannot get one to draw, put the approved design back with flipbook_restore_version and tell the person.' } : {}),
+    ...(out.linked.length ? { next: 'Make later changes in the app\'s code, which Flipbook now shows (a part that is not React shows its stand-in, so change that too). Call flipbook_library with action "status" and these ids to see that they draw, then look at each beside the approved design (its round when approvedDesign names one, else flipbook_versions) and fix the app where it differs. When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json. If you cannot get one to draw, put the approved design back with flipbook_restore_version and tell the person.' } : {}),
   });
 }
 

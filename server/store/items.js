@@ -10,7 +10,7 @@ import { standardsFor, standardHash } from './rules.js';
 import { logDecision } from './log.js';
 import { personSpec, withoutMarks } from '../rounds/personExamples.js';
 
-const NOT_DESIGN = ['builtAgainst', 'approvedFrom', 'status', 'specDirty', 'name', 'kind', 'default', 'contentWidths', 'group'];
+const NOT_DESIGN = ['builtAgainst', 'approvedFrom', 'status', 'specDirty', 'name', 'kind', 'default', 'contentWidths', 'group', 'builtInApp'];
 export const designFields = (spec) => Object.fromEntries(Object.entries(spec || {}).filter(([k]) => !NOT_DESIGN.includes(k)));
 export const designOf = (spec) => withoutMarks(designFields(spec));
 
@@ -110,7 +110,7 @@ export function stampFor(kind, files, spec = {}, name = '') {
 
 function staleReasons(kind, spec, shells = null) {
   const built = spec.builtAgainst;
-  if (!built) return [];
+  if (!built || spec.builtInApp) return [];
   const reasons = [];
   if (built.app && spec.replaces && repoRoot()) {
     const now = appHash(repoRoot(), spec.replaces);

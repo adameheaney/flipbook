@@ -1,5 +1,5 @@
 import * as S from '../store.js';
-import { backToTheApp, hasShell, isFromTheApp, libraryNow, libraryProblems, madeUp, planLibrary, searchLibrary, writeLibrary } from '../app/library.js';
+import { backToTheApp, hasShell, isFromTheApp, keepAsDesigned, libraryNow, libraryProblems, madeUp, planLibrary, searchLibrary, writeLibrary } from '../app/library.js';
 import { candidateList } from '../app/candidates.js';
 import { acceptShell, writtenShell } from '../app/ownShell.js';
 import { appReady } from '../app/guide.js';
@@ -22,13 +22,15 @@ export function findComponent(args) {
   return ok({ matches: found.matches, note: 'These match by words. When none fits, call this once without a query: it lists all components of the app, to judge by what each is for.' });
 }
 
+const onThePage = (now) => now.entries.filter((e) => e.item && e.item.kind !== 'page');
+
 function summary(now) {
-  const names = (state) => now.entries.filter((e) => e.state === state && e.kind !== 'page').map((e) => e.item?.name ?? e.component.name);
+  const names = (state) => now.entries.filter((e) => e.state === state && (e.item || e.kind !== 'page')).map((e) => e.item?.name ?? e.component.name);
   const fresh = names('new');
   const changed = names('changed');
   const other = names('needs a stand-in');
   return {
-    shown: names('shown').length + changed.length + names('redesigned').length,
+    shown: onThePage(now).length,
     ...(names('redesigned').length ? { redesigned: names('redesigned') } : {}),
     ...(fresh.length ? { new: some(fresh) } : {}),
     ...(changed.length ? { changedInTheApp: some(changed) } : {}),
@@ -43,8 +45,9 @@ const UP_TO_DATE = 'flipbook_library with action "add" and no ids brings the cha
 export function librarySummary() {
   const now = libraryNow();
   if (!now) return null;
-  const count = (state) => now.entries.filter((e) => e.state === state && e.kind !== 'page').length;
-  return { shown: count('shown') + count('changed') + count('redesigned'), new: count('new'), changed: count('changed'), gone: now.gone.length, goneNames: now.gone.map((g) => g.name) };
+  const count = (state) => now.entries.filter((e) => e.state === state && (e.item || e.kind !== 'page')).length;
+  const scenes = [...now.entries.filter((e) => e.state === 'changed').map((e) => e.item), ...now.gone].filter((i) => i.kind === 'page').length;
+  return { shown: onThePage(now).length, ...(scenes ? { scenes } : {}), new: count('new'), changed: count('changed'), gone: now.gone.length, goneNames: now.gone.map((g) => g.name) };
 }
 
 export function libraryLine() {
@@ -158,10 +161,15 @@ async function statusOf(seconds) {
 }
 
 async function built(args) {
-  if (!appReady()) return fail('Write app/preview.tsx first, so that the app\'s own code gets its styles, fonts and providers: flipbook_guide topic "app" says how. Then call this again. The approved design stays until then.');
+  const why = String(args.keepDesign ?? '').trim().slice(0, 300);
+  if (!why && !appReady()) return fail('Write app/preview.tsx first, so that the app\'s own code gets its styles, fonts and providers: flipbook_guide topic "app" says how. Then call this again. The approved design stays until then.');
   const builtAt = args.builtAt && typeof args.builtAt === 'object' && !Array.isArray(args.builtAt) ? args.builtAt : {};
   const names = [...new Map([...(Array.isArray(args.ids) ? args.ids.map(String) : []), ...Object.keys(builtAt)].map((n) => [n.toLowerCase(), n])).values()];
   if (!names.length) return fail('Name what you built into the app in ids, by its name in Flipbook.');
+  if (why) {
+    const { kept, unknown } = keepAsDesigned(names, builtAt, why);
+    return (kept.length ? ok : fail)({ ...(kept.length ? { staysAsDesigned: kept, next: 'Make later changes in the app. The scene stays as it was designed, and says so on its page.' } : {}), ...(unknown.length ? { notFound: unknown } : {}) });
+  }
   const out = await backToTheApp(names, { builtAt });
   return (out.linked.length || !out.unknown.length ? ok : fail)({
     ...(out.linked.length ? { showsTheAppAgain: out.linked } : {}),

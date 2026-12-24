@@ -9,8 +9,9 @@ import { callTool } from '../server/mcp/tools.js';
 import { clearScanCache, scanRepo } from '../server/scan/scan.js';
 import { learnShortcuts } from '../server/scan/shortcuts.js';
 import { nameFromFile } from '../server/scan/source.js';
-import { addToLibrary, planLibrary, writeLibrary, groupOf, libraryNow, libraryProblems, linkCode, searchLibrary } from '../server/app/library.js';
+import { addToLibrary, planLibrary, writeLibrary, groupOf, libraryNow, libraryProblems, linkCode, madeUp, searchLibrary } from '../server/app/library.js';
 import { builtState } from '../server/app/builtState.js';
+import { librarySummary } from '../server/mcp/library.js';
 import { createCompiler } from '../server/compile/compiler.js';
 import { deleteArtifact, renameArtifact } from '../server/artifacts.js';
 import { plainSource } from '../server/scan/source.js';
@@ -275,7 +276,8 @@ test('an approved design waits until the app has it, and only when an app is con
   const from = { approvedFrom: { run: 'r', variant: 'a' } };
   assert.equal(builtState(item(from), APP), 'waiting');
   assert.equal(builtState(item(from), null), null);
-  assert.equal(builtState(item(from, 'page'), APP), null);
+  assert.equal(builtState(item(from, 'page'), APP), 'waiting');
+  assert.equal(builtState(item({ ...from, builtInApp: { file: 'src/App.jsx', why: 'x' } }, 'page'), APP), 'built');
   assert.equal(builtState(item({}), APP), null, 'a shell written from the app\'s parts');
   const linked = (file) => builtState(item({ link: { file, export: 'A' } }), APP);
   put('src/A.vue', '<template><b /></template>\n');
@@ -531,6 +533,73 @@ test('what changes while the library is being filled is left alone, and another 
   S.setWorkspace(APP);
   fs.rmSync(path.join(APP, 'src/race'), { recursive: true });
   fs.rmSync(S.artifactDir('component', 'Pin'), { recursive: true });
+  clearScanCache();
+});
+
+test('a scene built into the app is drawn from its view there, and keeps its demo, examples, states and app shell', async () => {
+  const dir = S.artifactDir('page', 'Refunds');
+  const demo = "import { Refunds } from './Refunds';\nexport default function Demo(props: any) { return <Refunds rows={[1, 2]} {...props} />; }\n";
+  fs.mkdirSync(dir, { recursive: true });
+  S.writeText(path.join(dir, 'Refunds.tsx'), 'export type Props = { rows: number[] };\nexport const Refunds = ({ rows }: Props) => <main>{rows.length} designed</main>;\n');
+  S.writeText(path.join(dir, 'Refunds.demo.tsx'), demo);
+  const design = { status: 'approved', description: 'Every refund.', approvedFrom: { run: 'gone', variant: 'a' }, builtAgainst: { tokens: { gone: '1px' }, standards: {} }, shell: 'none', props: [], examples: [{ id: 'two', label: 'Two', props: { rows: [1, 2] } }], states: [{ id: 'default', label: 'Default', via: {} }, { id: 'empty', label: 'Empty', via: { props: { rows: [] } } }], transitions: [] };
+  S.saveSpec('page', 'Refunds', design);
+  put('src/refunds/RefundsView.jsx', 'export const RefundsView = ({ rows }) => <main>{rows.length} built</main>;\n');
+  put('src/pages/Refunds.jsx', "import { RefundsView } from '../refunds/RefundsView';\nexport const Refunds = () => <RefundsView rows={[]} />;\n");
+  put('src/refunds/Theme.jsx', 'export const ThemeProvider = ({ children }) => <div>{children}</div>;\n');
+  clearScanCache();
+  const built = (args) => say('flipbook_library', { action: 'built', ...args });
+  const readBack = async () => (await say('flipbook_read', { kind: 'scene', name: 'Refunds' })).json();
+  assert.match((await readBack()).inTheApp, /^Not built yet\..*wrapper.*builtAt/);
+  assert.match((await built({ ids: ['Refunds'] })).text, /takes its data as props/);
+  assert.match((await built({ builtAt: { Refunds: 'src/refunds/Theme.jsx' } })).text, /is a provider/);
+  assert.equal(S.getArtifact('page', 'Refunds').spec.link, undefined);
+
+  assert.match((await built({ ids: ['Refunds'], keepDesign: 'One hook does it all' })).text, /which of the app's files/);
+  assert.match((await built({ builtAt: { Refunds: '../outside.jsx' }, keepDesign: 'x' })).text, /which of the app's files/);
+  assert.equal(S.getArtifact('page', 'Refunds').stale.length, 1);
+  assert.deepEqual((await built({ builtAt: { Refunds: 'src/pages/Refunds.jsx' }, keepDesign: 'One hook does it all' })).json().staysAsDesigned, ['Refunds']);
+  const kept = S.getArtifact('page', 'Refunds');
+  assert.deepEqual(kept.spec.builtInApp, { file: 'src/pages/Refunds.jsx', why: 'One hook does it all' });
+  assert.deepEqual(kept.stale, []);
+  assert.match(kept.spec.approvedFrom.run, /gone/);
+  assert.match((await readBack()).inTheApp, /src\/pages\/Refunds\.jsx.*One hook does it all/);
+  const asked = await callTool('flipbook_start_round', { kind: 'scene', name: 'Refunds', brief: 'Denser.', count: 1, fromCurrent: true });
+  assert.match(asked.content.map((c) => c.text).join('\n'), /built in the app's src\/pages\/Refunds\.jsx/);
+  await callTool('flipbook_dismiss', { runId: S.listRuns('page', 'Refunds')[0].id });
+
+  assert.deepEqual((await built({ builtAt: { Refunds: 'src/refunds/RefundsView.jsx#RefundsView' } })).json().showsTheAppAgain, ['Refunds']);
+  const { spec, stale } = S.getArtifact('page', 'Refunds');
+  assert.match(fs.readFileSync(path.join(dir, 'Refunds.tsx'), 'utf8'), /RefundsView as Refunds.*@app\/src\/refunds\/RefundsView/);
+  assert.equal(fs.readFileSync(path.join(dir, 'Refunds.demo.tsx'), 'utf8'), demo);
+  assert.deepEqual([spec.shell, spec.examples, spec.states, spec.description], ['none', design.examples, design.states, design.description]);
+  assert.deepEqual([spec.builtInApp, spec.approvedFrom, stale], [undefined, undefined, []]);
+  assert.match((await readBack()).inTheApp, /app's own src\/refunds\/RefundsView\.jsx/);
+  assert.ok(!madeUp().some((m) => m.name === 'Refunds'), 'the words of a design are the person\'s');
+
+  const shownBefore = librarySummary().shown;
+  put('src/refunds/RefundsView.jsx', 'export const RefundsView = ({ rows, busy }) => <main aria-busy={busy}>{rows.length} built</main>;\n');
+  clearScanCache();
+  assert.deepEqual([librarySummary().changed, librarySummary().scenes, librarySummary().shown], [1, 1, shownBefore]);
+  assert.deepEqual((await addToLibrary()).updated, ['Refunds']);
+  assert.equal(librarySummary().scenes, undefined);
+  assert.equal(fs.readFileSync(path.join(dir, 'Refunds.demo.tsx'), 'utf8'), demo);
+
+  const { runId, folders } = JSON.parse((await callTool('flipbook_start_round', { kind: 'scene', name: 'Refunds', brief: 'Louder.', count: 1 })).content[0].text);
+  assert.match(fs.readFileSync(path.join(folders.a, 'Refunds.tsx'), 'utf8'), /aria-busy/);
+  assert.equal(fs.readFileSync(path.join(folders.a, 'Refunds.demo.tsx'), 'utf8'), demo);
+  const seeded = JSON.parse(fs.readFileSync(path.join(folders.a, 'spec.json'), 'utf8'));
+  assert.deepEqual([seeded.link, seeded.states.length], [undefined, 2]);
+  assert.equal((await say('flipbook_write_variant', { runId, variant: 'a', notes: 'x' })).error, false);
+  const approved = await say('flipbook_approve', { runId, variant: 'a' });
+  assert.equal(approved.error, false, approved.text);
+  const redesigned = S.getArtifact('page', 'Refunds').spec;
+  assert.deepEqual([redesigned.link, redesigned.replaces.file], [undefined, 'src/refunds/RefundsView.jsx']);
+  assert.deepEqual((await built({ ids: ['Refunds'] })).json().showsTheAppAgain, ['Refunds'], 'a redesign knows its view');
+
+  for (const rel of ['src/refunds', 'src/pages/Refunds.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
+  deleteArtifact('page', 'Refunds');
+  assert.doesNotMatch(S.readText(path.join(S.getRoot(), 'library.json')) ?? '', /RefundsView/);
   clearScanCache();
 });
 

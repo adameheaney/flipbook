@@ -80,7 +80,7 @@ function approveFrom(run, variant, knobs, { again = false } = {}) {
   const measured = run.kind === 'shell' ? getStoredRun(runId).variants.find((v) => v.id === variant)?.contentWidths : null;
   if (measured) kept.contentWidths = measured;
   const { carried, examples } = carryPersonExamples(generated, previous, run.personExamples);
-  const { group: _generatedGroup, link: _link, ...design } = { ...generated, ...(examples ? { examples } : {}) };
+  const { group: _generatedGroup, link: _link, builtInApp: _built, ...design } = { ...generated, ...(examples ? { examples } : {}) };
   const replaces = run.replaces ?? previous.replaces ?? previous.link;
   const nextSpec = { ...design, ...kept, ...keptGroup(previous), ...(replaces ? { replaces: { file: replaces.file, export: replaces.export, ...(replaces.access ? { access: replaces.access } : {}) } } : {}) };
   const uses = generated.uses && typeof generated.uses === 'object' && !Array.isArray(generated.uses) ? generated.uses : {};

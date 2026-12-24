@@ -100,6 +100,7 @@ test('news from a linked app is only there when there is something to do', () =>
   assert.equal(newsOf({ shown: 3, new: 1, changed: 0, gone: 0 }, true).title, '1 new component in your app');
   assert.equal(newsOf({ shown: 3, new: 1, changed: 0, gone: 0 }, true).update, undefined);
   assert.equal(newsOf({ shown: 0, new: 0, changed: 0, gone: 1 }, true).title, '1 component gone from your app');
+  assert.equal(newsOf({ shown: 3, new: 0, changed: 2, gone: 0, scenes: 1 }, true).title, '2 designs changed in your app');
   assert.match(newsOf({ shown: 0, new: 2, changed: 0, gone: 1 }, true).line, /1 component listed here is gone/);
   assert.match(newsOf({ shown: 3, new: 0, changed: 0, gone: 2 }, true).line, /^They’re still listed here\. Sync to see which/);
 });

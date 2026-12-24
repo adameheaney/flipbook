@@ -289,7 +289,7 @@ async function planned({ ids = [], shell = '', exclude = [], settle = false, rep
     if (named(e, without)) return false;
     if (!asked.size) return e.state === 'changed';
     if (!named(e, asked)) return false;
-    if (e.kind === 'page') kept.push(`${e.component.name}: a page; ask for it as a scene that imports ${e.component.file}`);
+    if (e.kind === 'page' && !e.item) kept.push(`${e.component.name}: a page; ask for it as a scene that imports ${e.component.file}`);
     else if (e.state === 'shown' || e.state === 'redesigned') kept.push(`${e.item.name}: it is already here`);
     else if (e.kind === 'frame' && !e.item) kept.push(`${e.component.name}: ${e.why}`);
     else if (named(e, frame) && !takesChildren(e.component)) kept.push(`${e.component.name}: it does not take its screen as children, so it cannot be the app shell`);
@@ -388,7 +388,9 @@ function entryAt(place, item, now, repo) {
   if (found.length !== 1) return { problem: inFile.length ? `name the one it is after a #: ${given} has ${inFile.map((e) => e.component.id).join(', ')}` : `Flipbook found no component in ${given}. Give the path from the app's folder, such as src/ui/Card.tsx#Card` };
   if (found[0].item && found[0].item.name !== item.name) return { problem: `${found[0].component.id} is already shown as ${found[0].item.name}` };
   const { why } = found[0];
-  if (why && why !== CLOSED) return { problem: `${found[0].component.id} is ${why}. Name the file of the component itself` };
+  if (item.kind === 'page') {
+    if (found[0].kind === 'shell' || (why && why !== A_PAGE)) return { problem: `${found[0].component.id} is ${why ?? 'the app\'s own frame'}. Name the view that draws the page inside the frame` };
+  } else if (why && why !== CLOSED) return { problem: `${found[0].component.id} is ${why}. Name the file of the component itself` };
   return { entry: found[0] };
 }
 
@@ -398,12 +400,37 @@ function entryFor(item, place, now, repo) {
   if (place) return entryAt(place, item, now, repo);
   const own = now.entries.find((e) => e.item && e.item.kind === item.kind && e.item.name === item.name);
   if (own) return { entry: own };
+  if (item.kind === 'page') return { problem: 'say in builtAt which component draws the page: the view that takes its data as props, not the wrapper that fetches it' };
   const free = now.entries.filter((e) => !e.item && (e.kind === item.kind || (item.kind === 'shell' && e.kind === 'component')));
   const named = free.filter((e) => same(itemName(e.component.name), item.name));
   if (named.length === 1) return { entry: named[0] };
   const alike = named.length ? named : free.filter((e) => same(e.component.exportName, item.name));
   if (alike.length) return { problem: `say in builtAt which of these it is: ${alike.map((e) => e.component.id).join(', ')}` };
   return { problem: `${item.spec.replaces ? `the app no longer has ${item.spec.replaces.file} (${item.spec.replaces.export})` : 'no component of the app has that name'}. Say where you built it in builtAt` };
+}
+
+function designNamed(name) {
+  const found = S.listArtifacts().filter((a) => same(a.name, name)).sort((a, b) => Number(a.kind === 'page') - Number(b.kind === 'page'));
+  return found.find((a) => !a.spec.link) ?? found[0];
+}
+
+export function keepAsDesigned(names, builtAt, why, repo = S.repoRoot()) {
+  const places = new Map(Object.entries(builtAt).map(([name, place]) => [name.toLowerCase(), String(place)]));
+  const out = { kept: [], unknown: [] };
+  for (const asked of names) {
+    const item = S.listArtifacts().find((a) => a.kind === 'page' && same(a.name, asked));
+    const file = slash(path.relative(repo, path.resolve(repo, (places.get(asked.toLowerCase()) ?? '').trim().replace(/^@app\//, '').split('#')[0])));
+    if (!item) out.unknown.push(`${asked}: only a scene can stay as it was designed, and Flipbook has no scene with that name`);
+    else if (item.spec.link) out.unknown.push(`${item.name}: it already shows the app's own file`);
+    else if (!item.hasCode || item.spec.status !== 'approved') out.unknown.push(`${item.name}: it is not approved`);
+    else if (!file || file.startsWith('..') || path.isAbsolute(file) || !fs.statSync(path.join(repo, file), { throwIfNoEntry: false })?.isFile()) out.unknown.push(`${item.name}: say in builtAt which of the app's files has the page`);
+    else {
+      S.saveSpec('page', item.name, { ...item.spec, builtInApp: { file, why } });
+      S.logDecision({ action: 'built-in-app', kind: 'page', name: item.name, kept: why });
+      out.kept.push(item.name);
+    }
+  }
+  return out;
 }
 
 async function linkedAgain(names, builtAt, repo) {
@@ -413,9 +440,9 @@ async function linkedAgain(names, builtAt, repo) {
   const out = { linked: [], approved: {}, notes: [], unknown: [] };
   const places = new Map(Object.entries(builtAt).map(([name, place]) => [name.toLowerCase(), place]));
   for (const asked of names) {
-    const item = S.listArtifacts().find((a) => a.kind !== 'page' && same(a.name, asked));
+    const item = designNamed(asked);
     const { entry, problem } = item && !item.spec.link ? entryFor(item, places.get(item.name.toLowerCase()), now, repo) : {};
-    if (!item) out.unknown.push(`${asked}: Flipbook has no component or app shell with that name`);
+    if (!item) out.unknown.push(`${asked}: Flipbook has no design with that name`);
     else if (item.spec.link) out.notes.push(`${item.name}: it already shows the app's own file`);
     else if (!entry) out.unknown.push(`${item.name}: ${problem}`);
     else if (needsStandIn(entry.component, repo)) out.notes.push(`${item.name}: ${entry.component.file} is not React, so its stand-in has to be written first`);
@@ -426,7 +453,7 @@ async function linkedAgain(names, builtAt, repo) {
       const made = await linkFiles(repo, now.scan, entry.component, { name, kind });
       sameFolder(root);
       V.sync(kind, name);
-      const { replaces, builtAgainst, approvedFrom, uses, knobs, ...had } = S.getArtifact(kind, name).spec;
+      const { replaces, builtAgainst, approvedFrom, uses, knobs, builtInApp, ...had } = S.getArtifact(kind, name).spec;
       if (replaces && builtAgainst?.app === appHash(repo, { file: entry.component.file })) out.notes.push(`${name}: ${entry.component.file} is the same as when the redesign was approved. That is right only when the change is in another file, such as its styles`);
       if (entry.component.other) out.notes.push(`${name}: Flipbook draws its stand-in, so bring that up to date with the new look too`);
       const demo = S.readText(path.join(dir, `${name}.demo.tsx`));
@@ -447,7 +474,7 @@ async function linkedAgain(names, builtAt, repo) {
   return out;
 }
 
-export const isFromTheApp = (a) => (a.spec.link ? a.kind !== 'page' : a.kind === 'shell' && a.hasCode && a.spec.status === 'approved' && !a.spec.approvedFrom && !a.spec.replaces);
+export const isFromTheApp = (a) => (a.spec.link ? true : a.kind === 'shell' && a.hasCode && a.spec.status === 'approved' && !a.spec.approvedFrom && !a.spec.replaces);
 
 const FILLER = /Revenue grew 12%|Everything about |Overview of the project|["'`>](?:Overview|Research|Engineering|Design|design|Monthly report|Project settings|Project name|Team members|Team access|Beta|Rename)["'`<]|this project|on the project team|project card|No projects yet|Create a project|Choose who can see|Spring launch|spring launch|churn and new sign-ups|match these filters|Waiting for approval from finance|Billing and invoices for every|Featherstonehaugh|leads for every region|replies to a thread I started|reach the payment provider/;
 const EMPTY_WHEN = /^(?:Wherever an? .+ is needed|Content that calls for the .+)\.$/;
@@ -463,7 +490,7 @@ function saysNothing(names, description) {
 export function madeUp() {
   const out = [];
   for (const a of S.listArtifacts()) {
-    if (!isFromTheApp(a)) continue;
+    if (a.kind === 'page' || !isFromTheApp(a)) continue;
     const demo = S.readText(path.join(S.artifactDir(a.kind, a.name), `${a.name}.demo.tsx`)) ?? '';
     const examples = a.spec.examples ?? [];
     const what = [

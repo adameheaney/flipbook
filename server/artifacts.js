@@ -93,7 +93,7 @@ export function deleteArtifact(kind, name) {
   notGenerating(kind, name);
   notUsed(kind, name, 'delete');
   const { link } = S.getArtifact(kind, name).spec;
-  if (link) leaveOutOfLibrary(link);
+  if (link && kind !== 'page') leaveOutOfLibrary(link);
   removeFolder(dir);
   V.removeItem(kind, name);
   S.logDecision({ action: 'deleted', kind, name });

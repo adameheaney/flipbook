@@ -53,10 +53,12 @@ export function current(kind, name) {
   return { ...code, 'spec.json': JSON.stringify({ name, kind, ...designFields(spec) }, null, 2) + '\n' };
 }
 
+const KEPT = ['status', 'specDirty', 'approvedFrom', 'builtAgainst', 'builtInApp'];
+
 export function bookkeeping(kind, name) {
   if (!isItem(kind)) return undefined;
   const spec = S.readJson(path.join(S.artifactDir(kind, name), 'spec.json'), {});
-  return Object.fromEntries(['status', 'specDirty', 'approvedFrom', 'builtAgainst'].filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
+  return Object.fromEntries(KEPT.filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
 }
 
 export function hashFiles(kind, files) {
@@ -213,7 +215,7 @@ export function readIndex(kind, name) {
     }
     if (isItem(kind) && files['spec.json']) {
       const spec = parse(files['spec.json'], {});
-      v.kept = Object.fromEntries(['status', 'specDirty', 'approvedFrom', 'builtAgainst'].filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
+      v.kept = Object.fromEntries(KEPT.filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
       files['spec.json'] = JSON.stringify({ name, kind, ...designFields(spec) }, null, 2) + '\n';
     }
     v.files = store(files);

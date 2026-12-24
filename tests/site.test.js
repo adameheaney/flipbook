@@ -1,0 +1,106 @@
+import './setup.js';
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+import { FLIPBOOK_DIR } from './setup.js';
+import { BASE, PAGES, headOf } from '../site/pages.ts';
+import { RELEASE, unfinished, unreachable } from '../site/publish.ts';
+
+const SITE = path.join(FLIPBOOK_DIR, 'site');
+const drawn = {};
+let vite;
+
+before(async () => {
+  vite = await createServer({ configFile: path.join(SITE, 'vite.config.js'), configLoader: 'native', logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
+  const { render } = await vite.ssrLoadModule('/render.tsx');
+  for (const id of Object.keys(PAGES)) drawn[id] = render(id);
+});
+after(() => vite?.close());
+
+const linksIn = (html) => [...html.matchAll(/<a\b[^>]*?href="([^"]*)"/g)].map(([, href]) => href);
+const ready = {
+  site: 'https://example.test/flipbook/', version: '1.2.0', prompt: 'Install Flipbook from https://example.test/flipbook.exe', repo: 'https://example.test/repo', license: 'https://example.test/license', space: '400 MB',
+  links: { windows: 'https://example.test/1.2.0/w', mac: 'https://example.test/1.2.0/m', linux: 'https://example.test/latest/l' },
+  sizes: { windows: '120 MB', mac: '120 MB', linux: '120 MB' },
+};
+
+test('every link goes to a page of the site, the code or a download', () => {
+  const known = new Set([...Object.values(PAGES).filter((p) => p !== PAGES.missing).map((p) => BASE + p.path), RELEASE.repo, RELEASE.license, ...Object.values(RELEASE.links)]);
+  for (const [id, html] of Object.entries(drawn)) {
+    const links = linksIn(html);
+    assert.ok(links.length > 5, id);
+    for (const href of links) assert.ok(known.has(href), `${id} links to ${href}`);
+  }
+});
+
+test('every page has its file, one main heading and the header and footer', () => {
+  for (const [id, { file }] of Object.entries(PAGES)) {
+    assert.match(fs.readFileSync(path.join(SITE, file), 'utf8'), /<div id="root"><\/div>/, file);
+    assert.equal(drawn[id].match(/<h1[\s>]/g)?.length, 1, id);
+    assert.match(drawn[id], /<header/, id);
+    assert.match(drawn[id], /<footer/, id);
+  }
+});
+
+test('the example screens add no headings and no buttons that do nothing', () => {
+  for (const [id, html] of Object.entries(drawn)) {
+    assert.ok(!/<h[45]>|<h[45]\/>/.test(html), id);
+    assert.ok(!html.includes('role="button"'), id);
+  }
+});
+
+test('Download offers every system without scripts', () => {
+  const plain = drawn.download.match(/<noscript>.*?<\/noscript>/s)?.[0] ?? '';
+  for (const system of ['mac', 'linux']) assert.ok(plain.includes(RELEASE.links[system]), system);
+});
+
+test('a page marks its own link in the header and footer', () => {
+  for (const id of ['compare', 'pricing', 'download']) {
+    const marked = [...drawn[id].matchAll(/<a\b[^>]*aria-current="page"[^>]*>/g)].map(([a]) => a);
+    assert.equal(marked.length, 2, id);
+    for (const a of marked) assert.ok(a.includes(`href="${BASE}${PAGES[id].path}"`), id);
+  }
+});
+
+test('the pages have no em dashes and no italics', () => {
+  for (const [id, html] of Object.entries(drawn)) assert.ok(!html.includes('\u2014'), `${id} has an em dash`);
+  for (const folder of ['shared', 'home', 'compare', 'pricing', 'download', 'missing']) {
+    for (const file of fs.readdirSync(path.join(SITE, folder)).filter((name) => name.endsWith('.css'))) {
+      assert.doesNotMatch(fs.readFileSync(path.join(SITE, folder, file), 'utf8'), /italic|oblique/, `${folder}/${file}`);
+    }
+  }
+});
+
+test('every page has its own title and description, and pictures that exist', () => {
+  const heads = Object.keys(PAGES).map((id) => headOf(id));
+  const titles = heads.map((tags) => tags.find((t) => t.tag === 'title').children);
+  const about = heads.map((tags) => tags.find((t) => t.attrs?.name === 'description').attrs.content);
+  assert.equal(new Set(titles).size, titles.length);
+  assert.equal(new Set(about).size, about.length);
+  for (const text of about) assert.ok(text.length <= 160, text);
+  for (const name of ['card.png', 'icon.svg', 'icon.png']) assert.ok(fs.existsSync(path.join(SITE, 'public', name)), name);
+});
+
+test('the site is not published while a launch detail is missing', () => {
+  assert.deepEqual(unfinished(ready), []);
+  assert.equal(unfinished({ ...ready, prompt: 'Install it.\n[Placeholder: the steps go here]' }).length, 1);
+  assert.equal(unfinished({ ...ready, links: { ...ready.links, mac: '#placeholder-mac-download' } }).length, 1);
+  assert.equal(unfinished({ ...ready, sizes: { ...ready.sizes, linux: '[size]' } }).length, 1);
+  assert.equal(unfinished({ ...ready, sizes: { ...ready.sizes, linux: 'TBD' } }).length, 1);
+  assert.equal(unfinished({ ...ready, space: '' }).length, 1);
+  assert.equal(unfinished({ ...ready, version: '1.3.0' }).length, 2);
+  for (const site of ['https://example.test', 'http://example.test/']) assert.equal(unfinished({ ...ready, site }).length, 1, site);
+});
+
+test('the site is not published while a link does not answer', async () => {
+  const answers = (bad) => async (url) => {
+    if (url === bad) return { ok: false, status: 404 };
+    return { ok: true, status: 200 };
+  };
+  assert.deepEqual(await unreachable(ready, answers('')), []);
+  assert.deepEqual(await unreachable(ready, answers(ready.repo)), [`${ready.repo} answered 404`]);
+  const broken = await unreachable(ready, async () => { throw new Error('offline'); });
+  assert.equal(broken.length, 5);
+});

@@ -1,0 +1,8 @@
+.site-pile {
+  position: relative;
+  block-size: 100%;
+
+  & > div { position: absolute; inset: 0; visibility: hidden; overflow: hidden; border-radius: inherit; }
+  & > [data-on] { visibility: visible; z-index: 2; }
+  & > [data-moving] { visibility: visible; z-index: 2; will-change: transform, clip-path; }
+}

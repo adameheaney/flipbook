@@ -43,6 +43,7 @@
   "include": [
     "src",
     "preview",
+    "site",
     "workspace/components",
     "workspace/pages",
     "workspace/shells",

@@ -19,7 +19,7 @@ const go = (id: PageId, now: PageId) => ({ href: to(id), 'data-to': id, 'aria-cu
 const Top = ({ now, logo, arriving }: { now: PageId; logo?: Ref<FlippyHandle>; arriving?: boolean }) => (
   <header className="site-top" data-part="header">
     <nav aria-label="Main">
-      <a href={to('home')} className="site-logo" aria-label="Flipbook home page" data-hidden={arriving || undefined}><Flippy ref={logo} awake={false} /><b>flipbook</b></a>
+      <a href={to('home')} className="site-logo" aria-label="Flipbook beta, home page" data-hidden={arriving || undefined}><Flippy ref={logo} awake={false} /><b>flipbook</b><small>Beta</small></a>
       <a {...go('compare', now)}>Compare</a>
       <a {...go('pricing', now)}>Pricing</a>
     </nav>
@@ -73,7 +73,7 @@ function Foot({ now }: { now: PageId }) {
             <div><p>Flipbook</p><a {...go('compare', now)}>Compare</a><a {...go('pricing', now)}>Pricing</a><a {...go('download', now)}>Download</a></div>
             <div><p>Code</p><a href={REPO}>GitHub</a><a href={LICENSE}>License</a></div>
           </nav>
-          <p>Flipbook {import.meta.env.FLIPBOOK_VERSION} for Windows, Mac and Linux</p>
+          <p>Flipbook {import.meta.env.FLIPBOOK_VERSION} beta for Windows, Mac and Linux</p>
         </div>
       </div>
       <div className="site-name"><Notes onFront={setFront} /><b aria-hidden="true">flipbook</b></div>

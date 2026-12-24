@@ -25,6 +25,8 @@ Look at a change on the built site too. There the browser takes over HTML that w
 | `site/home/`, `compare/`, `pricing/`, `download/`, `missing/` | One folder per page, with its own CSS |
 | `site/public/` | The browser tab icon and `card.png`, the picture a shared link shows |
 
+The site says Flipbook is a beta in the header, the footer, the title of Download and one of its questions: remove all four when it no longer is.
+
 The colors come from `src/flipbook/tokens.generated.css` and the version from `package.json`. Light or dark follows the visitor's computer.
 
 The pages were designed in Flipbook, and their designs are not in this repository: `site/` is the only copy of the code here. The Flipbook symbol is read from `.flipbook/components/FlipbookSymbol/`, so a newly approved symbol reaches the site by itself.

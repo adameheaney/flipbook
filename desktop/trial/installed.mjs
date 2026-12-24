@@ -8,7 +8,7 @@ import { TO_QUIT, pipePath } from '../place.js';
 
 const [program, out] = process.argv.slice(2).map((given) => path.resolve(given));
 const resources = path.join(path.dirname(program), process.platform === 'darwin' ? '../Resources' : 'resources');
-const config = fs.mkdtempSync(path.join(os.tmpdir(), 'flipbook-try-'));
+const config = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'flipbook-try-')));
 const env = { ...process.env, FLIPBOOK_CONFIG_DIR: config };
 delete env.ELECTRON_RUN_AS_NODE;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -32,6 +32,7 @@ try {
   for (const file of fs.readdirSync(path.join(stage, 'node_modules'), { recursive: true })) if (file.endsWith('.map')) fs.rmSync(path.join(stage, 'node_modules', file));
   const [at] = await packager({ dir: stage, name: 'Flipbook', out: OUT, overwrite: true, prune: false, asar: true, extraResource: [path.join(ROOT, 'LICENSE.md')], executableName: PROGRAM, icon: path.join(HERE, MAC ? 'icon.icns' : 'icon.ico'), appCopyright: 'Copyright 2026 Adam Heaney', appCategoryType: 'public.app-category.developer-tools', appBundleId: 'app.flipbook.desktop', electronVersion: devDependencies.electron });
   await flipFuses(path.join(at, MAC ? 'Flipbook.app' : process.platform === 'win32' ? 'Flipbook.exe' : PROGRAM), { version: FuseVersion.V1, resetAdHocDarwinSignature: MAC, [FuseV1Options.EnableNodeCliInspectArguments]: false, [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false });
+  if (process.platform === 'linux') fs.chmodSync(at, 0o755);
   if (MAC) execFileSync('codesign', ['--force', '--deep', '--sign', '-', path.join(at, 'Flipbook.app')], { stdio: 'inherit' });
   console.log(`\nFlipbook is in ${at}`);
   if (INSTALLER) console.log(`Its installer is ${await makeInstaller({ from: at, to: OUT, version: manifest.version })}`);

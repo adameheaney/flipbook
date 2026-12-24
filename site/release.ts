@@ -1,19 +1,24 @@
 export type System = 'windows' | 'mac' | 'linux';
+export type Installer = System | 'macIntel';
 
 export const SITE = 'https://adameheaney.github.io/flipbook/';
 export const REPO = 'https://github.com/adameheaney/flipbook';
 export const LICENSE = `${REPO}/blob/main/LICENSE.md`;
 
-export const PROMPT = `Install Flipbook on this computer for me.
-
-[Placeholder: the steps go here]
-[Placeholder: download link]`;
-
-export const LINKS: Record<System, string> = {
-  windows: '#placeholder-windows-download',
-  mac: '#placeholder-mac-download',
-  linux: '#placeholder-linux-download',
+const LATEST = `${REPO}/releases/latest/download`;
+export const LINKS: Record<Installer, string> = {
+  windows: `${LATEST}/Flipbook-Setup.exe`,
+  mac: `${LATEST}/Flipbook-Mac-Apple-silicon.dmg`,
+  macIntel: `${LATEST}/Flipbook-Mac-Intel.dmg`,
+  linux: `${LATEST}/Flipbook-Linux.deb`,
 };
+
+export const PROMPT = `Install Flipbook on this computer and connect yourself to it. It's a design tool that runs on my computer.
+
+The steps are here. Read them first, and tell me what you're about to do:
+${REPO}/blob/main/docs/install-with-an-agent.md
+
+It isn't signed yet, so if my computer stops it, tell me what to press. Don't turn off any protection.`;
 
 export const SIZES: Record<System, string> = { windows: '[size]', mac: '[size]', linux: '[size]' };
 export const SPACE = '[Placeholder: space needed]';

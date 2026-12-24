@@ -2,7 +2,7 @@
 
 Flipbook's own website is in `site/`: Home, Compare, Pricing, Download and a page for an address that does not exist. It is built with Vite and React and saved as finished HTML, so a page can be read before its scripts arrive, and any host for plain files can serve it. It is not part of the app or of the package. Back to the [README](../README.md).
 
-It is not published yet. The address, the repository link, the downloads and the prompt for agents are set in `site/release.ts`, and some of them are still placeholders.
+It is not published yet. The address, the repository link, the downloads and the prompt for agents are set in `site/release.ts`. The prompt sends an agent to [its own steps](install-with-an-agent.md), so those can change without publishing the site again.
 
 ## Work on it
 

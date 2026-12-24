@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { SPACE } from '../release';
 
 const NEEDS = [
-  ['Computer', 'Windows, Mac or Linux.'],
+  ['Computer', 'Windows, Mac, or Linux based on Ubuntu or Debian.'],
   ['Agent', 'Claude Code, Codex, Antigravity, or any other that can use MCP tools and write files on your computer.'],
   ['Space', SPACE],
   ['Account', 'None. There’s no card or API key to enter either.'],

@@ -1,7 +1,7 @@
 import about from '../package.json' with { type: 'json' };
-import { LICENSE, LINKS, PROMPT, REPO, SITE, SIZES, SPACE, type System } from './release.ts';
+import { LICENSE, LINKS, PROMPT, REPO, SITE, SIZES, SPACE, type Installer, type System } from './release.ts';
 
-export type Release = { prompt: string; links: Record<System, string>; sizes: Record<System, string>; space: string; repo: string; license: string; site: string; version: string };
+export type Release = { prompt: string; links: Record<Installer, string>; sizes: Record<System, string>; space: string; repo: string; license: string; site: string; version: string };
 export const RELEASE: Release = { prompt: PROMPT, links: LINKS, sizes: SIZES, space: SPACE, repo: REPO, license: LICENSE, site: SITE, version: about.version };
 
 const blank = (text: string) => !text.trim() || /\[[^\]]*\](?!\()/.test(text);

@@ -54,6 +54,8 @@
   & [role='group'] button[aria-pressed='true'] { background: var(--color-paper); }
   & [role='group'] button:focus-visible { outline: var(--focus-ring-width) solid var(--color-ink); outline-offset: var(--focus-ring-offset); }
   & [role='group'] svg { inline-size: 1.125rem; block-size: 1.125rem; }
+  & .site-fits { margin-block-start: var(--inset-md); font-size: var(--text-label-size); }
+  & .site-fits a { color: inherit; }
   & [role='status'] { margin-block: auto var(--inset-md); }
   & pre { box-sizing: border-box; inline-size: 100%; margin: var(--gap-group) 0; padding: 1.25rem; border-radius: 1rem; background: #0d2039; font: 400 0.9375rem / 1.65 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   & pre:focus-visible { outline: var(--focus-ring-width) solid var(--color-paper); outline-offset: var(--focus-ring-offset); }

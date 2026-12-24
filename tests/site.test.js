@@ -22,7 +22,7 @@ after(() => vite?.close());
 const linksIn = (html) => [...html.matchAll(/<a\b[^>]*?href="([^"]*)"/g)].map(([, href]) => href);
 const ready = {
   site: 'https://example.test/flipbook/', version: '1.2.0', prompt: 'Install Flipbook from https://example.test/flipbook.exe', repo: 'https://example.test/repo', license: 'https://example.test/license', space: '400 MB',
-  links: { windows: 'https://example.test/1.2.0/w', mac: 'https://example.test/1.2.0/m', linux: 'https://example.test/latest/l' },
+  links: { windows: 'https://example.test/1.2.0/w', mac: 'https://example.test/1.2.0/m', macIntel: 'https://example.test/1.2.0/i', linux: 'https://example.test/latest/l' },
   sizes: { windows: '120 MB', mac: '120 MB', linux: '120 MB' },
 };
 
@@ -53,7 +53,14 @@ test('the example screens add no headings and no buttons that do nothing', () =>
 
 test('Download offers every system without scripts', () => {
   const plain = drawn.download.match(/<noscript>.*?<\/noscript>/s)?.[0] ?? '';
-  for (const system of ['mac', 'linux']) assert.ok(plain.includes(RELEASE.links[system]), system);
+  for (const system of ['mac', 'macIntel', 'linux']) assert.ok(plain.includes(RELEASE.links[system]), system);
+});
+
+test('the steps agents follow name every installer', () => {
+  const steps = 'docs/install-with-an-agent.md';
+  assert.ok(RELEASE.prompt.includes(`${RELEASE.repo}/blob/main/${steps}`));
+  const text = fs.readFileSync(path.join(FLIPBOOK_DIR, steps), 'utf8');
+  for (const link of Object.values(RELEASE.links)) assert.ok(text.includes(link), link);
 });
 
 test('a page marks its own link in the header and footer', () => {
@@ -90,7 +97,7 @@ test('the site is not published while a launch detail is missing', () => {
   assert.equal(unfinished({ ...ready, sizes: { ...ready.sizes, linux: '[size]' } }).length, 1);
   assert.equal(unfinished({ ...ready, sizes: { ...ready.sizes, linux: 'TBD' } }).length, 1);
   assert.equal(unfinished({ ...ready, space: '' }).length, 1);
-  assert.equal(unfinished({ ...ready, version: '1.3.0' }).length, 2);
+  assert.equal(unfinished({ ...ready, version: '1.3.0' }).length, 3);
   for (const site of ['https://example.test', 'http://example.test/']) assert.equal(unfinished({ ...ready, site }).length, 1, site);
 });
 
@@ -102,5 +109,5 @@ test('the site is not published while a link does not answer', async () => {
   assert.deepEqual(await unreachable(ready, answers('')), []);
   assert.deepEqual(await unreachable(ready, answers(ready.repo)), [`${ready.repo} answered 404`]);
   const broken = await unreachable(ready, async () => { throw new Error('offline'); });
-  assert.equal(broken.length, 5);
+  assert.equal(broken.length, 6);
 });

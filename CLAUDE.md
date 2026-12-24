@@ -21,6 +21,7 @@ is today, never its history:
 | `docs/where-flipbook-fits.md` | Who Flipbook is for, its place next to other tools and the app's own code |
 | `docs/install.md` | Installing Flipbook, every script, the first five minutes |
 | `docs/using-flipbook.md` | Every screen and what it does |
+| `docs/install-with-an-agent.md` | The steps an agent follows to install Flipbook and connect itself. **The website sends agents here** |
 | `docs/desktop-app.md` | The desktop app: building it, connecting an agent, what differs from the browser, its files |
 | `docs/use-your-own-agent.md` | Connecting an agent, every MCP tool, a typical round, tokens rounds, safety |
 | `docs/briefs-and-checks.md` | The brief, what the agent is told, the linter, rendered checks, directions, how the app's components are read |

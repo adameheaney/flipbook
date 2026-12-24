@@ -89,6 +89,8 @@ There is no port, so no other device can reach Flipbook, and no page in your bro
 
 Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 12 to 16 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`).
 
+The app itself goes online only to ask GitHub whether a newer version is out ([Updates](#updates)) and, where the system has no spelling checker of its own, as on Linux, to download a spelling dictionary. Neither sends anything about you or your designs.
+
 ## What the package leaves out
 
 `npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs Flipbook's program as plain Node.

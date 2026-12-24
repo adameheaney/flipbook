@@ -2,19 +2,21 @@ import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
 import { staleLine } from '../../status';
-import { Check, Copy } from '../icons';
+import { Blend, Check, Copy } from '../icons';
 import { addressOf, itemPlace } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
 import { useCopy, useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Menu, Switch, TextLink } from '../ui';
+import { go } from '../shell/useAddress';
+import { COMPARE } from './compare';
 import { usersOf } from './play';
 import { shellRows, type ShellRow } from './shellChoice';
 import { useDoing } from './useDoing';
 
-type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; again: () => Promise<void> };
+type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: string; again: () => Promise<void> };
 
-export function ItemDetails({ artifact, spec, now, again }: Props) {
+export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const { api, live } = useTools();
   const { project } = useLive();
   const copy = useCopy();
@@ -54,6 +56,11 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
         <section>
           <h3>In your app</h3>
           <InApp state={artifact.inApp} file={(artifact.spec.link ?? artifact.spec.builtInApp)?.file} />
+          {design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
+            <div className="fb-side-do">
+              <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
+            </div>
+          )}
         </section>
       )}
       {rows.length > 0 && (now || shell) && (

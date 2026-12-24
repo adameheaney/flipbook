@@ -8,7 +8,7 @@ const REST = 400;
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pagesIn = (layer: Element | undefined) => [...(layer?.querySelectorAll('iframe') ?? [])].map(designIn);
 
-export function Deck({ cards, at, width, both, draw }: { cards: Card[]; at: string; width: number; both: boolean; draw: (card: Card) => ReactNode }) {
+export function Deck({ cards, at, width, both, quick, draw }: { cards: Card[]; at: string; width: number; both: boolean; quick?: boolean; draw: (card: Card) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(at);
   const trail = useRef({ at, was: '' });
@@ -37,7 +37,7 @@ export function Deck({ cards, at, width, both, draw }: { cards: Card[]; at: stri
       delete l.dataset.moving;
       delete l.dataset.held;
     }
-    if (!on || !was || calm()) return;
+    if (!on || !was || quick || calm()) return;
     const back = goesBack(ids, from, at);
     const card = back ? on : was;
     const still = back ? was : on;

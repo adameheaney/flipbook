@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import { differ } from './differ.js';
 
 const LIMIT_MS = 30_000;
+const BOTH_MS = 45_000;
 const LOOK_MS = 120;
 const ARRIVING = { times: 3, limit: 2_500 };
 const SCROLLED = { times: 1, limit: 1_000 };
@@ -30,12 +32,12 @@ async function settled(page, y, { times, limit }) {
   }
 }
 
-export async function shootPage(hiddenWindow, origin, { path, width, from, piece, pieces }) {
+async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, limit = LIMIT_MS) {
   const win = hiddenWindow({ width, height: piece });
   const page = win.webContents;
   let timer;
   const late = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('The design took too long to draw.')), LIMIT_MS);
+    timer = setTimeout(() => reject(new Error('The design took too long to draw.')), limit);
   });
   const take = async () => {
     await win.loadURL(`${origin}${path}`);
@@ -46,14 +48,14 @@ export async function shootPage(hiddenWindow, origin, { path, width, from, piece
     const error = await page.executeJavaScript("document.documentElement.dataset.error || ''");
     const first = error ? null : await settled(page, from, ARRIVING);
     const height = await page.executeJavaScript(HEIGHT);
-    if (error) return { error, height, images: [] };
-    const images = [];
-    for (let y = from; y < height && images.length < pieces; y += piece) {
+    if (error) return { error, height, pictures: [] };
+    const pictures = [];
+    for (let y = from; y < height && pictures.length < pieces; y += piece) {
       const { top, image: whole } = y === from ? first : await settled(page, y, SCROLLED);
       const seen = whole.getSize().width === width ? whole : whole.resize({ width });
-      images.push(seen.crop({ x: 0, y: y - top, width, height: Math.min(piece, height - y) }).toPNG().toString('base64'));
+      pictures.push(seen.crop({ x: 0, y: y - top, width, height: Math.min(piece, height - y) }));
     }
-    return { height, images };
+    return { height, pictures };
   };
   try {
     return await Promise.race([take(), late]);
@@ -61,4 +63,26 @@ export async function shootPage(hiddenWindow, origin, { path, width, from, piece
     clearTimeout(timer);
     if (!win.isDestroyed()) win.destroy();
   }
+}
+
+const encoded = (picture) => picture.toPNG().toString('base64');
+
+export async function shootPage(hiddenWindow, origin, what) {
+  const { pictures, ...rest } = await draw(hiddenWindow, origin, what);
+  return { ...rest, images: pictures.map(encoded) };
+}
+
+export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
+  const at = { width, from, piece, pieces: 1 };
+  const until = Date.now() + BOTH_MS;
+  const one = await draw(hiddenWindow, origin, { ...at, path: design });
+  if (one.error) return { error: one.error, of: 'design' };
+  const two = await draw(hiddenWindow, origin, { ...at, path: app }, Math.min(LIMIT_MS, until - Date.now()));
+  if (two.error) return { error: two.error, of: 'app' };
+  const heights = { design: one.height, app: two.height };
+  const height = Math.min(piece, Math.max(one.height, two.height) - from);
+  if (height <= 0) return { heights, images: [], share: 0, areas: [] };
+  const bits = ({ pictures: [picture] }) => picture?.toBitmap() ?? Buffer.alloc(0);
+  const { picture, share, areas } = differ(bits(one), bits(two), { width, height });
+  return { heights, images: [one.pictures[0], two.pictures[0], pictureOf(picture, { width, height })].map((p) => (p ? encoded(p) : '')), share, areas };
 }

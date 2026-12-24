@@ -23,10 +23,11 @@ export type Design = {
   track: (spots: TrackedSpot[], seen: (now: Tracked) => void) => () => void;
   bring: (part: string) => void;
   top: () => number;
+  onScroll: (seen: (top: number) => void) => () => void;
   scrollTo: (top: number) => void;
   destroy: () => void;
 };
-type Live = { id: number; frame: HTMLIFrameElement; opts: DesignOptions; look: Look0; waiting: boolean; aside: boolean; top: number; back: number; loading?: () => void; watchers: Set<(now: Measured) => void>; pointers: Set<{ seen: (what: Pointed) => void }>; trackers: Set<{ spots: TrackedSpot[]; seen: (now: Tracked) => void }> };
+type Live = { id: number; frame: HTMLIFrameElement; opts: DesignOptions; look: Look0; waiting: boolean; aside: boolean; top: number; back: number; loading?: () => void; watchers: Set<(now: Measured) => void>; pointers: Set<{ seen: (what: Pointed) => void }>; trackers: Set<{ spots: TrackedSpot[]; seen: (now: Tracked) => void }>; scrollers: Set<(top: number) => void> };
 
 const PING_MS = 5_000;
 const STUCK_MS = 15_000;
@@ -175,7 +176,10 @@ function hear(message: FromDesigns) {
     one.back = 0;
   } else if (message.t === 'fail') one.opts.onFail?.(readFailure(message.failure));
   else if (message.t === 'drawing') drawing = message.on ? one.id : 0;
-  else if (message.t === 'scrolled') one.top = readAmount(message.top, 1_000_000);
+  else if (message.t === 'scrolled') {
+    one.top = readAmount(message.top, 1_000_000);
+    for (const seen of one.scrollers) seen(one.top);
+  }
   else if (message.t === 'measured') for (const seen of one.watchers) seen(readMeasured(message.seen));
   else if (message.t === 'pointed') {
     const what = readPointed(message.seen);
@@ -300,7 +304,7 @@ export const nextFrameName = () => `design-${++frames}`;
 
 export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Design {
   const { state, props, override, force, vars, framed, over, spotlight } = opts;
-  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set() };
+  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
   live.set(one.id, one);
   frame.dataset.wait = '';
   opts.onWait?.(true);
@@ -338,6 +342,10 @@ export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Desi
     },
     bring: (part) => send({ t: 'bring', id: one.id, part }),
     top: () => one.top,
+    onScroll(seen) {
+      one.scrollers.add(seen);
+      return () => void one.scrollers.delete(seen);
+    },
     scrollTo(top) {
       one.top = top;
       send({ t: 'scroll', id: one.id, top });

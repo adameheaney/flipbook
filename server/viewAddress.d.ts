@@ -12,6 +12,7 @@ export type ViewAddress = {
   shell?: boolean;
   live?: boolean;
   vars?: Record<string, string>;
+  dir?: string;
 };
 export const VIEW_PREFIX: string;
 export function setViewOrigin(url: string): void;

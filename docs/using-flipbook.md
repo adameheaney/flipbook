@@ -41,7 +41,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | Esc | Close what is open |
 | Left and Right | Flip through the designs |
 | A to F | Go straight to that option |
-| X | Flip between a design and what you have now |
+| X | Flip between a design and what you have now, or between your app and its design |
 | M | Comment on an element of the option in view |
 | 1 to 9 | Try another example, or go to a question |
 | [ and ] | The round before or after |
@@ -153,7 +153,7 @@ The **Details** tab of the side panel has what applies to the design in view:
 - **This example** edits or deletes the example in view.
 - **Worth another look** says what changed under the design. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
 - **App shell** chooses which shell a scene sits in. **Hide it while I look** hides the shell for now.
-- **In your app** says whether an approved design is **Live from your app**, and from which file, or **Not built yet**. It also says when your app no longer has the file, when a component that is not React is drawn from its stand-in, and when a scene is **Built in your app** but stays as it was designed, because its page could not be split into a part Flipbook can draw. It shows only when an app is connected. Older designs that you already built say **Not built yet** until your agent links them.
+- **In your app** says whether an approved design is **Live from your app**, and from which file, or **Not built yet**. It also says when your app no longer has the file, when a component that is not React is drawn from its stand-in, and when a scene is **Built in your app** but stays as it was designed, because its page could not be split into a part Flipbook can draw. It shows only when an app is connected. Older designs that you already built say **Not built yet** until your agent links them. **Compare with the design** opens the [comparison](#compare-with-the-design).
 - **Built from**, **Used inside** and **Scenes in it** link to related designs.
 
 **Hide panel** closes the side panel, and **Show panel** brings it back.
@@ -164,6 +164,16 @@ The side panel's other two tabs hold a design's history.
 
 - **Rounds** lists every round of the design with its request, its options and how it ended, then the ones you dismissed. While there are none, **Copy for your agent** asks for three directions. Click an option to open it. A dismissed round has **Bring the round back**.
 - **Versions** lists how the design looked each time it changed. Open one to flip through them, see what changed and what you asked for, and give it a name. **Use this again** makes it the design you have now, as a new version. **Use only the look**, when offered, brings back its code and tuning and keeps today's examples. If your tokens were different then, **Draw it with** switches between today's tokens and the ones it had.
+
+### Compare with the design
+
+Once a design is built and drawn from your app, **Compare with the design** (under **In your app**) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
+
+- **Flip between them** puts both in the same spot. X or an arrow key switches, so even a small shift stands out.
+- **Side by side** shows both at once, and the pages scroll together. A pane that scrolls inside a page does not follow.
+- **Only the differences** lays one over the other. What is the same disappears.
+
+The design is the version you had when it was built, however much the app changed since. Delete that version and there is nothing to compare with. Both are drawn with today's tokens and today's version of the components inside them. Nothing is marked for review: a difference is often one you wanted. A scene marked **Built in your app** has no comparison, because Flipbook cannot draw the app's page.
 
 ## System: tokens
 

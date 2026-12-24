@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { FIRST, windowPlace } from '../desktop/windowPlace.js';
 import { allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '../desktop/appMenu.js';
 import { zoomAfter } from '../desktop/zoom.js';
+import { differ } from '../desktop/differ.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
 import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, withScreen } from '../desktop/place.js';
 import { setHost } from '../server/host.js';
@@ -17,6 +18,7 @@ import { configFile } from '../server/agents/config.js';
 import { hello, toolList } from '../server/mcp/server.js';
 import { callTool } from '../server/mcp/tools.js';
 import * as S from '../server/store.js';
+import * as V from '../server/versions.js';
 
 const CONNECTOR = fileURLToPath(new URL('../desktop/flipbook-connector.mjs', import.meta.url));
 const SCREEN = { x: 0, y: 0, width: 1920, height: 1040 };
@@ -209,6 +211,81 @@ describe('the screenshot tool', () => {
     assert.match(out.content[0].text, /5000px tall.*from: 4200/);
     assert.match(none.content[0].text, /no approved design/);
     assert.match(half.content[0].text, /both runId and variant/);
+  });
+
+  test('compares what the app draws now with the design it was built from', async () => {
+    const dir = S.artifactDir('component', 'Built');
+    fs.mkdirSync(dir, { recursive: true });
+    const write = (code, spec) => {
+      fs.writeFileSync(path.join(dir, 'Built.tsx'), code);
+      S.forget(path.join(dir, 'Built.tsx'));
+      S.saveSpec('component', 'Built', { status: 'approved', props: [], examples: [], states: [], transitions: [], ...spec });
+      V.sync('component', 'Built');
+    };
+    write('export const Built = () => <b />;\n', {});
+    assert.equal(V.designBehind('component', 'Built'), null);
+    const refused = await compare({ name: 'Built' }, {});
+    assert.match(refused.text, /no design to compare with/);
+
+    write("export { Built } from '@app/src/Built';\n", { link: { file: 'src/Built.tsx', export: 'Built', hash: '1' } });
+    write("export { Built } from '@app/src/Built';\n", { link: { file: 'src/Built.tsx', export: 'Built', hash: '2' } });
+    assert.deepEqual(V.designBehind('component', 'Built'), { id: 'v1', n: 1, dir: 'versions/.view/components/Built/v1', examples: [] });
+    assert.equal(V.list('component', 'Built').design, 'v1');
+
+    const areas = [{ x: 16, y: 32, width: 64, height: 16, count: 40 }];
+    const seen = await compare({ name: 'Built', width: 390, from: 1400 }, { heights: { design: 3000, app: 3010 }, images: ['AA', 'BB', 'CC'], share: 0.02, areas });
+    assert.deepEqual(seen.asked, { design: '/view/components/Built?width=390&live=0&dir=versions%2F.view%2Fcomponents%2FBuilt%2Fv1', app: '/view/components/Built?width=390&live=0', width: 390, from: 1400, piece: 1400 });
+    assert.equal(seen.images, 3);
+    assert.match(seen.text, /version 1.*3000px tall and the app's 3010px.*2\.0% of this part differs.*16, 1432, 64, 16.*from: 2800/s);
+    const same = await compare({ name: 'Built' }, { heights: { design: 90, app: 90 }, images: ['AA', 'BB', 'CC'], share: 0, areas: [] });
+    assert.deepEqual([same.images, /look the same here/.test(same.text)], [2, true]);
+    assert.match((await compare({ name: 'Built' }, { error: 'x is not defined', of: 'app' })).text, /What the app draws did not draw: x is not defined/);
+    V.builtFrom('component', 'Built', 'v1');
+    write('export const Built = () => <i />;\n', {});
+    write("export { Built } from '@app/src/Built';\n", { link: { file: 'src/Built.tsx', export: 'Built', hash: '2' } });
+    V.builtFrom('component', 'Built', 'v4');
+    assert.equal(V.designBehind('component', 'Built').id, 'v4', 'a redesign built without a change to the linked file');
+    V.restore('component', 'Built', 'v2');
+    assert.equal(V.designBehind('component', 'Built').id, 'v1', 'an earlier link is compared with its own design');
+
+    const xs = (...ids) => ids.map((id) => ({ id, label: id }));
+    write('export const Built = () => <u />;\n', { examples: xs('a', 'b') });
+    const from = V.list('component', 'Built').head;
+    write("export { Built } from '@app/src/Built';\n", { examples: xs('b', 'c'), link: { file: 'src/Built.tsx', export: 'Built', hash: '9' } });
+    V.builtFrom('component', 'Built', from);
+    assert.match((await compare({ name: 'Built', state: 'c' }, {})).text, /both have can be compared: b\./);
+    assert.match((await compare({ name: 'Built' }, { heights: { design: 90, app: 90 }, images: ['AA', 'BB', 'CC'], share: 0.1, areas })).text, /compare one at a time with state: b\./);
+    V.removeVersion('component', 'Built', from);
+    assert.equal(V.designBehind('component', 'Built'), null, 'never an older design in its place');
+    assert.match((await compare({ name: 'Built', runId: 'r', variant: 'a' }, {})).text, /Leave runId and variant out/);
+  });
+
+  async function compare(args, answer) {
+    let asked;
+    const off = setHost({ shoot: async (what) => ((asked = what), answer) });
+    const out = await callTool('flipbook_screenshot', { kind: 'component', compare: true, ...args });
+    off();
+    return { asked, text: out.content[0].text, images: out.content.length - 1 };
+  }
+
+  test('finds where two pictures differ, also where one of them ends', () => {
+    const size = { width: 64, height: 64 };
+    const white = () => Buffer.alloc(64 * 64 * 4, 255);
+    const paint = (bits, x, y, to = 0) => bits.fill(to, (y * 64 + x) * 4, (y * 64 + x) * 4 + 3);
+    assert.deepEqual([differ(white(), white(), size).share, differ(white(), white(), size).areas], [0, []]);
+    const faint = white();
+    paint(faint, 3, 3, 253);
+    assert.equal(differ(white(), faint, size).share, 0);
+    paint(faint, 3, 3, 245);
+    assert.ok(differ(white(), faint, size).share > 0);
+    const app = white();
+    paint(app, 2, 2);
+    paint(app, 60, 60);
+    const { areas, picture } = differ(white(), app, size);
+    assert.deepEqual(areas, [{ x: 0, y: 0, width: 16, height: 16, count: 1 }, { x: 48, y: 48, width: 16, height: 16, count: 1 }]);
+    assert.deepEqual([...picture.subarray((2 * 64 + 2) * 4, (2 * 64 + 2) * 4 + 4)], [144, 32, 236, 255]);
+    const short = differ(white().subarray(0, 64 * 32 * 4), white(), size);
+    assert.deepEqual([short.share, short.areas], [0.5, [{ x: 0, y: 32, width: 64, height: 32, count: 2048 }]]);
   });
 });
 

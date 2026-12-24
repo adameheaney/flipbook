@@ -130,7 +130,7 @@ Build the page as two parts, so that Flipbook can draw the app's own code with s
 - **The view** draws the page from its props: the data, what is loading or failed, and a callback for each action. It fetches nothing and reads no route. Leave out the app's frame, since the scene is drawn in the app shell.
 - **The wrapper** is what the route points at. It fetches, reads the route and passes everything to the view.
 Follow how the app already splits its pages, when it does. Keep the scene's props for the view where you can.
-Then call flipbook_library with action "built" and builtAt, such as { "Orders": "src/orders/OrdersView.tsx#OrdersView" }. The scene keeps its Demo, examples, states and app shell, and draws them with the view. When the view takes other props, correct <Name>.demo.tsx and spec.json. Then call action "status" with its name and compare it with the approved design.
+Then call flipbook_library with action "built" and builtAt, such as { "Orders": "src/orders/OrdersView.tsx#OrdersView" }. The scene keeps its Demo, examples, states and app shell, and draws them with the view. When the view takes other props, correct <Name>.demo.tsx and spec.json. Then call action "status" with its name, and compare it with the approved design as the answer to "built" says.
 When the page cannot be split without changing how the app works, leave it whole, and call action "built" with its file in builtAt and the reason in keepDesign. The scene stays as it was designed, marked as built, and nobody has to keep it up to date.
 To redesign a scene that shows the app's view, start a round on it as usual: each folder starts with the view's code, and with the scene's Demo and examples.
 

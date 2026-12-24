@@ -3,11 +3,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, Menu, dialog, nativeTheme, net, protocol, screen, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, Menu, dialog, nativeImage, nativeTheme, net, protocol, screen, session, shell, utilityProcess } from 'electron';
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
-import { shootPage } from './shoot.js';
+import { comparePages, shootPage } from './shoot.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
 import { zoomAfter } from './zoom.js';
@@ -248,7 +248,7 @@ const jobs = {
   },
   'check-close': ({ id }) => checks.get(id)?.destroy(),
   shoot: ({ what }) => {
-    const mine = shooting.then(() => shootPage(hiddenWindow, ORIGIN, what));
+    const mine = shooting.then(() => (what.design ? comparePages(hiddenWindow, ORIGIN, what, (bits, size) => nativeImage.createFromBitmap(bits, size)) : shootPage(hiddenWindow, ORIGIN, what)));
     shooting = mine.catch(() => {});
     return mine;
   },

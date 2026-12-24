@@ -12,6 +12,7 @@ export { default as CircleHelp } from 'lucide-react/icons/circle-question-mark';
 export { default as Columns2 } from 'lucide-react/icons/columns-2';
 export { default as Compass } from 'lucide-react/icons/compass';
 export { default as Copy } from 'lucide-react/icons/copy';
+export { default as Download } from 'lucide-react/icons/download';
 export { default as Ellipsis } from 'lucide-react/icons/ellipsis';
 export { default as ExternalLink } from 'lucide-react/icons/external-link';
 export { default as Focus } from 'lucide-react/icons/focus';

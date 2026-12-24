@@ -54,7 +54,7 @@ const ASKED = [
   ['Does it come with an AI?', 'No. You guide the design, and your own agent carries it out. Flipbook draws the designs, checks them and keeps every version.'],
   ['Does it change my app’s code?', 'Linking your app changes none of its files. Flipbook writes to a .flipbook folder inside your project, and your agent builds an approved design into the app when you ask it to.'],
   ['Which apps does it work with?', 'React apps. You can also start a new design system with no app at all.'],
-  ['Does my work leave my computer?', 'Not through Flipbook. It runs on your computer and your designs are plain files there. Your agent talks to its own service, as it always does.'],
+  ['Does my work leave my computer?', 'Not through Flipbook. It runs on your computer and your designs are plain files there. The app asks GitHub if there’s a newer version, and sends nothing about your work. Your agent talks to its own service, as it always does.'],
   ['Which computers does it run on?', 'Windows, Mac and Linux.'],
   ['Can I read the code?', 'Yes. You can read, change and share it. The one thing you can’t do is use it to make a product that competes with Flipbook.'],
 ];

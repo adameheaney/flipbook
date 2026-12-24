@@ -1,6 +1,6 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet. It says when a newer version is out, but does not install it itself ([Updates](#updates)). Back to the [README](../README.md).
 
 ## Get it
 
@@ -47,6 +47,15 @@ GitHub makes all four (`.github/workflows/installers.yml`): when a pull request 
 
 On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
 
+## Updates
+
+The installed app asks GitHub for Flipbook's latest release when it opens, once setup is done, and about every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
+
+- **What it sends:** a plain request to `api.github.com`, as opening the releases page would, with the version of Flipbook in it. Nothing about you, your app or your designs.
+- **Without a connection** nothing new is shown, and it tries again about half an hour later.
+- **Drafts and pre-releases do not count**, and neither does the app run from a checkout.
+- **A copy you packed yourself** with `npm run pack` shows the button too, but the installer puts another copy beside it. Pull and pack again instead.
+
 ## Its config folder
 
 The app uses the same config folder (`~/.flipbook`) as the browser version, so it opens the workspace you had open there. Do not run both at once: when both change the same file, the last write wins. The theme and other choices kept by the browser start fresh. The packaged app keeps its sample workspace in `workspace` in the config folder, because it cannot write inside itself; `npm start` uses `workspace/` in the Flipbook folder. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` work as in [Reference](reference.md#environment-variables).
@@ -80,6 +89,8 @@ There is no port, so no other device can reach Flipbook, and no page in your bro
 
 Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 12 to 16 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`).
 
+The app itself goes online only to ask GitHub whether a newer version is out ([Updates](#updates)) and, where the system has no spelling checker of its own, as on Linux, to download a spelling dictionary. Neither sends anything about you or your designs.
+
 ## What the package leaves out
 
 `npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs Flipbook's program as plain Node.
@@ -95,6 +106,7 @@ desktop/differ.js               Finds where two of those pictures differ.
 desktop/opening.js, start.html  What covers the window while Flipbook starts: a view of its own, so the app loading under it
                                 never makes it stutter. It goes when the page sets `data-opened`, after 4 seconds at most.
 desktop/appMenu.js              What Menu holds. The page asks for it at /menu, and is told what was chosen when it closes.
+desktop/update.js               Whether a newer release is out. The page asks for it at /update.
 desktop/windowPlace.js          Where the window opens.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.

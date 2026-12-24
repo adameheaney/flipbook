@@ -20,5 +20,5 @@ ${REPO}/blob/main/docs/install-with-an-agent.md
 
 It isn't signed yet, so if my computer stops it, tell me what to press. Don't turn off any protection.`;
 
-export const SIZES: Record<System, string> = { windows: '[size]', mac: '[size]', linux: '[size]' };
-export const SPACE = '[Placeholder: space needed]';
+export const SIZES: Record<System, string> = { windows: '123 MB', mac: '140 MB', linux: '129 MB' };
+export const SPACE = '460 MB';

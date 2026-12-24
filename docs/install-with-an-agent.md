@@ -13,12 +13,12 @@ Flipbook is a desktop app for designing UI. It runs on this computer only, needs
 | Mac with Intel | https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Mac-Intel.dmg |
 | Ubuntu, Debian and systems based on them, 64-bit Intel or AMD | https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Linux.deb |
 
-There is no installer for other systems.
+There is no installer for other systems. If a link answers 404, no version has been released yet: say so, and stop.
 
 ## 2. Install it
 
-- **Windows:** run `Flipbook-Setup.exe /S` and wait for it to finish. It installs for this person only and needs no administrator. It closes Flipbook if it is open.
-- **Mac:** open the disk image and copy `Flipbook.app` to `/Applications`, then eject the image.
+- **Windows:** in PowerShell, `Start-Process -Wait -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S'`. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only and needs no administrator. It closes Flipbook if it is open.
+- **Mac:** if Flipbook is there already, quit it and move `/Applications/Flipbook.app` to the Trash. Then open the disk image, copy the app with `ditto "/Volumes/Flipbook/Flipbook.app" /Applications/Flipbook.app`, and eject the image.
 - **Ubuntu or Debian:** `sudo apt install ./Flipbook-Linux.deb`. It needs the person's password, so ask them to run it in a terminal. Never ask them for the password.
 
 Flipbook is not signed yet, so the computer may stop it. Tell the person what to press, and do not turn off or work around any protection yourself. On Windows it is **More info**, then **Run anyway**. On a Mac it is **Open Anyway** in **System Settings**, under **Privacy & Security**.
@@ -33,7 +33,7 @@ Add an MCP server named `flipbook` to your own settings, for all of the person's
 | Mac | `/Applications/Flipbook.app/Contents/MacOS/Flipbook` | `/Applications/Flipbook.app/Contents/Resources/app.asar/desktop/flipbook-connector.mjs` |
 | Ubuntu or Debian | `/opt/Flipbook/flipbook` | `/opt/Flipbook/resources/app.asar/desktop/flipbook-connector.mjs` |
 
-In Claude Code: `claude mcp add --scope user flipbook -e ELECTRON_RUN_AS_NODE=1 -- <command> <argument>`. In Codex: `codex mcp add flipbook --env ELECTRON_RUN_AS_NODE=1 -- <command> <argument>`.
+In Claude Code: `claude mcp add --scope user flipbook -e ELECTRON_RUN_AS_NODE=1 "--" "<command>" "<argument>"`. In Codex: `codex mcp add flipbook --env ELECTRON_RUN_AS_NODE=1 "--" "<command>" "<argument>"`. Keep every quote, also around the two dashes: PowerShell can drop them without. On Windows, run it in PowerShell.
 
 If there is a `flipbook` server already, look at it first. Replace it only if it is Flipbook's.
 

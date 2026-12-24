@@ -1,7 +1,10 @@
 import * as S from '../store.js';
 import { appPreview } from './files.js';
 
-export const HAND_OVER = 'Build it into the app\'s code, then call flipbook_library with action "built" and its name in ids. Flipbook then shows the app\'s own code in place of its copy, so there is one version to keep.';
+const HAND_OVER = 'Build it into the app\'s code, then call flipbook_library with action "built" and its name in ids. Flipbook then shows the app\'s own code in place of its copy, so there is one version to keep.';
+
+const HAND_OVER_SCENE = 'Build the page into the app\'s code as a view that takes its data as props, with a thin wrapper that fetches it. Then call flipbook_library with action "built" and the view in builtAt, such as { "Orders": "src/orders/OrdersView.tsx#OrdersView" }. Flipbook then draws the scene from the app\'s own code, so there is one version to keep. flipbook_guide topic "app", Building a scene into the app, says how.';
+export const handOver = (kind) => (kind === 'page' ? HAND_OVER_SCENE : HAND_OVER);
 
 export const appReady = () => Boolean(S.repoRoot() && appPreview(S.getRoot()));
 
@@ -120,7 +123,16 @@ To see that the setup works, start a scene round that draws one of the app's rea
 ## Redesigning one of the app's components
 Before you design a component, look for it in the app. When it is there, start a round with replaces, such as { "kind": "component", "name": "Button", "replaces": "src/ui/Button.tsx" } (add #ExportName when the export has another name). Each variant's folder starts with the app's own code. Change what the request asks for, keep every prop the app passes, and leave out anything that calls the backend: take the data as props instead. To leave the original as it is and add to it, import it from "@app/...".
 When the person approves a variant, it takes the original's place everywhere in Flipbook, inside the app's other components too. The app is not changed. When the app's own file changes later, the redesign stays and is marked Needs review.
-When the person asks you to build an approved design into the app, read its files with flipbook_read, change the app's code the way the app is written, and then call flipbook_library with action "built" and its name in ids: Flipbook stops showing its copy and shows the app's own component, so there is one version to keep. This is part of building it, so do it without being asked. The same goes for a component designed in Flipbook that the app did not have. When the app has it under another name, say where in builtAt, such as { "PlanCard": "src/billing/PricingCard.tsx#PricingCard" }. Keep the design's props where you can; when they differ, correct <Name>.demo.tsx and spec.json. Then call action "status" and compare it with the approved design. If you cannot get it to draw, put the approved design back with flipbook_restore_version and tell the person. A scene stays as it was designed.
+When the person asks you to build an approved design into the app, read its files with flipbook_read, change the app's code the way the app is written, and then call flipbook_library with action "built" and its name in ids: Flipbook stops showing its copy and shows the app's own component, so there is one version to keep. This is part of building it, so do it without being asked. The same goes for a component designed in Flipbook that the app did not have. When the app has it under another name, say where in builtAt, such as { "PlanCard": "src/billing/PricingCard.tsx#PricingCard" }. Keep the design's props where you can; when they differ, correct <Name>.demo.tsx and spec.json. Then call action "status" and compare it with the approved design. If you cannot get it to draw, put the approved design back with flipbook_restore_version and tell the person.
+
+## Building a scene into the app
+Build the page as two parts, so that Flipbook can draw the app's own code with sample data:
+- **The view** draws the page from its props: the data, what is loading or failed, and a callback for each action. It fetches nothing and reads no route. Leave out the app's frame, since the scene is drawn in the app shell.
+- **The wrapper** is what the route points at. It fetches, reads the route and passes everything to the view.
+Follow how the app already splits its pages, when it does. Keep the scene's props for the view where you can.
+Then call flipbook_library with action "built" and builtAt, such as { "Orders": "src/orders/OrdersView.tsx#OrdersView" }. The scene keeps its Demo, examples, states and app shell, and draws them with the view. When the view takes other props, correct <Name>.demo.tsx and spec.json. Then call action "status" with its name and compare it with the approved design.
+When the page cannot be split without changing how the app works, leave it whole, and call action "built" with its file in builtAt and the reason in keepDesign. The scene stays as it was designed, marked as built, and nobody has to keep it up to date.
+To redesign a scene that shows the app's view, start a round on it as usual: each folder starts with the view's code, and with the scene's Demo and examples.
 
 A new component the app does not have is an ordinary round. A scene imports what it uses from "@app/..."; import "@ds/<Name>/<Name>" only for a design the app has no version of.`;
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { atomically } from '../history/history.js';
-import { HAND_OVER } from '../app/guide.js';
+import { handOver } from '../app/guide.js';
 import { startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
 import { refuseDismissed } from '../rounds/dropped.js';
 import { recommendAsk, wantsRecommend } from '../rounds/recommend.js';
@@ -137,8 +137,9 @@ export async function startRound(args) {
   if (hidden) return fail(hidden);
   const refining = picks.length > 0 || Boolean(args.fromCurrent);
   const count = asked ? asked.decisions.reduce((n, d) => n + d.options.length, 0) : Math.max(1, Math.min(4, Number(args.count) || Math.max(variantCount(flavors, allDirections()), refining || isWide(kind) ? 1 : DEFAULT_NEW_VARIANTS)));
-  const linked = (kind === 'component' || kind === 'shell') && fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
+  const linked = fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
   if (linked && !linked.access) args = { ...args, replaces: args.replaces || `${linked.file}#${linked.export}`, fromCurrent: false };
+  if (linked && S.repoRoot() && !fs.existsSync(path.join(S.repoRoot(), linked.file))) return fail(`${name} shows the app's ${linked.file}, which the app no longer has. When it moved, flipbook_library with action "add" and no ids follows it. Otherwise put the last design back with flipbook_restore_version, then start this round again.`);
   let replaces = null;
   if (args.replaces) {
     if (!S.repoRoot()) return fail('No app is connected, so there is no component to replace. Leave replaces out.');
@@ -147,6 +148,8 @@ export async function startRound(args) {
     if (replaces.error) return fail(replaces.error);
     const taken = alreadyReplaced(replaces, name, S.getRoot());
     if (taken) return fail(taken);
+    const scene = kind !== 'page' && S.listArtifacts().find((a) => a.kind === 'page' && a.spec.link?.file === replaces.file && a.spec.link.export === replaces.export);
+    if (scene) return fail(`${replaces.file} (${replaces.export}) is what the scene ${scene.name} shows. To redesign it, start the round on that scene.`);
   }
   let created = false;
   if (!fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json'))) {
@@ -185,7 +188,7 @@ export async function startRound(args) {
     created,
     variants: now.variants.map((v) => v.id),
     folders: Object.fromEntries(now.variants.map((v) => [v.id, folderWord(S.variantDir(run.id, v.id))])),
-    ...(replaces ? { replaces: `${replaces.file}, export ${replaces.export}. Once approved, it takes that component's place everywhere in Flipbook; the app is not changed` } : {}),
+    ...(replaces ? { replaces: `${replaces.file}, export ${replaces.export}. Once approved, ${kind === 'page' ? 'the scene shows it in place of the app\'s own' : 'it takes that component\'s place everywhere in Flipbook'}; the app is not changed` } : {}),
     revises: base ? 'a design: each folder starts with its files, so edit only what the request changes' : null,
     ...(base && revisedView(now) ? { revisesView: revisedView(now) } : {}),
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
@@ -324,7 +327,7 @@ const roundsOf = (run) => S.listAllRuns().filter((r) => r.kind === run.kind && r
 const learnedFrom = (run) => (roundsOf(run) > 1 ? { rules: 'The person corrected this design on the way. When a correction holds for other designs too (how controls line up, how much text, what may be loud), suggest it as a rule in a line, in their words, and add it with flipbook_rules only when they say yes. Leave out what fits this design alone, and what a rule already says.' } : {});
 
 const TOKENS_KEPT = 'The tokens are now the workspace\'s tokens, in Flipbook. Changing the product\'s own code to use them is a separate request the person makes.';
-const designKept = (run) => `The design now lives in Flipbook as the workspace's ${nounOf(run.kind)} ${run.name}: that is what an approval makes. Building it into the product's own code is a separate request the person makes.${S.repoRoot() && run.kind !== 'page' ? ` When they do: ${HAND_OVER}` : ''}`;
+const designKept = (run) => `The design now lives in Flipbook as the workspace's ${nounOf(run.kind)} ${run.name}: that is what an approval makes. Building it into the product's own code is a separate request the person makes.${S.repoRoot() ? ` When they do: ${handOver(run.kind)}` : ''}`;
 
 export const SCREENS = ['home', 'tokens', 'rules'];
 

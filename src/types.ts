@@ -35,6 +35,7 @@ export type Spec = {
   builtAgainst?: { tokens: Record<string, string>; dark?: Record<string, string>; standards: Record<string, string>; shell?: { name: string; hash: string }; at: string; before?: Omit<NonNullable<Spec['builtAgainst']>, 'before'> };
   approvedFrom?: { run: string; variant: string };
   link?: { file: string; export: string };
+  builtInApp?: { file: string; why: string };
   shell?: { name?: string; props?: Record<string, unknown> } | 'none';
   default?: boolean;
   slots?: ShellSlot[];
@@ -44,7 +45,7 @@ export type Spec = {
 export type ShellSlot = { prop: string; type?: string; description?: string; options?: string[] };
 export type StaleReason = { type: 'token' | 'shell'; id: string; text: string };
 export type Imported = { from: string; id: string; at: string; rawLeft: number };
-export type Artifact = { kind: Kind; name: string; dir: string; spec: Spec; hasCode: boolean; stale: StaleReason[]; imported?: Imported; inApp?: 'live' | 'standIn' | 'gone' | 'waiting' };
+export type Artifact = { kind: Kind; name: string; dir: string; spec: Spec; hasCode: boolean; stale: StaleReason[]; imported?: Imported; inApp?: 'live' | 'standIn' | 'gone' | 'built' | 'waiting' };
 export type Warning = { file: string; rule: string; text: string; cells?: string[] };
 export type Variant = { id: string; status: 'generating' | 'ready' | 'error' | 'stopped'; changes?: string[]; notes?: string; error?: string; warnings?: Warning[]; startedAt?: number; finishedAt?: number; checked?: number; alike?: Alike; writtenAt?: number; agentWrites?: number; dropped?: boolean; dismissed?: number; left?: 'unpicked' | 'dismissed'; tokens?: TokenPatch; vars?: { light: Record<string, string>; dark: Record<string, string> }; tokenChecks?: TokenChecks; fullVars?: { light: Record<string, string>; dark: Record<string, string> }; specimenContrast?: SpecimenContrast; checkedTokens?: string };
 export type SpecimenContrast = { themes: Theme[]; measured: number; findings: { theme: Theme; fg: string; bg: string; ratio: number; need: number; text: string }[]; unread: string[] };

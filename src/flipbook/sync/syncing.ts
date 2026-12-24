@@ -10,7 +10,7 @@ export function syncView({ link, library, ready, known, seen }: At): SyncView {
   if (link?.state === 'working') return 'run';
   if (link && link.startedAt > seen) return 'ended';
   if (!known) return 'wait';
-  return ready && (library?.shown ?? 0) > 0 ? 'quick' : 'first';
+  return ready && (library?.shown ?? 0) + (library?.scenes ?? 0) > 0 ? 'quick' : 'first';
 }
 
 const some = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -30,14 +30,15 @@ export function addedLine({ components, shells, tokens }: Synced) {
 export const sameNameLine = ({ sameName }: Synced) => (sameName.length ? `${few(sameName.map((c) => c.name))} stayed yours. Your app has ${sameName.length === 1 ? 'a component with that name' : 'components with those names'} too.` : '');
 
 export function quickLines(updated: number, library: Library | null): string[] {
-  const { changed = 0, new: fresh = 0, gone = 0, goneNames = [] } = library ?? {};
+  const { changed = 0, new: fresh = 0, gone = 0, scenes = 0, goneNames = [] } = library ?? {};
+  const noun = scenes ? 'design' : 'component';
   const lines = [
-    updated ? `${some(updated, 'component')} brought up to date.` : '',
-    changed ? `${some(changed, 'component')} couldn’t be updated. Ask your agent to look.` : '',
+    updated ? `${some(updated, noun)} brought up to date.` : '',
+    changed ? `${some(changed, noun)} couldn’t be updated. Ask your agent to look.` : '',
     fresh ? `${some(fresh, 'new component')} in your app. Your agent can pick the building blocks, or add them yourself under Left out.` : '',
-    gone ? `${goneNames.length ? few(goneNames) : some(gone, 'component')} ${gone === 1 ? 'is' : 'are'} gone from your app, but still in Flipbook. Delete what you no longer want.` : '',
+    gone ? `${goneNames.length ? few(goneNames) : some(gone, noun)} ${gone === 1 ? 'is' : 'are'} gone from your app, but still in Flipbook. Delete what you no longer want.` : '',
   ].filter(Boolean);
-  return lines.length ? lines : ['Every linked component matches your app.'];
+  return lines.length ? lines : [`Every linked ${noun} matches your app.`];
 }
 
 export const keyOf = ({ mode, path }: Pick<Differ, 'mode' | 'path'>) => `${mode} ${path}`;

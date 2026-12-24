@@ -208,6 +208,8 @@ export function compareRound(runId) {
   return found;
 }
 
+const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, ...spec }) => spec;
+
 function baseFor(run) {
   try {
     if (run.picks?.length === 1) {
@@ -218,13 +220,18 @@ function baseFor(run) {
     }
     if (run.replaces && !run.picks?.length && !run.fromCurrent) {
       const where = { app: S.repoRoot(), root: S.getRoot() };
-      return { files: appSeedFiles(run.replaces, run.name, where), spec: { description: '', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [] } };
+      const files = appSeedFiles(run.replaces, run.name, where);
+      const now = run.kind === 'page' ? S.getArtifact('page', run.name) : null;
+      if (now?.spec.link) {
+        const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir('page', run.name));
+        return { files: { ...kept, ...files }, spec: designSpec(now.spec) };
+      }
+      return { files, spec: { description: '', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [] } };
     }
     if (run.fromCurrent) {
       const art = S.getArtifact(run.kind, run.name);
       if (art.hasCode) {
-        const { layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, ...spec } = art.spec;
-        return { files: S.readCode(S.artifactDir(run.kind, run.name)), spec };
+        return { files: S.readCode(S.artifactDir(run.kind, run.name)), spec: designSpec(art.spec) };
       }
     }
   } catch {

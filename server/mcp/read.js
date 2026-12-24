@@ -9,7 +9,7 @@ import { entryLine } from './guide.js';
 import { kindOf, ok, fail, aNounOf, folderWord, fileList, kindWord } from './kit.js';
 import { roundSummary } from './overview.js';
 import { editDistance } from '../text.js';
-import { HAND_OVER } from '../app/guide.js';
+import { handOver } from '../app/guide.js';
 import { builtState } from '../app/builtState.js';
 
 function itemNames(kind) {
@@ -43,8 +43,10 @@ function inTheApp(art) {
   const { file, export: name } = art.spec.link ?? {};
   if (state === 'live') return { inTheApp: `This is the app's own ${file} (${name}). Make small changes there.` };
   if (state === 'standIn') return { inTheApp: `Drawn from the stand-in for the app's ${file}. Make small changes in both.` };
+  if (state === 'gone' && !file) return { inTheApp: `The app no longer has ${art.spec.builtInApp.file}, where this page was built. This is how it was designed. When it moved, call flipbook_library with action "built" again, with its new file in builtAt and keepDesign.` };
   if (state === 'gone') return { inTheApp: `The app no longer has ${file} (${name}). When it moved, flipbook_library with action "add" and no ids follows it.` };
-  return state === 'waiting' ? { inTheApp: `Not built yet. When the person asks for that: ${HAND_OVER}` } : {};
+  if (state === 'built') return { inTheApp: `The app has this page in ${art.spec.builtInApp.file}, which could not be linked (${art.spec.builtInApp.why}). This is how it was designed, not how it is now: for that, read the app's file, and make small changes there.` };
+  return state === 'waiting' ? { inTheApp: `Not built yet. When the person asks for that: ${handOver(art.kind)}` } : {};
 }
 
 export function read(args) {

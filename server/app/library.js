@@ -13,6 +13,7 @@ import { forgetScans, sourceOf } from '../port/source.js';
 import { buildDemo, buildSpec, findUsages, forgetSources } from '../port/spec.js';
 import { forgetCleaned, transplant } from '../port/transplant.js';
 import { slash } from '../paths.js';
+import { nounOf } from '../kinds.js';
 import { sharingLookups } from '../compile/packages.js';
 
 const hashOf = (text) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('base64url').slice(0, 12);
@@ -289,7 +290,7 @@ async function planned({ ids = [], shell = '', exclude = [], settle = false, rep
     if (named(e, without)) return false;
     if (!asked.size) return e.state === 'changed';
     if (!named(e, asked)) return false;
-    if (e.kind === 'page') kept.push(`${e.component.name}: a page; ask for it as a scene that imports ${e.component.file}`);
+    if (e.kind === 'page' && !e.item) kept.push(`${e.component.name}: a page; ask for it as a scene that imports ${e.component.file}`);
     else if (e.state === 'shown' || e.state === 'redesigned') kept.push(`${e.item.name}: it is already here`);
     else if (e.kind === 'frame' && !e.item) kept.push(`${e.component.name}: ${e.why}`);
     else if (named(e, frame) && !takesChildren(e.component)) kept.push(`${e.component.name}: it does not take its screen as children, so it cannot be the app shell`);
@@ -386,24 +387,73 @@ function entryAt(place, item, now, repo) {
   const inFile = now.entries.filter((e) => [e.component.file, withoutExt(e.component.file)].some((f) => f.toLowerCase() === file));
   const found = wanted ? inFile.filter((e) => [e.component.exportName, e.component.name].includes(wanted) || e.component.id.endsWith(`#${wanted}`) || (wanted === 'default' && inFile.length === 1)) : inFile.length > 1 ? inFile.filter((e) => same(itemName(e.component.name), item.name)) : inFile;
   if (found.length !== 1) return { problem: inFile.length ? `name the one it is after a #: ${given} has ${inFile.map((e) => e.component.id).join(', ')}` : `Flipbook found no component in ${given}. Give the path from the app's folder, such as src/ui/Card.tsx#Card` };
-  if (found[0].item && found[0].item.name !== item.name) return { problem: `${found[0].component.id} is already shown as ${found[0].item.name}` };
+  const taken = takenBy(found[0], item);
+  if (taken) return taken;
   const { why } = found[0];
-  if (why && why !== CLOSED) return { problem: `${found[0].component.id} is ${why}. Name the file of the component itself` };
+  if (item.kind === 'page') {
+    if (found[0].kind === 'shell' || (why && why !== A_PAGE)) return { problem: `${found[0].component.id} is ${why ?? 'the app\'s own frame'}. Name the view that draws the page inside the frame` };
+  } else if (why && why !== CLOSED) return { problem: `${found[0].component.id} is ${why}. Name the file of the component itself` };
   return { entry: found[0] };
 }
 
+const takenBy = ({ component, item: by }, item) => by && (by.name !== item.name || by.kind !== item.kind) && { problem: `${component.id} is already shown as the ${nounOf(by.kind)} ${by.name}` };
 const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
 
 function entryFor(item, place, now, repo) {
   if (place) return entryAt(place, item, now, repo);
   const own = now.entries.find((e) => e.item && e.item.kind === item.kind && e.item.name === item.name);
   if (own) return { entry: own };
+  const original = item.spec.replaces && now.entries.find((e) => e.component.id.toLowerCase() === idOf(item.spec.replaces));
+  if (original) return takenBy(original, item) || { entry: original };
+  if (item.kind === 'page') return { problem: 'say in builtAt which component draws the page: the view that takes its data as props, not the wrapper that fetches it' };
   const free = now.entries.filter((e) => !e.item && (e.kind === item.kind || (item.kind === 'shell' && e.kind === 'component')));
   const named = free.filter((e) => same(itemName(e.component.name), item.name));
   if (named.length === 1) return { entry: named[0] };
   const alike = named.length ? named : free.filter((e) => same(e.component.exportName, item.name));
   if (alike.length) return { problem: `say in builtAt which of these it is: ${alike.map((e) => e.component.id).join(', ')}` };
   return { problem: `${item.spec.replaces ? `the app no longer has ${item.spec.replaces.file} (${item.spec.replaces.export})` : 'no component of the app has that name'}. Say where you built it in builtAt` };
+}
+
+const KIND_WORD = /^(component|scene|app shell|shell)\s+(?=\S)/i;
+const kindAsked = (asked) => ({ scene: 'page', component: 'component', shell: 'shell', 'app shell': 'shell' })[KIND_WORD.exec(asked)?.[1].toLowerCase()];
+
+function designNamed(asked) {
+  const kind = kindAsked(asked);
+  const name = asked.replace(KIND_WORD, '');
+  const found = S.listArtifacts().filter((a) => same(a.name, name) && (!kind || a.kind === kind));
+  const open = found.filter((a) => !a.spec.link);
+  if (open.length > 1) return { clash: `${name} is the name of ${open.map((a) => `a ${nounOf(a.kind)}`).join(' and ')}. Say which, such as "${nounOf(open[0].kind)} ${name}"` };
+  return { item: open[0] ?? found[0] };
+}
+
+function keptWith(dir, start) {
+  const seen = new Set([start]);
+  for (const file of seen) {
+    for (const [, near] of (S.readText(path.join(dir, file)) ?? '').matchAll(/["']\.\/([^"'?\n]+)["']/g)) {
+      for (const f of [near, `${near}.tsx`, `${near}.ts`]) if (fs.statSync(path.join(dir, f), { throwIfNoEntry: false })?.isFile()) seen.add(f);
+    }
+  }
+  return seen;
+}
+
+export function keepAsDesigned(names, builtAt, why, repo = S.repoRoot()) {
+  const places = new Map(Object.entries(builtAt).map(([name, place]) => [name.toLowerCase(), String(place)]));
+  const out = { kept: [], unknown: [] };
+  for (const asked of names) {
+    const item = S.listArtifacts().find((a) => a.kind === 'page' && same(a.name, kindAsked(asked) === 'page' ? asked.replace(KIND_WORD, '') : asked));
+    const file = slash(path.relative(repo, path.resolve(repo, (places.get(asked.toLowerCase()) ?? '').trim().replace(/^@app\//, '').split('#')[0])));
+    if (!item) out.unknown.push(`${asked}: only a scene can stay as it was designed, and Flipbook has no scene with that name`);
+    else if (item.spec.link) out.unknown.push(`${item.name}: it already shows the app's own file`);
+    else if (!item.hasCode || item.spec.status !== 'approved') out.unknown.push(`${item.name}: it is not approved`);
+    else if (!file || file.startsWith('..') || path.isAbsolute(file) || !fs.statSync(path.join(repo, file), { throwIfNoEntry: false })?.isFile()) out.unknown.push(`${item.name}: say in builtAt which of the app's files has the page`);
+    else {
+      S.saveSpec('page', item.name, { ...item.spec, builtInApp: { file, why } });
+      S.logDecision({ action: 'built-in-app', kind: 'page', name: item.name, kept: why });
+      V.keepBooks('page', item.name);
+      out.kept.push(item.name);
+    }
+  }
+  return out;
 }
 
 async function linkedAgain(names, builtAt, repo) {
@@ -413,10 +463,12 @@ async function linkedAgain(names, builtAt, repo) {
   const out = { linked: [], approved: {}, notes: [], unknown: [] };
   const places = new Map(Object.entries(builtAt).map(([name, place]) => [name.toLowerCase(), place]));
   for (const asked of names) {
-    const item = S.listArtifacts().find((a) => a.kind !== 'page' && same(a.name, asked));
-    const { entry, problem } = item && !item.spec.link ? entryFor(item, places.get(item.name.toLowerCase()), now, repo) : {};
-    if (!item) out.unknown.push(`${asked}: Flipbook has no component or app shell with that name`);
+    const { item, clash } = designNamed(asked);
+    const { entry, problem } = item && !item.spec.link ? entryFor(item, places.get(asked.toLowerCase()) ?? places.get(item.name.toLowerCase()), now, repo) : {};
+    if (clash) out.unknown.push(clash);
+    else if (!item) out.unknown.push(`${asked}: Flipbook has no design with that name`);
     else if (item.spec.link) out.notes.push(`${item.name}: it already shows the app's own file`);
+    else if (!item.hasCode || item.spec.status !== 'approved') out.unknown.push(`${item.name}: it is not approved yet`);
     else if (!entry) out.unknown.push(`${item.name}: ${problem}`);
     else if (needsStandIn(entry.component, repo)) out.notes.push(`${item.name}: ${entry.component.file} is not React, so its stand-in has to be written first`);
     else if (!entry.component.other && (item.kind === 'shell' || entry.kind === 'frame') && !takesChildren(entry.component)) out.notes.push(`${item.name}: ${entry.component.file} does not take its screen as children, so scenes could not be drawn in it. Keep this design, or write the shell from the app's parts (flipbook_guide topic "app", The app shell)`);
@@ -426,14 +478,15 @@ async function linkedAgain(names, builtAt, repo) {
       const made = await linkFiles(repo, now.scan, entry.component, { name, kind });
       sameFolder(root);
       V.sync(kind, name);
-      const { replaces, builtAgainst, approvedFrom, uses, knobs, ...had } = S.getArtifact(kind, name).spec;
+      const { replaces, builtAgainst, approvedFrom, uses, knobs, builtInApp, ...had } = S.getArtifact(kind, name).spec;
       if (replaces && builtAgainst?.app === appHash(repo, { file: entry.component.file })) out.notes.push(`${name}: ${entry.component.file} is the same as when the redesign was approved. That is right only when the change is in another file, such as its styles`);
       if (entry.component.other) out.notes.push(`${name}: Flipbook draws its stand-in, so bring that up to date with the new look too`);
       const demo = S.readText(path.join(dir, `${name}.demo.tsx`));
       S.writeText(path.join(dir, `${name}.tsx`), made.files[`${name}.tsx`]);
       if (!demo) S.writeText(path.join(dir, `${name}.demo.tsx`), made.files[`${name}.demo.tsx`]);
+      const needed = keptWith(dir, `${name}.demo.tsx`);
       for (const f of fs.readdirSync(dir)) {
-        if (!/\.(?:tsx|css)$/.test(f) || f === `${name}.tsx` || f === `${name}.demo.tsx` || demo?.includes(`./${f.replace(/\.tsx$/, '')}`)) continue;
+        if (!/\.(?:tsx|css)$/.test(f) || f === `${name}.tsx` || needed.has(f)) continue;
         fs.rmSync(path.join(dir, f));
         S.forget(path.join(dir, f));
       }
@@ -447,7 +500,7 @@ async function linkedAgain(names, builtAt, repo) {
   return out;
 }
 
-export const isFromTheApp = (a) => (a.spec.link ? a.kind !== 'page' : a.kind === 'shell' && a.hasCode && a.spec.status === 'approved' && !a.spec.approvedFrom && !a.spec.replaces);
+export const isFromTheApp = (a) => (a.spec.link ? true : a.kind === 'shell' && a.hasCode && a.spec.status === 'approved' && !a.spec.approvedFrom && !a.spec.replaces);
 
 const FILLER = /Revenue grew 12%|Everything about |Overview of the project|["'`>](?:Overview|Research|Engineering|Design|design|Monthly report|Project settings|Project name|Team members|Team access|Beta|Rename)["'`<]|this project|on the project team|project card|No projects yet|Create a project|Choose who can see|Spring launch|spring launch|churn and new sign-ups|match these filters|Waiting for approval from finance|Billing and invoices for every|Featherstonehaugh|leads for every region|replies to a thread I started|reach the payment provider/;
 const EMPTY_WHEN = /^(?:Wherever an? .+ is needed|Content that calls for the .+)\.$/;
@@ -463,7 +516,7 @@ function saysNothing(names, description) {
 export function madeUp() {
   const out = [];
   for (const a of S.listArtifacts()) {
-    if (!isFromTheApp(a)) continue;
+    if (a.kind === 'page' || !isFromTheApp(a)) continue;
     const demo = S.readText(path.join(S.artifactDir(a.kind, a.name), `${a.name}.demo.tsx`)) ?? '';
     const examples = a.spec.examples ?? [];
     const what = [
@@ -524,7 +577,7 @@ export function searchLibrary(query, { limit = 8, repo = S.repoRoot() } = {}) {
     return {
       name: c.name,
       import: `import ${c.exportName === 'default' || c.access ? `${c.access ? 'Source' : c.name}` : `{ ${c.exportName} }`} from "@app/${withoutExt(c.file)}"${c.access ? `, then Source.${c.access.slice(8)}` : ''}`,
-      ...(e?.item ? { flipbook: `${e.item.kind === 'shell' ? 'app shell' : 'component'} ${e.item.name}` } : {}),
+      ...(e?.item ? { flipbook: `${nounOf(e.item.kind)} ${e.item.name}` } : {}),
       ...(plain(d.doc, 160) ? { about: plain(d.doc, 160) } : {}),
       ...(c.props.length ? { props: c.props.filter((p) => p.name !== 'className').slice(0, 14).map((p) => `${p.name}${p.optional ? '?' : ''}${p.type ? `: ${plain(p.type, 70)}` : ''}`) } : {}),
       ...(c.parts?.length ? { parts: c.parts.map((p) => (p.access ? `${p.access.startsWith('default.') ? c.name : p.access.split('.')[0]}.${p.access.split('.')[1]}` : p.exportName)) } : {}),

@@ -194,10 +194,10 @@ function restoreLook(kind, name, index, version) {
   const { 'spec.json': _spec, ...code } = files;
   S.replaceCode(dest, code);
   const old = parse(files['spec.json'], {});
-  const { knobs: _knobs, link: _link, replaces: _replaces, ...kept } = now;
+  const { knobs: _knobs, link: _link, replaces: _replaces, builtInApp: _built, ...kept } = now;
   const from = version.kept?.approvedFrom;
   const { approvedFrom: _from, ...rest } = kept;
-  S.saveSpec(kind, name, { ...rest, ...(rest.builtAgainst ? { builtAgainst: S.withoutBefore(rest.builtAgainst) } : {}), ...(old.knobs ? { knobs: old.knobs } : {}), ...(old.link ? { link: old.link } : {}), ...(old.replaces ? { replaces: old.replaces } : {}), ...(from ? { approvedFrom: from } : {}) });
+  S.saveSpec(kind, name, { ...rest, ...(rest.builtAgainst ? { builtAgainst: S.withoutBefore(rest.builtAgainst) } : {}), ...(old.knobs ? { knobs: old.knobs } : {}), ...(old.link ? { link: old.link } : {}), ...(old.replaces ? { replaces: old.replaces } : {}), ...(from ? { approvedFrom: from } : {}), ...(version.kept?.builtInApp ? { builtInApp: version.kept.builtInApp } : {}) });
   const written = current(kind, name);
   const title = version.title ? ` (${version.title})` : '';
   const entry = add(kind, name, index, written, { label: `Restored the look of version ${version.n}${title}`, source: { type: 'restore', version: version.id, part: 'look', ...(version.source?.run ? { run: version.source.run, variant: version.source.variant } : {}) }, note: `${version.label}. The examples and states are the ones from before the restore.` });

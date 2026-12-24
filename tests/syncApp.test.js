@@ -241,6 +241,7 @@ describe('the sync window', () => {
     assert.equal(syncView({ ...at, known: false }), 'wait');
     assert.equal(syncView({ ...at, ready: false }), 'first');
     assert.equal(syncView({ ...at, library: { ...library, shown: 0 } }), 'first');
+    assert.equal(syncView({ ...at, library: { ...library, shown: 0, scenes: 1 } }), 'quick');
     const store = createSync();
     store.open();
     store.close({ ...link, state: 'working' });

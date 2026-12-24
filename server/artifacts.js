@@ -4,6 +4,7 @@ import * as S from './store.js';
 import { TEXT } from './history/history.js';
 import * as V from './versions.js';
 import { leaveOutOfLibrary, linkCodeFor } from './app/library.js';
+import { besideAppImports } from './appImports.js';
 import { ITEM_KINDS, nounOf } from './kinds.js';
 import { escapeRe, kebab } from './text.js';
 import { acceptedKnob, knobWords, setKnob } from './rounds/knobs.js';
@@ -93,17 +94,19 @@ export function deleteArtifact(kind, name) {
   notGenerating(kind, name);
   notUsed(kind, name, 'delete');
   const { link } = S.getArtifact(kind, name).spec;
-  if (link) leaveOutOfLibrary(link);
+  if (link && kind !== 'page') leaveOutOfLibrary(link);
   removeFolder(dir);
   V.removeItem(kind, name);
   S.logDecision({ action: 'deleted', kind, name });
   return { ok: true };
 }
 
-export function renameInCode(text, from, to, others = []) {
+export const renameInCode = (text, from, to, others = []) => besideAppImports(text, from, to, (code, imported) => renamed(code, from, to, [...others, ...imported]));
+
+function renamed(text, from, to, others) {
   const theirs = others.filter((n) => n !== from && n.startsWith(from));
-  const renamed = text.replace(new RegExp(`\\b${from}(?=[A-Z0-9_]|\\b)`, 'g'), (match, offset, all) => (theirs.some((n) => all.startsWith(n, offset)) ? match : to));
-  return renameClassesIn(renamed, from, to, others);
+  const next = text.replace(new RegExp(`\\b${from}(?=[A-Z0-9_]|\\b)`, 'g'), (match, offset, all) => (theirs.some((n) => all.startsWith(n, offset)) ? match : to));
+  return renameClassesIn(next, from, to, others);
 }
 
 

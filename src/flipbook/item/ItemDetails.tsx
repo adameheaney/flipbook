@@ -53,7 +53,7 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
       {now && artifact.inApp && (
         <section>
           <h3>In your app</h3>
-          <InApp state={artifact.inApp} file={artifact.spec.link?.file} />
+          <InApp state={artifact.inApp} file={(artifact.spec.link ?? artifact.spec.builtInApp)?.file} />
         </section>
       )}
       {rows.length > 0 && (now || shell) && (
@@ -79,7 +79,8 @@ export function ItemDetails({ artifact, spec, now, again }: Props) {
 
 function InApp({ state, file }: { state: NonNullable<Artifact['inApp']>; file?: string }) {
   if (state === 'waiting') return <p>Not built yet. Ask your agent to build it, and this page will show your app’s own code.</p>;
-  if (state === 'gone') return <p>Your app no longer has <code>{file}</code>, so there is nothing to show.</p>;
+  if (state === 'built') return <p>Built in your app: <code>{file}</code>. This is how it was designed, so later changes there don’t show here.</p>;
+  if (state === 'gone') return <p>Your app no longer has <code>{file}</code>.</p>;
   if (state === 'standIn') return <p>Drawn from a stand-in for <code>{file}</code>, which your agent keeps up to date.</p>;
   return <p>Live from your app: <code>{file}</code></p>;
 }

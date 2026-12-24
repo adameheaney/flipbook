@@ -72,7 +72,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     if (target.quick) await lateContent(() => blankIn(doc, win, spec).length > 0, signal);
     add('render-error', brokenLines(errorsIn(doc), drawnIn(doc, win)), 2);
     add('blank', blankIn(doc, win, spec), 2);
-    if (spec.link && spec.kind === 'component') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
+    if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
     shape = shapeIn(doc, win);
     for (const [cell, px] of overflowIn(doc, win)) wide.set(cell, px);
     const covered = overlapIn(doc, win);

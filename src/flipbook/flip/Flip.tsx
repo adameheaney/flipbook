@@ -11,6 +11,7 @@ import { ItemDetails } from '../item/ItemDetails';
 import { PartPage, Situations } from '../item/PartPage';
 import { PlayPanel } from '../item/PlayPanel';
 import { Tune } from '../item/Tune';
+import { COMPARE } from '../item/compare';
 import { canSave, savedProps } from '../item/play';
 import { putAwayRounds, roundPlace, standIn } from '../item/history';
 import { isCurrent, tuningOf } from '../item/tunes';
@@ -31,6 +32,7 @@ import { Approved } from './Approved';
 import { Board } from './Board';
 import { NOW, agentsPick, askFor, cardsOf, examplesOf, firstCard, inQuestion, isAgentsPick, isDone, nextLeft, nextUnpicked, othersReady, questionsOf, recordTitle, roundsOfItem, stepCard, type Card } from './cards';
 import type { Aim } from './Canvas';
+import { Compare } from './Compare';
 import { Coming, useComing } from './Coming';
 import { NotesOn, useNotes } from './Comments';
 import { useFailure } from './Cover';
@@ -92,7 +94,9 @@ export function Flip({ place, run, artifact, onList }: FlipProps) {
   const base = { ...same, artifact: item, onList, details, showing: setAt };
   return (
     <Room side={(hide) => <Side {...same} run={shown} at={lost ? '' : at} paper={look.paper === 'dark' ? 'dark' : 'light'} land={land} hide={hide} details={setDetails} />}>
-      {place.version ? (
+      {place.version === COMPARE ? (
+        <Compare {...base} />
+      ) : place.version ? (
         <Earlier {...base} />
       ) : lost ? (
         <Trouble quiet title="That round isn’t here" line="It may have been deleted. The rounds that are left are in the side panel.">
@@ -291,7 +295,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
-          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} again={story.again} />}
+          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
         </About>,
         details,
       )}

@@ -460,7 +460,7 @@ async function linkedAgain(names, builtAt, repo) {
   const root = S.getRoot();
   const now = libraryNow(repo);
   if (!now) throw new Error('No app is connected.');
-  const out = { linked: [], approved: {}, notes: [], unknown: [] };
+  const out = { linked: [], items: [], approved: {}, notes: [], unknown: [] };
   const places = new Map(Object.entries(builtAt).map(([name, place]) => [name.toLowerCase(), place]));
   for (const asked of names) {
     const { item, clash } = designNamed(asked);
@@ -493,6 +493,7 @@ async function linkedAgain(names, builtAt, repo) {
       S.saveSpec(kind, name, { ...had, ...(made.spec.uses ? { uses: made.spec.uses } : {}), props: made.spec.props, link: made.spec.link });
       S.logDecision({ action: 'built-in-app', kind, name });
       out.linked.push(name);
+      out.items.push({ kind, name });
       entry.item = { kind, name };
       if (approvedFrom && fs.existsSync(S.variantDir(approvedFrom.run, approvedFrom.variant))) out.approved[name] = { runId: approvedFrom.run, variant: approvedFrom.variant };
     }

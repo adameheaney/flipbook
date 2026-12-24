@@ -73,6 +73,7 @@ export function Room({ children, side }: { children: ReactNode; side: (hide: () 
 type ToolsProps = {
   kind: Kind;
   board?: boolean;
+  one?: boolean;
   setBoard?: (on: boolean) => void;
   spot?: boolean;
   setSpot?: (on: boolean) => void;
@@ -81,7 +82,7 @@ type ToolsProps = {
   href?: string;
 };
 
-export function LookTools({ kind, board = false, setBoard, spot, setSpot, comment, reload, href }: ToolsProps) {
+export function LookTools({ kind, board = false, one = board, setBoard, spot, setSpot, comment, reload, href }: ToolsProps) {
   const { look: looks } = useTools();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
   useReloadKey(reload);
@@ -95,7 +96,7 @@ export function LookTools({ kind, board = false, setBoard, spot, setSpot, commen
       {setSpot && <IconButton label={spot ? 'Show the whole design' : 'Spotlight: fade all but the part in question'} icon={Focus} pressed={spot} onClick={() => setSpot(!spot)} />}
       {comment && <IconButton label={comment.on ? 'Stop commenting' : 'Comment on an element'} hint="M" icon={MessageSquarePlus} pressed={comment.on} onClick={() => comment.set(!comment.on)} />}
       {!board && <Menu label="Size" icon={tall ? ICONS[tall.id] : Maximize} text={tall?.name ?? 'Fit'} items={sizes.map((s) => ({ id: String(s.id), label: s.label, icon: s.icon, note: s.note, checked: s.id === width, run: () => looks.set(part ? { part: s.id } : { scene: s.id }) }))} />}
-      <Segments label="Design theme" value={board && look.paper === 'both' ? 'light' : look.paper} onChange={(v: Paper) => looks.set({ paper: v })} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, ...(board ? [] : [{ id: 'both' as const, label: 'Light and dark together', icon: Columns2 }])]} />
+      <Segments label="Design theme" value={one && look.paper === 'both' ? 'light' : look.paper} onChange={(v: Paper) => looks.set({ paper: v })} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, ...(one ? [] : [{ id: 'both' as const, label: 'Light and dark together', icon: Columns2 }])]} />
       <IconButton label="Reload" icon={RefreshCw} onClick={(e) => {
         spin(e);
         reload();
@@ -105,22 +106,23 @@ export function LookTools({ kind, board = false, setBoard, spot, setSpot, commen
   );
 }
 
-type PileProps = { cards: Card[]; at: string; kind: Kind; name: string; tokens: string; example: string; epoch: number; spotOn?: boolean; part?: string; others?: (id: string) => string; ask?: (card: Card) => Ask | null; varsOf?: (card: Card) => Record<string, string>; tokensOf?: (card: Card) => string | undefined; playedOf?: (card: Card) => Played };
+type PileProps = { cards: Card[]; at: string; kind: Kind; name: string; tokens: string; example: string; epoch: number; quick?: boolean; spotOn?: boolean; part?: string; others?: (id: string) => string; ask?: (card: Card) => Ask | null; varsOf?: (card: Card) => Record<string, string>; tokensOf?: (card: Card) => string | undefined; playedOf?: (card: Card) => Played };
 
-export function Pile({ cards, at, kind, name, tokens, example, epoch, spotOn, part, others, ask, varsOf, tokensOf, playedOf }: PileProps) {
+export function Pile({ cards, at, kind, name, tokens, example, epoch, quick, spotOn, part, others, ask, varsOf, tokensOf, playedOf }: PileProps) {
   const { look: looks } = useTools();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
   const width = kind === 'component' ? look.part : look.scene;
+  const papers = quick && look.paper === 'both' ? papersOf('light') : papersOf(look.paper);
   const fitted = `${example}|${width}|${look.paper}`;
   const [grown, setGrown] = useState({ key: '', k: 1 });
   const grow = grown.key === fitted ? grown.k : 1;
   return (
-    <Deck cards={cards} at={at} width={width} both={look.paper === 'both'} draw={(c) =>
+    <Deck cards={cards} at={at} width={width} both={papers.length > 1} quick={quick} draw={(c) =>
       c.state !== 'ready' ? (
         <Held card={c} others={others?.(c.id) ?? ''} ask={ask?.(c)} />
       ) : (
         <TokensAtContext.Provider value={tokensOf?.(c)}>
-          {papersOf(look.paper).map((p) => (
+          {papers.map((p) => (
             <Sheet key={p} card={c} kind={kind} name={name} tokens={tokens} example={example} paper={p} width={width} epoch={epoch} spot={spotOn && c.id !== NOW ? part : undefined} part={part} vars={varsOf?.(c)} played={playedOf?.(c)} grow={grow} onGrow={(k) => c.id === at && setGrown((g) => (g.key === fitted ? g : { key: fitted, k }))} />
           ))}
         </TokensAtContext.Provider>

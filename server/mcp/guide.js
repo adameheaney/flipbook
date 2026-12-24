@@ -20,6 +20,7 @@ flipbook_screenshot gives you pictures of a design as Flipbook draws it, with ev
 - An approved design: kind and name.
 - A variant of a round: also runId and variant.
 - theme "dark", width (390 for a phone), state (one example or state, by its id in spec.json), shell false (a scene without its app shell).
+- compare true: the design a component, scene or app shell had before it was built into the app, what the app draws now, and where the two differ. Use it after flipbook_library with action "built".
 - A tall page comes in pieces: the answer says how tall it is and which from to pass for the rest.
 
 The usual set: the default width in light and dark, and width 390. When a design failed to draw, the answer says why, and flipbook_checks says more.`;
@@ -29,6 +30,7 @@ Every design has its own page in Flipbook. It shows every example and state, and
 - An approved design: ${flipbookOrigin()}/view/<components|scenes|shells>/<Name>
 - A variant of a round: ${flipbookOrigin()}/view/<components|scenes|shells>/<Name>/round/<runId>/<variant>
 flipbook_write_variant, flipbook_start_round, flipbook_open and flipbook_overview give you the address.
+- The design an item had before it was built into the app: the same address with dir=versions/.view/<components|pages|shells>/<Name>/<version id>. flipbook_library with action "built" gives it beside the app's. Take both in the same width, theme and state, and compare.
 
 Options, as query parameters:
 - theme=dark: the dark theme (light by default).

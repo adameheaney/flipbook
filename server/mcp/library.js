@@ -8,6 +8,7 @@ import { isLocked } from '../app/merge.js';
 import { splitWork, tellOnce } from './fixPlan.js';
 import { canDraw } from './agentState.js';
 import { canShoot } from '../host.js';
+import { bothPages } from './screenshot.js';
 import { fail, notDrawing, ok, wait } from './kit.js';
 import { activeCompiler } from '../compile/compiler.js';
 
@@ -161,6 +162,8 @@ async function statusOf(seconds) {
   };
 }
 
+const HOW_TO_COMPARE = () => `${canShoot() ? 'call flipbook_screenshot with compare true for each' : 'take the same screenshot of both addresses in compare for each (flipbook_guide topic "screenshots")'}: it is the approved design beside what you built. Fix the app where it differs by mistake, and tell the person what you changed on purpose.`;
+
 async function built(args) {
   const why = String(args.keepDesign ?? '').trim().slice(0, 300);
   if (!why && !appReady()) return fail('Write app/preview.tsx first, so that the app\'s own code gets its styles, fonts and providers: flipbook_guide topic "app" says how. Then call this again. The approved design stays until then.');
@@ -175,9 +178,10 @@ async function built(args) {
   return (out.linked.length || !out.unknown.length ? ok : fail)({
     ...(out.linked.length ? { showsTheAppAgain: out.linked } : {}),
     ...(Object.keys(out.approved).length ? { approvedDesign: out.approved } : {}),
+    ...(out.linked.length && !canShoot() ? { compare: Object.fromEntries(out.items.slice(0, 10).map(({ kind, name }) => [name, bothPages(kind, name)]).filter(([, pages]) => pages)) } : {}),
     ...(out.notes.length ? { notes: out.notes } : {}),
     ...(out.unknown.length ? { notFound: out.unknown } : {}),
-    ...(out.linked.length ? { next: 'Make later changes in the app\'s code, which Flipbook now shows (a part that is not React shows its stand-in, so change that too). Call flipbook_library with action "status" and these ids to see that they draw, then look at each beside the approved design (its round when approvedDesign names one, else flipbook_versions) and fix the app where it differs. When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json. If you cannot get one to draw, put the approved design back with flipbook_restore_version and tell the person.' } : {}),
+    ...(out.linked.length ? { next: `Make later changes in the app\'s code, which Flipbook now shows (a part that is not React shows its stand-in, so change that too). Call flipbook_library with action "status" and these ids to see that they draw, then ${HOW_TO_COMPARE()} When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json. If you cannot get one to draw, put the approved design back with flipbook_restore_version and tell the person.` } : {}),
   });
 }
 

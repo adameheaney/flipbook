@@ -38,6 +38,23 @@ function specOf(version) {
   return specMemo.get(hash);
 }
 
+function behind(index) {
+  const seen = new Set();
+  let version = byId(index, index.head);
+  if (!specOf(version)?.link) return null;
+  while (version && specOf(version)?.link && !seen.has(version.id)) {
+    seen.add(version.id);
+    version = version.parent ? byId(index, version.parent) : null;
+  }
+  return version && !seen.has(version.id) ? version : null;
+}
+
+export function designBehind(kind, name) {
+  const index = sync(kind, name);
+  const version = index && behind(index);
+  return version ? { id: version.id, n: version.n, dir: path.relative(S.getRoot(), versionDir(kind, name, version.id)).replaceAll('\\', '/') } : null;
+}
+
 function lookRestorable(version, head) {
   if (!head || version.id === head.id || sameCode(version, head)) return false;
   const a = specOf(version);
@@ -75,7 +92,8 @@ export function list(kind, name) {
     for (const v of versions) if (v.source?.type === 'approved') count.set(v.label, (count.get(v.label) || 0) + 1);
     for (const v of versions) if (v.source?.type === 'approved' && count.get(v.label) > 1 && v.request) v.label = `${v.label}: ${clip(v.request, 48)}`;
   }
-  return { head: index?.head || null, versions };
+  const design = index && isItem(kind) ? behind(index) : null;
+  return { head: index?.head || null, versions, ...(design ? { design: design.id } : {}) };
 }
 
 const tokensAt = (id) => parse(filesOf(known('tokens', 'tokens', id).version)['tokens.json'] ?? '{}', {});

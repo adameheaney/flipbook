@@ -446,6 +446,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `state=<id>` | Only that example or state, by its id in `spec.json`. By default every one. |
 | `shell=0` | A scene without its app shell. |
 | `tune=<knob>:<value>;...` | Draw with those knobs tuned, by knob id (as **Tune** sets them). |
+| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. |
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 
 When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. Over MCP, `flipbook_write_variant`, `flipbook_start_round` and `flipbook_open` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.

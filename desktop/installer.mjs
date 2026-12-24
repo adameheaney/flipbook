@@ -7,6 +7,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const closeCommand = (script) => script.trim().split(/\r?\n/).join('; ').replaceAll('$', '$$$$');
 
+const LINUX_NEEDS = ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libsecret-1-0', 'libgbm1', 'libasound2t64 | libasound2'];
+
 const KINDS = {
   win32: {
     name: () => 'Flipbook-Setup.exe',
@@ -27,7 +29,7 @@ const KINDS = {
   linux: {
     name: () => 'Flipbook-Linux.deb',
     target: ({ Platform }) => Platform.LINUX.createTarget('deb'),
-    config: () => ({ linux: { icon: path.join(HERE, 'icon.png'), executableName: 'flipbook', category: 'Development', maintainer: 'Adam Heaney <94878093+adameheaney@users.noreply.github.com>', vendor: 'Adam Heaney', synopsis: 'Design your UI with your own agent' }, deb: { packageName: 'flipbook' } }),
+    config: () => ({ linux: { icon: path.join(HERE, 'icon.png'), executableName: 'flipbook', category: 'Development', maintainer: 'Adam Heaney <94878093+adameheaney@users.noreply.github.com>', vendor: 'Adam Heaney', synopsis: 'Design your UI with your own agent' }, deb: { packageName: 'flipbook', depends: LINUX_NEEDS } }),
   },
 };
 

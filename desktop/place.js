@@ -22,6 +22,10 @@ export const whyItStopped = (heard) => heard.split('\n').findLast((line) => /Err
 
 export const greetingFile = (env = process.env) => path.join(configHome(env), 'mcp-greeting.json');
 
+const SCREEN = ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS'];
+export const screenOf = (env = process.env, platform = process.platform) => (platform === 'linux' ? Object.fromEntries(SCREEN.filter((name) => env[name]).map((name) => [name, env[name]])) : {});
+export const withScreen = (env, kept) => (env.DISPLAY || env.WAYLAND_DISPLAY ? env : { ...kept, ...env });
+
 export const FROM_AGENT = '--from-agent';
 
 export const TO_QUIT = '--quit';

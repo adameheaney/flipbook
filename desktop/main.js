@@ -339,8 +339,9 @@ const writable = (dir) => {
 
 async function moveIn() {
   const { response } = await dialog.showMessageBox({ message: 'Move Flipbook to Applications', detail: 'Flipbook runs from the Applications folder, so your agent always finds it in the same place.', buttons: ['Move to Applications', 'Quit'], defaultId: 0, cancelId: 1 });
+  const conflictHandler = (found) => found !== 'exists' || dialog.showMessageBoxSync({ message: 'Replace the Flipbook in Applications?', detail: 'There is a copy there already. It goes to the Trash. Your designs stay.', buttons: ['Replace', 'Cancel'], defaultId: 0, cancelId: 1 }) === 0;
   try {
-    if (response === 0 && app.moveToApplicationsFolder()) return;
+    if (response === 0 && app.moveToApplicationsFolder({ conflictHandler })) return;
   } catch (err) {
     await dialog.showMessageBox({ type: 'error', message: 'Flipbook could not move itself', detail: `${err.message}\n\nDrag it into the Applications folder yourself, then open it from there.` });
   }

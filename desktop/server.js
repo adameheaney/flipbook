@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ORIGIN, greetingFile, pipePath, sampleWorkspace } from './place.js';
+import { ORIGIN, greetingFile, pipePath, sampleWorkspace, screenOf } from './place.js';
 
 const main = process.parentPort;
 const tell = (message) => main.postMessage(message);
@@ -54,7 +54,7 @@ const server = http.createServer(flipbookApp({ flipbook }));
 function keepGreeting() {
   try {
     fs.mkdirSync(path.dirname(greetingFile()), { recursive: true });
-    fs.writeFileSync(greetingFile(), JSON.stringify({ versions: VERSIONS, hello: hello(packageVersion()), tools: toolList() }));
+    fs.writeFileSync(greetingFile(), JSON.stringify({ versions: VERSIONS, hello: hello(packageVersion()), tools: toolList(), screen: screenOf() }));
   } catch (err) {
     console.error(`Flipbook could not keep its greeting for agents: ${err.message}`);
   }
@@ -70,6 +70,7 @@ function stop() {
 server.once('error', (err) => tell({ type: 'failed', code: err.code, error: err.message }));
 if (process.platform !== 'win32') fs.rmSync(pipePath(), { force: true });
 server.listen(pipePath(), () => {
+  if (process.platform !== 'win32') fs.chmodSync(pipePath(), 0o600);
   flipbook.listening(ORIGIN);
   keepGreeting();
   tell({ type: 'ready', pipe: pipePath(), versions: process.versions });

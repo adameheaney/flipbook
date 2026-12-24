@@ -10,9 +10,12 @@ const UNSAFE = /["%\r\n\0]/;
 
 export const canPass = (args) => args.every((a) => !UNSAFE.test(a));
 
+const withPrograms = (file, given = '') => [...new Set([...given.split(':'), path.posix.dirname(file), '/opt/homebrew/bin', '/usr/local/bin'])].filter((dir) => dir.startsWith('/')).join(':');
+
 export function commandFor(file, args, { platform = process.platform, env = process.env, quoted = false } = {}) {
   if (!args.every((a) => (quoted ? !UNSAFE.test(a) : PLAIN.test(a)))) throw new Error('An argument has a character Flipbook does not pass on.');
-  if (platform !== 'win32' || !/\.(?:cmd|bat)$/i.test(file)) return { file, args, options: { env } };
+  if (platform !== 'win32') return { file, args, options: { env: { ...env, PATH: withPrograms(file, env.PATH) } } };
+  if (!/\.(?:cmd|bat)$/i.test(file)) return { file, args, options: { env } };
   const system = envValue(env, 'SystemRoot', platform) || 'C:\\Windows';
   const own = {};
   const words = args.map((a, i) => {

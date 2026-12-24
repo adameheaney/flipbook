@@ -5,17 +5,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FuseV1Options, FuseVersion, flipFuses } from '@electron/fuses';
 import { packager } from '@electron/packager';
+import { makeInstaller } from './installer.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const args = process.argv.slice(2);
 const TRIAL = args.includes('--trial');
+const INSTALLER = args.includes('--installer');
 const OUT = path.resolve(args.find((arg) => !arg.startsWith('--')) ?? path.join(HERE, TRIAL ? 'dist/trial' : 'dist'));
 const DEV_ONLY = /[\\/]server[\\/](?:viteFlipbook\.js|workspacePlugin\.js|[^\\/]+\.d\.ts)$/;
 const FILES = ['dist', 'server', 'bin', 'scripts/start.mjs', 'scripts/flipbook-mcp.mjs', 'src/lucideCore.ts', 'docs/file-formats.md', 'package-lock.json', 'desktop/main.js', 'desktop/server.js', 'desktop/place.js', 'desktop/shoot.js', 'desktop/windowPlace.js', 'desktop/opening.js', 'desktop/appMenu.js', 'desktop/start.html', 'desktop/zoom.js', 'desktop/flipbook-connector.mjs', 'desktop/icon.png', ...(TRIAL ? ['desktop/trial'] : [])];
 
 if (!fs.existsSync(path.join(ROOT, 'dist/index.html'))) {
   console.error('Run `npm run build` in the Flipbook folder first.');
+  process.exit(1);
+}
+if (INSTALLER && process.platform !== 'win32') {
+  console.error('The installer can only be made on Windows so far.');
   process.exit(1);
 }
 const { devDependencies } = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8'));
@@ -29,6 +35,7 @@ try {
   const [at] = await packager({ dir: stage, name: 'Flipbook', out: OUT, overwrite: true, prune: false, asar: true, extraResource: [path.join(ROOT, 'LICENSE.md')], icon: path.join(HERE, 'icon.ico'), appBundleId: 'app.flipbook.desktop', electronVersion: devDependencies.electron });
   await flipFuses(path.join(at, process.platform === 'darwin' ? 'Flipbook.app' : process.platform === 'win32' ? 'Flipbook.exe' : 'Flipbook'), { version: FuseVersion.V1, resetAdHocDarwinSignature: process.platform === 'darwin', [FuseV1Options.EnableNodeCliInspectArguments]: false, [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false });
   console.log(`\nFlipbook is in ${at}`);
+  if (INSTALLER) console.log(`Its installer is ${await makeInstaller({ from: at, to: OUT, version: manifest.version })}`);
 } finally {
   fs.rmSync(stage, { recursive: true, force: true });
 }

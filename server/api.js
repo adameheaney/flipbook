@@ -15,6 +15,7 @@ import { setViewOrigin } from './viewAddress.js';
 import { runChecker, setChecksOn } from './checks/checker.js';
 import * as T from './rounds/tokenRound.js';
 import * as F from './directions/flavors.js';
+import { about } from './about.js';
 import * as Help from './helpApi.js';
 import { repoOverview } from './scan/repoOverview.js';
 import { overview, liveRawLeft } from './overview.js';
@@ -373,6 +374,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     }
     case 'POST /api/agents/disconnect':
       return { agent: await disconnectAgent(String(body.id || '')) };
+    case 'GET /api/help/about':
+      return about();
     case 'GET /api/help/agent':
       return Help.agentText();
     case 'GET /api/help/brief':

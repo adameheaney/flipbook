@@ -4,13 +4,15 @@ import type { DesignGuide } from '../../api';
 import type { BriefPreview } from '../../helpTypes';
 import type { Artifact } from '../../types';
 import { DocHead } from '../direction/Heads';
-import { Copy } from '../icons';
+import { Copy, ExternalLink } from '../icons';
 import { addressOf, placeOf } from '../shell/address';
 import { useCopy, useLive, useTools } from '../shell/context';
+import { inDesktop } from '../shell/desktop';
 import { spoken } from '../shell/places';
 import { TryAgain } from '../shell/States';
 import { useAnswer } from '../shell/useAnswer';
 import { Button, Kbd, Menu, TextLink } from '../ui';
+import { reportLink, type About } from './report';
 import { DESIGN_KEYS, FIXES, STEPS, TOLD, WORDS, WRITE_KEYS, toolsText, type AgentText } from './words';
 
 export type HelpTab = 'how' | 'told' | 'fix' | 'words' | 'keys';
@@ -133,6 +135,7 @@ function Told({ at, onList }: PageProps) {
 
 function Fixes({ at, onList }: PageProps) {
   const copy = useCopy();
+  const about = useAnswer<About>('help/about');
   return (
     <>
       <DocHead title="When something’s wrong" line="What you see, and what to do." onList={onList} />
@@ -148,6 +151,11 @@ function Fixes({ at, onList }: PageProps) {
           )}
         </Fold>
       ))}
+      <header className="fb-doc-part">
+        <h2>Still stuck?</h2>
+        <p>Tell us on GitHub. The form has your Flipbook version and kind of computer filled in. Nothing is sent until you send it there, and everyone can read it.</p>
+      </header>
+      <a className="fb-btn" data-look="plain" data-size="md" href={reportLink(about.data, inDesktop())} target="_blank" rel="noreferrer"><ExternalLink aria-hidden />Report a problem</a>
     </>
   );
 }

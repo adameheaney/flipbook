@@ -1,0 +1,19 @@
+name: Idea
+description: Something Flipbook could do, or do better.
+labels: [idea, new]
+body:
+  - type: textarea
+    id: trying
+    attributes:
+      label: What were you trying to do?
+      description: The situation helps more than the solution. Everyone can read this page, so leave out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What do you do now instead?
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

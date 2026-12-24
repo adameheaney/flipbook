@@ -12,3 +12,8 @@
     ${endIf}
   ${endIf}
 !macroend
+
+!macro customInstall
+  Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+  RMDir "$LOCALAPPDATA\${APP_PACKAGE_NAME}-updater"
+!macroend

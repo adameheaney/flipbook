@@ -17,15 +17,17 @@ npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbo
 
 `npm run installer` in `desktop/` does what `npm run pack` does, then makes `desktop/dist/Flipbook-Setup.exe` from that folder. It takes a few minutes, and works only on Windows.
 
-- **It installs for you alone**, in `%LOCALAPPDATA%\Programs\flipbook`, and asks for no administrator rights and no choices. It adds Flipbook to the Start menu and to Windows' list of installed apps, then opens it.
+- **It installs for you alone**, in `%LOCALAPPDATA%\Programs\flipbook`, and asks for no administrator rights and no choices. It adds Flipbook to the Start menu and to Windows' list of installed apps, then opens it. If another copy of Flipbook is already open, that one comes forward instead.
 - **To update, run a newer installer.** Flipbook stays in the same folder, so your agents stay connected to it and nothing has to be connected again.
-- **It closes Flipbook first**, as closing the window does, and by force only if it has not closed after several seconds. It also ends the connectors that open agent chats started, because they run from the same `Flipbook.exe`. In those chats, reconnect Flipbook or start a new chat. A copy of Flipbook in another folder is left alone.
+- **It closes Flipbook first.** It ends the connectors that open agent chats started, because they run from the same `Flipbook.exe`, then closes the app as closing its window does, and by force only if it is still open after several seconds. In those chats, reconnect Flipbook or start a new chat. A copy of Flipbook in another folder is left alone.
 - **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay. So does Flipbook's entry in your agents' settings: press **Disconnect** first to remove it.
 - **It is not signed yet**, so Windows may say it protected your PC. **More info**, then **Run anyway**, goes on.
 
 The version comes from `package.json` in the Flipbook folder.
 
-It uses the same config folder (`~/.flipbook`) as the browser version, so it opens the workspace you had open there. Do not run both at once: when both change the same file, the last write wins. The theme and other choices kept by the browser start fresh. The packaged app keeps its sample workspace in `workspace` in the config folder, because it cannot write inside itself; `npm start` uses `workspace/` in the Flipbook folder. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` work as in [Reference](reference.md#environment-variables).
+## Its config folder
+
+The app uses the same config folder (`~/.flipbook`) as the browser version, so it opens the workspace you had open there. Do not run both at once: when both change the same file, the last write wins. The theme and other choices kept by the browser start fresh. The packaged app keeps its sample workspace in `workspace` in the config folder, because it cannot write inside itself; `npm start` uses `workspace/` in the Flipbook folder. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` work as in [Reference](reference.md#environment-variables).
 
 ## Connect your agent
 

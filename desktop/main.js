@@ -32,8 +32,9 @@ if (process.env.FLIPBOOK_CONFIG_DIR) app.setPath('userData', path.join(configHom
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'flipbook', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
-const first = app.requestSingleInstanceLock();
-if (!first || process.argv.includes(TO_QUIT)) app.exit(0);
+const quits = process.argv.includes(TO_QUIT);
+const first = app.requestSingleInstanceLock({ quits: quits && process.execPath });
+if (!first || quits) app.exit(0);
 
 function answer(request) {
   const url = new URL(request.url);
@@ -345,8 +346,8 @@ async function run() {
   await probe({ hiddenWindow, openMain, started, checks, ORIGIN });
 }
 
-app.on('second-instance', (_event, argv) => {
-  if (argv.includes(TO_QUIT)) return app.quit();
+app.on('second-instance', (_event, argv, _folder, asks) => {
+  if (asks?.quits) return void (asks.quits.toLowerCase() === process.execPath.toLowerCase() && app.quit());
   if (!argv.includes(FROM_AGENT)) showMain();
 });
 app.on('before-quit', (event) => {
@@ -361,4 +362,4 @@ app.on('before-quit', (event) => {
   mine.postMessage({ type: 'stop' });
 });
 app.on('window-all-closed', () => {});
-if (first && !process.argv.includes(TO_QUIT)) void app.whenReady().then(run);
+if (first && !quits) void app.whenReady().then(run);

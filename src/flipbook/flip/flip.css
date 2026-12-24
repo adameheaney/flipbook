@@ -13,7 +13,7 @@
 .fb-half > h3 { color: var(--color-text-muted); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); text-align: center; }
 .fb-pair[data-over] { grid-template-columns: minmax(0, 1fr); isolation: isolate; border-radius: 14px; }
 .fb-pair[data-over] > .fb-half { grid-area: 1 / 1; grid-template-rows: minmax(0, 1fr); }
-.fb-pair[data-over] { overflow: clip; box-shadow: 0 0 0 var(--border-width) var(--color-border); }
+.fb-pair[data-over] { overflow: clip; }
 .fb-pair[data-over] .fb-sheet { border-radius: 0; box-shadow: none; }
 .fb-pair[data-over]:not(:has(> .fb-half > .fb-sheet[data-waiting])) { filter: brightness(8); }
 .fb-pair[data-over][data-paper='light']:not(:has(> .fb-half > .fb-sheet[data-waiting])) { filter: brightness(8) invert(1); }

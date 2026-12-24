@@ -162,7 +162,7 @@ async function statusOf(seconds) {
   };
 }
 
-const HOW_TO_COMPARE = () => `${canShoot() ? 'call flipbook_screenshot with compare true for each' : 'take the same screenshot of both addresses in compare for each (flipbook_guide topic "screenshots")'}: it is the approved design beside what you built. Fix the app where it differs by mistake, and tell the person what you changed on purpose.`;
+const HOW_TO_COMPARE = () => `${canShoot() ? 'call flipbook_screenshot with compare true for each, one at a time' : 'take the same screenshot of both addresses in compare for each (flipbook_guide topic "screenshots")'}: it is the approved design beside what you built. Fix the app where it differs by mistake, and tell the person what you changed on purpose.`;
 
 async function built(args) {
   const why = String(args.keepDesign ?? '').trim().slice(0, 300);
@@ -178,7 +178,7 @@ async function built(args) {
   return (out.linked.length || !out.unknown.length ? ok : fail)({
     ...(out.linked.length ? { showsTheAppAgain: out.linked } : {}),
     ...(Object.keys(out.approved).length ? { approvedDesign: out.approved } : {}),
-    ...(out.linked.length && !canShoot() ? { compare: Object.fromEntries(out.items.slice(0, 10).map(({ kind, name }) => [name, bothPages(kind, name)]).filter(([, pages]) => pages)) } : {}),
+    ...(out.linked.length && !canShoot() ? { compare: Object.fromEntries(out.items.slice(0, 10).map(({ kind, name }) => [name, bothPages(kind, name)]).filter(([, pages]) => pages)), ...(out.items.length > 10 ? { compareTheRest: 'Those are the first 10. flipbook_guide topic "screenshots" says how the address of a design is made, and flipbook_versions gives the version ids.' } : {}) } : {}),
     ...(out.notes.length ? { notes: out.notes } : {}),
     ...(out.unknown.length ? { notFound: out.unknown } : {}),
     ...(out.linked.length ? { next: `Make later changes in the app\'s code, which Flipbook now shows (a part that is not React shows its stand-in, so change that too). Call flipbook_library with action "status" and these ids to see that they draw, then ${HOW_TO_COMPARE()} When the app takes other props than the design did, correct <Name>.demo.tsx and spec.json. If you cannot get one to draw, put the approved design back with flipbook_restore_version and tell the person.` } : {}),

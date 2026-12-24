@@ -212,7 +212,7 @@ describe('the screenshot tool', () => {
 
     write("export { Built } from '@app/src/Built';\n", { link: { file: 'src/Built.tsx', export: 'Built', hash: '1' } });
     write("export { Built } from '@app/src/Built';\n", { link: { file: 'src/Built.tsx', export: 'Built', hash: '2' } });
-    assert.deepEqual(V.designBehind('component', 'Built'), { id: 'v1', n: 1, dir: 'versions/.view/components/Built/v1' });
+    assert.deepEqual(V.designBehind('component', 'Built'), { id: 'v1', n: 1, dir: 'versions/.view/components/Built/v1', examples: [] });
     assert.equal(V.list('component', 'Built').design, 'v1');
 
     const areas = [{ x: 16, y: 32, width: 64, height: 16, count: 40 }];
@@ -223,6 +223,23 @@ describe('the screenshot tool', () => {
     const same = await compare({ name: 'Built' }, { heights: { design: 90, app: 90 }, images: ['AA', 'BB', 'CC'], share: 0, areas: [] });
     assert.deepEqual([same.images, /look the same here/.test(same.text)], [2, true]);
     assert.match((await compare({ name: 'Built' }, { error: 'x is not defined', of: 'app' })).text, /What the app draws did not draw: x is not defined/);
+    V.builtFrom('component', 'Built', 'v1');
+    write('export const Built = () => <i />;\n', {});
+    write("export { Built } from '@app/src/Built';\n", { link: { file: 'src/Built.tsx', export: 'Built', hash: '2' } });
+    V.builtFrom('component', 'Built', 'v4');
+    assert.equal(V.designBehind('component', 'Built').id, 'v4', 'a redesign built without a change to the linked file');
+    V.restore('component', 'Built', 'v2');
+    assert.equal(V.designBehind('component', 'Built').id, 'v1', 'an earlier link is compared with its own design');
+
+    const xs = (...ids) => ids.map((id) => ({ id, label: id }));
+    write('export const Built = () => <u />;\n', { examples: xs('a', 'b') });
+    const from = V.list('component', 'Built').head;
+    write("export { Built } from '@app/src/Built';\n", { examples: xs('b', 'c'), link: { file: 'src/Built.tsx', export: 'Built', hash: '9' } });
+    V.builtFrom('component', 'Built', from);
+    assert.match((await compare({ name: 'Built', state: 'c' }, {})).text, /both have can be compared: b\./);
+    assert.match((await compare({ name: 'Built' }, { heights: { design: 90, app: 90 }, images: ['AA', 'BB', 'CC'], share: 0.1, areas })).text, /compare one at a time with state: b\./);
+    V.removeVersion('component', 'Built', from);
+    assert.equal(V.designBehind('component', 'Built'), null, 'never an older design in its place');
     assert.match((await compare({ name: 'Built', runId: 'r', variant: 'a' }, {})).text, /Leave runId and variant out/);
   });
 

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { differ } from './differ.js';
 
 const LIMIT_MS = 30_000;
+const BOTH_MS = 45_000;
 const LOOK_MS = 120;
 const ARRIVING = { times: 3, limit: 2_500 };
 const SCROLLED = { times: 1, limit: 1_000 };
@@ -31,12 +32,12 @@ async function settled(page, y, { times, limit }) {
   }
 }
 
-async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }) {
+async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, limit = LIMIT_MS) {
   const win = hiddenWindow({ width, height: piece });
   const page = win.webContents;
   let timer;
   const late = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('The design took too long to draw.')), LIMIT_MS);
+    timer = setTimeout(() => reject(new Error('The design took too long to draw.')), limit);
   });
   const take = async () => {
     await win.loadURL(`${origin}${path}`);
@@ -73,9 +74,10 @@ export async function shootPage(hiddenWindow, origin, what) {
 
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
   const at = { width, from, piece, pieces: 1 };
+  const until = Date.now() + BOTH_MS;
   const one = await draw(hiddenWindow, origin, { ...at, path: design });
   if (one.error) return { error: one.error, of: 'design' };
-  const two = await draw(hiddenWindow, origin, { ...at, path: app });
+  const two = await draw(hiddenWindow, origin, { ...at, path: app }, Math.min(LIMIT_MS, until - Date.now()));
   if (two.error) return { error: two.error, of: 'app' };
   const heights = { design: one.height, app: two.height };
   const height = Math.min(piece, Math.max(one.height, two.height) - from);

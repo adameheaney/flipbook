@@ -169,10 +169,10 @@ The side panel's other two tabs hold a design's history.
 Once a design is built and drawn from your app, **Compare with the design** (under **In your app**) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
 
 - **Flip between them** puts both in the same spot. X or an arrow key switches, so even a small shift stands out.
-- **Side by side** shows both at once, and they scroll together.
+- **Side by side** shows both at once, and the pages scroll together. A pane that scrolls inside a page does not follow.
 - **Only the differences** lays one over the other. What is the same disappears.
 
-The design is the last version before your app's code took over, however much the app changed since. Both are drawn with today's tokens and today's version of the components inside them. Nothing is marked for review: a difference is often one you wanted. A scene marked **Built in your app** has no comparison, because Flipbook cannot draw the app's page.
+The design is the version you had when it was built, however much the app changed since. Delete that version and there is nothing to compare with. Both are drawn with today's tokens and today's version of the components inside them. Nothing is marked for review: a difference is often one you wanted. A scene marked **Built in your app** has no comparison, because Flipbook cannot draw the app's page.
 
 ## System: tokens
 

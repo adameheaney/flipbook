@@ -4,7 +4,7 @@ import * as S from '../store.js';
 import { shoot } from '../host.js';
 import { isWide } from '../kinds.js';
 import { clampWidth, viewOrigin, viewPath } from '../viewAddress.js';
-import { designBehind } from '../versions.js';
+import { designBehind, exampleIds } from '../versions.js';
 import { KIND, NAME, RUN, VARIANT, fail, kindOf, str } from './kit.js';
 
 export const PIECE = 1400;
@@ -51,6 +51,10 @@ async function compared(address, from) {
   const { kind, name, theme, width, state } = address;
   const design = designBehind(kind, name);
   if (!design) return fail(`${name} has no design to compare with. compare is for a design that was built into the app and linked with flipbook_library, action "built".`);
+  const now = exampleIds(S.getArtifact(kind, name).spec);
+  const both = now.filter((id) => design.examples.includes(id));
+  if (state && both.length && !both.includes(state)) return fail(`Only an example or state that both have can be compared: ${both.join(', ')}.`);
+  const apart = !state && both.length !== new Set([...now, ...design.examples]).size;
   const { error, of, heights, images, share, areas } = await shoot({ design: viewPath({ ...address, dir: design.dir }), app: viewPath(address), width, from, piece: PIECE });
   if (error) return fail(`${of === 'design' ? 'The design' : 'What the app draws'} did not draw: ${error}`);
   const tall = Math.max(heights.design, heights.app);
@@ -63,6 +67,7 @@ async function compared(address, from) {
     `Pictures in order: ${shown.join('; ')}.`,
     heights.design === heights.app ? `Both are ${tall}px tall.` : `The design is ${heights.design}px tall and the app's ${heights.app}px.`,
     share > 0 ? `${percent(share)} of this part differs. ${areas.length > biggest.length ? `The ${biggest.length} largest of ${areas.length} places` : 'Where'}, top to bottom (x, y, width, height): ${biggest.map((a) => `${a.x}, ${a.y + from}, ${a.width}, ${a.height}`).join('; ')}.` : 'They look the same here.',
+    apart && `The two do not have the same examples and states, so compare one at a time with state: ${both.length ? both.join(', ') : 'none is in both'}.`,
     share > 0 && `Start at the top: one part of another size moves everything below it.${state ? '' : ' With several examples, state compares one at a time.'} Fix what you did not mean to change, and tell the person what you changed on purpose.`,
     end < tall && `Call again with from: ${end} for the rest.`,
   ].filter(Boolean).join(' ');

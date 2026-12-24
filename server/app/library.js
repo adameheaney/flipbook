@@ -477,7 +477,7 @@ async function linkedAgain(names, builtAt, repo) {
       const dir = S.artifactDir(kind, name);
       const made = await linkFiles(repo, now.scan, entry.component, { name, kind });
       sameFolder(root);
-      V.sync(kind, name);
+      const design = V.sync(kind, name)?.head;
       const { replaces, builtAgainst, approvedFrom, uses, knobs, builtInApp, ...had } = S.getArtifact(kind, name).spec;
       if (replaces && builtAgainst?.app === appHash(repo, { file: entry.component.file })) out.notes.push(`${name}: ${entry.component.file} is the same as when the redesign was approved. That is right only when the change is in another file, such as its styles`);
       if (entry.component.other) out.notes.push(`${name}: Flipbook draws its stand-in, so bring that up to date with the new look too`);
@@ -492,6 +492,7 @@ async function linkedAgain(names, builtAt, repo) {
       }
       S.saveSpec(kind, name, { ...had, ...(made.spec.uses ? { uses: made.spec.uses } : {}), props: made.spec.props, link: made.spec.link });
       S.logDecision({ action: 'built-in-app', kind, name });
+      V.builtFrom(kind, name, design);
       out.linked.push(name);
       out.items.push({ kind, name });
       entry.item = { kind, name };

@@ -44,15 +44,27 @@ function behind(index) {
   if (!specOf(version)?.link) return null;
   while (version && specOf(version)?.link && !seen.has(version.id)) {
     seen.add(version.id);
-    version = version.parent ? byId(index, version.parent) : null;
+    if (version.design) return byId(index, version.design);
+    const from = version.source?.type === 'restore' ? version.source.version : version.parent;
+    version = from ? byId(index, from) : null;
   }
   return version && !seen.has(version.id) ? version : null;
 }
 
+export function builtFrom(kind, name, design) {
+  const index = sync(kind, name);
+  const head = index && byId(index, index.head);
+  if (!head || !design || head.id === design) return;
+  head.design = design;
+  writeIndex(kind, name, index);
+}
+
+export const exampleIds = (spec) => [...(spec?.examples ?? []), ...(spec?.states ?? [])].map((x) => x?.id).filter(Boolean);
+
 export function designBehind(kind, name) {
   const index = sync(kind, name);
   const version = index && behind(index);
-  return version ? { id: version.id, n: version.n, dir: path.relative(S.getRoot(), versionDir(kind, name, version.id)).replaceAll('\\', '/') } : null;
+  return version ? { id: version.id, n: version.n, dir: path.relative(S.getRoot(), versionDir(kind, name, version.id)).replaceAll('\\', '/'), examples: exampleIds(specOf(version)) } : null;
 }
 
 function lookRestorable(version, head) {

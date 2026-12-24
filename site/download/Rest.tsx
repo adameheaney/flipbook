@@ -8,6 +8,7 @@ const NEEDS = [
   ['Account', 'None. There’s no card or API key to enter either.'],
 ];
 const ASKED = [
+  ['What does beta mean?', 'Flipbook is new, so expect rough edges, and things may change between versions. It has mostly been used on Windows. If something goes wrong, report it on GitHub.'],
   ['Why does my computer warn me?', 'Windows and Mac warn about apps from makers they don’t know, and Flipbook isn’t signed yet. The code is on GitHub if you want to read it before you open the app.'],
   ['Do I need an app already?', 'No. You can link one you have, or start something new.'],
   ['How do I update it?', 'Close Flipbook, then download the new version and install it over the old one. It doesn’t update itself yet. Your designs stay.'],

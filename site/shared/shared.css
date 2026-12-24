@@ -43,6 +43,7 @@ body { margin: 0; }
   & .site-flippy svg { inline-size: 100%; block-size: 100%; }
   html:not([data-arrived]) & [data-hidden] .site-flippy { visibility: hidden; animation: site-logo-in 0s 5s forwards; }
   & b { font: 600 1.25rem / 1 var(--font-family-heading); letter-spacing: -0.03em; }
+  & small { padding: 0.1875rem 0.375rem; border-radius: 0.375rem; background: #11111114; font: 600 0.75rem / 1 var(--font-family-sans); }
 }
 .site-get {
   position: relative;
@@ -165,3 +166,4 @@ body { margin: 0; }
 }
 @keyframes site-logo-in { to { visibility: visible; } }
 @media (scripting: none) { .site .site-logo[data-hidden] .site-flippy { visibility: visible !important; } }
+@container site (max-width: 24.25rem) { .site-top [aria-label='GitHub'] { display: none; } }

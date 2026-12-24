@@ -14,7 +14,7 @@ export function Ways({ system, onSystem }: { system: System; onSystem: (to: Syst
       <div>
         <article>
           <h2>Download it yourself</h2>
-          <p>Flipbook {import.meta.env.FLIPBOOK_VERSION}. Run the installer, then open Flipbook.</p>
+          <p>Flipbook {import.meta.env.FLIPBOOK_VERSION} beta. Run the installer, then open Flipbook.</p>
           <div role="group" aria-label="Your computer">{SYSTEMS.map((id) => <button key={id} type="button" aria-pressed={id === system} onClick={() => onSystem(id)}><SystemLogo of={id} />{NAMES[id]}</button>)}</div>
           <p role="status">{started === system && <b>Your download has started. The steps are below.</b>}</p>
           <a href={LINKS[system]} className="site-btn" onClick={() => setStarted(system)}><Download aria-hidden />Download for {NAMES[system]}</a>

@@ -63,6 +63,13 @@ test('the steps agents follow name every installer', () => {
   for (const link of Object.values(RELEASE.links)) assert.ok(text.includes(link), link);
 });
 
+test('every page says that Flipbook is a beta', () => {
+  for (const [id, html] of Object.entries(drawn)) {
+    assert.match(html.match(/<header.*?<\/header>/s)[0], /Beta/, id);
+    assert.match(html.match(/<footer.*?<\/footer>/s)[0], /beta/, id);
+  }
+});
+
 test('a page marks its own link in the header and footer', () => {
   for (const id of ['compare', 'pricing', 'download']) {
     const marked = [...drawn[id].matchAll(/<a\b[^>]*aria-current="page"[^>]*>/g)].map(([a]) => a);

@@ -223,7 +223,7 @@ Filter by group, or search all four at once. Open an idea to read what your agen
 
 - **How a round works**: the steps, and who does each.
 - **What your agent is told**: links to everything it reads, and Flipbook's own words to it, word for word: the first instructions, the tools, the brief for any of your designs, the design guide, and how to write a design or tokens.
-- **When something's wrong**: common problems and what to do.
+- **When something's wrong**: common problems and what to do. **Report a problem** opens a form on GitHub in your browser, with your Flipbook version and kind of computer filled in. Nothing is sent until you send it there.
 - **Words**: what Flipbook means by round, option, scene and the rest.
 - **Keys**: every shortcut.
 

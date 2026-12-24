@@ -5,7 +5,7 @@
   <img src="docs/pictures/logo-light.webp" width="640" alt="The Flipbook logo: a smiling pink sticky note flips over, and the word flipbook unfolds from it.">
 </picture>
 
-### Your agent draws. You flip and pick.
+### You guide the design. Your agent carries it out.
 
 A local design tool for the coding agent you already use.<br>
 Ask for a screen, get up to four real designs, flip through them and keep the one you like.
@@ -87,7 +87,7 @@ npm start
 Open **http://127.0.0.1:5199**. A short setup connects your agent and starts your first design.
 
 > [!NOTE]
-> **Flipbook is in beta.** It works, but expect rough edges, and things may change between versions. Please [report anything odd](https://github.com/adameheaney/flipbook/issues).
+> **Flipbook is in beta.** It works, but expect rough edges, and things may change between versions. Please [report anything odd](https://github.com/adameheaney/flipbook/issues/new/choose).
 >
 > Installers for Windows, Mac and Linux are on the way. Until then you can also [build the desktop app](docs/desktop-app.md) yourself. Flipbook has only been tried on Windows 11 so far.
 
@@ -107,6 +107,8 @@ More ways to install it, every script and a five-minute tour are in [Install and
 | [The desktop app](docs/desktop-app.md) | [Known limitations](docs/limitations.md) |
 
 The ideas and the research behind them: [flavors](docs/flavors.md), [libraries](docs/libraries.md), [references](docs/references.md) and [patterns](docs/patterns.md).
+
+Found a problem, or have an idea? [Open an issue](https://github.com/adameheaney/flipbook/issues/new/choose). [Helping with Flipbook](CONTRIBUTING.md) says how they are handled, and when code is welcome. Security problems go [here, in private](SECURITY.md).
 
 Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)), and [Versions and releases](docs/releases.md) says how a new version is made.
 

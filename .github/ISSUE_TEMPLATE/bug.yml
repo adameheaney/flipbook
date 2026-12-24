@@ -1,0 +1,45 @@
+name: Something's wrong
+description: Flipbook did something it shouldn't, or didn't do something it should.
+labels: [bug, new]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. Everyone can read this page, so leave out anything private: keys, client names, or pictures of work you can't share.
+
+        In Flipbook, **Help**, then **When something's wrong**, then **Report a problem** fills in the version and computer for you.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: And what did you expect? A picture or a short recording helps a lot. Drag it in here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      placeholder: |
+        1. Open a scene
+        2. Press Versions
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Flipbook version
+      placeholder: 0.1.0, desktop app
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Your computer
+      placeholder: Windows 11, Mac with Apple silicon, Ubuntu 26.04
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Your agent
+      description: Leave it empty if the problem has nothing to do with it.
+      placeholder: Claude Code, Codex, Antigravity

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/adameheaney/flipbook/security/advisories/new
+    about: Report it privately, so it can be fixed before others read about it.
+  - name: When something's wrong
+    url: https://github.com/adameheaney/flipbook/blob/main/docs/using-flipbook.md#when-something-goes-wrong
+    about: Common problems and what to do about them.
+  - name: Known limitations
+    url: https://github.com/adameheaney/flipbook/blob/main/docs/limitations.md
+    about: What Flipbook doesn't do yet.

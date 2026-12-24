@@ -19,4 +19,4 @@ Flipbook is a design tool that runs on your computer: you guide the design, and 
 
 After it opens, press **Connect** next to your agent and start a new chat in it. [Install and first steps](https://github.com/adameheaney/flipbook/blob/main/docs/install.md#your-first-five-minutes) has a short tour.
 
-Something odd? [Report it](https://github.com/adameheaney/flipbook/issues). [Known limitations](https://github.com/adameheaney/flipbook/blob/main/docs/limitations.md) lists what we know.
+Something odd? [Report it](https://github.com/adameheaney/flipbook/issues/new/choose). [Known limitations](https://github.com/adameheaney/flipbook/blob/main/docs/limitations.md) lists what we know.

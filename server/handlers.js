@@ -1,6 +1,4 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { apiHandlers } from './api.js';
 import { versionsMiddleware } from './versionsApi.js';
 import { viewMiddleware } from './viewRoute.js';
@@ -12,13 +10,13 @@ import { sharedModules } from './compile/sharedModules.js';
 import { compileCache } from './compile/cache.js';
 import { configDir } from './brand.js';
 import { setHost } from './host.js';
+import { packageVersion } from './about.js';
 import { onWorkspaceChange } from './workspace.js';
 import { readAhead } from './readAhead.js';
 
 const READ_AHEAD_MS = 3000;
-const PACKAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
 
-export const packageVersion = () => JSON.parse(fs.readFileSync(PACKAGE, 'utf8')).version;
+export { packageVersion };
 
 export function notFound(_req, res) {
   res.statusCode = 404;

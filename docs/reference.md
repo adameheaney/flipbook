@@ -337,7 +337,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         and no file written in the round.
     jobs.js             Which calls come from an agent Flipbook started, by the key it gave it
     agentLog.js         The last 300 MCP calls, kept in memory (full arguments and answers for the 40 most recent and for
-                        short calls), at GET /api/help/activity; no screen shows them. helpApi.js answers the Help pages.
+                        short calls), at GET /api/help/activity; no screen shows them. helpApi.js answers the Help pages, and about.js names this version and kind of computer for a problem report.
     agentWorkspace.js   Lets an agent open its own app's workspace, and stops one whose workspace changed since its
                         last call
     fixPlan.js          Splits the linked components that need fixing into groups for helper agents.

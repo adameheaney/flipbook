@@ -106,7 +106,7 @@ More ways to install it, every script and a five-minute tour are in [Install and
 
 The ideas and the research behind them: [flavors](docs/flavors.md), [libraries](docs/libraries.md), [references](docs/references.md) and [patterns](docs/patterns.md).
 
-Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first.
+Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)).
 
 ## License
 

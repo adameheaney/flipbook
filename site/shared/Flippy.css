@@ -1,0 +1,23 @@
+.site-flippy {
+  display: block;
+  inline-size: 4.5rem;
+  block-size: 4.5rem;
+
+  & svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
+  & g { transform-origin: 50px 50px; }
+  & [data-tone='back'] { fill: var(--color-paper); stroke: var(--color-ink); stroke-width: 4; }
+  & [data-tone='front'] { fill: var(--color-magenta-500); stroke: var(--color-ink); stroke-width: 4; }
+  & [data-tone='eyes'] { fill: none; stroke: var(--color-ink); stroke-width: 7; stroke-linecap: round; transform-origin: 51px 58px; }
+  &[data-awake] [data-tone='eyes'] { animation: site-blink 4.6s infinite; }
+}
+@keyframes site-blink { 0%, 92%, 100% { transform: none; } 95% { transform: scaleY(0.1); } }
+.site-guide {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  pointer-events: none;
+
+  & > div { position: absolute; inset: 0 auto auto 0; inline-size: 72px; block-size: 72px; transform-origin: 0 0; }
+  & .site-flippy { inline-size: 72px; block-size: 72px; }
+}
+@media (prefers-reduced-motion: reduce) { .site-flippy[data-awake] [data-tone='eyes'] { animation: none; } }

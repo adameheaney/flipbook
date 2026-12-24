@@ -1,0 +1,14 @@
+.site-intro-cover {
+  animation: site-intro-over 0s 5s forwards;
+  position: fixed;
+  z-index: var(--layer-toast);
+  inset: 0;
+
+  & > div { position: absolute; inset: 0; background: var(--color-rail); }
+  & > span { position: absolute; inset: calc(min(50vh, 28rem) - 4.5rem) auto auto calc(50% - 4.5rem); inline-size: 9rem; block-size: 9rem; transform-origin: 0 0; }
+  & .site-flippy { inline-size: 100%; block-size: 100%; }
+}
+[data-arrived] .site-intro-cover { display: none; }
+@media (prefers-reduced-motion: reduce) { .site-intro-cover { display: none; } }
+@keyframes site-intro-over { to { visibility: hidden; } }
+@media (scripting: none) { .site-intro-cover { display: none; } }

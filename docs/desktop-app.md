@@ -1,6 +1,6 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows. It shows the same screens as the browser version and runs the same server, but opens no network port. It has no installer and does not update itself yet: you build it from a checkout. Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
 
 ## Get it
 
@@ -13,7 +13,21 @@ npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbo
 
 `npm start` in `desktop/` runs it from the checkout instead. To update it, pull, then run `npm run build` and `npm run pack` again with the app closed.
 
-It uses the same config folder (`~/.flipbook`) as the browser version, so it opens the workspace you had open there. Do not run both at once: when both change the same file, the last write wins. The theme and other choices kept by the browser start fresh. The packaged app keeps its sample workspace in `workspace` in the config folder, because it cannot write inside itself; `npm start` uses `workspace/` in the Flipbook folder. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` work as in [Reference](reference.md#environment-variables).
+## The Windows installer
+
+`npm run installer` in `desktop/` does what `npm run pack` does, then makes `desktop/dist/Flipbook-Setup.exe` from that folder. It takes a few minutes, and works only on Windows.
+
+- **It installs for you alone**, in `%LOCALAPPDATA%\Programs\flipbook`, and asks for no administrator rights and no choices. It adds Flipbook to the Start menu and to Windows' list of installed apps, then opens it. If another copy of Flipbook is already open, that one comes forward instead.
+- **To update, run a newer installer.** Flipbook stays in the same folder, so your agents stay connected to it and nothing has to be connected again.
+- **It closes Flipbook first.** It ends the connectors that open agent chats started, because they run from the same `Flipbook.exe`, then closes the app as closing its window does, and by force only if it is still open after several seconds. In those chats, reconnect Flipbook or start a new chat. A copy of Flipbook in another folder is left alone.
+- **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay. So does Flipbook's entry in your agents' settings: press **Disconnect** first to remove it.
+- **It is not signed yet**, so Windows may say it protected your PC. **More info**, then **Run anyway**, goes on.
+
+The version comes from `package.json` in the Flipbook folder.
+
+## Its config folder
+
+The app uses the same config folder (`~/.flipbook`) as the browser version, so it opens the workspace you had open there. Do not run both at once: when both change the same file, the last write wins. The theme and other choices kept by the browser start fresh. The packaged app keeps its sample workspace in `workspace` in the config folder, because it cannot write inside itself; `npm start` uses `workspace/` in the Flipbook folder. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` work as in [Reference](reference.md#environment-variables).
 
 ## Connect your agent
 
@@ -61,8 +75,12 @@ desktop/windowPlace.js          Where the window opens.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
+desktop/installer.mjs           Wraps the packaged app in the Windows installer, with electron-builder.
+desktop/installer.nsh           What the installer does its own way: closing Flipbook before it changes any files.
+desktop/closeFlipbook.ps1       How it closes Flipbook. installer.mjs puts it in the installer as one line, so each line must
+                                be a whole statement, without double quotes or backticks.
 desktop/trial/probe.js          Checks the app from inside.
 server/host.js                  What the app gives the server: the connector and the screenshots.
 ```
 
-`tests/desktop.test.js` covers the connector, the agents' settings, the screenshot tool and the window's place. For the rest, set `FLIPBOOK_TRIAL` to an existing folder and start the app from the checkout, or a build made with `npm run pack -- --trial` (in `desktop/dist/trial`): it runs `probe.js` in hidden windows, writes a report and pictures there, and quits. `FLIPBOOK_TRIAL_APPS` names copies of apps to link, separated by `;`. `FLIPBOOK_TRIAL_CONNECT=1` also presses Connect, so set `CLAUDE_CONFIG_DIR` to an empty folder with it. `FLIPBOOK_TRIAL_HOSTILE=1` runs `hostile.js` instead: a design that tries to reach Flipbook, your files and other sites, and one that never stops. Run it after changing `server/designsHost.js`, `src/designs/` or how `main.js` handles requests.
+`tests/installer.test.js` runs `closeFlipbook.ps1` on Windows. `tests/desktop.test.js` covers the connector, the agents' settings, the screenshot tool and the window's place. For the rest, set `FLIPBOOK_TRIAL` to an existing folder and start the app from the checkout, or a build made with `npm run pack -- --trial` (in `desktop/dist/trial`): it runs `probe.js` in hidden windows, writes a report and pictures there, and quits. `FLIPBOOK_TRIAL_APPS` names copies of apps to link, separated by `;`. `FLIPBOOK_TRIAL_CONNECT=1` also presses Connect, so set `CLAUDE_CONFIG_DIR` to an empty folder with it. `FLIPBOOK_TRIAL_HOSTILE=1` runs `hostile.js` instead: a design that tries to reach Flipbook, your files and other sites, and one that never stops. Run it after changing `server/designsHost.js`, `src/designs/` or how `main.js` handles requests.

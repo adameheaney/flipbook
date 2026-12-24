@@ -23,3 +23,5 @@ export const whyItStopped = (heard) => heard.split('\n').findLast((line) => /Err
 export const greetingFile = (env = process.env) => path.join(configHome(env), 'mcp-greeting.json');
 
 export const FROM_AGENT = '--from-agent';
+
+export const TO_QUIT = '--quit';

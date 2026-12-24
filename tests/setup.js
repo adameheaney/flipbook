@@ -5,7 +5,7 @@ import path from 'node:path';
 export const FLIPBOOK_DIR = path.resolve(import.meta.dirname, '..');
 process.chdir(FLIPBOOK_DIR);
 
-export const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flipbook-test-')));
+export const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'flipbook-test-')));
 export const ROOT = path.join(TMP, 'workspace');
 export const CONFIG_DIR = path.join(TMP, 'config');
 fs.mkdirSync(ROOT, { recursive: true });

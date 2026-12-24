@@ -585,7 +585,8 @@ test('a scene built into the app is drawn from its view there, and keeps its dem
   assert.match((await say('flipbook_start_round', { kind: 'component', name: 'RefundsView', brief: 'x', count: 1, replaces: 'src/refunds/RefundsView.jsx#RefundsView' })).text, /what the scene Refunds shows/);
   assert.deepEqual((await addToLibrary()).updated, ['Refunds']);
   assert.equal(librarySummary().changed, 0);
-  assert.equal(V.list('page', 'Refunds').versions[0].source.type, 'linked');
+  assert.deepEqual(V.list('page', 'Refunds').versions.map((v) => v.source.type), ['external', 'linked', 'seed']);
+  assert.equal(V.list('page', 'Refunds').design, 'v1');
   assert.equal(fs.readFileSync(path.join(dir, 'Refunds.demo.tsx'), 'utf8'), demo);
 
   const { runId, folders } = JSON.parse((await callTool('flipbook_start_round', { kind: 'scene', name: 'Refunds', brief: 'Louder.', count: 1 })).content[0].text);

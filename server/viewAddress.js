@@ -55,6 +55,7 @@ export function viewPath(a) {
   if (a.state) q.set('state', a.state);
   if (a.shell === false) q.set('shell', '0');
   if (a.live === false) q.set('live', '0');
+  if (a.dir) q.set('dir', a.dir);
   const tune = packVars(a.vars);
   if (tune) q.set('tune', tune);
   const query = q.toString();

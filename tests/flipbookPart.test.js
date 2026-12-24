@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addExample, canSave, dropExample, editExample, heldStates, optionsOf, ownStates, partExamples, playWith, playedOf, savedProps, usersOf, withOption, withState, wordsOf } from '../src/flipbook/item/play.ts';
 import { newsOf } from '../src/flipbook/item/linked.ts';
+import { COMPARE, comparedCards, inBoth } from '../src/flipbook/item/compare.ts';
+import { addressOf, itemPlace, parsePlace } from '../src/flipbook/shell/address.ts';
 
 const spec = {
   states: [{ id: 'default' }, { id: 'hover', via: { pseudo: 'hover' } }, { id: 'busy', label: 'Busy', via: { props: { loading: true } } }],
@@ -103,4 +105,18 @@ test('news from a linked app is only there when there is something to do', () =>
   assert.equal(newsOf({ shown: 3, new: 0, changed: 2, gone: 0, scenes: 1 }, true).title, '2 designs changed in your app');
   assert.match(newsOf({ shown: 0, new: 2, changed: 0, gone: 1 }, true).line, /1 component listed here is gone/);
   assert.match(newsOf({ shown: 3, new: 0, changed: 0, gone: 2 }, true).line, /^They’re still listed here\. Sync to see which/);
+});
+
+test('a linked design is compared with the version it was built from, on the examples both have', () => {
+  const versions = [{ id: 'v3', n: 3, hash: 'c', label: 'Linked', live: true }, { id: 'v2', n: 2, hash: 'b', label: 'Linked', live: false }, { id: 'v1', n: 1, hash: 'a', label: 'Bold', live: false }];
+  const artifact = { kind: 'page', name: 'Orders', dir: 'pages/Orders', hasCode: true, spec: {} };
+  const cards = comparedCards(versions, 'v1', artifact, 'page', 'Orders');
+  assert.deepEqual(cards.map((c) => [c.id, c.tag, c.dir]), [['v1', 'Design', 'versions/.view/pages/Orders/v1'], ['now', 'Your app', 'pages/Orders']]);
+  assert.deepEqual(comparedCards(versions, undefined, artifact, 'page', 'Orders'), []);
+  assert.deepEqual(comparedCards(versions, 'v1', { ...artifact, hasCode: false }, 'page', 'Orders'), []);
+  const of = (...ids) => ids.map((id) => ({ id, label: id, about: '' }));
+  assert.deepEqual(inBoth(of('a', 'b', 'c'), of('c', 'a')).map((x) => x.id), ['a', 'c']);
+  assert.deepEqual(inBoth(of('a'), of('z')).map((x) => x.id), ['a']);
+  const place = { ...itemPlace('page', 'Orders'), version: COMPARE };
+  assert.deepEqual(parsePlace(addressOf(place)), { place, unknown: '' });
 });

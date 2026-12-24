@@ -28,7 +28,7 @@ export type Version = {
   lookOnly?: boolean;
   tokensAt?: { id: string; n: number; live: boolean } | null;
 };
-export type VersionList = { head: string | null; versions: Version[] };
+export type VersionList = { head: string | null; versions: Version[]; design?: string };
 
 export const VERSION_PICK = 'version';
 

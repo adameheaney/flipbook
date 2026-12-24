@@ -16,7 +16,7 @@ const OUT = path.resolve(args.find((arg) => !arg.startsWith('--')) ?? path.join(
 const DEV_ONLY = /[\\/]server[\\/](?:viteFlipbook\.js|workspacePlugin\.js|[^\\/]+\.d\.ts)$/;
 const MAC = process.platform === 'darwin';
 const PROGRAM = process.platform === 'linux' ? 'flipbook' : 'Flipbook';
-const FILES = ['dist', 'server', 'bin', 'scripts/start.mjs', 'scripts/flipbook-mcp.mjs', 'src/lucideCore.ts', 'docs/file-formats.md', 'package-lock.json', 'desktop/main.js', 'desktop/server.js', 'desktop/place.js', 'desktop/shoot.js', 'desktop/windowPlace.js', 'desktop/opening.js', 'desktop/appMenu.js', 'desktop/start.html', 'desktop/zoom.js', 'desktop/flipbook-connector.mjs', 'desktop/icon.png', ...(TRIAL ? ['desktop/trial'] : [])];
+const FILES = ['dist', 'server', 'bin', 'scripts/start.mjs', 'scripts/flipbook-mcp.mjs', 'src/lucideCore.ts', 'docs/file-formats.md', 'package-lock.json', 'desktop/main.js', 'desktop/server.js', 'desktop/place.js', 'desktop/shoot.js', 'desktop/differ.js', 'desktop/windowPlace.js', 'desktop/opening.js', 'desktop/appMenu.js', 'desktop/start.html', 'desktop/zoom.js', 'desktop/flipbook-connector.mjs', 'desktop/icon.png', ...(TRIAL ? ['desktop/trial'] : [])];
 
 if (!fs.existsSync(path.join(ROOT, 'dist/index.html'))) {
   console.error('Run `npm run build` in the Flipbook folder first.');

@@ -7,7 +7,7 @@ import { parseSync } from 'oxc-parser';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const BASELINE = path.join(ROOT, 'scripts', 'comment-baseline.json');
-const ROOTS = ['bin', 'src', 'server', 'tests', 'preview', 'scripts', 'vite.config.js'];
+const ROOTS = ['bin', 'src', 'server', 'tests', 'preview', 'scripts', 'site', 'vite.config.js'];
 const SKIP = [/^tests\/fixtures\//, /^server\/sample\//, /(^|\/)node_modules\//];
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|css)$/;
 const DIRECTIVE = /^(\/\s*<reference\b|@ts-(expect-error|ignore|nocheck|check)\b|@vite-ignore\b|[#@]__PURE__)/;

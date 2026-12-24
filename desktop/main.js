@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, Menu, dialog, nativeImage, nativeTheme, protocol, screen, session, shell, utilityProcess } from 'electron';
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
 import { START, coverWindow, startPage } from './opening.js';
-import { DESIGNS, FROM_AGENT, ORIGIN, configHome, pipePath, whyItStopped } from './place.js';
+import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
 import { comparePages, shootPage } from './shoot.js';
 import { windowPlace } from './windowPlace.js';
 import { zoomAfter } from './zoom.js';
@@ -32,8 +32,9 @@ if (process.env.FLIPBOOK_CONFIG_DIR) app.setPath('userData', path.join(configHom
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'flipbook', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
-const first = app.requestSingleInstanceLock();
-if (!first) app.exit(0);
+const quits = process.argv.includes(TO_QUIT);
+const first = app.requestSingleInstanceLock({ quits: quits && process.execPath });
+if (!first || quits) app.exit(0);
 
 function answer(request) {
   const url = new URL(request.url);
@@ -327,7 +328,28 @@ function watchDesigns() {
   setTimeout(() => void endStuckDesigns().catch(() => {}).finally(watchDesigns), LOOK_MS);
 }
 
+const writable = (dir) => {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function moveIn() {
+  const { response } = await dialog.showMessageBox({ message: 'Move Flipbook to Applications', detail: 'Flipbook runs from the Applications folder, so your agent always finds it in the same place.', buttons: ['Move to Applications', 'Quit'], defaultId: 0, cancelId: 1 });
+  const conflictHandler = (found) => found !== 'exists' || dialog.showMessageBoxSync({ message: 'Replace the Flipbook in Applications?', detail: 'There is a copy there already. It goes to the Trash. Your designs stay.', buttons: ['Replace', 'Cancel'], defaultId: 0, cancelId: 1 }) === 0;
+  try {
+    if (response === 0 && app.moveToApplicationsFolder({ conflictHandler })) return;
+  } catch (err) {
+    await dialog.showMessageBox({ type: 'error', message: 'Flipbook could not move itself', detail: `${err.message}\n\nDrag it into the Applications folder yourself, then open it from there.` });
+  }
+  app.exit(0);
+}
+
 async function run() {
+  if (MAC && app.isPackaged && runsFromDownload(process.execPath, writable(path.dirname(process.execPath)))) return moveIn();
   watchDesigns();
   serveIn(session.defaultSession);
   serveIn(session.fromPartition(HIDDEN));
@@ -345,7 +367,8 @@ async function run() {
   await probe({ hiddenWindow, openMain, started, checks, ORIGIN });
 }
 
-app.on('second-instance', (_event, argv) => {
+app.on('second-instance', (_event, argv, _folder, asks) => {
+  if (asks?.quits) return void (asks.quits.toLowerCase() === process.execPath.toLowerCase() && app.quit());
   if (!argv.includes(FROM_AGENT)) showMain();
 });
 app.on('before-quit', (event) => {
@@ -360,4 +383,4 @@ app.on('before-quit', (event) => {
   mine.postMessage({ type: 'stop' });
 });
 app.on('window-all-closed', () => {});
-if (first) void app.whenReady().then(run);
+if (first && !quits) void app.whenReady().then(run);

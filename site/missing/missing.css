@@ -1,0 +1,7 @@
+.site-missing {
+  padding-block-start: 5rem;
+
+  & h1 { margin: 0; font: 400 clamp(2.75rem, 5.4cqi, 5.75rem) / 1 var(--ds-serif); letter-spacing: -0.02em; text-wrap: balance; }
+  & .site-btn { background: var(--color-paper); color: var(--color-ink); }
+  & .site-btn:hover { background: #ece9e2; }
+}

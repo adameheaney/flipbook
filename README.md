@@ -87,7 +87,7 @@ npm start
 Open **http://127.0.0.1:5199**. A short setup connects your agent and starts your first design.
 
 > [!NOTE]
-> Installers for Windows, Mac and Linux are on the way. Until then you can also [build the desktop app](docs/desktop-app.md) for Windows yourself. Flipbook has only been tried on Windows 11 so far.
+> Installers for Windows, Mac and Linux are on the way. Until then you can also [build the desktop app](docs/desktop-app.md) yourself. Flipbook has only been tried on Windows 11 so far.
 
 More ways to install it, every script and a five-minute tour are in [Install and first steps](docs/install.md).
 
@@ -106,7 +106,7 @@ More ways to install it, every script and a five-minute tour are in [Install and
 
 The ideas and the research behind them: [flavors](docs/flavors.md), [libraries](docs/libraries.md), [references](docs/references.md) and [patterns](docs/patterns.md).
 
-Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first.
+Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)).
 
 ## License
 

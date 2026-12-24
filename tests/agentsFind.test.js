@@ -53,6 +53,7 @@ test('a .cmd goes through cmd.exe with its path out of the command line', () => 
   assert.equal(made.args.at(-1), '""%FLIPBOOK_AGENT_PROGRAM%" mcp remove flipbook"');
   assert.equal(made.options.env.FLIPBOOK_AGENT_PROGRAM, 'C:\\a & b\\claude.cmd');
   assert.deepEqual(commandFor('/bin/claude', ['mcp'], { platform: 'linux', env: {} }).args, ['mcp']);
+  assert.equal(commandFor('/home/me/.nvm/bin/codex', ['mcp'], { platform: 'darwin', env: { PATH: '/usr/bin:/bin' } }).options.env.PATH, '/usr/bin:/bin:/home/me/.nvm/bin:/opt/homebrew/bin:/usr/local/bin');
   for (const bad of ['a b', 'a&b', '%PATH%', 'a"b', '']) assert.throws(() => commandFor('x.cmd', [bad], { platform: 'win32', env: {} }));
 });
 

@@ -21,6 +21,7 @@ is today, never its history:
 | `docs/where-flipbook-fits.md` | Who Flipbook is for, its place next to other tools and the app's own code |
 | `docs/install.md` | Installing Flipbook, every script, the first five minutes |
 | `docs/using-flipbook.md` | Every screen and what it does |
+| `docs/install-with-an-agent.md` | The steps an agent follows to install Flipbook and connect itself. **The website sends agents here** |
 | `docs/desktop-app.md` | The desktop app: building it, connecting an agent, what differs from the browser, its files |
 | `docs/use-your-own-agent.md` | Connecting an agent, every MCP tool, a typical round, tokens rounds, safety |
 | `docs/briefs-and-checks.md` | The brief, what the agent is told, the linter, rendered checks, directions, how the app's components are read |
@@ -28,6 +29,7 @@ is today, never its history:
 | `docs/workspaces.md` | Folders, what to commit, versions, disk space and Clean up |
 | `docs/reference.md` | Environment variables, project layout, view addresses |
 | `docs/limitations.md` | What Flipbook does not do yet |
+| `docs/website.md` | Flipbook's own website in `site/`: working on it, its launch details, publishing it |
 | `docs/flavors.md`, `libraries.md`, `references.md`, `patterns.md` | Research behind the built-in directions |
 
 Anything the agent reads (`file-formats.md`, the format and tool descriptions in `server/rounds/context.js`
@@ -43,6 +45,7 @@ npm run dev      # http://127.0.0.1:5199 (Vite picks the next free port if taken
 npm run check    # tsc --noEmit, then node --test "tests/*.test.js"; CI runs the same on every pull request and push to main
 npm run build    # the production build into dist/ (vite.build.config.js); dist/ is gitignored
 npm start        # that build on a plain Node server (scripts/start.mjs), PORT or 5199, next free port if taken
+npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/flipbook/
 ```
 
 - Work on Flipbook in the Vite dev server: it mounts the API (plain request handlers, `server/handlers.js`) and
@@ -50,7 +53,8 @@ npm start        # that build on a plain Node server (scripts/start.mjs), PORT o
   same handlers without Vite and does not reload: in a browser with `npm run build` then `npm start`, or as the desktop
   app below. Designs are compiled by Flipbook itself (`server/compile/compiler.js`) in all of them.
 - **To rebuild the desktop app** (Electron, in `desktop/`), close it, run `npm install` and `npm run build` in the
-  Flipbook folder, then `npm install` and `npm run pack` in `desktop/`. That writes `desktop/dist/Flipbook-win32-x64/`.
+  Flipbook folder, then `npm install` and `npm run pack` in `desktop/`. That writes `desktop/dist/Flipbook-win32-x64/`;
+  `npm run installer` also makes the installer for the system it runs on (`Flipbook-Setup.exe` on Windows).
   `npm start` in `desktop/` runs the last build without packing.
 - Do not run the desktop app and the browser version at once on the same config folder: they share `~/.flipbook` and the
   open workspace, and the last write wins ([The desktop app](docs/desktop-app.md)).
@@ -122,7 +126,8 @@ comments means clearing it in the same change.
   design), `item/` (a component, scene or app shell), `tokens/`, `direction/` (product, brief, rules, mood board), `setup/`,
   `agents/`, `settings/`, `help/`, `search/` (Ctrl+K); `ui/` its basic components.
 - `desktop/` the desktop app: `main.js` its windows and `flipbook://`, `server.js` the server on a named pipe,
-  `flipbook-connector.mjs` the MCP server an agent starts, `pack.mjs` the packaging. It has its own `package.json`.
+  `flipbook-connector.mjs` the MCP server an agent starts, `pack.mjs` the packaging, `installer.mjs` the installers. It has its own `package.json`.
+- `site/` Flipbook's own website, separate from the app ([The website](docs/website.md)). Never publish it without Adam's yes.
 - `src/` beside `src/flipbook/` holds what the screens, the design pages and the checks share.
 - `src/preview/` with `preview/` renders previews in iframes sharing the designs page's React; `src/checks/` is the page the
   background checker opens to run the rendered checks.

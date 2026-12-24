@@ -4,6 +4,8 @@ Steps for an agent that was asked to install Flipbook and connect itself. A pers
 
 Flipbook is a desktop app for designing UI. It runs on this computer only, needs no account, and runs no model of its own: you design in it over MCP.
 
+**Flipbook is a beta.** Before you install it, tell the person so: it works, but they can expect rough edges, and things may change between versions.
+
 ## 1. Download the installer
 
 | Computer | Installer |

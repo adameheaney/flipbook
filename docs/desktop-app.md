@@ -1,6 +1,6 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
 
 ## Get it
 
@@ -8,14 +8,25 @@ Flipbook as an app of its own, in Electron, for Windows. It shows the same scree
 npm install                      # in the Flipbook folder
 npm run build
 cd desktop && npm install
-npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbook.exe
+npm run pack                     # writes the app to a folder in desktop/dist/, such as Flipbook-win32-x64/
 ```
 
 `npm start` in `desktop/` runs it from the checkout instead. To update it, pull, then run `npm run build` and `npm run pack` again with the app closed.
 
-## The Windows installer
+## The installers
 
-`npm run installer` in `desktop/` does what `npm run pack` does, then makes `desktop/dist/Flipbook-Setup.exe` from that folder. It takes a few minutes, and works only on Windows.
+`npm run installer` in `desktop/` does what `npm run pack` does, then makes an installer for the computer it runs on, in `desktop/dist/`. It takes a few minutes. The version comes from `package.json` in the Flipbook folder.
+
+| Made on | Installer |
+| --- | --- |
+| Windows | `Flipbook-Setup.exe` |
+| A Mac with Apple silicon | `Flipbook-Mac-Apple-silicon.dmg` |
+| A Mac with Intel | `Flipbook-Mac-Intel.dmg` |
+| Linux, 64-bit Intel or AMD | `Flipbook-Linux.deb`, for Ubuntu, Debian and systems based on them |
+
+GitHub makes all four (`.github/workflows/installers.yml`): when a pull request changes `desktop/`, when someone starts it by hand, and for a tag such as `v0.1.0`. Each one is installed there, opened by an agent's connector and asked for a picture of a design (`desktop/trial/installed.mjs`). For a tag it also puts them in a draft release, which nobody else sees until someone publishes it.
+
+### Windows
 
 - **It installs for you alone**, in `%LOCALAPPDATA%\Programs\flipbook`, and asks for no administrator rights and no choices. It adds Flipbook to the Start menu and to Windows' list of installed apps, then opens it. If another copy of Flipbook is already open, that one comes forward instead.
 - **To update, run a newer installer.** Flipbook stays in the same folder, so your agents stay connected to it and nothing has to be connected again.
@@ -23,7 +34,18 @@ npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbo
 - **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay. So does Flipbook's entry in your agents' settings: press **Disconnect** first to remove it.
 - **It is not signed yet**, so Windows may say it protected your PC. **More info**, then **Run anyway**, goes on.
 
-The version comes from `package.json` in the Flipbook folder.
+### Mac
+
+- Open the `.dmg` and drag Flipbook into **Applications**. Opened from anywhere it only runs for now (the disk image, or the temporary place macOS starts a downloaded app from), it asks to move there, so your agents always find it in the same place.
+- **Apple has not checked it.** It has no Apple developer signature, so macOS stops it the first time. Open **System Settings**, then **Privacy & Security**, and press **Open Anyway**.
+- **To update,** quit Flipbook, then drag the newer one over it and choose **Replace**. **To uninstall,** move it to the Trash.
+
+### Linux
+
+- `sudo apt install ./Flipbook-Linux.deb` installs it in `/opt/Flipbook`, or open the file with your software installer. A newer one installs over it. `sudo apt remove flipbook` removes it.
+- Quit Flipbook before you update it.
+
+On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
 
 ## Its config folder
 
@@ -75,11 +97,12 @@ desktop/windowPlace.js          Where the window opens.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
-desktop/installer.mjs           Wraps the packaged app in the Windows installer, with electron-builder.
-desktop/installer.nsh           What the installer does its own way: closing Flipbook before it changes any files.
+desktop/installer.mjs           Wraps the packaged app in an installer for the system it runs on, with electron-builder.
+desktop/installer.nsh           What the Windows installer does its own way: closing Flipbook before it changes any files.
 desktop/closeFlipbook.ps1       How it closes Flipbook. installer.mjs puts it in the installer as one line, so each line must
                                 be a whole statement, without double quotes or backticks.
 desktop/trial/probe.js          Checks the app from inside.
+desktop/trial/installed.mjs     Checks an installed app from outside, through its connector: node installed.mjs <program> <folder for the picture>.
 server/host.js                  What the app gives the server: the connector and the screenshots.
 ```
 

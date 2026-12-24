@@ -10,7 +10,7 @@ import { FIRST, windowPlace } from '../desktop/windowPlace.js';
 import { allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '../desktop/appMenu.js';
 import { zoomAfter } from '../desktop/zoom.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
-import { pipePath, sampleWorkspace, whyItStopped } from '../desktop/place.js';
+import { pipePath, runsFromDownload, sampleWorkspace, whyItStopped } from '../desktop/place.js';
 import { setHost } from '../server/host.js';
 import { listAgents, connectAgent } from '../server/agents/index.js';
 import { configFile } from '../server/agents/config.js';
@@ -26,6 +26,14 @@ test('the packaged app keeps its sample workspace in the config folder, never in
   assert.equal(sampleWorkspace(path.join(TMP, 'resources', 'app.asar', 'desktop'), env), path.join(TMP, 'config', 'workspace'));
   assert.equal(sampleWorkspace(path.join(TMP, 'checkout', 'desktop'), env), null);
   assert.equal(sampleWorkspace(path.join(TMP, 'resources', 'app.asar', 'desktop'), { ...env, FLIPBOOK_WORKSPACE: 'D:/mine' }), 'D:/mine');
+});
+
+test('on a Mac, Flipbook asks to move out of a place it only runs from for now', () => {
+  const inside = 'Flipbook.app/Contents/MacOS/Flipbook';
+  assert.equal(runsFromDownload(`/private/var/folders/x/T/AppTranslocation/1-2/d/${inside}`, false), true);
+  assert.equal(runsFromDownload(`/Volumes/Flipbook/${inside}`, false), true);
+  assert.equal(runsFromDownload(`/Volumes/My disk/Apps/${inside}`, true), false);
+  assert.equal(runsFromDownload(`/Applications/${inside}`, true), false);
 });
 
 test('the package holds every file of the desktop app that the app opens', () => {

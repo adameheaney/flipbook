@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, Menu, dialog, nativeTheme, protocol, screen, session, shell, utilityProcess } from 'electron';
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
 import { START, coverWindow, startPage } from './opening.js';
-import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, whyItStopped } from './place.js';
+import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
 import { shootPage } from './shoot.js';
 import { windowPlace } from './windowPlace.js';
 import { zoomAfter } from './zoom.js';
@@ -328,7 +328,27 @@ function watchDesigns() {
   setTimeout(() => void endStuckDesigns().catch(() => {}).finally(watchDesigns), LOOK_MS);
 }
 
+const writable = (dir) => {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function moveIn() {
+  const { response } = await dialog.showMessageBox({ message: 'Move Flipbook to Applications', detail: 'Flipbook runs from the Applications folder, so your agent always finds it in the same place.', buttons: ['Move to Applications', 'Quit'], defaultId: 0, cancelId: 1 });
+  try {
+    if (response === 0 && app.moveToApplicationsFolder()) return;
+  } catch (err) {
+    await dialog.showMessageBox({ type: 'error', message: 'Flipbook could not move itself', detail: `${err.message}\n\nDrag it into the Applications folder yourself, then open it from there.` });
+  }
+  app.exit(0);
+}
+
 async function run() {
+  if (MAC && app.isPackaged && runsFromDownload(process.execPath, writable(path.dirname(process.execPath)))) return moveIn();
   watchDesigns();
   serveIn(session.defaultSession);
   serveIn(session.fromPartition(HIDDEN));

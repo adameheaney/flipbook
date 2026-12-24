@@ -51,7 +51,7 @@ npm start        # that build on a plain Node server (scripts/start.mjs), PORT o
   app below. Designs are compiled by Flipbook itself (`server/compile/compiler.js`) in all of them.
 - **To rebuild the desktop app** (Electron, in `desktop/`), close it, run `npm install` and `npm run build` in the
   Flipbook folder, then `npm install` and `npm run pack` in `desktop/`. That writes `desktop/dist/Flipbook-win32-x64/`;
-  `npm run installer` also makes `desktop/dist/Flipbook-Setup.exe` from it.
+  `npm run installer` also makes the installer for the system it runs on (`Flipbook-Setup.exe` on Windows).
   `npm start` in `desktop/` runs the last build without packing.
 - Do not run the desktop app and the browser version at once on the same config folder: they share `~/.flipbook` and the
   open workspace, and the last write wins ([The desktop app](docs/desktop-app.md)).
@@ -119,7 +119,7 @@ and sorts them in bulk. Moving or renaming a file that still has comments means 
   design), `item/` (a component, scene or app shell), `tokens/`, `direction/` (product, brief, rules, mood board), `setup/`,
   `agents/`, `settings/`, `help/`, `search/` (Ctrl+K); `ui/` its basic components.
 - `desktop/` the desktop app: `main.js` its windows and `flipbook://`, `server.js` the server on a named pipe,
-  `flipbook-connector.mjs` the MCP server an agent starts, `pack.mjs` the packaging, `installer.mjs` the Windows installer. It has its own `package.json`.
+  `flipbook-connector.mjs` the MCP server an agent starts, `pack.mjs` the packaging, `installer.mjs` the installers. It has its own `package.json`.
 - `src/` beside `src/flipbook/` holds what the screens, the design pages and the checks share.
 - `src/preview/` with `preview/` renders previews in iframes sharing the designs page's React; `src/checks/` is the page the
   background checker opens to run the rendered checks.

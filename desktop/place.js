@@ -25,3 +25,5 @@ export const greetingFile = (env = process.env) => path.join(configHome(env), 'm
 export const FROM_AGENT = '--from-agent';
 
 export const TO_QUIT = '--quit';
+
+export const runsFromDownload = (program, writable) => program.includes('/AppTranslocation/') || (program.startsWith('/Volumes/') && !writable);

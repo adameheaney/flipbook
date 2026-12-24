@@ -1,6 +1,6 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet, and it does not update itself. Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet. It says when a newer version is out, but does not install it itself ([Updates](#updates)). Back to the [README](../README.md).
 
 ## Get it
 
@@ -46,6 +46,14 @@ GitHub makes all four (`.github/workflows/installers.yml`): when a pull request 
 - Quit Flipbook before you update it.
 
 On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
+
+## Updates
+
+The installed app asks GitHub for Flipbook's latest release when it opens, and every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
+
+- **What it sends:** a plain request to `api.github.com`, as opening the releases page would, with the version of Flipbook in it. Nothing about you, your app or your designs.
+- **Without a connection** nothing is shown, and it tries again half an hour later.
+- **Drafts and pre-releases do not count**, and neither does the app run from a checkout.
 
 ## Its config folder
 
@@ -94,6 +102,7 @@ desktop/shoot.js                Pictures of a design's page, for flipbook_screen
 desktop/opening.js, start.html  What covers the window while Flipbook starts: a view of its own, so the app loading under it
                                 never makes it stutter. It goes when the page sets `data-opened`, after 4 seconds at most.
 desktop/appMenu.js              What Menu holds. The page asks for it at /menu, and is told what was chosen when it closes.
+desktop/update.js               Whether a newer release is out. The page asks for it at /update.
 desktop/windowPlace.js          Where the window opens.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.

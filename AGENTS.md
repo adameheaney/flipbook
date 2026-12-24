@@ -92,7 +92,8 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/flipbook/
   Redo](docs/workspaces.md#undo-and-redo)).
 - **Local only.** The server binds `127.0.0.1`; the desktop app (`desktop/`) opens no port and uses a named pipe. Its
   pages get no Node access, and starting a chat in an agent never opens it: only using a tool does. `server/origin.js` refuses changes sent from another web page, and
-  `/mcp` also refuses a `Host` that is not this machine.
+  `/mcp` also refuses a `Host` that is not this machine. The desktop app makes one call of its own: it asks GitHub for the
+  latest release (`desktop/update.js`), and sends nothing about the person or their work. Do not add another without agreeing on it.
 - **Designs never touch Flipbook.** A design's code runs only on the designs' address (`localhost`, or `flipbook://designs`
   in the desktop app), never in Flipbook's page. The two speak only through the messages in `src/designs/wire.ts`, read as
   plain text and numbers, and `server/designsHost.js` lists the few things that address may read. Never add to that list,

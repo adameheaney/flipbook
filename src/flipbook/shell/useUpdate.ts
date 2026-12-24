@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type Update = { version: string; url: string };
+export type Update = { version: string; url: string; news: string };
 const AGAIN_MS = 5 * 60 * 1000;
 
 export function useUpdate(): Update | null {

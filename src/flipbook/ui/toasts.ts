@@ -1,9 +1,9 @@
-export type ToastAsk = { text: string; bad?: boolean; action?: { label: string; run: () => unknown; step?: string } };
+export type ToastAsk = { text: string; bad?: boolean; stays?: boolean; action?: { label: string; run: () => unknown; step?: string } };
 export type ToastShown = ToastAsk & { key: number };
 
 export const QUICK = 3000;
 export const SLOW = 7000;
-export const staysFor = (t: ToastAsk) => (t.bad || t.action ? SLOW : QUICK);
+export const staysFor = (t: ToastAsk) => (t.stays ? Infinity : t.bad || t.action ? SLOW : QUICK);
 
 type Clock = { set: (fn: () => void, ms: number) => unknown; clear: (id: any) => void; now: () => number };
 const real: Clock = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id), now: () => Date.now() };
@@ -23,6 +23,7 @@ export function createToasts(clock: Clock = real) {
   };
   const run = () => {
     stop();
+    if (left === Infinity) return;
     ends = clock.now() + left;
     timer = clock.set(close, left);
   };
@@ -44,7 +45,7 @@ export function createToasts(clock: Clock = real) {
     close,
     hold(by: 'pointer' | 'focus') {
       if (!shown || held.has(by)) return;
-      if (!held.size) left = Math.max(ends - clock.now(), 1000);
+      if (!held.size && left !== Infinity) left = Math.max(ends - clock.now(), 1000);
       held.add(by);
       stop();
     },

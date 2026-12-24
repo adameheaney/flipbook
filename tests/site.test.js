@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { FLIPBOOK_DIR } from './setup.js';
 import { BASE, PAGES, headOf } from '../site/pages.ts';
+import { DOCS } from '../site/docs/content.ts';
 import { RELEASE, unfinished, unreachable } from '../site/publish.ts';
 
 const SITE = path.join(FLIPBOOK_DIR, 'site');
@@ -27,11 +28,15 @@ const ready = {
 };
 
 test('every link goes to a page of the site, the code or a download', () => {
-  const known = new Set([...Object.values(PAGES).filter((p) => p !== PAGES.missing).map((p) => BASE + p.path), RELEASE.repo, RELEASE.license, ...Object.values(RELEASE.links)]);
+  const known = new Set([...Object.values(PAGES).filter((p) => p !== PAGES.missing).map((p) => BASE + p.path), RELEASE.repo, `${RELEASE.repo}/issues`, RELEASE.license, ...Object.values(RELEASE.links)]);
+  const file = `${RELEASE.repo}/blob/main/`;
   for (const [id, html] of Object.entries(drawn)) {
     const links = linksIn(html);
     assert.ok(links.length > 5, id);
-    for (const href of links) assert.ok(known.has(href), `${id} links to ${href}`);
+    for (const href of links) {
+      const there = href.startsWith('#') ? html.includes(` id="${href.slice(1)}"`) : href.startsWith(file) ? fs.existsSync(path.join(FLIPBOOK_DIR, href.slice(file.length))) : known.has(href);
+      assert.ok(there, `${id} links to ${href}`);
+    }
   }
 });
 
@@ -78,9 +83,20 @@ test('a page marks its own link in the header and footer', () => {
   }
 });
 
+test('Docs is marked in the header on each of its pages, which list all the others', () => {
+  for (const { id } of DOCS) {
+    const [header] = drawn[id].match(/<header.*?<\/header>/s);
+    assert.match(header, new RegExp(`href="${BASE}docs/"[^>]*aria-current="${id === 'docs' ? 'page' : 'true'}"`), id);
+    const [list] = drawn[id].match(/<nav aria-label="Documentation".*?<\/nav>/s);
+    for (const doc of DOCS) assert.ok(list.includes(`href="${BASE}${PAGES[doc.id].path}"`), `${id} lists ${doc.id}`);
+    assert.match(fs.readFileSync(path.join(SITE, PAGES[id].file), 'utf8'), new RegExp(`<html lang="en" data-page="${id}">`), id);
+  }
+  assert.deepEqual(DOCS.map((d) => d.id).sort(), Object.keys(PAGES).filter((id) => id.startsWith('docs')).sort());
+});
+
 test('the pages have no em dashes and no italics', () => {
   for (const [id, html] of Object.entries(drawn)) assert.ok(!html.includes('\u2014'), `${id} has an em dash`);
-  for (const folder of ['shared', 'home', 'compare', 'pricing', 'download', 'missing']) {
+  for (const folder of ['shared', 'home', 'compare', 'pricing', 'download', 'missing', 'docs', 'changelog']) {
     for (const file of fs.readdirSync(path.join(SITE, folder)).filter((name) => name.endsWith('.css'))) {
       assert.doesNotMatch(fs.readFileSync(path.join(SITE, folder, file), 'utf8'), /italic|oblique/, `${folder}/${file}`);
     }
@@ -116,5 +132,7 @@ test('the site is not published while a link does not answer', async () => {
   assert.deepEqual(await unreachable(ready, answers('')), []);
   assert.deepEqual(await unreachable(ready, answers(ready.repo)), [`${ready.repo} answered 404`]);
   const broken = await unreachable(ready, async () => { throw new Error('offline'); });
-  assert.equal(broken.length, 6);
+  assert.equal(broken.length, 7);
+  const asked = `${ready.repo}/releases/download/v1.2.0/Flipbook-Setup.exe`;
+  assert.deepEqual(await unreachable(ready, answers(asked)), [`${asked} answered 404`]);
 });

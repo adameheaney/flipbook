@@ -20,8 +20,8 @@ export function unfinished({ prompt, links, sizes, space, site, version }: Relea
   return left;
 }
 
-export async function unreachable({ links, repo, license }: Release, ask: typeof fetch = fetch): Promise<string[]> {
-  const tried = await Promise.all([repo, license, ...Object.values(links)].map(async (url) => {
+export async function unreachable({ links, repo, license, version }: Release, ask: typeof fetch = fetch): Promise<string[]> {
+  const tried = await Promise.all([repo, license, `${repo}/releases/download/v${version}/Flipbook-Setup.exe`, ...Object.values(links)].map(async (url) => {
     try {
       const { ok, status } = await ask(url, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
       return ok ? '' : `${url} answered ${status}`;

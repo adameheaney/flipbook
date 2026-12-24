@@ -1,0 +1,21 @@
+.site-numbers {
+  padding-block: clamp(7rem, 9cqi, 9rem) clamp(4rem, 8cqi, 8rem);
+
+  & h1 { margin: 0; font: 400 clamp(min(3rem, 12cqi), 5.4cqi, 5.5rem) / 1 var(--ds-serif); letter-spacing: -0.03em; }
+  & h1 + p { margin-block: 1.25rem clamp(2.5rem, 5cqi, 5rem); color: var(--color-text-muted); font-size: 1.25rem; }
+  & h1 + p a { color: var(--color-text); text-underline-offset: 0.2em; }
+  & > article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.5rem clamp(1.5rem, 5cqi, 6rem); padding-block: clamp(2rem, 4cqi, 4rem) clamp(3rem, 6cqi, 6rem); border-block-start: var(--border-width) solid var(--color-border-strong); scroll-margin-block-start: 3.5rem; }
+  & > article > header { position: sticky; inset-block-start: 5rem; align-self: start; }
+  & article h2 { font-size: clamp(4.5rem, 12cqi, 12rem); font-variant-numeric: lining-nums; line-height: 0.85; letter-spacing: -0.05em; }
+  & article h2 + p { margin-block-start: 1.25rem; color: var(--color-text-muted); }
+  & > article > div { max-inline-size: 42rem; }
+  & > article > div > p { font: 400 clamp(1.625rem, 2.5cqi, 2.5rem) / 1.15 var(--ds-serif); letter-spacing: -0.015em; text-wrap: balance; }
+  & section { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0.5rem 1.5rem; margin-block-start: 2rem; }
+  & h3 { margin: 0; font: 600 1.0625rem / 1.5 var(--font-family-sans); }
+  & ul { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; text-wrap: pretty; }
+}
+@container site (max-width: 62rem) {
+  .site-numbers > article { grid-template-columns: minmax(0, 1fr); }
+  .site-numbers > article > header { position: static; }
+}
+@container site (max-width: 40rem) { .site-numbers section { grid-template-columns: minmax(0, 1fr); } }

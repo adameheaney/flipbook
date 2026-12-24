@@ -5,6 +5,13 @@ export const PAGES = {
   compare: { path: 'compare/', file: 'compare/index.html', title: 'What makes Flipbook different', description: 'How Flipbook compares with Figma, Lovable, v0, 21st, Storybook and using your agent alone.' },
   pricing: { path: 'pricing/', file: 'pricing/index.html', title: 'Flipbook pricing: $0', description: 'Four plans, and every one is $0. No card, no account and no trial.' },
   download: { path: 'download/', file: 'download/index.html', title: 'Download the Flipbook beta for Windows, Mac or Linux', description: 'Run the installer, or give your agent a prompt and let it install Flipbook for you.' },
+  docs: { path: 'docs/', file: 'docs/index.html', title: 'Get started with Flipbook', description: 'Install Flipbook, connect the agent you already use, and make your first design.' },
+  docsDesign: { path: 'docs/design/', file: 'docs/design/index.html', title: 'Design with your agent in Flipbook', description: 'Ask for a round of designs, ask for another, change one thing, and say what you’re going for.' },
+  docsReview: { path: 'docs/review/', file: 'docs/review/index.html', title: 'Review and approve designs in Flipbook', description: 'Compare the options, try them at real sizes in light and dark, approve one, and go back to an earlier version.' },
+  docsSystem: { path: 'docs/design-system/', file: 'docs/design-system/index.html', title: 'Your design system in Flipbook', description: 'What a design system holds, how to get your first look, and where Flipbook keeps it.' },
+  docsApp: { path: 'docs/your-app/', file: 'docs/your-app/index.html', title: 'Use Flipbook with your existing app', description: 'Link a React app, keep it in step with your code, and check what was built against the design.' },
+  docsHelp: { path: 'docs/help/', file: 'docs/help/index.html', title: 'Flipbook updates, privacy and help', description: 'How to update Flipbook, what goes online, and what to do when something goes wrong.' },
+  changelog: { path: 'changelog/', file: 'changelog/index.html', title: 'Flipbook changelog', description: 'What changed in each version of Flipbook, newest first.' },
   missing: { path: '404.html', file: '404.html', title: 'Page not found, Flipbook', description: 'There is no page at this address.' },
 } as const;
 

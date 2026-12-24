@@ -1,6 +1,8 @@
 import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PAGES } from '../site/pages.ts';
+import { SITE } from '../site/release.ts';
 import { LATEST, createUpdates, installerFor, isNewer, updateIn } from '../desktop/update.js';
 
 const FILES = ['Flipbook-Setup.exe', 'Flipbook-Mac-Apple-silicon.dmg', 'Flipbook-Mac-Intel.dmg', 'Flipbook-Linux.deb'];
@@ -19,7 +21,7 @@ test('each computer gets its own installer', () => {
 });
 
 test('an update names its version and the installer in that release', () => {
-  assert.deepEqual(updateIn(release('v0.2.0'), HERE), { version: '0.2.0', url: 'https://github.com/adameheaney/flipbook/releases/download/v0.2.0/Flipbook-Setup.exe' });
+  assert.deepEqual(updateIn(release('v0.2.0'), HERE), { version: '0.2.0', url: 'https://github.com/adameheaney/flipbook/releases/download/v0.2.0/Flipbook-Setup.exe', news: `${SITE}${PAGES.changelog.path}#v0.2.0` });
 });
 
 test('there is no update without a newer release, its installer, or an address in this repository', () => {

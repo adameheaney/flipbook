@@ -1,0 +1,378 @@
+{
+  "name": "Menu",
+  "kind": "component",
+  "status": "approved",
+  "description": "A list of commands or choices that opens from a Button trigger, with pill-shaped rows, optional icons, shortcuts and description lines, and grouped sections.",
+  "props": [
+    {
+      "name": "sections",
+      "type": "MenuSection[]",
+      "default": "—",
+      "description": "Groups of items, each with an optional label; a divider separates groups. Items take id, label, icon, shortcut, description, disabled and destructive."
+    },
+    {
+      "name": "triggerLabel",
+      "type": "string",
+      "default": "—",
+      "description": "Text of the trigger Button, or its accessible name when icon-only."
+    },
+    {
+      "name": "triggerIcon",
+      "type": "LucideIcon",
+      "default": "undefined",
+      "description": "Icon on the trigger Button."
+    },
+    {
+      "name": "iconOnlyTrigger",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows the trigger as an icon button, for row actions."
+    },
+    {
+      "name": "selection",
+      "type": "'none' | 'single' | 'multiple'",
+      "default": "'none'",
+      "description": "Commands, pick one (menuitemradio, closes on pick) or pick many (menuitemcheckbox, stays open)."
+    },
+    {
+      "name": "value",
+      "type": "string[]",
+      "default": "undefined",
+      "description": "Checked item ids when selection is set."
+    },
+    {
+      "name": "defaultValue",
+      "type": "string[]",
+      "default": "[]",
+      "description": "Initial checked ids when uncontrolled."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: string[]) => void",
+      "default": "undefined",
+      "description": "Called when the checked items change."
+    },
+    {
+      "name": "onAction",
+      "type": "(id: string) => void",
+      "default": "undefined",
+      "description": "Called when a command runs."
+    },
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "Controlled open state."
+    },
+    {
+      "name": "defaultOpen",
+      "type": "boolean",
+      "default": "false",
+      "description": "Initial open state when uncontrolled."
+    },
+    {
+      "name": "onOpenChange",
+      "type": "(open: boolean) => void",
+      "default": "undefined",
+      "description": "Called when the menu opens or closes."
+    },
+    {
+      "name": "align",
+      "type": "'start' | 'end'",
+      "default": "'start'",
+      "description": "Which edge of the trigger the menu lines up with."
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "triggerLabel",
+      "description": "Accessible name of the menu."
+    }
+  ],
+  "examples": [
+    {
+      "id": "actions",
+      "label": "Action menu",
+      "kind": "use",
+      "props": {},
+      "when": "Overflow or page actions: plain commands on the current thing, such as Edit, Duplicate or Export. Add icons once the menu has more than four items, and a shortcut only for a command that has one.",
+      "notFor": "Moving between pages: use links or Tabs. A single action: use a Button.",
+      "wording": "Each item is a verb phrase in sentence case, such as Move to folder."
+    },
+    {
+      "id": "destructive",
+      "label": "With destructive item",
+      "kind": "use",
+      "props": {
+        "preset": "destructive"
+      },
+      "when": "Row actions where one command deletes for good; that item sits last, in a group of its own, so it is never hit by accident.",
+      "notFor": "Removal that can be undone, such as Archive: keep it a plain item.",
+      "wording": "Name what is lost, such as Delete order, never Delete alone; a description line says when it can't be undone."
+    },
+    {
+      "id": "pick-one",
+      "label": "Pick one",
+      "kind": "use",
+      "props": {
+        "preset": "pick-one"
+      },
+      "when": "A simple picker for one value out of about seven or fewer, shown on the trigger, such as visibility or sort order. Add a description line when the options need telling apart.",
+      "notFor": "A form answer that must be given: use RadioGroup. A long list that needs search: use a combobox.",
+      "wording": "Options are short nouns or adjectives; the trigger shows the current value, such as Visibility: Team."
+    },
+    {
+      "id": "pick-many",
+      "label": "Pick many",
+      "kind": "use",
+      "props": {
+        "preset": "pick-many"
+      },
+      "when": "Filters or view options where any number can be on; the menu stays open while items are checked. Group related options under a label.",
+      "notFor": "Settings that are saved: use Checkbox or Toggle in a form.",
+      "wording": "The group label names the dimension (Payment); items name a value (Paid)."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "preset": "long-label"
+      },
+      "note": "Checks that a long label wraps inside the panel with its icon on the first line."
+    },
+    {
+      "id": "many-items",
+      "label": "Many items",
+      "kind": "edge",
+      "props": {
+        "preset": "many-items"
+      },
+      "note": "Checks that sixteen items scroll inside the panel with a visible scrollbar."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Open",
+      "via": {}
+    },
+    {
+      "id": "closed",
+      "label": "Closed",
+      "via": {
+        "props": {
+          "open": false
+        }
+      }
+    },
+    {
+      "id": "item-hover",
+      "label": "Item hover",
+      "via": {
+        "pseudo": "hover",
+        "focus": ".ds-menu__item"
+      }
+    },
+    {
+      "id": "item-focus-visible",
+      "label": "Item focus-visible",
+      "via": {
+        "pseudo": "focus-visible",
+        "focus": ".ds-menu__item"
+      }
+    },
+    {
+      "id": "item-pressed",
+      "label": "Item pressed",
+      "via": {
+        "pseudo": "active",
+        "focus": ".ds-menu__item"
+      }
+    },
+    {
+      "id": "item-disabled",
+      "label": "Item disabled",
+      "via": {
+        "props": {
+          "disabledItem": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "closed",
+      "to": "default",
+      "trigger": "Trigger clicked, or Enter, Space, ArrowDown or ArrowUp on the trigger",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "closed",
+      "trigger": "Escape, an item runs, Tab, or a click outside",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "item-hover",
+      "trigger": "Pointer enters an item",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "item-hover",
+      "to": "default",
+      "trigger": "Pointer leaves the item",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "item-focus-visible",
+      "trigger": "Arrow keys, Home, End or a typed letter move focus",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "item-hover",
+      "to": "item-pressed",
+      "trigger": "Pointer down on an item",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "transform"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "highlight-speed",
+      "label": "Highlight speed",
+      "type": "range",
+      "min": 0,
+      "max": 400,
+      "step": 20,
+      "unit": "ms",
+      "default": 120
+    },
+    {
+      "id": "row-corner",
+      "label": "Row corners",
+      "type": "select",
+      "default": "var(--radius-md)",
+      "options": [
+        {
+          "label": "Small",
+          "value": "var(--radius-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        },
+        {
+          "label": "Pill",
+          "value": "var(--radius-full)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": [
+      "Button"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-accent": "#2563eb",
+      "color-border": "#dddde1",
+      "color-border-strong": "#8b8b94",
+      "color-danger": "#dc2626",
+      "color-danger-soft": "#fef2f2",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-surface-raised": "#ffffff",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-icon-md": "16px",
+      "control-mark-sm": "16px",
+      "control-padding-inline-md": "16px",
+      "control-padding-inline-sm": "12px",
+      "float-offset": "8px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-apart": "16px",
+      "gap-group": "12px",
+      "gap-tight": "4px",
+      "inset-sm": "8px",
+      "layer-dropdown": "20",
+      "motion-duration-enter": "200ms",
+      "motion-duration-exit": "120ms",
+      "motion-duration-hover": "120ms",
+      "motion-easing-enter": "cubic-bezier(0, 0, 0.2, 1)",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "overlay-radius": "24px",
+      "radius-full": "999px",
+      "radius-md": "8px",
+      "radius-sm": "4px",
+      "row-height": "40px",
+      "shadow-popover": "0 12px 32px color-mix(in oklab, #17171a 16%, transparent)",
+      "space-16": "64px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-8": "32px",
+      "state-hover": "6%",
+      "text-body-line": "1.5",
+      "text-body-size": "14px",
+      "text-caption-size": "12px",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-border": "#3a3a40",
+      "color-border-strong": "#6f6f78",
+      "color-danger": "#f87171",
+      "color-danger-soft": "#450a0a",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-surface-raised": "#17171a",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad",
+      "shadow-popover": "0 12px 32px rgb(0 0 0 / 0.65)"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.125Z"
+  }
+}

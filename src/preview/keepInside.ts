@@ -1,0 +1,16 @@
+import { keepScrollInside } from './scrollInside';
+
+export function keepInside(doc: Document) {
+  if (doc.defaultView) keepScrollInside(doc.defaultView);
+  const stayPut = (e: Event) => {
+    const link = (e.target as Element | null)?.closest?.('a[href]');
+    if (!link) return;
+    e.preventDefault();
+    const href = link.getAttribute('href') || '';
+    if (e.type !== 'click' || !href.startsWith('#') || href.length < 2) return;
+    doc.getElementById(href.slice(1))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  doc.addEventListener('click', stayPut, true);
+  doc.addEventListener('auxclick', stayPut, true);
+  doc.addEventListener('submit', (e) => e.preventDefault(), true);
+}

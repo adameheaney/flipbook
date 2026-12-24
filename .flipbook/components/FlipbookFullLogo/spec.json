@@ -1,0 +1,138 @@
+{
+  "name": "FlipbookFullLogo",
+  "kind": "component",
+  "status": "approved",
+  "description": "The happy note flips, the next one smiles, and the word unfolds out of it, letter by letter.",
+  "props": [
+    {
+      "name": "loop",
+      "type": "boolean",
+      "default": "false",
+      "description": "Keep closing and opening."
+    },
+    {
+      "name": "still",
+      "type": "boolean",
+      "default": "false",
+      "description": "Show the finished logo with no motion."
+    },
+    {
+      "name": "onFinish",
+      "type": "() => void",
+      "default": "",
+      "description": "Called when a move ends."
+    }
+  ],
+  "examples": [
+    {
+      "id": "loop",
+      "label": "Open and close",
+      "kind": "use",
+      "props": {
+        "loop": true
+      },
+      "when": "A video, the website or loading. Repeats here so it can be judged."
+    },
+    {
+      "id": "once",
+      "label": "Open once",
+      "kind": "use",
+      "props": {},
+      "when": "The first start. Hover and the note flips; click to close and open the whole logo."
+    },
+    {
+      "id": "still",
+      "label": "Finished logo",
+      "kind": "use",
+      "props": {
+        "still": true
+      },
+      "when": "Anywhere the logo sits still, and for people who ask for less motion."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "focus",
+      "label": "Focus",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "default",
+      "trigger": "The pointer enters",
+      "motion": "The front note flips behind and the next one smiles.",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "transform"
+      ]
+    }
+  ],
+  "toggles": [],
+  "knobs": [
+    {
+      "id": "speed",
+      "label": "Speed",
+      "description": "How fast the logo moves.",
+      "type": "range",
+      "min": 25,
+      "max": 150,
+      "step": 5,
+      "unit": "%",
+      "default": 115
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "approvedFrom": {
+    "run": "20261223013910-jiat",
+    "variant": "a"
+  },
+  "builtAgainst": {
+    "tokens": {
+      "color-bg": "#ececec",
+      "color-focus": "#c60090",
+      "color-ink": "#111111",
+      "color-magenta-500": "#f81cb7",
+      "color-text": "#111111",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px"
+    },
+    "dark": {
+      "color-bg": "#101010",
+      "color-focus": "#ff5dc4",
+      "color-text": "#f4f4f4"
+    },
+    "standards": {},
+    "at": "2026-12-24T05:39:25.014Z",
+    "before": {
+      "tokens": {
+        "color-bg": "oklch(0.958 0 0)",
+        "color-focus": "#c60090",
+        "color-ink": "#1b1b1b",
+        "color-magenta-500": "#f81cb7",
+        "color-text": "oklch(0.22 0 0)",
+        "focus-ring-offset": "2px",
+        "focus-ring-width": "2px"
+      },
+      "dark": {
+        "color-bg": "oklch(0.18 0 0)",
+        "color-focus": "#ff5dc4",
+        "color-text": "oklch(0.955 0 0)"
+      },
+      "standards": {},
+      "at": "2026-12-23T02:34:31.126Z"
+    }
+  }
+}

@@ -1,0 +1,342 @@
+{
+  "name": "OrdersList",
+  "kind": "page",
+  "status": "approved",
+  "description": "The store's orders page: order views that become bulk actions when rows are selected, above the sortable orders table.",
+  "props": [
+    {
+      "name": "orders",
+      "type": "Order[]",
+      "default": "[]",
+      "description": "Orders to list; each view filters them."
+    },
+    {
+      "name": "state",
+      "type": "'ready' | 'loading' | 'empty' | 'error'",
+      "default": "'ready'",
+      "description": "What the page can show right now."
+    },
+    {
+      "name": "view",
+      "type": "'all' | 'unfulfilled' | 'unpaid' | 'archived'",
+      "default": "'all'",
+      "description": "The order view in the tabs. Changing it clears the selection."
+    },
+    {
+      "name": "selectedIds",
+      "type": "string[]",
+      "default": "[]",
+      "description": "Selected orders. Any selection turns the views into bulk actions."
+    },
+    {
+      "name": "density",
+      "type": "'comfortable' | 'compact'",
+      "default": "'comfortable'",
+      "description": "Row density of the table."
+    },
+    {
+      "name": "onCreate",
+      "type": "() => void",
+      "default": "undefined",
+      "description": "Create order, the page's primary action."
+    },
+    {
+      "name": "onExport",
+      "type": "() => void",
+      "default": "undefined",
+      "description": "Export the orders in view."
+    },
+    {
+      "name": "onRetry",
+      "type": "() => void",
+      "default": "undefined",
+      "description": "Try again after an error."
+    },
+    {
+      "name": "onBulkAction",
+      "type": "(action: 'fulfill' | 'print' | 'archive', ids: string[]) => void",
+      "default": "undefined",
+      "description": "Runs a bulk action on the selected orders."
+    },
+    {
+      "name": "onRowAction",
+      "type": "(orderId: string, action: string) => void",
+      "default": "undefined",
+      "description": "Runs an action from a row's menu."
+    }
+  ],
+  "shell": {
+    "props": {
+      "current": "orders",
+      "title": "Orders"
+    }
+  },
+  "examples": [
+    {
+      "id": "work-the-queue",
+      "label": "Orders to work through",
+      "kind": "use",
+      "props": {},
+      "when": "The store's everyday orders page: scan payment and fulfillment, switch views, and select orders to fulfill, print or archive together.",
+      "notFor": "One order's lines, payments and history: use the order detail page.",
+      "wording": "View names say which orders are in them, such as Unfulfilled. Bulk actions are verbs on the selection, such as Mark as fulfilled."
+    },
+    {
+      "id": "long-values",
+      "label": "Long values",
+      "kind": "edge",
+      "props": {
+        "sample": "long"
+      },
+      "note": "Checks that a long customer name truncates and a six-figure total stays whole."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "loading",
+      "label": "Loading",
+      "via": {
+        "props": {
+          "state": "loading"
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "label": "Empty",
+      "via": {
+        "props": {
+          "state": "empty"
+        }
+      }
+    },
+    {
+      "id": "empty-view",
+      "label": "Empty view",
+      "via": {
+        "props": {
+          "view": "archived"
+        }
+      }
+    },
+    {
+      "id": "error",
+      "label": "Error",
+      "via": {
+        "props": {
+          "state": "error"
+        }
+      }
+    },
+    {
+      "id": "some-selected",
+      "label": "Some selected",
+      "via": {
+        "props": {
+          "selectedIds": [
+            "o-1048",
+            "o-1046",
+            "o-1043"
+          ]
+        }
+      }
+    },
+    {
+      "id": "view-switched",
+      "label": "View switched",
+      "via": {
+        "props": {
+          "view": "unfulfilled"
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "loading",
+      "to": "default",
+      "trigger": "Orders arrive",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "loading",
+      "to": "empty",
+      "trigger": "The store has no orders",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "loading",
+      "to": "error",
+      "trigger": "The request fails",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "error",
+      "to": "loading",
+      "trigger": "Try again",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "some-selected",
+      "trigger": "A row is checked: the views slide out and the bulk bar wipes open in their place, count then actions following",
+      "duration": "motion-duration-slow",
+      "easing": "motion-easing-emphasized",
+      "properties": [
+        "clip-path",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "some-selected",
+      "to": "default",
+      "trigger": "Clear selection, or a bulk action finishes",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "clip-path",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "view-switched",
+      "trigger": "Another view is chosen: the table leaves, then the view's rows rise in and the order count rolls",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "empty-view",
+      "trigger": "A view with no orders is chosen",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "lift",
+      "label": "Bulk bar lift",
+      "type": "select",
+      "default": "var(--shadow-md)",
+      "options": [
+        {
+          "label": "Low",
+          "value": "var(--shadow-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--shadow-md)"
+        },
+        {
+          "label": "High",
+          "value": "var(--shadow-lg)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": [
+      "Table",
+      "Tabs",
+      "Badge",
+      "Button",
+      "Banner"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-accent": "#2563eb",
+      "color-bg": "#ffffff",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-height-md": "36px",
+      "control-radius": "999px",
+      "font-family-heading": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-apart": "16px",
+      "gap-related": "8px",
+      "gap-section": "32px",
+      "gap-tight": "4px",
+      "inset-md": "16px",
+      "inset-sm": "8px",
+      "motion-duration-enter": "200ms",
+      "motion-duration-exit": "120ms",
+      "motion-duration-hover": "120ms",
+      "motion-easing-enter": "cubic-bezier(0, 0, 0.2, 1)",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "page-padding": "32px",
+      "shadow-md": "0 4px 12px color-mix(in oklab, #17171a 12%, transparent)",
+      "space-1": "4px",
+      "space-10": "40px",
+      "space-2": "8px",
+      "space-4": "16px",
+      "space-5": "20px",
+      "space-6": "24px",
+      "space-8": "32px",
+      "state-selected": "10%",
+      "text-body-size": "14px",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-page-title-line": "1.25",
+      "text-page-title-size": "24px",
+      "text-page-title-weight": "600"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-bg": "#17171a",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad",
+      "shadow-md": "0 4px 12px rgb(0 0 0 / 0.6)"
+    },
+    "standards": {
+      "motion-tokens": "r2:a5d9472f29",
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "page-states": "r2:7f6eb34662"
+    },
+    "shell": {
+      "name": "AppShell",
+      "hash": "e1f8c484ce"
+    },
+    "at": "2026-12-21T17:24:29.188Z"
+  }
+}

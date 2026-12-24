@@ -1,0 +1,301 @@
+{
+  "name": "Popover",
+  "kind": "component",
+  "status": "approved",
+  "description": "A dense floating panel drawn in the family's ink that wipes open out of its trigger, for short notes and small tasks that must read as clearly above the page.",
+  "props": [
+    {
+      "name": "trigger",
+      "type": "ReactNode",
+      "default": "",
+      "description": "The control that opens and closes it, usually a Button."
+    },
+    {
+      "name": "children",
+      "type": "ReactNode",
+      "default": "",
+      "description": "Main content: a short note, a list or a few controls."
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "default": "undefined",
+      "description": "Optional title; also names the panel for screen readers."
+    },
+    {
+      "name": "footer",
+      "type": "ReactNode",
+      "default": "undefined",
+      "description": "Optional row of actions, usually one or two Buttons, drawn inverted on the ink."
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "undefined",
+      "description": "Accessible name when there is no title."
+    },
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "Controlled open state."
+    },
+    {
+      "name": "defaultOpen",
+      "type": "boolean",
+      "default": "false",
+      "description": "Open state when uncontrolled."
+    },
+    {
+      "name": "onOpenChange",
+      "type": "(open: boolean) => void",
+      "default": "undefined",
+      "description": "Called on trigger click, Escape, outside click and focus leaving."
+    },
+    {
+      "name": "placement",
+      "type": "'bottom' | 'top' | 'start' | 'end'",
+      "default": "'bottom'",
+      "description": "Side of the trigger it opens on."
+    },
+    {
+      "name": "align",
+      "type": "'start' | 'center' | 'end'",
+      "default": "'start'",
+      "description": "Edge of the trigger it lines up with."
+    },
+    {
+      "name": "arrow",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows an ink arrow pointing at the trigger."
+    }
+  ],
+  "examples": [
+    {
+      "id": "plain",
+      "label": "Plain note",
+      "kind": "use",
+      "props": {},
+      "when": "A short fact about the thing beside it that someone opens, reads and closes, such as how a payout date is worked out. Give it a label so the panel has a name.",
+      "notFor": "A choice or an action to take: use Titled with actions. A one-line hint shown on hover: use a tooltip.",
+      "wording": "One to three plain sentences that answer the question the trigger raises; no title, no buttons."
+    },
+    {
+      "id": "titled",
+      "label": "Titled with actions",
+      "kind": "use",
+      "props": {
+        "content": "titled"
+      },
+      "when": "A small task tied to its trigger, such as sharing a link or adjusting a filter. Add the footer when there is an action to confirm; leave it out for a titled explanation.",
+      "notFor": "A task that needs the person's full attention or protects unsaved work: use a dialog.",
+      "wording": "The title names the thing in sentence case; the primary button is the verb, such as Copy link, never OK."
+    },
+    {
+      "id": "long-content",
+      "label": "Long content",
+      "kind": "edge",
+      "props": {
+        "content": "long"
+      },
+      "note": "Checks that the body scrolls inside the max height with a fade at the cut edge while the title and footer stay put."
+    },
+    {
+      "id": "long-title",
+      "label": "Long title",
+      "kind": "edge",
+      "props": {
+        "content": "titled",
+        "title": "Share a preview of the Summer Collection with your wholesale buyers before launch day"
+      },
+      "note": "Checks that a long title wraps within the width cap."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Open",
+      "via": {}
+    },
+    {
+      "id": "closed",
+      "label": "Closed",
+      "via": {
+        "props": {
+          "open": false
+        }
+      }
+    },
+    {
+      "id": "entering",
+      "label": "Entering",
+      "via": {
+        "props": {
+          "pose": "entering"
+        }
+      }
+    },
+    {
+      "id": "leaving",
+      "label": "Leaving",
+      "via": {
+        "props": {
+          "pose": "leaving"
+        }
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Trigger focus",
+      "via": {
+        "pseudo": "focus-visible",
+        "focus": ".ds-popover__trigger .ds-button",
+        "props": {
+          "open": false
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "closed",
+      "to": "entering",
+      "trigger": "Trigger clicked, or Enter or Space on it",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-emphasized",
+      "properties": [
+        "clip-path",
+        "transform"
+      ]
+    },
+    {
+      "from": "entering",
+      "to": "default",
+      "trigger": "Wipe finishes; focus moves into the panel",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-emphasized",
+      "properties": [
+        "clip-path",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "leaving",
+      "trigger": "Escape, outside click, trigger click or focus leaving",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "leaving",
+      "to": "closed",
+      "trigger": "Retreat finishes; focus returns to the trigger",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "closed",
+      "to": "focus-visible",
+      "trigger": "Tab reaches the trigger",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "speed",
+      "label": "Wipe speed",
+      "type": "range",
+      "min": 100,
+      "max": 480,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "travel",
+      "label": "Slide distance",
+      "type": "range",
+      "min": 0,
+      "max": 16,
+      "step": 2,
+      "unit": "px",
+      "default": 8
+    },
+    {
+      "id": "max-height",
+      "label": "Max height",
+      "type": "range",
+      "min": 200,
+      "max": 480,
+      "step": 20,
+      "unit": "px",
+      "default": 320
+    }
+  ],
+  "uses": {
+    "components": [
+      "Button"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-focus": "#3b82f6",
+      "color-surface-inverse": "#17171a",
+      "color-text": "#17171a",
+      "color-text-inverse": "#ffffff",
+      "float-offset": "8px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-apart": "16px",
+      "gap-related": "8px",
+      "inset-lg": "20px",
+      "inset-md": "16px",
+      "layer-dropdown": "20",
+      "motion-duration-enter": "200ms",
+      "motion-easing-emphasized": "cubic-bezier(0.3, 0, 0, 1)",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "overlay-radius": "24px",
+      "radius-md": "8px",
+      "radius-sm": "4px",
+      "shadow-popover": "0 12px 32px color-mix(in oklab, #17171a 16%, transparent)",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-16": "64px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-6": "24px",
+      "space-8": "32px",
+      "text-body-size": "14px",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-label-line": "1.25"
+    },
+    "dark": {
+      "color-focus": "#60a5fa",
+      "color-surface-inverse": "#f7f7f8",
+      "color-text": "#f7f7f8",
+      "color-text-inverse": "#17171a",
+      "shadow-popover": "0 12px 32px rgb(0 0 0 / 0.65)"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.128Z"
+  }
+}

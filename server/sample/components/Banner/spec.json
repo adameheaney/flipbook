@@ -1,0 +1,304 @@
+{
+  "name": "Banner",
+  "kind": "component",
+  "status": "approved",
+  "description": "A page-level message in one of four tones, led by a solid tone disc, with an optional body, one action and a dismiss.",
+  "props": [
+    {
+      "name": "title",
+      "type": "string",
+      "default": "",
+      "description": "What happened or what needs doing, in one line."
+    },
+    {
+      "name": "body",
+      "type": "string",
+      "default": "undefined",
+      "description": "Optional detail: why it matters and what to do next."
+    },
+    {
+      "name": "tone",
+      "type": "'info' | 'success' | 'warning' | 'critical'",
+      "default": "'info'",
+      "description": "What the message means. Matches the Badge tones and icons."
+    },
+    {
+      "name": "actionLabel",
+      "type": "string",
+      "default": "undefined",
+      "description": "Label of the one action. Shown only when set."
+    },
+    {
+      "name": "onAction",
+      "type": "() => void",
+      "default": "undefined",
+      "description": "Runs the action."
+    },
+    {
+      "name": "dismissible",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows a dismiss button."
+    },
+    {
+      "name": "onDismiss",
+      "type": "() => void",
+      "default": "undefined",
+      "description": "Called when the merchant dismisses the banner."
+    },
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "true",
+      "description": "Whether the banner is on the page. Setting it to false plays the leave animation."
+    },
+    {
+      "name": "animateIn",
+      "type": "boolean",
+      "default": "false",
+      "description": "Plays the enter animation on mount."
+    }
+  ],
+  "examples": [
+    {
+      "id": "info",
+      "label": "Info",
+      "kind": "use",
+      "props": {
+        "title": "Your next payout is scheduled for Friday",
+        "body": "Orders paid before 5 pm today are included. You'll get an email when it's sent.",
+        "actionLabel": "View payouts"
+      },
+      "when": "Neutral news about the store that the merchant may act on, but nothing is wrong. Make it dismissible once it's read.",
+      "notFor": "Anything that blocks selling: use Critical.",
+      "wording": "The title states the fact. The action is a verb phrase, such as View payouts, never OK."
+    },
+    {
+      "id": "success",
+      "label": "Success",
+      "kind": "use",
+      "props": {
+        "tone": "success",
+        "title": "Your domain is connected",
+        "body": "shop.northwind.com now points to your store. It can take up to an hour to work everywhere.",
+        "dismissible": true
+      },
+      "when": "Confirms that a long-running task finished. It is usually dismissible, since nothing is left to do.",
+      "notFor": "Confirming a quick save: use a toast.",
+      "wording": "Past tense, naming the thing that's done."
+    },
+    {
+      "id": "warning",
+      "label": "Warning",
+      "kind": "use",
+      "props": {
+        "tone": "warning",
+        "title": "Your plan renews in 3 days",
+        "body": "The card on file expires this month. Update it to avoid a pause in service.",
+        "actionLabel": "Update card"
+      },
+      "when": "Something will go wrong soon unless the merchant acts, but the store still works today.",
+      "notFor": "Something already broken: use Critical.",
+      "wording": "Name the deadline or the consequence in the title."
+    },
+    {
+      "id": "critical",
+      "label": "Critical",
+      "kind": "use",
+      "props": {
+        "tone": "critical",
+        "title": "Payouts are paused",
+        "body": "We couldn't verify your bank account. Add a new account to resume payouts.",
+        "actionLabel": "Add bank account"
+      },
+      "when": "Something is broken or blocked now and needs the merchant's action. Never make it dismissible.",
+      "notFor": "A field error in a form: show it inline under the field.",
+      "wording": "Say what stopped in the title, and how to fix it in the body."
+    },
+    {
+      "id": "long-content",
+      "label": "Long title and body",
+      "kind": "edge",
+      "props": {
+        "tone": "warning",
+        "title": "Three products in your Summer Collection are missing shipping weights and can't be bought at checkout",
+        "body": "Customers in Canada, the United Kingdom and Australia see an error when these products are in their cart. Add a weight to each product, or turn off shipping to those regions until you do.",
+        "actionLabel": "Review products",
+        "dismissible": true
+      },
+      "note": "Checks that the title and body wrap while the disc, action and dismiss hold their place."
+    },
+    {
+      "id": "title-only",
+      "label": "Title with no body",
+      "kind": "edge",
+      "props": {
+        "tone": "success",
+        "title": "Your store is live",
+        "dismissible": true
+      },
+      "note": "Checks that a single line stays centered on the disc."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Shown",
+      "via": {
+        "props": {
+          "dismissible": true
+        }
+      }
+    },
+    {
+      "id": "entering",
+      "label": "Entering",
+      "via": {
+        "props": {
+          "dismissible": true,
+          "animateIn": true
+        }
+      }
+    },
+    {
+      "id": "leaving",
+      "label": "Leaving",
+      "via": {
+        "props": {
+          "dismissible": true,
+          "open": false
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "entering",
+      "to": "default",
+      "trigger": "Banner is added to the page",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "height",
+        "opacity"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "leaving",
+      "trigger": "Dismiss pressed",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "height",
+        "opacity"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "disc-size",
+      "label": "Disc size",
+      "type": "range",
+      "min": 20,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 28
+    },
+    {
+      "id": "tint",
+      "label": "Panel tint",
+      "type": "range",
+      "min": 3,
+      "max": 16,
+      "step": 1,
+      "unit": "%",
+      "default": 7
+    },
+    {
+      "id": "corner",
+      "label": "Corners",
+      "type": "select",
+      "default": "var(--radius-lg)",
+      "options": [
+        {
+          "label": "Medium",
+          "value": "calc(var(--radius-md) * 1.5)"
+        },
+        {
+          "label": "Round",
+          "value": "calc(var(--radius-md) * 2)"
+        },
+        {
+          "label": "Extra round",
+          "value": "var(--radius-lg)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": [
+      "Button"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-accent": "#2563eb",
+      "color-bg": "#ffffff",
+      "color-danger": "#dc2626",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-success": "#16a34a",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "color-warning": "#d97706",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-heading": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-apart": "16px",
+      "gap-group": "12px",
+      "gap-tight": "4px",
+      "inset-md": "16px",
+      "motion-duration-exit": "120ms",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-6": "24px",
+      "surface-radius": "24px",
+      "text-body-line": "1.5",
+      "text-body-size": "14px",
+      "text-body-weight": "400",
+      "text-card-title-line": "1.25",
+      "text-card-title-size": "16px",
+      "text-card-title-weight": "600"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-bg": "#17171a",
+      "color-danger": "#f87171",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-success": "#4ade80",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad",
+      "color-warning": "#fbbf24"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.107Z"
+  }
+}

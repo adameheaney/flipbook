@@ -1,0 +1,241 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { appHash, standInsUsed } from '../app/files.js';
+import { redesigns } from '../app/redesigns.js';
+import { getRoot, repoRoot, HttpError } from './root.js';
+import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from './tokens.js';
+import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
+import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash } from './files.js';
+import { standardsFor, standardHash } from './rules.js';
+import { logDecision } from './log.js';
+import { personSpec, withoutMarks } from '../rounds/personExamples.js';
+
+const NOT_DESIGN = ['builtAgainst', 'approvedFrom', 'status', 'specDirty', 'name', 'kind', 'default', 'contentWidths', 'group'];
+export const designFields = (spec) => Object.fromEntries(Object.entries(spec || {}).filter(([k]) => !NOT_DESIGN.includes(k)));
+export const designOf = (spec) => withoutMarks(designFields(spec));
+
+export const MAX_GROUP = 40;
+export const keptGroup = (spec) => (typeof spec?.group === 'string' && spec.group.trim() ? { group: spec.group } : {});
+
+export function groupProblem(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value !== 'string') return 'group is text: the name of a group, or "" to take the item out of its group.';
+  if (value.trim().length > MAX_GROUP) return `group is a name up to ${MAX_GROUP} characters.`;
+  return '';
+}
+
+export function withGroup(spec, value) {
+  const { group: _old, ...rest } = spec;
+  const group = typeof value === 'string' ? value.trim() : '';
+  return group ? { ...rest, group } : rest;
+}
+
+export function shellIndex() {
+  const base = path.join(getRoot(), KIND_DIR.shell);
+  const byName = new Map();
+  for (const name of listDir(base)) {
+    if (!NAME_RE.test(name)) continue;
+    const spec = readJson(path.join(base, name, 'spec.json'), null);
+    if (!spec) continue;
+    byName.set(name, { spec, hasCode: Boolean(readText(path.join(base, name, `${name}.tsx`))) });
+  }
+  const names = [...byName.keys()];
+  const defaultName = names.find((n) => byName.get(n).spec.default === true) || names[0] || null;
+  const hashes = new Map();
+  const hashOf = (name) => {
+    if (!hashes.has(name)) hashes.set(name, hash(`${codeHash(readCode(path.join(base, name)))}\n${JSON.stringify(byName.get(name)?.spec.slots || [])}`));
+    return hashes.get(name);
+  };
+  return { byName, defaultName, hashOf };
+}
+
+export function shellFor(spec, index = shellIndex()) {
+  const own = spec?.shell;
+  if (own === 'none') return null;
+  const want = own && typeof own === 'object' ? own : {};
+  const chosen = typeof want.name === 'string' && index.byName.has(want.name);
+  const name = chosen ? want.name : index.defaultName;
+  if (!name) return null;
+  const props = want.props && typeof want.props === 'object' && !Array.isArray(want.props) ? want.props : {};
+  return { name, props, chosen };
+}
+
+export function previewShell(spec) {
+  if (spec?.kind !== 'page') return null;
+  if (spec.name) {
+    const current = readJson(path.join(artifactDir('page', spec.name), 'spec.json'), null);
+    if (current) spec = { ...spec, shell: keptShell(current.shell, spec.shell) };
+  }
+  const index = shellIndex();
+  const sh = shellFor(spec, index);
+  return sh && index.byName.get(sh.name)?.hasCode ? { name: sh.name, props: sh.props } : null;
+}
+
+export function keptShell(own, designed) {
+  if (own === 'none') return 'none';
+  const name = own && typeof own === 'object' && typeof own.name === 'string' ? own.name : undefined;
+  const props = designed && typeof designed === 'object' && designed.props && typeof designed.props === 'object' ? designed.props : own && typeof own === 'object' ? own.props : undefined;
+  return name || (props && Object.keys(props).length) ? { ...(name ? { name } : {}), props: props || {} } : undefined;
+}
+
+export function setDefaultShell(name) {
+  const index = shellIndex();
+  if (!index.byName.has(checkName(name))) throw new HttpError(404, `There is no app shell named ${name}.`);
+  for (const [n, s] of index.byName) {
+    const want = n === name;
+    if (Boolean(s.spec.default) !== want) saveSpec('shell', n, { ...s.spec, default: want });
+  }
+  logDecision({ action: 'default-shell', kind: 'shell', name });
+}
+
+export function shellStamp(kind, spec, index) {
+  if (kind !== 'page') return null;
+  const sh = shellFor(spec, index);
+  if (!sh || !index.byName.get(sh.name)?.hasCode) return null;
+  return { name: sh.name, hash: index.hashOf(sh.name) };
+}
+
+export function stampFor(kind, files, spec = {}, name = '') {
+  const resolved = resolvedTokens();
+  const tokens = {};
+  for (const n of usedTokenNames(files)) if (n in resolved) tokens[n] = resolved[n];
+  const inDark = resolvedTokens('dark');
+  const dark = {};
+  for (const n of Object.keys(tokens)) if (inDark[n] !== tokens[n]) dark[n] = inDark[n];
+  const standards = Object.fromEntries(standardsFor(kind, name).map((s) => [s.id, standardHash(s)]));
+  const shell = shellStamp(kind, spec, shellIndex());
+  const standIns = repoRoot() ? standInsUsed(files, { app: repoRoot(), root: getRoot() }) : {};
+  return { ...(Object.keys(standIns).length ? { standIns } : {}), tokens, ...(Object.keys(dark).length ? { dark } : {}), standards, ...(shell ? { shell } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
+}
+
+function staleReasons(kind, spec, shells = null) {
+  const built = spec.builtAgainst;
+  if (!built) return [];
+  const reasons = [];
+  if (built.app && spec.replaces && repoRoot()) {
+    const now = appHash(repoRoot(), spec.replaces);
+    if (now === null) reasons.push({ type: 'app', id: spec.replaces.file, text: `The app no longer has ${spec.replaces.file}, which this redesigns` });
+    else if (now !== built.app) reasons.push({ type: 'app', id: spec.replaces.file, text: `The app's own ${spec.replaces.file} changed since this redesign was approved. If the redesign was built into the app, your agent can say so (flipbook_library, action "built"); otherwise it is based on older code` });
+  }
+  if (built.standIns && repoRoot()) {
+    for (const [file, was] of Object.entries(built.standIns)) {
+      const now = appHash(repoRoot(), { file });
+      if (now !== was && !redesigns(getRoot()).byFile.has(file.toLowerCase())) reasons.push({ type: 'app', id: file, text: now === null ? `The app no longer has ${file}, which a stand-in here copies` : `The app's own ${file} changed, so the stand-in used here may look out of date` });
+    }
+  }
+  const resolved = resolvedTokens();
+  const tokens = getTokens().broken ? {} : built.tokens || {};
+  for (const [name, was] of Object.entries(tokens)) {
+    if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
+    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}` });
+  }
+  const inDark = resolvedTokens('dark');
+  for (const [name, light] of Object.entries(tokens)) {
+    if (!(name in resolved)) continue;
+    const had = Boolean(built.dark && name in built.dark);
+    const was = had ? built.dark[name] : light;
+    const now = inDark[name];
+    if (now === was || (!had && now === resolved[name])) continue;
+    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}` });
+  }
+  if (kind === 'page') {
+    const was = built.shell || null;
+    const now = shellStamp(kind, spec, shells || shellIndex());
+    if (was && now && was.name === now.name && was.hash !== now.hash) reasons.push({ type: 'shell', id: now.name, text: `App shell ${now.name} changed` });
+    else if (was && now && was.name !== now.name) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}, not ${was.name}` });
+    else if (was && !now) reasons.push({ type: 'shell', id: was.name, text: `No longer drawn in app shell ${was.name}` });
+    else if (!was && now) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}` });
+  }
+  return reasons;
+}
+
+export function getArtifact(kind, name, shells, { shared = false } = {}) {
+  const dir = artifactDir(kind, name);
+  const spec = (shared ? readJsonShared : readJson)(path.join(dir, 'spec.json'), null);
+  if (!spec) throw new HttpError(404, `${name} not found.`);
+  const hasCode = Boolean(readText(path.join(dir, `${name}.tsx`)));
+  return { kind, name, dir: `${KIND_DIR[kind]}/${name}`, spec, hasCode, imported: spec.imported || undefined, stale: hasCode ? staleReasons(kind, spec, shells) : [] };
+}
+
+export function listArtifacts() {
+  const out = [];
+  const shells = shellIndex();
+  for (const kind of Object.keys(KIND_DIR)) {
+    const base = path.join(getRoot(), KIND_DIR[kind]);
+    for (const name of listDir(base)) {
+      if (!NAME_RE.test(name) || !jsonEntry(path.join(base, name, 'spec.json'))) continue;
+      out.push(getArtifact(kind, name, shells, { shared: true }));
+    }
+  }
+  return out;
+}
+
+export function itemHomes(name) {
+  const want = String(name || '').toLowerCase();
+  const out = [];
+  for (const kind of Object.keys(KIND_DIR)) {
+    for (const own of listDir(path.join(getRoot(), KIND_DIR[kind]))) {
+      if (own.toLowerCase() === want && NAME_RE.test(own) && jsonEntry(path.join(getRoot(), KIND_DIR[kind], own, 'spec.json'))) out.push({ kind, name: own });
+    }
+  }
+  return out;
+}
+
+export function saveSpec(kind, name, spec) {
+  writeJson(path.join(artifactDir(kind, name), 'spec.json'), { ...spec, name, kind });
+}
+
+export function savePersonSpec(kind, name, change) {
+  const next = personSpec(getArtifact(kind, name).spec, change || {});
+  if (next.shell === null) delete next.shell;
+  saveSpec(kind, name, next);
+}
+
+export function setGroup(kind, name, value) {
+  const problem = groupProblem(value);
+  if (problem) throw new HttpError(400, problem);
+  const art = getArtifact(checkKind(kind), checkName(String(name || '')));
+  const next = withGroup(art.spec, value);
+  if ((art.spec.group || '') !== (next.group || '')) saveSpec(art.kind, art.name, next);
+  return { ok: true, ...(next.group ? { group: next.group } : {}) };
+}
+
+export function createArtifact(kind, name, description) {
+  const dir = artifactDir(kind, name);
+  if (fs.existsSync(path.join(dir, 'spec.json'))) throw new HttpError(409, `${name} already exists.`);
+  saveSpec(kind, name, {
+    status: 'draft',
+    description: description || '',
+    props: [],
+    states: [{ id: 'default', label: 'Default', via: {} }],
+    transitions: [],
+    uses: { components: [] },
+    ...(kind === 'shell' ? { slots: [], default: !shellIndex().defaultName } : {}),
+  });
+  logDecision({ action: 'created', kind, name });
+}
+
+export const withoutBefore = (built) => (built && typeof built === 'object' ? Object.fromEntries(Object.entries(built).filter(([k]) => k !== 'before')) : built);
+
+export function markReviewed(kind, name, { by } = {}) {
+  assertTokensReadable();
+  const art = getArtifact(kind, name);
+  const stamp = stampFor(kind, readCode(artifactDir(kind, name)), art.spec, name);
+  const was = art.spec.builtAgainst;
+  const before = was && art.stale.length ? withoutBefore(was) : was?.before;
+  saveSpec(kind, name, { ...art.spec, builtAgainst: { ...stamp, ...(before ? { before } : {}) } });
+  logDecision({ action: 'reviewed', kind, name, cleared: art.stale.map((r) => r.text), ...(by ? { by } : {}) });
+}
+
+export function reopenReview(kind, name, { by, said } = {}) {
+  assertTokensReadable();
+  const art = getArtifact(kind, name);
+  const before = art.spec.builtAgainst?.before;
+  if (!before) throw new HttpError(409, `${name} has no mark to put back: it was not marked reviewed since it was last approved.`);
+  const spec = { ...art.spec, builtAgainst: before };
+  const reasons = staleReasons(kind, spec);
+  if (!reasons.length) throw new HttpError(409, `${name} has nothing to review against the tokens and shell as they are now, so there is no mark to put back.`);
+  saveSpec(kind, name, spec);
+  logDecision({ action: 'review-reopened', kind, name, reasons: reasons.map((r) => r.text), ...(by ? { by } : {}), ...(said ? { said } : {}) });
+  return reasons;
+}

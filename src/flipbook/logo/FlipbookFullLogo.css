@@ -1,0 +1,23 @@
+.ds-flipbook-full-logo {
+  --knob-speed: 115%;
+  --ds-ink: var(--color-text);
+  --ds-accent: var(--color-magenta-500);
+  --ds-paper: var(--color-bg);
+  --ds-face: var(--color-ink);
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 60rem;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  cursor: default;
+}
+.ds-flipbook-full-logo:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+.ds-flipbook-full-logo-canvas {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 20 / 7;
+}

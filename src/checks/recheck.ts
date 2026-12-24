@@ -1,0 +1,78 @@
+export type Against = Record<string, unknown>;
+export type DueItem = { kind: string; name: string; against: Against; first?: boolean; linked?: boolean };
+export type ApprovedJob = DueItem & { key: string };
+
+export const RECHECK_DEBOUNCE_MS = 1_000;
+export const RECHECK_LONGEST_MS = 3_000;
+export const RECHECK_GAP_MS = 2_000;
+export const LINKED_AT_ONCE = 8;
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stable(obj[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+export function againstHash(against: unknown): string {
+  const text = stable(against);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+export const approvedKey = (kind: string, name: string, against: unknown) => `${kind}/${name}/${againstHash(against)}`;
+
+export type RecheckKeys = { has: (key: string) => boolean; start: (key: string) => void; release: (key: string) => void; giveUp: (key: string) => void };
+
+export function recheckKeys(): RecheckKeys {
+  const busy = new Set<string>();
+  const failed = new Set<string>();
+  return {
+    has: (key) => busy.has(key) || failed.has(key),
+    start: (key) => {
+      busy.add(key);
+    },
+    release: (key) => {
+      busy.delete(key);
+    },
+    giveUp: (key) => {
+      busy.delete(key);
+      failed.add(key);
+    },
+  };
+}
+
+export function approvedJobs(items: unknown, taken: { has: (key: string) => boolean }): ApprovedJob[] {
+  if (!Array.isArray(items)) return [];
+  const out: ApprovedJob[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!item || typeof item.kind !== 'string' || typeof item.name !== 'string' || !item.against || typeof item.against !== 'object') continue;
+    const key = approvedKey(item.kind, item.name, item.against);
+    if (taken.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ kind: item.kind, name: item.name, against: item.against, key, ...(item.first ? { first: true } : {}), ...(item.linked ? { linked: true } : {}) });
+  }
+  return out;
+}
+
+export const checksQuickly = (job: { linked?: boolean }, tries: number) => Boolean(job.linked) && tries === 0;
+
+export const askIn = (now: number, askedSince: number) => Math.max(0, Math.min(RECHECK_DEBOUNCE_MS, askedSince + RECHECK_LONGEST_MS - now));
+
+export function takeJob(queue: ApprovedJob[], running: number, alone: (job: ApprovedJob) => boolean = () => false): ApprovedJob | null {
+  if (running >= LINKED_AT_ONCE) return null;
+  const at = running ? queue.findIndex((j) => j.linked && !alone(j)) : queue.length ? 0 : -1;
+  return at < 0 ? null : queue.splice(at, 1)[0];
+}
+
+export type Quiet = { visible: boolean; idle: boolean; waiting: number; running: number; designBusy: boolean; showing: boolean };
+
+export const mayRecheck = (s: Quiet) => s.visible && s.idle && s.waiting === 0 && s.running === 0 && !s.designBusy && !s.showing;
+

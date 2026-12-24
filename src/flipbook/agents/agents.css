@@ -1,0 +1,45 @@
+.fb-agents { width: 100%; display: grid; gap: var(--gap-related); }
+.fb-agents ul { display: grid; gap: var(--inset-sm); margin: 0; padding: 0; list-style: none; }
+.fb-agents li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 9px 16px 9px 12px;
+  border-radius: var(--surface-radius);
+  background: var(--color-surface-sunken);
+
+  & b { display: block; font: var(--text-card-title-weight) var(--text-section-title-size) / 1.3 var(--font-family-heading); }
+  & div span { color: var(--color-text-muted); font-size: var(--text-caption-size); overflow-wrap: anywhere; }
+  &[data-at='failed'] div span { color: var(--color-danger-text); }
+}
+.fb-agent-face { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--control-radius); background: var(--color-surface); }
+.fb-agent-face svg { width: 21px; height: 21px; }
+[data-at='hello'] > .fb-agent-face { background: var(--color-success); color: var(--color-on-success); animation: fb-said 0.4s var(--motion-easing-enter); }
+[data-at='hello'] > .fb-agent-face svg { stroke-width: 3; }
+@keyframes fb-said { 40% { transform: scale(1.12) rotate(-6deg); } }
+.fb-agent-wait { width: 10px; height: 10px; margin-inline: var(--inset-sm); border-radius: var(--radius-round); background: var(--color-text-muted); animation: fb-listen 1.6s infinite ease-in-out; }
+@keyframes fb-listen { 50% { opacity: 0.25; transform: scale(0.7); } }
+.fb-agent-do { display: flex; align-items: center; }
+.fb-agents-look { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); min-height: 62px; color: var(--color-text-muted); }
+.fb-agents-note, .fb-agents-other p { color: var(--color-text-muted); font-size: var(--text-caption-size); line-height: 1.5; }
+.fb-agents-other { display: grid; gap: var(--inset-sm); }
+.fb-line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--inset-md);
+  padding: 8px 14px 8px 20px;
+  border-radius: var(--surface-radius);
+  background: var(--color-surface-sunken);
+
+  & .fb-btn { flex: none; }
+  & code { font: var(--text-code-weight) var(--text-code-size) / 1.5 var(--font-family-mono); overflow-wrap: anywhere; }
+}
+.fb-line[data-words] { padding-block: 18px; }
+@container fb-setup (max-width: 760px) {
+  .fb-line { flex-wrap: wrap; }
+}
+.fb-line[data-many] code { white-space: pre-wrap; overflow-wrap: anywhere; }

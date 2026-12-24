@@ -1,0 +1,342 @@
+.ds-app-shell {
+  --knob-collapse-speed: var(--motion-duration-move);
+  --knob-current-tint: 14%;
+  --_nav-end: var(--space-6);
+  --_rail: calc(var(--control-height-md) + var(--inset-sm) + var(--_nav-end));
+  --_nav: var(--nav-width);
+  --_sheet-muted: color-mix(in oklab, var(--color-text-muted) 35%, var(--color-text));
+  container-type: inline-size;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+
+  & .ds-app-shell__frame {
+    display: grid;
+    grid-template-columns: var(--_nav) minmax(0, 1fr);
+    grid-template-rows: var(--bar-height) minmax(0, 1fr);
+    min-block-size: 100dvh;
+    background: var(--color-neutral-900);
+    transition: grid-template-columns var(--knob-collapse-speed) var(--motion-easing-emphasized);
+
+    &[data-collapsed] {
+      --_nav: var(--_rail);
+    }
+  }
+
+  /* The frame is ink in both themes: its parts read the dark roles. */
+  & .ds-app-shell__bar,
+  & .ds-app-shell__nav,
+  & .ds-app-shell__seam {
+    --color-bg: var(--color-neutral-900);
+    --color-surface: var(--color-neutral-800);
+    --color-border: var(--color-neutral-700);
+    --color-border-strong: var(--color-neutral-500);
+    --color-text: var(--color-neutral-50);
+    --color-text-muted: var(--color-neutral-300);
+    --color-accent: var(--color-blue-100);
+    --color-accent-hover: var(--color-blue-50);
+    --color-on-accent: var(--color-neutral-900);
+    --color-focus: var(--color-blue-500);
+    --color-info: var(--color-blue-500);
+    --color-info-text: var(--color-blue-100);
+    --color-info-soft: color-mix(in oklab, var(--color-blue-500) 28%, var(--color-neutral-900));
+    --color-success: var(--color-green-500);
+    --color-success-text: var(--color-green-100);
+    --color-success-soft: color-mix(in oklab, var(--color-green-500) 24%, var(--color-neutral-900));
+    --color-warning: var(--color-amber-500);
+    --color-warning-text: var(--color-amber-100);
+    --color-warning-soft: color-mix(in oklab, var(--color-amber-500) 24%, var(--color-neutral-900));
+    --color-danger: var(--color-red-500);
+    --color-danger-text: var(--color-red-100);
+    --color-danger-soft: color-mix(in oklab, var(--color-red-500) 24%, var(--color-neutral-900));
+    --color-surface-sunken: color-mix(in oklab, var(--color-neutral-50) 7%, var(--color-neutral-900));
+    --color-surface-raised: var(--color-neutral-900);
+    --color-surface-inverse: var(--color-neutral-50);
+    --color-surface-disabled: color-mix(in oklab, var(--color-neutral-50) 4%, var(--color-neutral-900));
+    --color-skeleton: color-mix(in oklab, var(--color-neutral-50) 11%, transparent);
+    --color-text-subtle: var(--color-neutral-400);
+    --color-text-disabled: var(--color-neutral-500);
+    --color-text-inverse: var(--color-neutral-900);
+    --color-link: var(--color-blue-100);
+    --color-accent-pressed: var(--color-neutral-0);
+    --color-accent-soft: color-mix(in oklab, var(--color-blue-500) 28%, var(--color-neutral-900));
+    --color-accent-text: var(--color-blue-50);
+    --color-danger-hover: var(--color-red-100);
+    --color-danger-border: color-mix(in oklab, var(--color-red-500) 45%, var(--color-neutral-900));
+    --color-success-border: color-mix(in oklab, var(--color-green-500) 45%, var(--color-neutral-900));
+    --color-warning-border: color-mix(in oklab, var(--color-amber-500) 45%, var(--color-neutral-900));
+    --color-info-border: color-mix(in oklab, var(--color-blue-500) 45%, var(--color-neutral-900));
+    --color-on-danger: var(--color-neutral-900);
+    --color-on-success: var(--color-neutral-900);
+    --color-on-warning: var(--color-neutral-900);
+    --color-on-info: var(--color-neutral-900);
+    color-scheme: dark;
+    color: var(--color-text);
+  }
+
+  & .ds-app-shell__bar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-apart);
+    padding-inline: var(--inset-sm) var(--inset-md);
+    min-inline-size: 0;
+  }
+
+  & .ds-app-shell__store {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-group);
+    min-inline-size: 0;
+    padding-inline-start: calc((var(--control-height-md) - var(--control-height-sm)) / 2);
+  }
+
+  & .ds-app-shell__store-name {
+    min-inline-size: 3ch;
+    font-size: var(--text-card-title-size);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: -0.01em;
+    line-height: var(--text-card-title-line);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .ds-app-shell__account {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-related);
+    margin-inline-start: auto;
+    flex-shrink: 0;
+  }
+
+  & .ds-app-shell__nav {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-section);
+    padding-block: var(--inset-sm) var(--inset-md);
+    padding-inline: var(--inset-sm) var(--_nav-end);
+    min-inline-size: 0;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  & .ds-app-shell__search {
+    display: flex;
+    min-inline-size: 0;
+  }
+
+  & .ds-app-shell__search-full {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  & .ds-app-shell__search-icon {
+    display: none;
+    flex-shrink: 0;
+  }
+
+  & .ds-app-shell__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-related);
+  }
+
+  & .ds-app-shell__section-label {
+    margin: 0;
+    padding-inline: calc((var(--control-height-md) - var(--control-icon-md)) / 2);
+    font-size: var(--text-caption-size);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    transition: opacity var(--knob-collapse-speed) var(--motion-easing-move);
+  }
+
+  & .ds-app-shell__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-tight);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & .ds-app-shell__item {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-group);
+    block-size: var(--control-height-md);
+    padding-inline: calc((var(--control-height-md) - var(--control-icon-md)) / 2);
+    border-radius: var(--control-radius);
+    color: var(--color-text-muted);
+    font-size: var(--control-font-size-md);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color var(--motion-duration-hover) var(--motion-easing-hover),
+      color var(--motion-duration-hover) var(--motion-easing-hover);
+
+    &:hover {
+      background: color-mix(in oklab, var(--color-text) var(--state-hover), var(--color-bg));
+      color: var(--color-text);
+    }
+
+    &:active {
+      background: color-mix(in oklab, var(--color-text) var(--state-pressed), var(--color-bg));
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    &[aria-current="page"] {
+      background: color-mix(in oklab, var(--color-text) var(--knob-current-tint), var(--color-bg));
+      color: var(--color-text);
+      font-weight: var(--font-weight-bold);
+
+      &:hover {
+        background: color-mix(in oklab, var(--color-text) calc(var(--knob-current-tint) + var(--state-hover)), var(--color-bg));
+      }
+
+      & .ds-app-shell__icon {
+        color: var(--color-text);
+      }
+    }
+  }
+
+  & .ds-app-shell__icon {
+    inline-size: var(--control-icon-md);
+    block-size: var(--control-icon-md);
+    flex-shrink: 0;
+    stroke-width: 2.25;
+  }
+
+  & .ds-app-shell__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity var(--knob-collapse-speed) var(--motion-easing-move);
+  }
+
+  & .ds-app-shell__count {
+    display: inline-flex;
+    margin-inline-start: auto;
+    flex-shrink: 0;
+  }
+
+  & .ds-app-shell__frame[data-collapsed] {
+    & .ds-app-shell__label,
+    & .ds-app-shell__section-label {
+      opacity: 0;
+    }
+
+    & .ds-app-shell__count {
+      display: none;
+    }
+  }
+
+  & .ds-app-shell__main {
+    grid-column: 2;
+    grid-row: 2;
+    position: relative;
+    display: flex;
+    min-inline-size: 0;
+    padding: 0 var(--inset-sm) var(--inset-sm) 0;
+  }
+
+  & .ds-app-shell__seam {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: var(--inset-lg);
+    translate: -50% 0;
+    z-index: var(--layer-raised);
+    display: inline-flex;
+    border-radius: var(--radius-full);
+    box-shadow: 0 0 0 var(--space-1) var(--color-bg);
+  }
+
+  /* The shell's own handle: tint changes only, it never scales. */
+  & .ds-app-shell__handle {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: var(--control-height-sm);
+    block-size: var(--control-height-sm);
+    margin: 0;
+    padding: 0;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--motion-duration-hover) var(--motion-easing-hover),
+      border-color var(--motion-duration-hover) var(--motion-easing-hover);
+
+    &:hover {
+      background: color-mix(in oklab, var(--color-text) var(--state-hover), var(--color-surface));
+      border-color: var(--color-border-strong);
+    }
+
+    &:active {
+      background: color-mix(in oklab, var(--color-text) var(--state-pressed), var(--color-surface));
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: var(--focus-ring-offset);
+    }
+  }
+
+  & .ds-app-shell__handle-icon {
+    inline-size: var(--control-icon-sm);
+    block-size: var(--control-icon-sm);
+    stroke-width: 2.5;
+  }
+
+  /* Secondary text on the sheet sits closer to the text color. */
+  & .ds-app-shell__sheet {
+    --color-text-muted: var(--_sheet-muted);
+    flex: 1;
+    min-inline-size: 0;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--overlay-radius);
+    overflow: auto;
+  }
+}
+
+@container (max-width: 720px) {
+  .ds-app-shell .ds-app-shell__frame {
+    --_nav: var(--_rail);
+  }
+
+  .ds-app-shell .ds-app-shell__label,
+  .ds-app-shell .ds-app-shell__section-label {
+    opacity: 0;
+  }
+
+  .ds-app-shell .ds-app-shell__count,
+  .ds-app-shell .ds-app-shell__search-full {
+    display: none;
+  }
+
+  .ds-app-shell .ds-app-shell__search-icon {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-app-shell .ds-app-shell__frame {
+    transition: none;
+  }
+}

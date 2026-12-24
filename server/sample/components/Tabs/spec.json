@@ -1,0 +1,265 @@
+{
+  "name": "Tabs",
+  "kind": "component",
+  "status": "approved",
+  "description": "A row of pill tabs that switches between views of one page, the selected view marked by a sliding ink pill with a soft aura.",
+  "props": [
+    {
+      "name": "items",
+      "type": "{ id: string; label: string; count?: number; disabled?: boolean; controls?: string }[]",
+      "default": "[]",
+      "description": "The views, in order."
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "default": "undefined",
+      "description": "Selected view id (controlled)."
+    },
+    {
+      "name": "defaultValue",
+      "type": "string",
+      "default": "first enabled id",
+      "description": "Selected view id when uncontrolled."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(id: string) => void",
+      "default": "undefined",
+      "description": "Called when a tab is chosen by click or arrow key."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md'",
+      "default": "'md'",
+      "description": "md above a page's list; sm inside a card or side panel."
+    },
+    {
+      "name": "showCounts",
+      "type": "boolean",
+      "default": "true",
+      "description": "Shows each view's count when it has one."
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "required",
+      "description": "Accessible name of the tab list, such as Order views."
+    }
+  ],
+  "examples": [
+    {
+      "id": "order-views",
+      "label": "Order views",
+      "kind": "use",
+      "props": {},
+      "when": "Switching between filtered views of the same list on one page, such as All, Open and Archived orders. Give each tab its count when people choose a view by how much is waiting in it; leave counts off when the numbers would be stale or meaningless.",
+      "notFor": "Moving between pages or sections of the app: use the navigation. Choosing a value in a form: use a radio group.",
+      "wording": "One to three words naming the view as a plural noun or a state, such as Open or Ready to ship; the count is a bare number, never in brackets."
+    },
+    {
+      "id": "many-tabs",
+      "label": "Many tabs",
+      "kind": "edge",
+      "props": {
+        "preset": "many",
+        "value": "refunded"
+      },
+      "note": "Checks that the row scrolls with a fade and arrow buttons, and that the selected tab near the end is scrolled into view."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "preset": "long",
+        "value": "waiting"
+      },
+      "note": "Checks that a long view name truncates while its count and its neighbors stay whole."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible",
+        "focus": ".ds-tabs__tab[aria-selected='true']"
+      }
+    },
+    {
+      "id": "pressed",
+      "label": "Pressed",
+      "via": {
+        "pseudo": "active"
+      }
+    },
+    {
+      "id": "selection-moved",
+      "label": "Selection moved",
+      "via": {
+        "props": {
+          "value": "open"
+        }
+      }
+    },
+    {
+      "id": "disabled-tab",
+      "label": "Disabled tab",
+      "via": {
+        "props": {
+          "disabledIds": [
+            "archived"
+          ]
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters a tab",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "hover",
+      "to": "pressed",
+      "trigger": "Pointer presses a tab",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "transform",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Tab key reaches the selected tab",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "selection-moved",
+      "trigger": "Click, or arrow, Home or End key",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "transform",
+        "inline-size",
+        "color"
+      ]
+    },
+    {
+      "from": "selection-moved",
+      "to": "default",
+      "trigger": "Click, or arrow, Home or End key",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "transform",
+        "inline-size",
+        "color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "slide-speed",
+      "label": "Slide speed",
+      "type": "range",
+      "min": 100,
+      "max": 500,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "aura",
+      "label": "Aura strength",
+      "type": "range",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "%",
+      "default": 28
+    }
+  ],
+  "uses": {
+    "components": [
+      "Button"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-bg": "#ffffff",
+      "color-focus": "#3b82f6",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-font-size-md": "14px",
+      "control-font-size-sm": "13px",
+      "control-gap": "8px",
+      "control-height-md": "36px",
+      "control-height-sm": "32px",
+      "control-padding-inline-md": "16px",
+      "control-padding-inline-sm": "12px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-tight": "4px",
+      "layer-raised": "1",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "shadow-aura-hover": "0 6px 16px -4px",
+      "shadow-aura-press": "0 2px 8px -4px",
+      "shadow-aura-rest": "0 4px 12px -4px",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-3": "12px",
+      "state-hover": "6%",
+      "state-pressed": "11%",
+      "text-body-sm-size": "13px",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-focus": "#60a5fa",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.148Z"
+  }
+}

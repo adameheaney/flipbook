@@ -1,0 +1,440 @@
+{
+  "name": "Select",
+  "kind": "component",
+  "status": "approved",
+  "description": "A form field that picks one value from a fixed list, drawn as TextField's twin with a chevron well, opening the approved Menu over the page.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "Names the value. Always visible above the field."
+    },
+    {
+      "name": "options",
+      "type": "SelectOption[]",
+      "default": "[]",
+      "description": "The fixed list: value, label, optional icon, description and disabled."
+    },
+    {
+      "name": "value",
+      "type": "string | null",
+      "default": "undefined",
+      "description": "Controlled value; null when nothing is chosen."
+    },
+    {
+      "name": "defaultValue",
+      "type": "string | null",
+      "default": "null",
+      "description": "Starting value when uncontrolled."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: string) => void",
+      "default": "undefined",
+      "description": "Called with the chosen option's value."
+    },
+    {
+      "name": "placeholder",
+      "type": "string",
+      "default": "'Choose one'",
+      "description": "Shown muted in the field until something is chosen."
+    },
+    {
+      "name": "help",
+      "type": "string",
+      "default": "undefined",
+      "description": "One short line under the field."
+    },
+    {
+      "name": "error",
+      "type": "string",
+      "default": "undefined",
+      "description": "Replaces the help and marks the field invalid."
+    },
+    {
+      "name": "icon",
+      "type": "LucideIcon",
+      "default": "undefined",
+      "description": "Leading icon inside the field."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md' | 'lg'",
+      "default": "'md'",
+      "description": "Matches TextField's sizes."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Cannot be focused or opened."
+    },
+    {
+      "name": "readOnly",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows the value and does not open."
+    },
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "Controlled open state of the list."
+    },
+    {
+      "name": "defaultOpen",
+      "type": "boolean",
+      "default": "false",
+      "description": "Starting open state when uncontrolled."
+    },
+    {
+      "name": "onOpenChange",
+      "type": "(open: boolean) => void",
+      "default": "undefined",
+      "description": "Called when the list opens or closes."
+    },
+    {
+      "name": "emptyText",
+      "type": "string",
+      "default": "'Nothing to choose from'",
+      "description": "Shown in the list when there are no options."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "default": "undefined",
+      "description": "Form name; adds a hidden input carrying the value."
+    }
+  ],
+  "examples": [
+    {
+      "id": "pick-one",
+      "label": "Pick one",
+      "kind": "use",
+      "props": {},
+      "when": "A form value chosen from a fixed list of about 5 to 20 options, such as a carrier, a country or a currency. Add the leading icon when it helps people find the field in a long form, and a placeholder that says what to choose.",
+      "notFor": "Two to five options that should all stay visible: use RadioGroup. A long list people search by typing: use Combobox. Commands that run something: use Menu.",
+      "wording": "The label names the value (Shipping carrier). The placeholder starts with Choose and names the thing, never Select or a bare dash. Option labels are the values as the product says them."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "Carrier used for wholesale orders shipped outside the continental United States"
+      },
+      "note": "Checks that the label wraps above the field."
+    },
+    {
+      "id": "long-value",
+      "label": "Long value",
+      "kind": "edge",
+      "props": {
+        "value": "usps-intl"
+      },
+      "note": "Checks that the chosen value truncates and the chevron well holds."
+    },
+    {
+      "id": "many-options",
+      "label": "Many options",
+      "kind": "edge",
+      "props": {
+        "list": "countries",
+        "label": "Ship from country",
+        "placeholder": "Choose a country",
+        "help": "Sets customs forms and duties on every label.",
+        "value": "united-states",
+        "open": true
+      },
+      "note": "Checks that the list scrolls with the chosen option in view."
+    },
+    {
+      "id": "no-options",
+      "label": "No options",
+      "kind": "edge",
+      "props": {
+        "list": "none",
+        "label": "Return warehouse",
+        "placeholder": "No warehouses yet",
+        "help": "Add a warehouse in Settings to choose it here.",
+        "emptyText": "No warehouses to choose from",
+        "open": true
+      },
+      "note": "Checks that an empty list says so instead of opening blank."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible",
+        "focus": ".ds-menu__trigger button"
+      }
+    },
+    {
+      "id": "open",
+      "label": "Open",
+      "via": {
+        "props": {
+          "open": true,
+          "value": "fedex"
+        }
+      }
+    },
+    {
+      "id": "filled",
+      "label": "Filled",
+      "via": {
+        "props": {
+          "value": "fedex"
+        }
+      }
+    },
+    {
+      "id": "invalid",
+      "label": "Invalid",
+      "via": {
+        "props": {
+          "error": "Choose a carrier before you save."
+        }
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "value": "ups",
+          "disabled": true
+        }
+      }
+    },
+    {
+      "id": "read-only",
+      "label": "Read only",
+      "via": {
+        "props": {
+          "value": "ups",
+          "readOnly": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters the field",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Tab reaches the field",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color",
+        "outline",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "focus-visible",
+      "to": "open",
+      "trigger": "Enter, Space, Arrow Down or Arrow Up",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform",
+        "background-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "open",
+      "trigger": "Click on the field",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform",
+        "background-color"
+      ]
+    },
+    {
+      "from": "open",
+      "to": "filled",
+      "trigger": "An option is clicked or chosen with Enter",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "open",
+      "to": "default",
+      "trigger": "Escape, Tab or a click outside",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "focus-visible",
+      "to": "filled",
+      "trigger": "A letter is typed while closed (type-ahead)",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "invalid",
+      "trigger": "Validation fails on save",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "opacity",
+        "transform",
+        "border-color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "field-speed",
+      "label": "Field speed",
+      "type": "range",
+      "min": 0,
+      "max": 320,
+      "step": 10,
+      "unit": "ms",
+      "default": 60
+    },
+    {
+      "id": "aura-strength",
+      "label": "Aura strength",
+      "type": "range",
+      "min": 0,
+      "max": 60,
+      "step": 2,
+      "unit": "%",
+      "default": 28
+    },
+    {
+      "id": "corner",
+      "label": "Corners",
+      "type": "select",
+      "default": "var(--radius-full)",
+      "options": [
+        {
+          "label": "Small",
+          "value": "var(--radius-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        },
+        {
+          "label": "Pill",
+          "value": "var(--radius-full)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": [
+      "Menu"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-accent": "#2563eb",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-surface": "#f7f7f8",
+      "color-surface-disabled": "color-mix(in oklab, #17171a 4%, #ffffff)",
+      "color-text": "#17171a",
+      "color-text-disabled": "#8b8b94",
+      "color-text-muted": "#55555e",
+      "control-font-size-lg": "16px",
+      "control-font-size-md": "14px",
+      "control-font-size-sm": "13px",
+      "control-icon-md": "16px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "space-1": "4px",
+      "space-10": "40px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-4": "16px",
+      "space-8": "32px",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-body-weight": "400",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-surface": "#222226",
+      "color-surface-disabled": "color-mix(in oklab, #f7f7f8 4%, #17171a)",
+      "color-text": "#f7f7f8",
+      "color-text-disabled": "#6f6f78",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.138Z"
+  }
+}

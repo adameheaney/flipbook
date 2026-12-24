@@ -1,0 +1,211 @@
+{
+  "name": "Badge",
+  "kind": "component",
+  "status": "approved",
+  "description": "A pill status label whose tone sits in a solid leading disc, built for scanning order and payment states down a table.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "''",
+      "description": "Status text, one or two words."
+    },
+    {
+      "name": "tone",
+      "type": "'neutral' | 'info' | 'success' | 'warning' | 'danger'",
+      "default": "'neutral'",
+      "description": "What the status means."
+    },
+    {
+      "name": "emphasis",
+      "type": "'soft' | 'strong'",
+      "default": "'soft'",
+      "description": "Strong is a solid fill for the one status that matters most on a screen."
+    },
+    {
+      "name": "marker",
+      "type": "'none' | 'dot' | 'icon'",
+      "default": "'none'",
+      "description": "Leading dot, or a full-height disc holding the tone icon."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md'",
+      "default": "'md'",
+      "description": "sm for table rows, md elsewhere."
+    }
+  ],
+  "examples": [
+    {
+      "id": "neutral",
+      "label": "Neutral",
+      "kind": "use",
+      "props": {
+        "tone": "neutral",
+        "label": "Archived"
+      },
+      "when": "A status that needs no attention, such as Draft or Archived.",
+      "wording": "A past participle or a noun, such as Draft or Archived."
+    },
+    {
+      "id": "info",
+      "label": "Info",
+      "kind": "use",
+      "props": {
+        "tone": "info",
+        "label": "Scheduled"
+      },
+      "when": "Something set to happen later without any action needed, such as Scheduled.",
+      "notFor": "Something waiting on a person: use Warning."
+    },
+    {
+      "id": "success",
+      "label": "Success",
+      "kind": "use",
+      "props": {
+        "tone": "success",
+        "label": "Paid"
+      },
+      "when": "The record is complete or live, such as Paid, Fulfilled or Active."
+    },
+    {
+      "id": "warning",
+      "label": "Warning",
+      "kind": "use",
+      "props": {
+        "tone": "warning",
+        "label": "Pending"
+      },
+      "when": "The record is incomplete and will need attention soon, such as Pending or Partially fulfilled.",
+      "notFor": "Something that failed or is late: use Danger."
+    },
+    {
+      "id": "danger",
+      "label": "Danger",
+      "kind": "use",
+      "props": {
+        "tone": "danger",
+        "label": "Payment failed"
+      },
+      "when": "Something failed or needs action now, such as Overdue or Payment failed.",
+      "wording": "Say what is wrong, not what to do: Failed, not Retry."
+    },
+    {
+      "id": "strong",
+      "label": "Strong",
+      "kind": "use",
+      "props": {
+        "tone": "success",
+        "emphasis": "strong",
+        "marker": "icon",
+        "label": "Paid"
+      },
+      "when": "The one status on a screen that decides what the merchant does next, such as the payment state in an order header.",
+      "notFor": "Every badge in a table column: strong fills compete, so use Soft."
+    },
+    {
+      "id": "with-dot",
+      "label": "With dot",
+      "kind": "use",
+      "props": {
+        "tone": "info",
+        "marker": "dot",
+        "label": "Scheduled"
+      },
+      "when": "A dense table where a quiet color cue is enough to group rows by eye."
+    },
+    {
+      "id": "with-icon",
+      "label": "With icon disc",
+      "kind": "use",
+      "props": {
+        "tone": "danger",
+        "marker": "icon",
+        "label": "Overdue"
+      },
+      "when": "A long status column scanned for problems, where the disc's shape and glyph read before the word and without color.",
+      "notFor": "Pages with only one or two badges, where the disc is heavier than needed: use label only."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "tone": "warning",
+        "marker": "icon",
+        "label": "Partially fulfilled, awaiting restock from the warehouse"
+      },
+      "note": "Checks that the label truncates while the disc keeps its full size."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    }
+  ],
+  "transitions": [],
+  "knobs": [
+    {
+      "id": "tint",
+      "label": "Soft tint strength",
+      "type": "range",
+      "min": 8,
+      "max": 28,
+      "step": 1,
+      "unit": "%",
+      "default": 18
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-info": "#2563eb",
+      "color-on-accent": "#ffffff",
+      "color-success": "#16a34a",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "color-warning": "#d97706",
+      "control-padding-inline-sm": "12px",
+      "control-radius": "999px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-size-sm": "13px",
+      "gap-tight": "4px",
+      "motion-duration-hover": "120ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-6": "24px",
+      "text-label-line": "1.25",
+      "text-label-size": "13px",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-info": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-success": "#4ade80",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad",
+      "color-warning": "#fbbf24"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.104Z"
+  }
+}

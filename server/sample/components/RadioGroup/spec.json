@@ -1,0 +1,346 @@
+{
+  "name": "RadioGroup",
+  "kind": "component",
+  "status": "approved",
+  "description": "A labeled group of radios for picking exactly one of two to five options, with optional per-option descriptions and a group error.",
+  "props": [
+    {
+      "name": "legend",
+      "type": "string",
+      "default": "",
+      "description": "Names the choice."
+    },
+    {
+      "name": "options",
+      "type": "{ value: string; label: string; description?: string; disabled?: boolean }[]",
+      "default": "[]",
+      "description": "The options, two to five."
+    },
+    {
+      "name": "value",
+      "type": "string | null",
+      "default": "null",
+      "description": "The chosen value; null when nothing is chosen."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: string) => void",
+      "default": "undefined",
+      "description": "Called when an option is chosen."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "default": "auto",
+      "description": "Form field name."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md'",
+      "default": "'md'",
+      "description": "sm for dense settings panels, md for forms."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Disables the whole group."
+    },
+    {
+      "name": "error",
+      "type": "string",
+      "default": "undefined",
+      "description": "Group error shown after validation."
+    }
+  ],
+  "examples": [
+    {
+      "id": "choose-one",
+      "label": "Choose one",
+      "kind": "use",
+      "props": {},
+      "when": "The person must pick exactly one of two to five options that are all worth seeing at once. Add a description to each option when the labels alone do not say what the choice costs or changes.",
+      "notFor": "More than five options, which belong in a select, or an on/off setting, which belongs in a Toggle or a Checkbox.",
+      "wording": "The legend names the choice as a noun or a question; each label is a short noun phrase that starts with the word that tells it apart."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "options": [
+          {
+            "value": "standard",
+            "label": "Standard shipping with carbon-neutral delivery through our regional partner network",
+            "description": "3 to 5 business days. Free over $50, and packed in fully recyclable materials."
+          },
+          {
+            "value": "express",
+            "label": "Express",
+            "description": "1 to 2 business days, tracked."
+          }
+        ]
+      },
+      "note": "Checks that a long label wraps and the mark stays on its first line."
+    },
+    {
+      "id": "many-options",
+      "label": "Many options",
+      "kind": "edge",
+      "props": {
+        "legend": "Delivery window",
+        "options": [
+          {
+            "value": "8",
+            "label": "8 to 10 AM"
+          },
+          {
+            "value": "10",
+            "label": "10 AM to noon"
+          },
+          {
+            "value": "12",
+            "label": "Noon to 2 PM"
+          },
+          {
+            "value": "14",
+            "label": "2 to 4 PM"
+          },
+          {
+            "value": "16",
+            "label": "4 to 6 PM"
+          },
+          {
+            "value": "18",
+            "label": "6 to 8 PM"
+          },
+          {
+            "value": "20",
+            "label": "8 to 10 PM"
+          }
+        ]
+      },
+      "note": "Checks the rhythm holds with more options than the guideline allows."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "selected",
+      "label": "Selected",
+      "via": {
+        "props": {
+          "value": "express"
+        }
+      }
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover",
+        "focus": ".ds-radio-group__option"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "disabled": true,
+          "value": "standard"
+        }
+      }
+    },
+    {
+      "id": "option-disabled",
+      "label": "Option disabled",
+      "via": {
+        "props": {
+          "options": [
+            {
+              "value": "standard",
+              "label": "Standard",
+              "description": "3 to 5 business days. Free over $50."
+            },
+            {
+              "value": "express",
+              "label": "Express",
+              "description": "Not available for oversized items.",
+              "disabled": true
+            },
+            {
+              "value": "pickup",
+              "label": "Local pickup",
+              "description": "Ready at the Main Street store tomorrow."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "invalid",
+      "label": "Invalid",
+      "via": {
+        "props": {
+          "error": "Choose a shipping method to continue."
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "selected",
+      "trigger": "Option clicked or arrow key pressed",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters an option",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "border-color",
+        "background-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Tab into the group",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "invalid",
+      "trigger": "Form submitted with nothing chosen",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "opacity",
+        "transform",
+        "border-color"
+      ]
+    },
+    {
+      "from": "invalid",
+      "to": "selected",
+      "trigger": "Option chosen",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "opacity",
+        "background-color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "select-speed",
+      "label": "Select speed",
+      "type": "range",
+      "min": 80,
+      "max": 480,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "aura",
+      "label": "Aura strength",
+      "type": "range",
+      "min": 0,
+      "max": 70,
+      "step": 5,
+      "unit": "%",
+      "default": 35
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-accent": "#2563eb",
+      "color-accent-hover": "#1d4ed8",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-surface": "#f7f7f8",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-font-size-md": "14px",
+      "control-font-size-sm": "13px",
+      "control-hit-min": "24px",
+      "control-mark-md": "20px",
+      "control-mark-sm": "16px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-size-lg": "16px",
+      "font-weight-semibold": "600",
+      "gap-group": "12px",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-move": "200ms",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "text-body-line": "1.5",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-accent-hover": "#93c5fd",
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-surface": "#222226",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.135Z"
+  }
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flipbook</title>
+    <style>
+      html, body { margin: 0; background: #fff; color: #1a1a1a; }
+      html[data-theme='dark'], html[data-theme='dark'] body { background: #0f0f0f; color: #e6e6e6; }
+      html[data-width], html[data-width] body { background: #ececec; }
+      html[data-theme='dark'][data-width], html[data-theme='dark'][data-width] body { background: #1b1b1b; }
+      iframe { display: block; inline-size: 100%; border: 0; }
+      .view-sheet { overflow: hidden; }
+      html[data-width] iframe { margin-inline: auto; }
+      .view-screens { display: grid; gap: 16px; }
+      html[data-width] .view-screens { margin-inline: auto; }
+      html[data-still] iframe, html[data-still] .view-screens { margin-inline: 0; }
+      .view-screens:has(.view-screen-label) { padding-block: 12px 16px; }
+      .view-screen { display: grid; gap: 8px; }
+      .view-screen-label, .view-group-label { padding: 0 12px; font: 400 12px/1.2 system-ui, sans-serif; color: #76746c; }
+      .view-group-label { margin: 0; padding-block-start: 16px; font-weight: 600; font-size: 11px; letter-spacing: 0.02em; }
+      .view-screen-label + iframe { border-block: 1px solid #e3e1d8; }
+      html[data-theme='dark'] .view-screen-label, html[data-theme='dark'] .view-group-label { color: #9a988f; }
+      html[data-theme='dark'] .view-screen-label + iframe { border-color: #2c2c2c; }
+      html[data-bar], html[data-bar] body { block-size: 100%; overflow: hidden; }
+      html[data-bar] body { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+      .view-page { min-inline-size: 0; overflow: auto; }
+      .view-picture { box-sizing: border-box; display: grid; place-items: center; block-size: 100dvh; padding: 24px; }
+      html[data-bar] .view-picture { block-size: 100%; }
+      .view-picture img { display: block; min-inline-size: 0; min-block-size: 0; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+      .view-bar { display: flex; align-items: center; block-size: env(titlebar-area-height, 36px); padding-inline: calc(env(titlebar-area-x, 0px) + 16px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); background: #111; color: #b4b4b4; font: 500 0.8125rem/1 'Figtree Variable', Figtree, system-ui, sans-serif; user-select: none; -webkit-app-region: drag; }
+      .view-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: 4px; }
+      .view-problem { max-inline-size: 40rem; margin: 15vh auto 0; padding: 0 24px; font: 15px/1.5 system-ui, sans-serif; }
+      .view-problem h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+      .view-problem p { margin: 0 0 12px; }
+      .view-problem code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/preview/view.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,345 @@
+{
+  "name": "Toggle",
+  "kind": "component",
+  "status": "approved",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "Names the setting. Always required, even when hidden."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "undefined",
+      "description": "One line that explains what turning it on does."
+    },
+    {
+      "name": "checked",
+      "type": "boolean",
+      "default": "false",
+      "description": "Whether the setting is on."
+    },
+    {
+      "name": "onCheckedChange",
+      "type": "(checked: boolean) => void",
+      "default": "undefined",
+      "description": "Called with the new value when the switch is flipped."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md'",
+      "default": "'md'",
+      "description": "sm for dense lists and table rows, md for settings pages."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "The setting cannot be changed right now."
+    },
+    {
+      "name": "loading",
+      "type": "boolean",
+      "default": "false",
+      "description": "The change is being saved; input is ignored until it settles."
+    },
+    {
+      "name": "showState",
+      "type": "boolean",
+      "default": "false",
+      "description": "Says the current value beside the switch."
+    },
+    {
+      "name": "onText",
+      "type": "string",
+      "default": "'On'",
+      "description": "Word shown when on, with showState."
+    },
+    {
+      "name": "offText",
+      "type": "string",
+      "default": "'Off'",
+      "description": "Word shown when off, with showState."
+    },
+    {
+      "name": "hideLabel",
+      "type": "boolean",
+      "default": "false",
+      "description": "Keeps the label for assistive tech but hides it."
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "default": "undefined",
+      "description": "Id of the switch, for an external label."
+    }
+  ],
+  "examples": [
+    {
+      "id": "long-state-words",
+      "label": "Long state words",
+      "kind": "edge",
+      "props": {
+        "showState": true,
+        "label": "Default sharing for new documents",
+        "onText": "Everyone in workspace",
+        "offText": "Only invited people"
+      },
+      "note": "Checks that long custom words wrap beside the switch instead of truncating, and that the label wraps first."
+    },
+    {
+      "id": "setting",
+      "label": "Setting",
+      "kind": "use",
+      "props": {
+        "description": "Get a summary of activity on your projects every morning."
+      },
+      "when": "A single setting that takes effect right away when switched, such as notifications or a feature on a settings page. Add the description when the label alone does not say what turning it on does, and showState on pages people come back to read or audit, so the value is read without decoding the switch position.",
+      "notFor": "A choice that only applies after Save (use a checkbox), or more than two outcomes (use a radio group or a select).",
+      "wording": "The label names the setting, never a verb like Enable. State words stay On and Off unless a pair of opposite adjectives says the outcome better, such as Public and Private."
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "on",
+      "trigger": "Click, Space or Enter",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "transform",
+        "background-color",
+        "box-shadow",
+        "clip-path"
+      ]
+    },
+    {
+      "from": "on",
+      "to": "default",
+      "trigger": "Click, Space or Enter",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "transform",
+        "background-color",
+        "box-shadow",
+        "clip-path"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "hover",
+      "to": "active",
+      "trigger": "Pointer down",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "inline-size",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Tab reaches the switch",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "outline-color"
+      ]
+    },
+    {
+      "from": "on",
+      "to": "loading",
+      "trigger": "The change starts saving",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "opacity",
+        "scale"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "disabled",
+      "trigger": "The setting becomes unavailable",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "opacity",
+        "box-shadow"
+      ]
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Off",
+      "via": {}
+    },
+    {
+      "id": "on",
+      "label": "On",
+      "via": {
+        "props": {
+          "checked": true
+        }
+      }
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "active",
+      "label": "Pressed",
+      "via": {
+        "pseudo": "active"
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "disabled": true
+        }
+      }
+    },
+    {
+      "id": "loading",
+      "label": "Saving",
+      "via": {
+        "props": {
+          "loading": true,
+          "checked": true,
+          "showState": true
+        }
+      }
+    }
+  ],
+  "knobs": [
+    {
+      "id": "speed",
+      "label": "Speed",
+      "type": "range",
+      "min": 120,
+      "max": 400,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "draw",
+      "label": "Check draw",
+      "type": "range",
+      "min": 160,
+      "max": 600,
+      "step": 20,
+      "unit": "ms",
+      "default": 320
+    },
+    {
+      "id": "word-blur",
+      "label": "Word blur",
+      "type": "range",
+      "min": 0,
+      "max": 6,
+      "step": 0.5,
+      "unit": "px",
+      "default": 1.5
+    },
+    {
+      "id": "aura",
+      "label": "Aura strength",
+      "type": "range",
+      "min": 10,
+      "max": 60,
+      "step": 2,
+      "unit": "%",
+      "default": 32
+    }
+  ],
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-accent": "#2563eb",
+      "color-accent-hover": "#1d4ed8",
+      "color-bg": "#ffffff",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-gap": "8px",
+      "control-hit-min": "24px",
+      "control-mark-md": "20px",
+      "control-mark-sm": "16px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-size-sm": "13px",
+      "gap-apart": "16px",
+      "gap-tight": "4px",
+      "motion-duration-exit": "120ms",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-duration-slow": "320ms",
+      "motion-duration-spin": "700ms",
+      "motion-duration-spin-reduced": "2400ms",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "shadow-sm": "0 1px 2px color-mix(in oklab, #17171a 10%, transparent)",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-8": "32px",
+      "state-disabled-opacity": "0.4",
+      "text-body-size": "14px",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-accent-hover": "#93c5fd",
+      "color-bg": "#17171a",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad",
+      "shadow-sm": "0 1px 2px rgb(0 0 0 / 0.5)"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.159Z"
+  }
+}

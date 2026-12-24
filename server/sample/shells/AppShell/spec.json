@@ -1,0 +1,375 @@
+{
+  "name": "AppShell",
+  "kind": "shell",
+  "status": "approved",
+  "description": "The store admin's dark L frame with the store name leading the top bar, search at the head of the side navigation, a blue-tinted current page, and a collapse handle notched into the seam of the page sheet.",
+  "props": [
+    {
+      "name": "nav",
+      "type": "NavSection[]",
+      "default": "",
+      "description": "Navigation groups; a labeled group gets a small heading."
+    },
+    {
+      "name": "current",
+      "type": "string",
+      "default": "undefined",
+      "description": "Id of the nav item for the page on screen."
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "default": "undefined",
+      "description": "Page title, names the page region."
+    },
+    {
+      "name": "storeName",
+      "type": "string",
+      "default": "",
+      "description": "Store shown in the top bar."
+    },
+    {
+      "name": "userName",
+      "type": "string",
+      "default": "",
+      "description": "Signed-in person, shown as the account avatar."
+    },
+    {
+      "name": "searchLabel",
+      "type": "string",
+      "default": "'Search'",
+      "description": "Text on the search button."
+    },
+    {
+      "name": "collapsed",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "Navigation shows icons only."
+    },
+    {
+      "name": "defaultCollapsed",
+      "type": "boolean",
+      "default": "false",
+      "description": "Starting collapse when uncontrolled."
+    },
+    {
+      "name": "onCollapsedChange",
+      "type": "(collapsed: boolean) => void",
+      "default": "",
+      "description": "Called by the seam handle."
+    },
+    {
+      "name": "userMenuOpen",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "Account menu is open."
+    },
+    {
+      "name": "onUserMenuOpenChange",
+      "type": "(open: boolean) => void",
+      "default": "",
+      "description": "Account menu opens or closes."
+    },
+    {
+      "name": "onUserAction",
+      "type": "(id: string) => void",
+      "default": "",
+      "description": "Profile, store settings or sign out picked."
+    },
+    {
+      "name": "onNavigate",
+      "type": "(id: string) => void",
+      "default": "",
+      "description": "A nav item is picked."
+    },
+    {
+      "name": "onSearch",
+      "type": "() => void",
+      "default": "",
+      "description": "Search button pressed; opens the product's search."
+    },
+    {
+      "name": "children",
+      "type": "ReactNode",
+      "default": "",
+      "description": "The page, set on the sheet."
+    }
+  ],
+  "slots": [
+    {
+      "prop": "current",
+      "type": "string",
+      "options": [
+        "home",
+        "orders",
+        "products",
+        "customers",
+        "content",
+        "analytics",
+        "marketing",
+        "discounts",
+        "online-store",
+        "point-of-sale"
+      ],
+      "description": "Nav item marked current"
+    },
+    {
+      "prop": "title",
+      "type": "string",
+      "description": "Page title, names the page region"
+    }
+  ],
+  "examples": [
+    {
+      "id": "home-page",
+      "label": "Home page",
+      "kind": "use",
+      "props": {
+        "current": "home",
+        "title": "Home"
+      },
+      "when": "Any page reached from the main navigation; the matching item takes the blue tint."
+    },
+    {
+      "id": "orders-page",
+      "label": "Orders page",
+      "kind": "use",
+      "props": {
+        "current": "orders",
+        "title": "Orders"
+      },
+      "when": "A page whose nav item carries a count, such as orders waiting to ship; the count stays readable inside the tint.",
+      "wording": "Nav labels are plural nouns for the thing listed, never verbs."
+    },
+    {
+      "id": "long-store-name",
+      "label": "Long store name",
+      "kind": "edge",
+      "props": {
+        "storeName": "Northwind Goods and Outdoor Supply Company of the Pacific Northwest"
+      },
+      "note": "Checks that the store name truncates and the account stays put."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "nav-collapsed",
+      "label": "Navigation collapsed",
+      "via": {
+        "props": {
+          "collapsed": true
+        }
+      }
+    },
+    {
+      "id": "user-menu-open",
+      "label": "Account menu open",
+      "via": {
+        "props": {
+          "userMenuOpen": true
+        }
+      }
+    },
+    {
+      "id": "handle-focus",
+      "label": "Collapse handle focused",
+      "via": {
+        "pseudo": "focus-visible",
+        "focus": ".ds-app-shell__seam button"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "nav-collapsed",
+      "trigger": "Seam handle pressed",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-emphasized",
+      "properties": [
+        "grid-template-columns",
+        "opacity"
+      ]
+    },
+    {
+      "from": "nav-collapsed",
+      "to": "default",
+      "trigger": "Seam handle pressed",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-emphasized",
+      "properties": [
+        "grid-template-columns",
+        "opacity"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "user-menu-open",
+      "trigger": "Account chevron pressed",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "user-menu-open",
+      "to": "default",
+      "trigger": "Item picked, Escape or click outside",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "handle-focus",
+      "trigger": "Tab reaches the handle",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "default",
+      "trigger": "Collapse handle hovered or pressed",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "border-color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "collapse-speed",
+      "label": "Collapse speed",
+      "type": "range",
+      "min": 120,
+      "max": 480,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "current-tint",
+      "label": "Current page tint",
+      "type": "range",
+      "min": 8,
+      "max": 28,
+      "step": 1,
+      "unit": "%",
+      "default": 14
+    }
+  ],
+  "uses": {
+    "components": [
+      "Avatar",
+      "Badge",
+      "Button",
+      "Menu"
+    ]
+  },
+  "default": true,
+  "contentWidths": {
+    "390": 312,
+    "768": 518,
+    "1440": 1190,
+    "1920": 1670
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "bar-height": "48px",
+      "border-width": "1px",
+      "color-amber-100": "#fef3c7",
+      "color-amber-500": "#f59e0b",
+      "color-bg": "#ffffff",
+      "color-blue-100": "#dbeafe",
+      "color-blue-50": "#eff6ff",
+      "color-blue-500": "#3b82f6",
+      "color-border": "#dddde1",
+      "color-border-strong": "#8b8b94",
+      "color-focus": "#3b82f6",
+      "color-green-100": "#dcfce7",
+      "color-green-500": "#22c55e",
+      "color-neutral-0": "#ffffff",
+      "color-neutral-300": "#c6c6cc",
+      "color-neutral-400": "#8b8b94",
+      "color-neutral-50": "#f7f7f8",
+      "color-neutral-500": "#6f6f78",
+      "color-neutral-700": "#3a3a40",
+      "color-neutral-800": "#27272b",
+      "color-neutral-900": "#17171a",
+      "color-red-100": "#fee2e2",
+      "color-red-500": "#ef4444",
+      "color-surface": "#f7f7f8",
+      "color-surface-raised": "#ffffff",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-font-size-md": "14px",
+      "control-height-md": "36px",
+      "control-height-sm": "32px",
+      "control-icon-md": "16px",
+      "control-icon-sm": "14px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-bold": "700",
+      "font-weight-semibold": "600",
+      "gap-apart": "16px",
+      "gap-group": "12px",
+      "gap-related": "8px",
+      "gap-section": "32px",
+      "gap-tight": "4px",
+      "inset-lg": "20px",
+      "inset-md": "16px",
+      "inset-sm": "8px",
+      "layer-raised": "1",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-easing-emphasized": "cubic-bezier(0.3, 0, 0, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "nav-width": "240px",
+      "overlay-radius": "24px",
+      "radius-full": "999px",
+      "space-1": "4px",
+      "space-6": "24px",
+      "state-hover": "6%",
+      "state-pressed": "11%",
+      "text-caption-size": "12px",
+      "text-card-title-line": "1.25",
+      "text-card-title-size": "16px"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-border-strong": "#6f6f78",
+      "color-focus": "#60a5fa",
+      "color-surface": "#222226",
+      "color-surface-raised": "#17171a",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "motion-tokens": "r2:a5d9472f29",
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "page-states": "r2:7f6eb34662"
+    },
+    "at": "2026-12-21T17:24:29.177Z"
+  }
+}

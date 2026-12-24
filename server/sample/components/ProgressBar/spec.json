@@ -1,0 +1,318 @@
+{
+  "name": "ProgressBar",
+  "kind": "component",
+  "status": "approved",
+  "description": "A progress bar led by a large tabular figure, with a quiet label and a thin rail, for tasks the person is watching.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "The task as it runs, such as Importing orders."
+    },
+    {
+      "name": "value",
+      "type": "number",
+      "default": "0",
+      "description": "Work done so far, between min and max."
+    },
+    {
+      "name": "min",
+      "type": "number",
+      "default": "0",
+      "description": "Start of the range."
+    },
+    {
+      "name": "max",
+      "type": "number",
+      "default": "100",
+      "description": "End of the range, such as the number of orders."
+    },
+    {
+      "name": "indeterminate",
+      "type": "boolean",
+      "default": "false",
+      "description": "Running, but the amount of work is not known."
+    },
+    {
+      "name": "status",
+      "type": "'running' | 'paused' | 'complete' | 'failed'",
+      "default": "'running'",
+      "description": "Where the task is; complete turns it green and failed turns it red."
+    },
+    {
+      "name": "display",
+      "type": "'percent' | 'count'",
+      "default": "'percent'",
+      "description": "Show the percent, or the count such as 1,240 of 2,400 orders."
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "default": "''",
+      "description": "What is counted, used with display count."
+    },
+    {
+      "name": "detail",
+      "type": "string",
+      "default": "undefined",
+      "description": "What is left, or what went wrong and how to fix it."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md'",
+      "default": "'md'",
+      "description": "md on a page that watches the task, sm inside a card or panel."
+    }
+  ],
+  "examples": [
+    {
+      "id": "determinate",
+      "label": "Determinate",
+      "kind": "use",
+      "props": {},
+      "when": "A task whose size is known up front, such as importing 2,400 orders or uploading a file. Set display to count when the items mean more than the percent, so it reads 1,240 of 2,400 orders.",
+      "notFor": "Work whose length can't be measured: use Indeterminate.",
+      "wording": "The label names the task as it runs, such as Importing orders; the detail says what is left, or what went wrong and how to fix it."
+    },
+    {
+      "id": "indeterminate",
+      "label": "Indeterminate",
+      "kind": "use",
+      "props": {
+        "indeterminate": true,
+        "label": "Syncing inventory",
+        "detail": "Checking 3 warehouses"
+      },
+      "when": "Work that is running but whose size isn't known yet, such as syncing inventory. Switch to Determinate as soon as a total is known.",
+      "notFor": "Waits under a second: show nothing, or the loading state of the button that started it."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "Importing orders from the North America Wholesale storefront into the main catalog"
+      },
+      "note": "Checks that the label wraps and the status word holds."
+    },
+    {
+      "id": "at-zero",
+      "label": "At 0%",
+      "kind": "edge",
+      "props": {
+        "value": 0,
+        "detail": "Starting import"
+      },
+      "note": "Checks the empty rail still reads as a bar."
+    },
+    {
+      "id": "at-full",
+      "label": "At 100%",
+      "kind": "edge",
+      "props": {
+        "value": 2400,
+        "detail": "Finishing up"
+      },
+      "note": "Checks a full rail before the task is confirmed complete."
+    },
+    {
+      "id": "narrow",
+      "label": "Narrow width",
+      "kind": "edge",
+      "props": {
+        "frame": "narrow",
+        "display": "count"
+      },
+      "note": "Checks the count wraps under the figure in a narrow column."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "in-progress",
+      "label": "In progress",
+      "via": {
+        "props": {
+          "value": 2050,
+          "detail": "About 30 seconds left"
+        }
+      }
+    },
+    {
+      "id": "complete",
+      "label": "Complete",
+      "via": {
+        "props": {
+          "status": "complete",
+          "detail": "2,400 orders imported"
+        }
+      }
+    },
+    {
+      "id": "failed",
+      "label": "Failed",
+      "via": {
+        "props": {
+          "status": "failed",
+          "detail": "Stopped at row 1,241: missing SKU. Fix the file and import again."
+        }
+      }
+    },
+    {
+      "id": "paused",
+      "label": "Paused",
+      "via": {
+        "props": {
+          "status": "paused",
+          "detail": "Paused by you. Resume to keep importing."
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "in-progress",
+      "trigger": "Value increases",
+      "duration": "motion-duration-slow",
+      "easing": "motion-easing-move",
+      "properties": [
+        "inline-size"
+      ]
+    },
+    {
+      "from": "in-progress",
+      "to": "complete",
+      "trigger": "Task finishes",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "inline-size",
+        "background-color",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "in-progress",
+      "to": "failed",
+      "trigger": "Task fails",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "background-color",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "in-progress",
+      "to": "paused",
+      "trigger": "Person pauses the task",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "background-color",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "paused",
+      "to": "in-progress",
+      "trigger": "Person resumes the task",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color",
+        "opacity"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "fill-speed",
+      "label": "Fill speed",
+      "type": "range",
+      "min": 120,
+      "max": 1200,
+      "step": 20,
+      "unit": "ms",
+      "default": 320
+    },
+    {
+      "id": "sweep-speed",
+      "label": "Sweep speed",
+      "type": "range",
+      "min": 800,
+      "max": 3200,
+      "step": 100,
+      "unit": "ms",
+      "default": 1400
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-accent": "#2563eb",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-success": "#16a34a",
+      "color-success-text": "#166534",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-group": "12px",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-enter": "200ms",
+      "motion-duration-move": "200ms",
+      "motion-duration-slow": "320ms",
+      "motion-duration-spin": "700ms",
+      "motion-duration-spin-reduced": "2400ms",
+      "motion-easing-enter": "cubic-bezier(0, 0, 0.2, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "space-1": "4px",
+      "space-10": "40px",
+      "space-16": "64px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "text-body-sm-size": "13px",
+      "text-caption-line": "1.5",
+      "text-caption-size": "12px",
+      "text-label-line": "1.25",
+      "text-label-size": "13px",
+      "text-label-weight": "500",
+      "text-page-title-size": "24px",
+      "text-page-title-weight": "600",
+      "text-section-title-size": "20px"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-success": "#4ade80",
+      "color-success-text": "#86efac",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.132Z"
+  }
+}

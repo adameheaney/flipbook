@@ -1,0 +1,341 @@
+{
+  "name": "Slider",
+  "kind": "component",
+  "status": "approved",
+  "description": "A labeled range control whose accent pill carries the current value and glides with the pointer, settling onto each step with a spring.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "—",
+      "description": "Names the quantity, shown above the track."
+    },
+    {
+      "name": "value",
+      "type": "number",
+      "default": "undefined",
+      "description": "Controlled value."
+    },
+    {
+      "name": "defaultValue",
+      "type": "number",
+      "default": "min",
+      "description": "Starting value when uncontrolled."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: number) => void",
+      "default": "—",
+      "description": "Fires when the stepped value changes, including mid-drag."
+    },
+    {
+      "name": "onValueCommit",
+      "type": "(value: number) => void",
+      "default": "—",
+      "description": "Fires once when a drag or key press settles on a value."
+    },
+    {
+      "name": "min",
+      "type": "number",
+      "default": "0",
+      "description": "Lowest value."
+    },
+    {
+      "name": "max",
+      "type": "number",
+      "default": "100",
+      "description": "Highest value."
+    },
+    {
+      "name": "step",
+      "type": "number",
+      "default": "1",
+      "description": "Distance between values the slider can settle on."
+    },
+    {
+      "name": "suffix",
+      "type": "string",
+      "default": "''",
+      "description": "Unit written right after the number, such as % or GB."
+    },
+    {
+      "name": "showRange",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows the minimum and maximum under the track."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md'",
+      "default": "'md'",
+      "description": "Thumb and value size."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows the value but blocks changes."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "default": "—",
+      "description": "Form field name for a hidden input carrying the value."
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "default": "—",
+      "description": "Id for the thumb, the focusable element."
+    }
+  ],
+  "examples": [
+    {
+      "id": "set-amount",
+      "label": "Set an amount",
+      "kind": "use",
+      "props": {},
+      "when": "Choosing a number where the rough position matters more than typing an exact figure, such as a discount, a volume or a limit. Turn on showRange when the ends are not obvious from the label.",
+      "notFor": "Exact figures someone already knows, or ranges wider than a few hundred steps: use TextField with a number input.",
+      "wording": "The label names the quantity in a noun or two, such as Discount; the unit goes in suffix, never in the label."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "Discount applied to every renewal for annual customers in the EU"
+      },
+      "note": "Checks that the label truncates on one line."
+    },
+    {
+      "id": "at-max",
+      "label": "At the maximum",
+      "kind": "edge",
+      "props": {
+        "value": 50,
+        "showRange": true
+      },
+      "note": "Checks that the pill stays inside the frame at the end of the track."
+    },
+    {
+      "id": "wide-value",
+      "label": "Wide value",
+      "kind": "edge",
+      "props": {
+        "label": "Storage limit",
+        "min": 0,
+        "max": 10000,
+        "step": 100,
+        "value": 4500,
+        "suffix": " GB",
+        "showRange": true
+      },
+      "note": "Checks that a long formatted value grows the pill without clipping."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "active",
+      "label": "Dragging",
+      "via": {
+        "pseudo": "active"
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "disabled": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters the slider",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "hover",
+      "to": "default",
+      "trigger": "Pointer leaves the slider",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "hover",
+      "to": "active",
+      "trigger": "Pointer presses the track or thumb; the pill springs to the pointer, then follows it without easing",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "scale",
+        "box-shadow",
+        "transform"
+      ]
+    },
+    {
+      "from": "active",
+      "to": "hover",
+      "trigger": "Pointer released; the pill springs onto the nearest step",
+      "duration": "motion-duration-slow",
+      "easing": "",
+      "properties": [
+        "transform",
+        "clip-path",
+        "scale"
+      ]
+    },
+    {
+      "from": "focus-visible",
+      "to": "focus-visible",
+      "trigger": "Arrow, Page or Home/End key; the pill springs to the new value",
+      "duration": "motion-duration-slow",
+      "easing": "",
+      "properties": [
+        "transform",
+        "clip-path"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "disabled",
+      "trigger": "disabled set to true",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "opacity"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "feedback-speed",
+      "label": "Feedback speed",
+      "type": "range",
+      "min": 60,
+      "max": 320,
+      "step": 20,
+      "unit": "ms",
+      "default": 60
+    },
+    {
+      "id": "track-thickness",
+      "label": "Track thickness",
+      "type": "range",
+      "min": 2,
+      "max": 8,
+      "step": 1,
+      "unit": "px",
+      "default": 4
+    },
+    {
+      "id": "thumb-padding",
+      "label": "Pill padding",
+      "type": "select",
+      "default": "var(--space-1)",
+      "options": [
+        {
+          "label": "Snug",
+          "value": "var(--space-1)"
+        },
+        {
+          "label": "Tight",
+          "value": "var(--inset-sm)"
+        },
+        {
+          "label": "Small",
+          "value": "var(--control-padding-inline-sm)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-accent": "#2563eb",
+      "color-accent-hover": "#1d4ed8",
+      "color-bg": "#ffffff",
+      "color-border-strong": "#8b8b94",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-font-size-sm": "13px",
+      "control-height-sm": "32px",
+      "control-hit-min": "24px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-apart": "16px",
+      "gap-related": "8px",
+      "motion-duration-hover": "120ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "shadow-aura-hover": "0 6px 16px -4px",
+      "shadow-aura-press": "0 2px 8px -4px",
+      "shadow-aura-rest": "0 4px 12px -4px",
+      "space-1": "4px",
+      "space-10": "40px",
+      "space-8": "32px",
+      "state-disabled-opacity": "0.4",
+      "text-body-size": "14px",
+      "text-caption-size": "12px",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-accent-hover": "#93c5fd",
+      "color-bg": "#17171a",
+      "color-border-strong": "#6f6f78",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.142Z"
+  }
+}

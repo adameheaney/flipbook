@@ -1,0 +1,198 @@
+.ds-tabs {
+  --knob-slide-speed: var(--motion-duration-move);
+  --knob-aura: 28%;
+  --_tab-h: var(--control-height-md);
+  --_pad-x: var(--control-padding-inline-md);
+  --_label-size: var(--control-font-size-md);
+  --_fade-start: 0px;
+  --_fade-end: 0px;
+  position: relative;
+  container-type: inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-family: var(--font-family-sans);
+
+  &[data-size="sm"] {
+    --_tab-h: var(--control-height-sm);
+    --_pad-x: var(--control-padding-inline-sm);
+    --_label-size: var(--control-font-size-sm);
+  }
+}
+
+.ds-tabs__scroller {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: var(--space-1) var(--space-1) var(--space-3);
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    var(--color-text) var(--_fade-start),
+    var(--color-text) calc(100% - var(--_fade-end)),
+    transparent 100%
+  );
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &[data-overflow-start] {
+    --_fade-start: var(--space-12);
+  }
+
+  &[data-overflow-end] {
+    --_fade-end: var(--space-12);
+  }
+}
+
+.ds-tabs__list {
+  position: relative;
+  display: flex;
+  gap: var(--gap-tight);
+  inline-size: max-content;
+}
+
+.ds-tabs__indicator {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--_w);
+  transform: translateX(var(--_x));
+  border-radius: var(--control-radius);
+  background: var(--color-text);
+  box-shadow: var(--shadow-aura-rest)
+    color-mix(in oklab, var(--color-text) var(--knob-aura), transparent);
+  pointer-events: none;
+
+  [data-ready] & {
+    transition:
+      transform var(--knob-slide-speed) var(--motion-easing-move),
+      inline-size var(--knob-slide-speed) var(--motion-easing-move),
+      box-shadow var(--motion-duration-hover) var(--motion-easing-hover);
+  }
+}
+
+.ds-tabs__list:has(.ds-tabs__tab[data-selected]:hover) .ds-tabs__indicator {
+  box-shadow: var(--shadow-aura-hover)
+    color-mix(in oklab, var(--color-text) var(--knob-aura), transparent);
+}
+
+.ds-tabs__list:has(.ds-tabs__tab[data-selected]:active) .ds-tabs__indicator {
+  box-shadow: var(--shadow-aura-press)
+    color-mix(in oklab, var(--color-text) var(--knob-aura), transparent);
+}
+
+.ds-tabs__tab {
+  position: relative;
+  z-index: var(--layer-raised);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--control-gap);
+  block-size: var(--_tab-h);
+  padding-inline: var(--_pad-x);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--_label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-margin-inline: var(--space-12);
+  transition:
+    color var(--knob-slide-speed) var(--motion-easing-move),
+    background-color var(--motion-duration-hover) var(--motion-easing-hover),
+    transform var(--motion-duration-hover) var(--motion-easing-hover);
+
+  &:hover:not(:disabled):not([data-selected]) {
+    background: color-mix(in oklab, var(--color-text) var(--state-hover), transparent);
+  }
+
+  &:active:not(:disabled):not([data-selected]) {
+    background: color-mix(in oklab, var(--color-text) var(--state-pressed), transparent);
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* The selected tab carries the same ink as the indicator, filled in once the indicator has arrived. */
+  &[data-selected] {
+    background-color: var(--color-text);
+    color: var(--color-bg);
+    cursor: default;
+    transition:
+      color var(--knob-slide-speed) var(--motion-easing-move),
+      background-color var(--motion-duration-hover) var(--motion-easing-hover) var(--knob-slide-speed),
+      transform var(--motion-duration-hover) var(--motion-easing-hover);
+  }
+
+  &:disabled {
+    color: color-mix(in oklab, var(--color-text-muted) 55%, transparent);
+    cursor: not-allowed;
+  }
+}
+
+.ds-tabs__label {
+  min-inline-size: 0;
+  max-inline-size: min(calc(var(--space-12) * 5), 55cqi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-tabs__count {
+  flex-shrink: 0;
+  font-size: var(--text-body-sm-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  transition: color var(--knob-slide-speed) var(--motion-easing-move);
+
+  .ds-tabs__tab[data-selected] & {
+    color: color-mix(in oklab, var(--color-bg) 72%, var(--color-text));
+  }
+
+  .ds-tabs__tab:disabled & {
+    color: inherit;
+  }
+}
+
+.ds-tabs__more {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  block-size: var(--_tab-h);
+  display: flex;
+  align-items: center;
+  z-index: calc(var(--layer-raised) + 1);
+
+  &[data-side="start"] {
+    inset-inline-start: 0;
+  }
+
+  &[data-side="end"] {
+    inset-inline-end: 0;
+  }
+}
+
+.ds-tabs-demo {
+  inline-size: calc(var(--space-12) * 12);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ready] .ds-tabs__indicator {
+    transition: box-shadow var(--motion-duration-hover) var(--motion-easing-hover);
+  }
+
+  .ds-tabs__tab:active:not(:disabled):not([data-selected]) {
+    transform: none;
+  }
+}

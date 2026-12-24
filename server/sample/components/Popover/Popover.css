@@ -1,0 +1,284 @@
+.ds-popover {
+  --knob-speed: var(--motion-duration-enter);
+  --knob-travel: var(--space-2);
+  --knob-max-height: calc(var(--space-16) * 5);
+
+  --_arrow: var(--space-3);
+  --_arrow-inset: calc(var(--space-6) + var(--space-1));
+  --_gap: var(--float-offset);
+  --_half: calc(var(--_tw, 0px) / 2);
+  --_shift: 0px;
+  --_at: clamp(var(--_arrow-inset), var(--_half), calc(100% - var(--_arrow-inset)));
+  --_dx: 0px;
+  --_dy: 0px;
+
+  position: relative;
+  display: inline-flex;
+  vertical-align: top;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+
+  &[data-axis="inline"] {
+    --_half: calc(var(--_th, 0px) / 2);
+  }
+
+  &[data-arrow] {
+    --_gap: calc(var(--float-offset) + var(--_arrow) / 2);
+    --_shift: min(0px, calc(var(--_half) - var(--_arrow-inset)));
+  }
+
+  &[data-align="center"] {
+    --_at: 50%;
+  }
+
+  /* The slab wipes open from the edge facing the trigger and travels out of it. */
+  &[data-placement="bottom"] { --_ox: var(--_at); --_dy: calc(var(--knob-travel) * -1); --_clip: inset(0 0 100% 0); --_clip-mid: inset(0 0 45% 0); }
+  &[data-placement="top"] { --_ox: var(--_at); --_dy: var(--knob-travel); --_clip: inset(100% 0 0 0); --_clip-mid: inset(45% 0 0 0); }
+  &[data-placement="start"] { --_oy: var(--_at); --_dx: var(--knob-travel); --_clip: inset(0 0 0 100%); --_clip-mid: inset(0 0 0 45%); }
+  &[data-placement="end"] { --_oy: var(--_at); --_dx: calc(var(--knob-travel) * -1); --_clip: inset(0 100% 0 0); --_clip-mid: inset(0 45% 0 0); }
+  &[data-axis="block"][data-align="end"] { --_ox: calc(100% - var(--_at)); }
+  &[data-axis="inline"][data-align="end"] { --_oy: calc(100% - var(--_at)); }
+
+  & > .ds-popover__trigger {
+    display: inline-flex;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  & > .ds-popover__positioner {
+    position: absolute;
+    z-index: var(--layer-dropdown);
+    inline-size: max-content;
+  }
+
+  &[data-placement="bottom"] > .ds-popover__positioner { inset-block-start: calc(100% + var(--_gap)); }
+  &[data-placement="top"] > .ds-popover__positioner { inset-block-end: calc(100% + var(--_gap)); }
+  &[data-placement="start"] > .ds-popover__positioner { inset-inline-end: calc(100% + var(--_gap)); }
+  &[data-placement="end"] > .ds-popover__positioner { inset-inline-start: calc(100% + var(--_gap)); }
+
+  &[data-axis="block"][data-align="start"] > .ds-popover__positioner { inset-inline-start: var(--_shift); }
+  &[data-axis="block"][data-align="center"] > .ds-popover__positioner { inset-inline-start: 50%; translate: -50% 0; }
+  &[data-axis="block"][data-align="end"] > .ds-popover__positioner { inset-inline-end: var(--_shift); }
+  &[data-axis="inline"][data-align="start"] > .ds-popover__positioner { inset-block-start: var(--_shift); }
+  &[data-axis="inline"][data-align="center"] > .ds-popover__positioner { inset-block-start: 50%; translate: 0 -50%; }
+  &[data-axis="inline"][data-align="end"] > .ds-popover__positioner { inset-block-end: var(--_shift); }
+
+  & .ds-popover__panel {
+    --_ink: var(--color-surface-inverse);
+    --_fg: var(--color-text-inverse);
+    --_fg-muted: color-mix(in oklab, var(--color-text-inverse) 72%, var(--color-surface-inverse));
+    --_rule: color-mix(in oklab, var(--color-text-inverse) 16%, var(--color-surface-inverse));
+    --_fade-start: 0px;
+    --_fade-end: 0px;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-inline-size: calc(var(--space-16) * 3);
+    max-inline-size: min(calc(var(--space-12) * 6), calc(100vw - var(--space-8)));
+    max-block-size: var(--knob-max-height);
+    background: var(--_ink);
+    color: var(--_fg);
+    border-radius: var(--overlay-radius);
+    box-shadow: var(--shadow-popover);
+    animation: ds-popover-wipe var(--knob-speed) var(--motion-easing-emphasized) both;
+
+    &[data-instant]:not([data-state="closed"]) {
+      animation: none;
+    }
+
+    &[data-state="closed"] {
+      pointer-events: none;
+      animation: ds-popover-retreat calc(var(--knob-speed) * 0.6) var(--motion-easing-exit) both;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: var(--focus-ring-offset);
+    }
+  }
+
+  & .ds-popover__arrow {
+    position: absolute;
+    inline-size: var(--_arrow);
+    block-size: var(--_arrow);
+    background: var(--_ink);
+    border-radius: calc(var(--radius-sm) / 2);
+    rotate: 45deg;
+  }
+
+  &[data-axis="block"] .ds-popover__arrow { inset-inline-start: calc(var(--_ox) - var(--_arrow) / 2); }
+  &[data-axis="inline"] .ds-popover__arrow { inset-block-start: calc(var(--_oy) - var(--_arrow) / 2); }
+  &[data-placement="bottom"] .ds-popover__arrow { inset-block-start: calc(var(--_arrow) / -2); }
+  &[data-placement="top"] .ds-popover__arrow { inset-block-end: calc(var(--_arrow) / -2); }
+  &[data-placement="start"] .ds-popover__arrow { inset-inline-end: calc(var(--_arrow) / -2); }
+  &[data-placement="end"] .ds-popover__arrow { inset-inline-start: calc(var(--_arrow) / -2); }
+
+  & .ds-popover__header {
+    flex-shrink: 0;
+    padding: var(--inset-md) var(--inset-lg) 0;
+  }
+
+  & .ds-popover__title {
+    margin: 0;
+    font-size: var(--text-body-size);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--text-label-line);
+    color: var(--_fg);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  & .ds-popover__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--inset-md) var(--inset-lg);
+    font-size: var(--text-body-sm-size);
+    line-height: var(--text-body-sm-line);
+    color: var(--_fg);
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+    scrollbar-color: var(--_fg-muted) transparent;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      var(--color-text) var(--_fade-start),
+      var(--color-text) calc(100% - var(--_fade-end)),
+      transparent 100%
+    );
+
+    &[data-more-start] { --_fade-start: var(--space-8); }
+    &[data-more-end] { --_fade-end: var(--space-8); }
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: calc(var(--focus-ring-offset) * -1);
+      border-radius: var(--radius-md);
+    }
+  }
+
+  & .ds-popover__panel[data-titled] .ds-popover__body {
+    padding-block-start: var(--space-1);
+    color: var(--_fg-muted);
+  }
+
+  & .ds-popover__panel[data-has-footer] .ds-popover__body {
+    padding-block-end: var(--space-3); /* differs from --inset-md on purpose? kept as is: tighter before the footer */
+  }
+
+  & .ds-popover__footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--gap-related);
+    padding: 0 var(--inset-md) var(--inset-md); /* inline differs from the body's --inset-lg on purpose? kept as is */
+  }
+
+  /* The approved Button, inverted for the ink surface: light primary, smoke secondary, no aura. */
+  & .ds-popover__footer .ds-button:not(:disabled) {
+    --_aura-color: transparent;
+
+    &[data-kind="primary"] {
+      --_bg: var(--color-text-inverse);
+      --_bg-hover: color-mix(in oklab, var(--color-text-inverse) 84%, var(--color-surface-inverse));
+      --_bg-press: color-mix(in oklab, var(--color-text-inverse) 70%, var(--color-surface-inverse));
+      --_fg: var(--color-surface-inverse);
+    }
+
+    &[data-kind="secondary"] {
+      --_bg: color-mix(in oklab, var(--color-text-inverse) 14%, var(--color-surface-inverse));
+      --_bg-hover: color-mix(in oklab, var(--color-text-inverse) 22%, var(--color-surface-inverse));
+      --_bg-press: color-mix(in oklab, var(--color-text-inverse) 30%, var(--color-surface-inverse));
+      --_fg: var(--color-text-inverse);
+    }
+  }
+}
+
+@keyframes ds-popover-wipe {
+  from {
+    clip-path: var(--_clip);
+    transform: translate(var(--_dx), var(--_dy));
+  }
+}
+
+@keyframes ds-popover-retreat {
+  to {
+    opacity: 0;
+    transform: translate(var(--_dx), var(--_dy));
+  }
+}
+
+@keyframes ds-popover-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes ds-popover-fade-out {
+  to { opacity: 0; }
+}
+
+.ds-popover-demo {
+  display: inline-block;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+
+  /* Holds the middle frames of the motion for review, at full contrast. */
+  &[data-pose="entering"] .ds-popover__panel:not([data-state="closed"]) {
+    animation: none;
+    clip-path: var(--_clip-mid);
+    transform: translate(calc(var(--_dx) / 2), calc(var(--_dy) / 2));
+  }
+
+  &[data-pose="leaving"] .ds-popover__panel:not([data-state="closed"]) {
+    animation: none;
+    transform: translate(calc(var(--_dx) / 2), calc(var(--_dy) / 2));
+  }
+}
+
+.ds-popover-demo__zones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ds-popover-demo__zone {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-apart);
+  padding-block: calc(var(--space-1) + var(--space-1) / 2);
+  border-block-end: var(--border-width) solid var(--_rule);
+  color: var(--_fg);
+
+  &:last-child {
+    border-block-end: 0;
+  }
+}
+
+.ds-popover-demo__name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-popover-demo__rate {
+  flex-shrink: 0;
+  color: var(--_fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-popover .ds-popover__panel {
+    animation-name: ds-popover-fade-in;
+  }
+
+  .ds-popover .ds-popover__panel[data-state="closed"] {
+    animation-name: ds-popover-fade-out;
+  }
+
+  .ds-popover-demo[data-pose] .ds-popover__panel:not([data-state="closed"]) {
+    transform: none;
+  }
+}

@@ -1,0 +1,128 @@
+.ds-badge {
+  --knob-tint: 18%;
+
+  --_tone: var(--color-text-muted);
+  --_ink: color-mix(in oklab, var(--_tone) 62%, var(--color-text));
+  --_fill: color-mix(in oklab, var(--_tone) 68%, var(--color-text));
+  --_on-fill: var(--color-on-accent);
+  --_soft-bg: color-mix(in oklab, var(--_tone) var(--knob-tint), var(--color-bg));
+  /* Height steps sit one step under the Button's: md 28px, sm 24px beside a 32px sm Button. */
+  --_h: calc(var(--space-6) + var(--space-1));
+  --_inset: calc(var(--space-1) / 2);
+  --_disc: calc(var(--_h) - var(--_inset) * 2);
+
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-1) * 1.5);
+  box-sizing: border-box;
+  block-size: var(--_h);
+  max-inline-size: min(100%, calc(var(--space-12) * 5));
+  min-inline-size: 0;
+  padding-block: 0;
+  /* Button proportion: about twice as much side padding as vertical air. */
+  padding-inline: var(--control-padding-inline-sm);
+  border-radius: var(--control-radius);
+  background: var(--_soft-bg);
+  color: var(--_ink);
+  font-family: var(--font-family-sans);
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: middle;
+  /* Read only: no shadow, no aura, no hover or press look. */
+  box-shadow: none;
+  cursor: default;
+  transition:
+    background-color var(--motion-duration-hover) var(--motion-easing-hover),
+    color var(--motion-duration-hover) var(--motion-easing-hover);
+
+  &[data-tone="info"] { --_tone: var(--color-info); }
+  &[data-tone="success"] { --_tone: var(--color-success); }
+  &[data-tone="warning"] { --_tone: var(--color-warning); }
+  &[data-tone="danger"] { --_tone: var(--color-danger); }
+
+  &[data-tone="neutral"] {
+    /* Follows the tint knob too: exactly --color-border at 21%, lighter below it, capped at the border color above. */
+    --_soft-bg: color-mix(in oklab, var(--color-border) min(100%, calc(var(--knob-tint) * 100 / 21)), var(--color-bg));
+    --_ink: var(--color-text);
+    /* Strong neutral is the Button's ink: the darkest text color as the fill. */
+    --_fill: var(--color-text);
+    --_on-fill: var(--color-bg);
+  }
+
+  &[data-emphasis="strong"] {
+    background: var(--_fill);
+    color: var(--_on-fill);
+  }
+
+  &[data-marker="dot"] {
+    padding-inline-start: calc(var(--control-padding-inline-sm) - var(--space-1) / 2); /* differs from --control-padding-inline-sm on purpose? kept as is */
+  }
+
+  &[data-marker="icon"] {
+    padding-inline-start: var(--_inset);
+  }
+
+  & .ds-badge__dot {
+    flex-shrink: 0;
+    inline-size: calc(var(--space-2) - 1px);
+    block-size: calc(var(--space-2) - 1px);
+    border-radius: var(--radius-full);
+    background: var(--_fill);
+  }
+
+  & .ds-badge__disc {
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--_disc);
+    block-size: var(--_disc);
+    border-radius: var(--radius-full);
+    background: var(--_fill);
+    color: var(--_on-fill);
+  }
+
+  &[data-emphasis="strong"] .ds-badge__dot {
+    background: var(--_on-fill);
+  }
+
+  &[data-emphasis="strong"] .ds-badge__disc {
+    background: var(--_on-fill);
+    color: var(--_fill);
+  }
+
+  & .ds-badge__icon {
+    flex-shrink: 0;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+  }
+
+  & .ds-badge__label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &[data-size="sm"] {
+    --_h: var(--space-6);
+    gap: var(--gap-tight);
+    padding-inline: calc(var(--control-padding-inline-sm) - var(--space-1) / 2); /* differs from --control-padding-inline-sm on purpose? kept as is */
+    font-size: calc(var(--font-size-sm) - 1px);
+
+    &[data-marker="dot"] { padding-inline-start: calc(var(--control-padding-inline-sm) - var(--space-1)); /* differs from --control-padding-inline-sm on purpose? kept as is */ }
+    &[data-marker="icon"] { padding-inline-start: var(--_inset); }
+
+    & .ds-badge__icon {
+      inline-size: calc(var(--space-2) + var(--space-1) / 2);
+      block-size: calc(var(--space-2) + var(--space-1) / 2);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-badge {
+    transition: none;
+  }
+}

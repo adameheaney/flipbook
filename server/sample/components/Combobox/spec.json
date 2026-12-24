@@ -1,0 +1,367 @@
+{
+  "name": "Combobox",
+  "kind": "component",
+  "status": "approved",
+  "description": "A Select-like pill field you type into to filter a long list, opening the approved Menu over the page to pick one.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "Names the field, as a noun."
+    },
+    {
+      "name": "options",
+      "type": "ComboboxOption[]",
+      "default": "[]",
+      "description": "Every choice, as value and label."
+    },
+    {
+      "name": "value",
+      "type": "string | null",
+      "default": "undefined",
+      "description": "Chosen option when controlled."
+    },
+    {
+      "name": "defaultValue",
+      "type": "string | null",
+      "default": "null",
+      "description": "Chosen option at first render."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: string | null) => void",
+      "default": "undefined",
+      "description": "Called with the picked option's value."
+    },
+    {
+      "name": "placeholder",
+      "type": "string",
+      "default": "'Search'",
+      "description": "Says what to type."
+    },
+    {
+      "name": "help",
+      "type": "string",
+      "default": "undefined",
+      "description": "Help text under the field."
+    },
+    {
+      "name": "error",
+      "type": "string",
+      "default": "undefined",
+      "description": "Replaces the help and marks the field invalid."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Dims the field and blocks input."
+    },
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "List open when controlled."
+    },
+    {
+      "name": "defaultOpen",
+      "type": "boolean",
+      "default": "false",
+      "description": "List open at first render."
+    },
+    {
+      "name": "onOpenChange",
+      "type": "(open: boolean) => void",
+      "default": "undefined",
+      "description": "Called when the list opens or closes."
+    },
+    {
+      "name": "defaultQuery",
+      "type": "string",
+      "default": "undefined",
+      "description": "Text already typed at first render."
+    },
+    {
+      "name": "emptyMessage",
+      "type": "string",
+      "default": "'Nothing matches'",
+      "description": "Shown before the typed text when nothing matches."
+    }
+  ],
+  "examples": [
+    {
+      "id": "pick-one",
+      "label": "Pick one",
+      "kind": "use",
+      "props": {},
+      "when": "Choosing one value from a list too long to scan, such as countries, currencies or time zones. Add help when the choice has a consequence the person should know.",
+      "notFor": "Ten options or fewer: use Select. Two to five that should all be visible: use RadioGroup.",
+      "wording": "The label is a noun (Country of origin); the placeholder says what to type (Search countries); the no-match line names the thing (No country matches)."
+    },
+    {
+      "id": "long-text",
+      "label": "Long text",
+      "kind": "edge",
+      "props": {
+        "label": "Country where the goods were last substantially transformed",
+        "defaultValue": "vc"
+      },
+      "note": "Checks that a long label wraps and a long value truncates beside the chevron well."
+    },
+    {
+      "id": "long-error",
+      "label": "Long error",
+      "kind": "edge",
+      "props": {
+        "error": "Choose the country where this product was made. Without it, customs forms for international orders cannot be printed and shipments may be held at the border."
+      },
+      "note": "Checks that a long error wraps under the field."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "open",
+      "label": "Open",
+      "via": {
+        "props": {
+          "defaultOpen": true
+        }
+      }
+    },
+    {
+      "id": "filtering",
+      "label": "Filtering",
+      "via": {
+        "props": {
+          "defaultOpen": true,
+          "defaultQuery": "an"
+        }
+      }
+    },
+    {
+      "id": "no-matches",
+      "label": "No matches",
+      "via": {
+        "props": {
+          "defaultOpen": true,
+          "defaultQuery": "Atlantis"
+        }
+      }
+    },
+    {
+      "id": "selected",
+      "label": "Selected",
+      "via": {
+        "props": {
+          "defaultValue": "pt"
+        }
+      }
+    },
+    {
+      "id": "invalid",
+      "label": "Invalid",
+      "via": {
+        "props": {
+          "error": "Choose a country of origin to print customs forms."
+        }
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "disabled": true,
+          "defaultValue": "pt"
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters the field",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Tab reaches the field",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline",
+        "border-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "open",
+      "trigger": "Click the field or the chevron, Arrow Down, or start typing",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform",
+        "rotate"
+      ]
+    },
+    {
+      "from": "open",
+      "to": "default",
+      "trigger": "Escape, Tab away or click outside",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform",
+        "rotate"
+      ]
+    },
+    {
+      "from": "open",
+      "to": "filtering",
+      "trigger": "Typing",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "content"
+      ]
+    },
+    {
+      "from": "filtering",
+      "to": "no-matches",
+      "trigger": "Typed text matches no option",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "content"
+      ]
+    },
+    {
+      "from": "filtering",
+      "to": "selected",
+      "trigger": "Click a row, or Enter",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "invalid",
+      "trigger": "Form validated with no choice",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "border-color",
+        "color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "speed",
+      "label": "Edge and chevron speed",
+      "type": "range",
+      "min": 60,
+      "max": 400,
+      "step": 20,
+      "unit": "ms",
+      "default": 120
+    },
+    {
+      "id": "well-inset",
+      "label": "Well inset",
+      "type": "range",
+      "min": 2,
+      "max": 8,
+      "step": 1,
+      "unit": "px",
+      "default": 4
+    }
+  ],
+  "uses": {
+    "components": [
+      "Menu"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-accent": "#2563eb",
+      "color-bg": "#ffffff",
+      "color-border-strong": "#8b8b94",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "color-text-subtle": "#6f6f78",
+      "control-font-size-md": "14px",
+      "control-gap": "8px",
+      "control-height-md": "36px",
+      "control-padding-inline-md": "16px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-hover": "120ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "space-16": "64px",
+      "state-disabled-opacity": "0.4",
+      "text-caption-line": "1.5",
+      "text-caption-size": "12px",
+      "text-label-line": "1.25",
+      "text-label-size": "13px",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-bg": "#17171a",
+      "color-border-strong": "#6f6f78",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad",
+      "color-text-subtle": "#8f8f99"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.118Z"
+  }
+}

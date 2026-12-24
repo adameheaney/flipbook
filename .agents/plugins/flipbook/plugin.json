@@ -1,0 +1,6 @@
+{
+  "name": "flipbook",
+  "displayName": "Flipbook MCP",
+  "version": "1.0.0",
+  "description": "Connects Antigravity to Flipbook's local MCP server at http://127.0.0.1:5199/mcp."
+}

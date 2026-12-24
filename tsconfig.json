@@ -1,0 +1,53 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "paths": {
+      "@ds/*": [
+        "./workspace/components/*",
+        "./server/sample/components/*"
+      ],
+      "@tokens": [
+        "./workspace/tokens.ts",
+        "./server/sample/tokens.ts"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ],
+      "react-dom": [
+        "./node_modules/@types/react-dom"
+      ],
+      "react-dom/*": [
+        "./node_modules/@types/react-dom/*"
+      ],
+      "motion/react": [
+        "./node_modules/motion/dist/react.d.ts"
+      ]
+    },
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "src",
+    "preview",
+    "workspace/components",
+    "workspace/pages",
+    "workspace/shells",
+    "server/sample/components",
+    "server/sample/pages",
+    "server/sample/shells"
+  ]
+}

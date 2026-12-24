@@ -1,0 +1,383 @@
+{
+  "name": "Checkbox",
+  "kind": "component",
+  "status": "approved",
+  "description": "A square checkbox with a medium-weight label and an optional description that fills with the accent and casts the family's aura when chosen.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "What is being chosen or agreed to."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "undefined",
+      "description": "One line that explains the choice."
+    },
+    {
+      "name": "checked",
+      "type": "boolean",
+      "default": "false",
+      "description": "Whether it is chosen."
+    },
+    {
+      "name": "indeterminate",
+      "type": "boolean",
+      "default": "false",
+      "description": "Some, not all, of the items it controls are chosen."
+    },
+    {
+      "name": "onCheckedChange",
+      "type": "(checked: boolean) => void",
+      "default": "undefined",
+      "description": "Called with the new value."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Cannot be changed."
+    },
+    {
+      "name": "invalid",
+      "type": "boolean",
+      "default": "false",
+      "description": "Failed validation."
+    },
+    {
+      "name": "errorMessage",
+      "type": "string",
+      "default": "undefined",
+      "description": "What is wrong and how to fix it, shown when invalid."
+    },
+    {
+      "name": "required",
+      "type": "boolean",
+      "default": "false",
+      "description": "Must be checked to submit."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "default": "undefined",
+      "description": "Form field name."
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "default": "undefined",
+      "description": "Form field value."
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "default": "auto",
+      "description": "Input id."
+    }
+  ],
+  "examples": [
+    {
+      "id": "labeled",
+      "label": "Labeled",
+      "kind": "use",
+      "props": {
+        "label": "Email me when an order ships",
+        "description": "One message per shipment, with the tracking link."
+      },
+      "when": "Choosing an item or agreeing to something, alone or in a list. Add the description when the label alone does not say what checking it changes.",
+      "notFor": "A setting that takes effect at once: use Toggle. One choice out of several that exclude each other: use a radio group.",
+      "wording": "The label states the choice as something true once checked, such as Email me when an order ships, never a question. The error message names the problem and the fix."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "I agree to the terms of service, the privacy policy and the merchant agreement for selling in every market I have enabled",
+        "description": "You can review them any time in Settings."
+      },
+      "note": "Checks that the label wraps and the box stays on its first line."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Unchecked",
+      "via": {}
+    },
+    {
+      "id": "checked",
+      "label": "Checked",
+      "via": {
+        "props": {
+          "checked": true
+        }
+      }
+    },
+    {
+      "id": "indeterminate",
+      "label": "Indeterminate",
+      "via": {
+        "props": {
+          "indeterminate": true
+        }
+      }
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "active",
+      "label": "Pressed",
+      "via": {
+        "pseudo": "active"
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "disabled": true,
+          "checked": true
+        }
+      }
+    },
+    {
+      "id": "invalid",
+      "label": "Invalid",
+      "via": {
+        "props": {
+          "invalid": true,
+          "required": true,
+          "label": "I agree to the terms of service",
+          "errorMessage": "Agree to the terms to continue."
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "checked",
+      "trigger": "Click or Space",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "check opacity",
+        "check scale"
+      ]
+    },
+    {
+      "from": "checked",
+      "to": "default",
+      "trigger": "Click or Space",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "check opacity",
+        "check scale"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "indeterminate",
+      "trigger": "Some of the controlled items get chosen",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "dash opacity",
+        "dash scale"
+      ]
+    },
+    {
+      "from": "indeterminate",
+      "to": "checked",
+      "trigger": "Click or Space",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "glyph opacity",
+        "glyph scale"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color",
+        "box-shadow",
+        "transform"
+      ]
+    },
+    {
+      "from": "hover",
+      "to": "active",
+      "trigger": "Pointer pressed",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "transform",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Tab",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "invalid",
+      "trigger": "Form submitted without the required check",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color",
+        "box-shadow",
+        "error opacity",
+        "error position"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "disabled",
+      "trigger": "disabled set",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "aura",
+      "label": "Aura strength",
+      "type": "range",
+      "min": 10,
+      "max": 60,
+      "step": 2,
+      "unit": "%",
+      "default": 32
+    },
+    {
+      "id": "speed",
+      "label": "Speed",
+      "type": "range",
+      "min": 60,
+      "max": 320,
+      "step": 20,
+      "unit": "ms",
+      "default": 120
+    },
+    {
+      "id": "corner",
+      "label": "Corners",
+      "type": "select",
+      "default": "var(--radius-sm)",
+      "options": [
+        {
+          "label": "Small",
+          "value": "var(--radius-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-accent": "#2563eb",
+      "color-accent-hover": "#1d4ed8",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-on-accent": "#ffffff",
+      "color-surface-disabled": "color-mix(in oklab, #17171a 4%, #ffffff)",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-font-size-md": "14px",
+      "control-hit-min": "24px",
+      "control-icon-md": "16px",
+      "control-mark-md": "20px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-group": "12px",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-hover": "120ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-sm": "4px",
+      "space-1": "4px",
+      "text-body-line": "1.5",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-body-sm-weight": "400",
+      "text-label-size": "13px",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-accent-hover": "#93c5fd",
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-on-accent": "#17171a",
+      "color-surface-disabled": "color-mix(in oklab, #f7f7f8 4%, #17171a)",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.114Z"
+  }
+}

@@ -1,0 +1,140 @@
+.ds-avatar {
+  --knob-fade-speed: var(--motion-duration-enter);
+  --knob-org-corner: var(--radius-md);
+
+  --_size: var(--space-10);
+  --_font: var(--font-size-lg);
+  --_dot: calc(var(--_size) * 0.3);
+  --_notch: calc(var(--_dot) / 2 + var(--border-width) * 2);
+  --_tint: color-mix(in oklab, var(--color-text) 10%, var(--color-bg));
+  --_ink: var(--color-text);
+
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  inline-size: var(--_size);
+  block-size: var(--_size);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+  vertical-align: middle;
+
+  &[data-size="xs"] { --_size: var(--space-6); --_font: var(--font-size-xs); }
+  &[data-size="sm"] { --_size: var(--space-8); --_font: var(--font-size-sm); }
+  &[data-size="md"] { --_size: var(--space-10); --_font: var(--font-size-lg); }
+  &[data-size="lg"] { --_size: var(--space-12); --_font: var(--font-size-xl); }
+
+  &[data-tone="info"] { --_tint: color-mix(in oklab, var(--color-info) 16%, var(--color-bg)); --_ink: var(--color-info-text); }
+  &[data-tone="success"] { --_tint: color-mix(in oklab, var(--color-success) 16%, var(--color-bg)); --_ink: var(--color-success-text); }
+  &[data-tone="warning"] { --_tint: color-mix(in oklab, var(--color-warning) 18%, var(--color-bg)); --_ink: var(--color-warning-text); }
+  &[data-tone="danger"] { --_tint: color-mix(in oklab, var(--color-danger) 14%, var(--color-bg)); --_ink: var(--color-danger-text); }
+
+  & .ds-avatar__face {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: var(--_tint);
+    color: var(--_ink);
+  }
+
+  &[data-kind="organization"] .ds-avatar__face {
+    border-radius: var(--knob-org-corner);
+  }
+
+  &[data-image="loading"] .ds-avatar__face {
+    background: var(--color-skeleton);
+    box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
+    animation: ds-avatar-pulse var(--motion-duration-spin-reduced) var(--motion-easing-move) infinite;
+  }
+
+  /* A hairline inside photos so white backgrounds keep the shape */
+  &[data-image="loaded"] .ds-avatar__face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 var(--border-width) color-mix(in oklab, var(--color-text) 10%, transparent);
+    pointer-events: none;
+  }
+
+  /* The notch: the face is cut away where the dot sits */
+  &[data-has-status] .ds-avatar__face {
+    mask: radial-gradient(
+      circle at 85.4% 85.4%,
+      transparent var(--_notch),
+      var(--color-text) calc(var(--_notch) + var(--border-width))
+    );
+  }
+
+  & .ds-avatar__initials {
+    font-size: var(--_font);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  & .ds-avatar__icon {
+    inline-size: 55%;
+    block-size: 55%;
+    stroke-width: 1.75;
+  }
+
+  & .ds-avatar__image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity var(--knob-fade-speed) var(--motion-easing-enter);
+  }
+
+  &[data-image="loaded"] .ds-avatar__image { opacity: 1; }
+
+  & .ds-avatar__status {
+    position: absolute;
+    inset-inline-start: calc(85.4% - var(--_dot) / 2);
+    inset-block-start: calc(85.4% - var(--_dot) / 2);
+    inline-size: var(--_dot);
+    block-size: var(--_dot);
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
+    transition:
+      background-color var(--motion-duration-move) var(--motion-easing-move),
+      box-shadow var(--motion-duration-move) var(--motion-easing-move);
+
+    &[data-status="online"] { background: var(--color-success); }
+    &[data-status="away"] { background: var(--color-warning); }
+    &[data-status="busy"] {
+      background: var(--color-danger);
+      &::after {
+        content: "";
+        position: absolute;
+        inset-inline: 22%;
+        inset-block-start: calc(50% - var(--border-width));
+        block-size: calc(var(--border-width) * 2);
+        border-radius: var(--radius-full);
+        background: var(--color-bg);
+      }
+    }
+    &[data-status="offline"] {
+      background: transparent;
+      box-shadow: inset 0 0 0 calc(var(--_dot) * 0.22) var(--color-border-strong);
+    }
+  }
+}
+
+@keyframes ds-avatar-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-avatar .ds-avatar__image { transition-duration: var(--motion-duration-hover); }
+}

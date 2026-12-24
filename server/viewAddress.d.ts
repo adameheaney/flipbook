@@ -1,0 +1,30 @@
+import type { Kind, Theme } from '../src/types';
+
+export type ViewAddress = {
+  kind: Kind;
+  name: string;
+  runId?: string;
+  variant?: string;
+  theme?: Theme;
+  width?: number;
+  height?: number;
+  state?: string;
+  shell?: boolean;
+  live?: boolean;
+  vars?: Record<string, string>;
+};
+export const VIEW_PREFIX: string;
+export function setViewOrigin(url: string): void;
+export function viewOrigin(): string;
+export const MIN_VIEW_WIDTH: number;
+export const MAX_VIEW_WIDTH: number;
+export const MIN_VIEW_HEIGHT: number;
+export const MAX_VIEW_HEIGHT: number;
+export function clampWidth(value: unknown): number | undefined;
+export function clampHeight(value: unknown): number | undefined;
+export const KNOB_PREFIX: string;
+export const MAX_VIEW_VARS: number;
+export const KNOB_ID: RegExp;
+export const KNOB_VALUE: RegExp;
+export function packVars(vars: Record<string, string> | undefined | null): string;
+export function viewPath(address: ViewAddress): string;

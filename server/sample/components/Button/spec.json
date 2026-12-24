@@ -1,0 +1,382 @@
+{
+  "name": "Button",
+  "kind": "component",
+  "status": "approved",
+  "description": "An ink pill that runs one action, from the single primary action on a page to quiet and destructive ones.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "What the action does; the accessible name when iconOnly."
+    },
+    {
+      "name": "kind",
+      "type": "'primary' | 'secondary' | 'plain' | 'destructive'",
+      "default": "'primary'",
+      "description": "How much weight the action carries, or that it destroys something."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md' | 'lg'",
+      "default": "'md'",
+      "description": "Height and type size."
+    },
+    {
+      "name": "icon",
+      "type": "LucideIcon",
+      "default": "undefined",
+      "description": "Leading icon."
+    },
+    {
+      "name": "iconOnly",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows only the icon as a circle; needs icon."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "The action is not available."
+    },
+    {
+      "name": "loading",
+      "type": "boolean",
+      "default": "false",
+      "description": "The action is running; the width holds and clicks are ignored."
+    },
+    {
+      "name": "fullWidth",
+      "type": "boolean",
+      "default": "false",
+      "description": "Fills its container."
+    },
+    {
+      "name": "type",
+      "type": "'button' | 'submit' | 'reset'",
+      "default": "'button'",
+      "description": "Native button type."
+    },
+    {
+      "name": "onClick",
+      "type": "MouseEventHandler<HTMLButtonElement>",
+      "default": "undefined",
+      "description": "Runs the action."
+    }
+  ],
+  "examples": [
+    {
+      "id": "primary",
+      "label": "Primary",
+      "kind": "use",
+      "props": {
+        "label": "Save product"
+      },
+      "when": "The one action that moves the page forward, such as Save or Create order.",
+      "notFor": "A second action beside it: use Secondary. Never more than one primary per view.",
+      "wording": "A verb and the thing it acts on, such as Save product; never OK or Submit."
+    },
+    {
+      "id": "secondary",
+      "label": "Secondary",
+      "kind": "use",
+      "props": {
+        "kind": "secondary",
+        "label": "Cancel"
+      },
+      "when": "Actions beside the primary, or any action on a page with no single main one.",
+      "wording": "A short verb, such as Cancel, Duplicate or Export."
+    },
+    {
+      "id": "plain",
+      "label": "Plain",
+      "kind": "use",
+      "props": {
+        "kind": "plain",
+        "label": "View details"
+      },
+      "when": "Low-weight actions in table rows, card headers and help text, where many repeat.",
+      "notFor": "Going to another page inside running text: use a link."
+    },
+    {
+      "id": "destructive",
+      "label": "Destructive",
+      "kind": "use",
+      "props": {
+        "kind": "destructive",
+        "label": "Delete product",
+        "icon": "trash"
+      },
+      "when": "The final confirm of an action that removes data and cannot be undone, usually in a confirm dialog.",
+      "notFor": "The button that opens that dialog: use Secondary.",
+      "wording": "Name what is lost, such as Delete product; never Yes."
+    },
+    {
+      "id": "with-icon",
+      "label": "With icon",
+      "kind": "use",
+      "props": {
+        "kind": "secondary",
+        "label": "Add product",
+        "icon": "plus"
+      },
+      "when": "The action has a widely known glyph that helps it be found faster, such as add or export."
+    },
+    {
+      "id": "icon-only",
+      "label": "Icon only",
+      "kind": "use",
+      "props": {
+        "kind": "secondary",
+        "label": "More actions",
+        "icon": "more",
+        "iconOnly": true
+      },
+      "when": "Repeated row or toolbar actions where the glyph is unmistakable and space is short.",
+      "notFor": "A primary action: give it a label.",
+      "wording": "The label still names the action, for screen readers and the tooltip."
+    },
+    {
+      "id": "full-width",
+      "label": "Full width",
+      "kind": "use",
+      "props": {
+        "label": "Continue to payment",
+        "fullWidth": true
+      },
+      "when": "The single action at the end of a narrow form or a mobile sheet."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "Save and publish this product to every sales channel at once"
+      },
+      "note": "Checks that the label truncates within its container."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "active",
+      "label": "Pressed",
+      "via": {
+        "pseudo": "active"
+      }
+    },
+    {
+      "id": "loading",
+      "label": "Loading",
+      "via": {
+        "props": {
+          "loading": true
+        }
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "disabled": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "hover",
+      "to": "active",
+      "trigger": "Pointer pressed",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color",
+        "box-shadow",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Keyboard focus",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "outline"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "loading",
+      "trigger": "Action starts",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "loading",
+      "to": "default",
+      "trigger": "Action finishes",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "disabled",
+      "trigger": "Action becomes unavailable",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "background-color",
+        "color"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "press-scale",
+      "label": "Press scale",
+      "type": "range",
+      "min": 0.88,
+      "max": 1,
+      "step": 0.01,
+      "unit": "",
+      "default": 0.93
+    },
+    {
+      "id": "hover-speed",
+      "label": "Hover speed",
+      "type": "range",
+      "min": 80,
+      "max": 400,
+      "step": 10,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "tint",
+      "label": "Tint strength",
+      "type": "range",
+      "min": 6,
+      "max": 24,
+      "step": 1,
+      "unit": "%",
+      "default": 13
+    },
+    {
+      "id": "aura",
+      "label": "Aura strength",
+      "type": "range",
+      "min": 0,
+      "max": 50,
+      "step": 2,
+      "unit": "%",
+      "default": 28
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-accent": "#2563eb",
+      "color-accent-text": "#1d4ed8",
+      "color-bg": "#ffffff",
+      "color-danger": "#dc2626",
+      "color-danger-hover": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-on-danger": "#ffffff",
+      "color-surface-disabled": "color-mix(in oklab, #17171a 4%, #ffffff)",
+      "color-text": "#17171a",
+      "color-text-disabled": "#8b8b94",
+      "control-font-size-lg": "16px",
+      "control-font-size-md": "14px",
+      "control-font-size-sm": "13px",
+      "control-gap": "8px",
+      "control-height-lg": "48px",
+      "control-height-md": "36px",
+      "control-height-sm": "32px",
+      "control-icon-lg": "20px",
+      "control-icon-md": "16px",
+      "control-icon-sm": "14px",
+      "control-padding-inline-lg": "20px",
+      "control-padding-inline-md": "16px",
+      "control-padding-inline-sm": "12px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "motion-duration-hover": "120ms",
+      "motion-duration-spin": "700ms",
+      "motion-duration-spin-reduced": "2400ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "shadow-aura-hover": "0 6px 16px -4px",
+      "shadow-aura-press": "0 2px 8px -4px",
+      "shadow-aura-rest": "0 4px 12px -4px",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "state-hover": "6%",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-accent-text": "#93c5fd",
+      "color-bg": "#17171a",
+      "color-danger": "#f87171",
+      "color-danger-hover": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-on-danger": "#17171a",
+      "color-surface-disabled": "color-mix(in oklab, #f7f7f8 4%, #17171a)",
+      "color-text": "#f7f7f8",
+      "color-text-disabled": "#6f6f78"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.110Z"
+  }
+}

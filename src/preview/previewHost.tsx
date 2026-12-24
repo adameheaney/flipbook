@@ -1,0 +1,711 @@
+import { Component, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { watchErrors } from './errorScreens';
+import { MotionConfig } from 'motion/react';
+import previewCss from '../../preview/preview.css?inline';
+import { installPseudoStates, markFocus, clearFocus } from '../../preview/pseudo';
+import { layerProps, stageClasses, focusWanted, changedFromOutside, echoedProp, plainValues, pseudosOf, stageKey, forceKey, overrideKey, type Force } from './previewLayers';
+import { harnessTheme } from './previewTheme';
+import { holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
+import { createDrawQueue } from './drawQueue';
+import { isWide, kindOfDirPath, layoutKind } from '../kinds';
+import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
+import { createThumbCache, looseKey, sameRoom, thumbKey, type Room } from './thumbCache';
+import { guardClipboard } from '../clipboardGuard';
+import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type LoadFailure } from './loadProblem';
+import { COMPILED_EVENT, DesignProblem, filesOfEvent, needsReload } from './compiledDesign';
+import { causeOf, forgetCompiled, importDesign, loadSource, mergeStyles, signsOf, type LoadedStyle } from './designLoader';
+import { designRoom } from './designRoom';
+import { keepInside } from './keepInside';
+import type { Mounted, MountHost, MountOptions } from './mountOptions';
+import { spotlightIn } from './spotlight';
+import { thumbFit } from './thumbFit';
+import { trackTimers } from './framePage';
+import { guardNetwork } from './networkGuard';
+import { reduceMotion, whileReduced } from './stillMotion';
+import { followPageLook, themeOf, watchTheme } from './pageLook';
+
+guardNetwork(window);
+
+type State = { id: string; label?: string; via?: { pseudo?: string; focus?: string; props?: Record<string, unknown>; shell?: Record<string, unknown> } };
+
+type Frame = { Shell: ComponentType<any>; props: Record<string, unknown> } | { slot: true };
+const FrameContext = createContext<Frame | null>(null);
+const ShellSlot = () => (
+  <div className="pv-shell-slot" data-studio-slot="">
+    Page content
+  </div>
+);
+export type { Mounted };
+
+type Example = { id: string; label?: string; props?: Record<string, unknown>; via?: { shell?: Record<string, unknown> } };
+type Spec = { kind?: string; states?: State[]; examples?: Example[] };
+
+const asState = (e: Example): State => ({ id: e.id, label: e.label, via: { props: e.props || {}, ...(e.via?.shell ? { shell: e.via.shell } : {}) } });
+
+const withTheme = (Demo: ComponentType<any>, doc: Document) =>
+  function Themed(props: Record<string, unknown>) {
+    const theme = useSyncExternalStore((changed) => watchTheme(doc, changed), () => themeOf(doc));
+    return <Demo {...props} flipbookTheme={theme} />;
+  };
+
+const nextTask = () => new Promise<void>((done) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    port1.close();
+    done();
+  };
+  port2.postMessage(0);
+});
+
+let drawnLast: Promise<void> = Promise.resolve();
+function oneAtATime(tell: (on: boolean) => void, wanted: () => boolean, draw: () => void) {
+  const mine = drawnLast.then(async () => {
+    if (!wanted()) return;
+    tell(true);
+    await nextTask();
+    try {
+      if (wanted()) flushSync(draw);
+    } finally {
+      tell(false);
+    }
+  });
+  drawnLast = mine.catch(() => {});
+  return mine;
+}
+
+type Entry = { doc: Document; root: string; styles: LoadedStyle[]; ready: boolean; restyled?: () => void };
+const mounted = new Set<Entry>();
+let workspaceRoot = '';
+
+type Still = { snap: Snapshot; kind: string | null; page: boolean; pseudo: boolean; root: string; styles: LoadedStyle[]; room: Room; look?: unknown };
+const stills = createThumbCache<Still>();
+const reloaders = new Set<() => void>();
+window.addEventListener(COMPILED_EVENT, (e) => {
+  if (!filesOfEvent(e).length) return;
+  forgetCompiled();
+  stills.clear();
+  for (const reload of reloaders) reload();
+});
+
+const plain = (opts: MountOptions) => Boolean(opts.thumb && opts.mode === 'single' && !opts.probe && !opts.mapProps && !Object.keys(opts.props || {}).length && overrideKey(opts.override) === overrideKey({}) && forceKey(opts.force) === forceKey({}));
+const lookKey = (opts: MountOptions, state: string, root: string) =>
+  thumbKey({ root, dir: opts.dir, name: opts.name, state, version: opts.version, tokensAt: opts.tokensAt || '', theme: opts.theme, vars: opts.vars || {}, mode: opts.mode, fill: Boolean(opts.fill), framed: Boolean(opts.framed), shell: opts.shell !== false });
+
+const runtimeStyles = () => Array.from(document.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el, i) => ({ el, id: `runtime:${i}`, text: sheetText(el) }));
+type Runtime = ReturnType<typeof runtimeStyles>;
+
+function syncStyles(entry: Entry, runtime: Runtime) {
+  if (!entry.ready) return;
+  const wanted = new Map<string, string>();
+  for (const style of entry.styles) wanted.set(style.id, style.text);
+  for (const r of runtime) wanted.set(r.id, r.text);
+  const head = entry.doc.head;
+  if (!head) return;
+  let changed = false;
+  for (const el of Array.from(head.querySelectorAll<HTMLStyleElement>('style[data-from]'))) {
+    const id = el.dataset.from!;
+    if (!wanted.has(id)) {
+      el.remove();
+      changed = true;
+    } else {
+      if (el.textContent !== wanted.get(id)) {
+        el.textContent = wanted.get(id)!;
+        changed = true;
+      }
+      wanted.delete(id);
+    }
+  }
+  for (const [id, text] of wanted) {
+    changed = true;
+    const el = entry.doc.createElement('style');
+    el.dataset.from = id;
+    el.textContent = text;
+    head.appendChild(el);
+  }
+  if (changed) entry.restyled?.();
+}
+
+let queued = false;
+let runtimeSeen = '';
+function syncAll(only?: Entry) {
+  const runtime = runtimeStyles();
+  for (const r of runtime) if (r.el.media !== 'not all') r.el.media = 'not all';
+  runtimeSeen = runtime.map((r) => r.text.length).join(',');
+  if (only) syncStyles(only, runtime);
+  else for (const entry of mounted) syncStyles(entry, runtime);
+}
+const RUNTIME_POLL_MS = 400;
+setInterval(() => {
+  if (!mounted.size || !document.head.querySelector(RUNTIME_STYLES)) return;
+  if (runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
+}, RUNTIME_POLL_MS);
+new MutationObserver((records) => {
+  if (queued || !records.some(touchesRuntimeStyle)) return;
+  queued = true;
+  queueMicrotask(() => {
+    queued = false;
+    syncAll();
+  });
+}).observe(document.head, { childList: true, subtree: true, characterData: true });
+
+const DRAW_LATE_MS = 100;
+const DRAW_SPEND_MS = 8;
+const nextFrame = (fn: () => void) => {
+  let done = false;
+  let painted = 0;
+  let late = 0;
+  const go = () => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(painted);
+    clearTimeout(late);
+    fn();
+  };
+  painted = requestAnimationFrame(go);
+  late = window.setTimeout(go, DRAW_LATE_MS);
+};
+const draws = createDrawQueue<MountHost>({
+  schedule: nextFrame,
+  distance: (host) => host.distance(),
+  all: () => document.hidden,
+  spend: DRAW_SPEND_MS,
+});
+
+const pseudoOff = new WeakMap<Document, () => void>();
+const forcePseudo = (doc: Document) => {
+  if (!pseudoOff.has(doc)) pseudoOff.set(doc, installPseudoStates(doc));
+};
+const dropPseudo = (doc: Document) => {
+  pseudoOff.get(doc)?.();
+  pseudoOff.delete(doc);
+};
+
+class Boundary extends Component<{ children: ReactNode }, { error: string }> {
+  state = { error: '' };
+  static getDerivedStateFromError(e: unknown) {
+    return { error: String((e as Error)?.message || e) };
+  }
+  render() {
+    return this.state.error ? <div className="pv-error">{this.state.error}</div> : this.props.children;
+  }
+}
+
+function Stage({ Demo, state, base, override, force }: { Demo: ComponentType<any>; state?: State; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force }) {
+  const pseudo = state?.via?.pseudo;
+  const { on: focusOn, named } = focusWanted(pseudo, state?.via?.focus, force);
+  const ref = useRef<HTMLDivElement>(null);
+  const forced = pseudosOf(pseudo, force).length > 0;
+  useLayoutEffect(() => {
+    const stage = ref.current;
+    if (forced && stage) forcePseudo(stage.ownerDocument);
+  }, [forced]);
+  useEffect(() => {
+    const stage = ref.current;
+    if (!stage || !focusOn) return;
+    const mark = () => markFocus(stage, named);
+    mark();
+    const Observer = (stage.ownerDocument.defaultView as unknown as { MutationObserver: typeof MutationObserver } | null)?.MutationObserver;
+    const seen = Observer ? new Observer(mark) : null;
+    seen?.observe(stage, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'tabindex', 'aria-disabled', 'hidden'] });
+    return () => {
+      seen?.disconnect();
+      clearFocus(stage);
+    };
+  }, [focusOn, named]);
+  const frame = useContext(FrameContext);
+  const echoed = useRef<Record<string, unknown>>({});
+  const outside = useRef<{ values: Record<string, unknown> | null; n: number }>({ values: null, n: 0 });
+  const values = plainValues(override || {});
+  const was = outside.current.values;
+  if (was && changedFromOutside(was, values, {})) {
+    if (changedFromOutside(was, values, echoed.current)) outside.current.n += 1;
+    echoed.current = {};
+  }
+  outside.current.values = values;
+  const reporting = useMemo(() => {
+    const out: Record<string, unknown> = {};
+    for (const [name, fn] of Object.entries(override || {})) {
+      const prop = typeof fn === 'function' ? echoedProp(name) : null;
+      if (prop)
+        out[name] = (...args: unknown[]) => {
+          echoed.current[prop] = args[0];
+          return (fn as (...a: unknown[]) => unknown)(...args);
+        };
+    }
+    return out;
+  }, [override]);
+  const props = { ...layerProps(base, state?.via?.props, override), ...reporting };
+  const demo = (children?: ReactNode) =>
+    children === undefined ? (
+      <Demo key={outside.current.n} {...props} />
+    ) : (
+      <Demo key={outside.current.n} {...props}>
+        {children}
+      </Demo>
+    );
+  const drawn = !frame ? demo() : 'slot' in frame ? demo(<ShellSlot />) : (
+    <frame.Shell {...frame.props} {...(state?.via?.shell || {})}>
+      {demo()}
+    </frame.Shell>
+  );
+  return (
+    <div ref={ref} className={stageClasses(pseudo, force)} data-id={state?.id} data-shell={frame && !('slot' in frame) ? '' : undefined}>
+      <Boundary>{drawn}</Boundary>
+    </div>
+  );
+}
+
+type Live = { current: string | undefined; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force };
+
+type Store = { get: () => Live; set: (change: Partial<Live>) => void; subscribe: (fn: () => void) => () => void };
+function createStore(initial: Live): Store {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set: (change) => {
+      value = { ...value, ...change };
+      listeners.forEach((fn) => fn());
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+
+function App({ Demo, spec, mode, store, fresh, restart }: { Demo: ComponentType<any>; spec: Spec; mode: 'grid' | 'single'; store: Store; fresh?: boolean; restart?: boolean }) {
+  const { current, base, override, force } = useSyncExternalStore(store.subscribe, store.get);
+  const states = spec.states?.length ? spec.states : [{ id: 'default', label: 'Default' }];
+  const examples = (Array.isArray(spec.examples) ? spec.examples : []).filter((e) => e && typeof e.id === 'string' && !states.some((s) => s.id === e.id)).map(asState);
+
+  if (mode === 'single') {
+    const state = states.find((s) => s.id === current) || examples.find((e) => e.id === current) || states[0];
+    const own = stageKey(state.id, examples.includes(state), Boolean(restart));
+    return (
+      <div className="pv-single" data-kind={layoutKind(spec.kind)}>
+        <Stage key={fresh ? `${current}` : own} Demo={Demo} base={base} override={override} force={force} state={state} />
+      </div>
+    );
+  }
+  const grid = (items: State[]) => (
+    <div className="pv-grid" data-kind={layoutKind(spec.kind)}>
+      {items.map((item) => (
+        <div className="pv-cell" key={item.id} data-cell={item.id}>
+          <Stage Demo={Demo} base={base} state={item} />
+          <span className="pv-label">{item.label || item.id}</span>
+        </div>
+      ))}
+    </div>
+  );
+  if (!examples.length) return grid(states);
+  return (
+    <div className="pv-groups">
+      <section className="pv-group">
+        <span className="pv-group-label">Examples</span>
+        {grid(examples)}
+      </section>
+      <section className="pv-group">
+        <span className="pv-group-label">States</span>
+        {grid(states)}
+      </section>
+    </div>
+  );
+}
+
+const FREEZE_MIN_MS = 1500;
+const FREEZE_QUIET_MS = 600;
+const FREEZE_MAX_MS = 5000;
+const SHOW_MAX_MS = 1500;
+
+export const PREVIEW_DOC = '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Preview</title></head><body><div id="root"></div></body></html>';
+
+export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
+  const { win, doc } = host;
+  if (opts.reset || !doc.getElementById('root') || win.location.protocol === 'about:') {
+    doc.open();
+    doc.write(PREVIEW_DOC);
+    doc.close();
+  }
+  guardNetwork(win as unknown as Window & typeof globalThis, { designsOnly: true });
+  guardClipboard(win as unknown as Window);
+  reduceMotion(win, Boolean(opts.thumb));
+  const dropTimers = trackTimers(win);
+  dropTimers();
+  if (opts.fill) doc.documentElement.dataset.fill = '';
+  if (opts.thumb) doc.documentElement.dataset.thumb = '';
+  doc.documentElement.dataset.mode = opts.mode;
+  if (isWide(kindOfDirPath(opts.dir) || '')) doc.documentElement.dataset.kind = 'page';
+  const tokens = doc.createElement('link');
+  tokens.rel = 'stylesheet';
+  tokens.href = `/api/tokens.css?v=${encodeURIComponent(tokensVersion(opts.version))}`;
+  const harness = doc.createElement('style');
+  harness.textContent = previewCss;
+  const tuned = doc.createElement('style');
+  const setVars = (vars: Record<string, string>) => {
+    const lines = Object.entries(vars)
+      .filter(([name, value]) => /^--[\w-]+$/.test(name) && value && !/[;{}]|\/\*|\*\//.test(value))
+      .map(([name, value]) => `${name}: ${value} !important;`);
+    tuned.textContent = lines.length ? `*, *::before, *::after { ${lines.join(' ')} }` : '';
+  };
+  setVars(opts.vars || {});
+  doc.head.append(tokens, harness, tuned);
+  if (opts.tokensAt && /^v[0-9]+$/.test(opts.tokensAt)) {
+    const then = doc.createElement('link');
+    then.rel = 'stylesheet';
+    then.href = `/api/versions/tokens.css?id=${opts.tokensAt}`;
+    tokens.after(then);
+  }
+  const setFramed = (framed: boolean) => {
+    if (framed) doc.documentElement.dataset.framed = '';
+    else delete doc.documentElement.dataset.framed;
+  };
+  setFramed(Boolean(opts.framed));
+  const setOver = (over = '') => {
+    if (over) doc.documentElement.dataset.over = over;
+    else delete doc.documentElement.dataset.over;
+  };
+  setOver(opts.over);
+  harnessTheme(doc, opts.theme);
+  const spot = opts.thumb || opts.probe ? null : spotlightIn(win, doc);
+  spot?.set(opts.spotlight || '');
+  const ownHead = new Set<Element>(Array.from(doc.head.children));
+  let varsNow = opts.vars || {};
+  let framedNow = Boolean(opts.framed);
+  host.wait(true);
+  let shown = false;
+  const show = () => {
+    if (shown || dead) return;
+    shown = true;
+    host.wait(false);
+  };
+  let tokensReady = false;
+  const tokensIn = new Promise<void>((done) => {
+    for (const end of ['load', 'error']) tokens.addEventListener(end, () => done(), { once: true });
+  });
+  void tokensIn.then(() => (tokensReady = true));
+  let dead = false;
+  let page = isWide(kindOfDirPath(opts.dir) || '');
+  const state = { dead: () => dead, page: () => page, ready: () => tokensReady };
+  const fit = thumbFit(win, doc, opts, state);
+  const { refit } = fit;
+  const room = designRoom(host, opts, fit, state);
+  let drew = () => {};
+  const drawnOnce = new Promise<void>((done) => (drew = done));
+  Promise.all([tokensIn, drawnOnce, room.first]).then(() => win.requestAnimationFrame(() => win.requestAnimationFrame(show)));
+  void drawnOnce.then(() => win.setTimeout(show, SHOW_MAX_MS));
+
+  const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
+  const rootEl = doc.getElementById('root')!;
+  const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary);
+  let root: Root | null = createRoot(rootEl, { onCaughtError });
+  let tree: ReactNode = null;
+  let drawnAt = 0;
+  let freezeTimer = 0;
+  let heldStyles: HTMLStyleElement[] = [];
+  const freezeSoon = () => {
+    if (!opts.thumb || dead || !root || tree === null) return;
+    win.clearTimeout(freezeTimer);
+    const since = Date.now() - drawnAt;
+    freezeTimer = win.setTimeout(freeze, since >= FREEZE_MAX_MS ? 0 : Math.max(FREEZE_QUIET_MS, FREEZE_MIN_MS - since));
+  };
+  const freeze = () => {
+    freezeTimer = 0;
+    if (dead || !root) return;
+    const early = Date.now() - drawnAt < FREEZE_MAX_MS;
+    if (early && doc.fonts && doc.fonts.status !== 'loaded') return freezeSoon();
+    if (Array.from(doc.body.children).some((node) => node !== rootEl && Object.keys(node).some((key) => key.startsWith('__reactFiber$')))) return;
+    fit.frameThumb();
+    const frozen = freezeCopy(rootEl);
+    if (!frozen) return;
+    keep(frozen);
+    const before = Array.from(doc.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el) => ({ el, text: sheetText(el) }));
+    root.unmount();
+    root = null;
+    heldStyles = holdStyles(doc, before);
+    frozen.place();
+  };
+  const calmly = (change: () => void) => (opts.thumb ? whileReduced(window, () => flushSync(change)) : change());
+  const paint = () => {
+    const into = (root ??= createRoot(rootEl, { onCaughtError }));
+    calmly(() => into.render(tree));
+  };
+  const draw = (node: ReactNode) => {
+    tree = node;
+    drawnAt = Date.now();
+    paint();
+    drew();
+    room.watch();
+    room.settle();
+    freezeSoon();
+  };
+  const wake = () => {
+    if (dead || tree === null) return;
+    if (root) return freezeSoon();
+    drawnAt = Date.now();
+    for (const el of heldStyles) el.remove();
+    heldStyles = [];
+    paint();
+    freezeSoon();
+  };
+  const moved = (records: MutationRecord[]) => records.some((r) => r.type !== 'attributes' || r.attributeName !== 'style');
+  const seen = (records: MutationRecord[]) => {
+    if (!moved(records)) return;
+    refit();
+    freezeSoon();
+  };
+  const changes = new (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver(seen);
+  if (opts.thumb) {
+    rootEl.inert = true;
+    changes.observe(doc.body, { childList: true, subtree: true, attributes: true, characterData: true });
+  }
+  const fail = (f: LoadFailure, final = true) => {
+    if (final) opts.onFail?.(f);
+    draw(
+      <div className="pv-error pv-failed" role="alert" data-check={f.check}>
+        <p className="pv-failed-head">{f.headline}</p>
+        {!opts.thumb && f.where ? <p className="pv-failed-where">{f.where}</p> : null}
+        {!opts.thumb && f.details ? (
+          <details className="pv-failed-more">
+            <summary>Details</summary>
+            <pre>{f.details}</pre>
+          </details>
+        ) : null}
+      </div>,
+    );
+  };
+  let entry: Entry | null = null;
+  let dropLook = () => {};
+  let lookNow: unknown;
+  let liveGen = -1;
+  const signNow = () => {
+    const now = store.get();
+    return JSON.stringify([now.current || '', JSON.stringify(now.base || {}), overrideKey(now.override), forceKey(now.force)]);
+  };
+  const plainSign = JSON.stringify([opts.state || '', '{}', overrideKey({}), forceKey({})]);
+  const keyNow = (state: string, root: string) => lookKey({ ...opts, vars: varsNow, framed: framedNow }, state, root);
+  const keep = (frozen: Frozen) => {
+    const own = entry;
+    if (!plain(opts) || !own || liveGen !== stills.generation()) return;
+    const state = store.get().current || '';
+    if (signNow() !== JSON.stringify([state, '{}', overrideKey({}), forceKey({})])) return;
+    if (rootEl.querySelector('.pv-error') || Array.from(doc.body.children).some((node) => node !== rootEl)) return;
+    if (Array.from(doc.head.children).some((node) => !ownHead.has(node) && !(node.tagName === 'STYLE' && (node as HTMLElement).dataset.from))) return;
+    const snap = frozen.snapshot();
+    if (!snap) return;
+    const kept: Still = { snap, kind: doc.documentElement.dataset.kind ?? null, page, pseudo: pseudoOff.has(doc), root: own.root, styles: own.styles, room: { w: win.innerWidth, h: win.innerHeight }, look: lookNow };
+    const bytes = snapshotBytes(snap) + own.styles.reduce((n, s) => n + s.id.length * 2, 0);
+    stills.set(keyNow(state, own.root), looseKey(opts.dir, opts.name, state, opts.version, opts.theme, varsNow), kept, bytes, own.styles.map((s) => s.text));
+  };
+
+  keepInside(doc);
+
+  if (opts.thumb) tokens.addEventListener('load', refit);
+
+  let moduleUrl = '';
+  let entries: string[] = [];
+  let modules: string[] = [];
+  let loads = 0;
+  let leaveTurn = () => {};
+  let loading = false;
+  let missed = false;
+  const loadLive = async () => {
+    const load = ++loads;
+    const stale = () => dead || load !== loads;
+    loading = true;
+    try {
+      await drawLive(load, stale);
+    } finally {
+      if (load === loads) {
+        loading = false;
+        if (missed) {
+          missed = false;
+          void reloadLive();
+        }
+      }
+    }
+  };
+  const drawLive = async (load: number, stale: () => boolean) => {
+    liveGen = stills.generation();
+    let finished = () => {};
+    const turn = new Promise<void>((done) => (finished = done));
+    try {
+      const { dir, name, version } = opts;
+      const { spec, workspace, url, shell, base } = await loadSource(dir, name, version);
+      moduleUrl = url;
+      workspaceRoot = slashId(workspace?.current?.root || '');
+      const wrap = spec?.kind === 'page' && shell && opts.shell !== false && !opts.probe;
+      const shellEntry = wrap ? `${base}/shells/${shell.name}/${shell.name}.demo.tsx` : '';
+      entries = shellEntry ? [url, shellEntry] : [url];
+      modules = [];
+      void signsOf(entries).then((signs) => load === loads && (modules = signs));
+      const [design, shellDesign] = await Promise.all([importDesign(url, win), shellEntry ? importDesign(shellEntry, win).catch(() => null) : null]);
+      if (stale()) return;
+      const mod = design.mod;
+      const shellMod = shellDesign?.mod;
+      const styles = mergeStyles(design.styles, shellMod?.default && shellDesign ? shellDesign.styles : []);
+      const own: Entry = { doc, root: workspaceRoot, styles, ready: false, restyled: refit };
+      entry = own;
+      mounted.add(own);
+      if (opts.thumb) {
+        await new Promise<void>((done) => {
+          const leave = draws.add(host, () => {
+            done();
+            return turn;
+          });
+          leaveTurn = () => {
+            leave();
+            done();
+          };
+        });
+        leaveTurn = () => {};
+        if (stale()) return;
+      }
+      own.ready = true;
+      syncAll(own);
+      dropLook();
+      lookNow = mod.flipbookPage;
+      dropLook = followPageLook(doc, lookNow);
+      if (spec?.kind) doc.documentElement.dataset.kind = layoutKind(spec.kind);
+      page = page || isWide(spec?.kind);
+      if (!mod.default) return fail(plainFailure(name, `${name}.demo.tsx has no default export.`));
+      const Real: ComponentType<any> = mod.flipbookWrapped ? withTheme(mod.default, doc) : mod.default;
+      const Demo = opts.mapProps ? (props: Record<string, unknown>) => <Real {...opts.mapProps!(props)} /> : Real;
+      const tree = (
+        <MotionConfig reducedMotion={opts.thumb ? 'always' : 'user'}>
+          <FrameContext.Provider value={shellMod?.default ? { Shell: shellMod.default, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
+            <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} />
+          </FrameContext.Provider>
+        </MotionConfig>
+      );
+      if (host.drawing) await oneAtATime(host.drawing, () => !stale(), () => draw(tree));
+      else draw(tree);
+      if (stale()) return;
+      opts.onFail?.(null);
+      if (opts.thumb) doc.fonts?.ready.then(refit, () => {});
+    } catch (e) {
+      if (stale()) return;
+      if (e instanceof DesignProblem) return fail(describeLoadFailure(opts.name, e.message, e.problem, opts.dir));
+      const raw = String((e as Error)?.message || e);
+      if (!moduleUrl || !isFetchFailure(raw)) return fail(describeLoadFailure(opts.name, raw, null, opts.dir));
+      fail(lookingUp(opts.name, raw), false);
+      const problem = await causeOf(moduleUrl);
+      if (!stale()) fail(describeLoadFailure(opts.name, raw, problem, opts.dir));
+    } finally {
+      finished();
+    }
+  };
+
+  let cached = false;
+  let wentLive = false;
+  const fromCache = (): boolean => {
+    if (!plain(opts) || !workspaceRoot) return false;
+    const hit = stills.get(keyNow(opts.state || '', workspaceRoot));
+    if (!hit || hit.root !== workspaceRoot || !sameRoom({ w: win.innerWidth, h: win.innerHeight }, hit.room)) return false;
+    const own: Entry = { doc, root: hit.root, styles: hit.styles, ready: true, restyled: refit };
+    dropLook();
+    lookNow = hit.look;
+    dropLook = followPageLook(doc, lookNow);
+    const kindWas = doc.documentElement.dataset.kind;
+    entry = own;
+    mounted.add(own);
+    syncAll(own);
+    if (hit.kind) doc.documentElement.dataset.kind = hit.kind;
+    else delete doc.documentElement.dataset.kind;
+    const rescroll = placeSnapshot(rootEl, hit.snap);
+    if (!rescroll) {
+      mounted.delete(own);
+      entry = null;
+      if (kindWas === undefined) delete doc.documentElement.dataset.kind;
+      else doc.documentElement.dataset.kind = kindWas;
+      return false;
+    }
+    void tokensIn.then(() => !dead && rescroll());
+    page = page || hit.page;
+    if (hit.pseudo) forcePseudo(doc);
+    cached = true;
+    opts.onFail?.(null);
+    drew();
+    room.known();
+    room.watch();
+    room.settle();
+    doc.fonts?.ready.then(() => {
+      refit();
+      if (!dead) rescroll();
+    }, () => {});
+    return true;
+  };
+  const reloadLive = async () => {
+    if (!wentLive || dead) return;
+    if (loading) {
+      missed = true;
+      return;
+    }
+    if (!entries.length) return;
+    const now = await signsOf(entries);
+    if (dead || loading || !needsReload(modules, now)) return;
+    leaveTurn();
+    if (entry) mounted.delete(entry);
+    entry = null;
+    void loadLive();
+  };
+  reloaders.add(reloadLive);
+  const goLive = () => {
+    if (wentLive || dead) return;
+    wentLive = true;
+    cached = false;
+    if (entry) mounted.delete(entry);
+    entry = null;
+    void loadLive();
+  };
+  const stir = () => {
+    if (cached && signNow() !== plainSign) goLive();
+    else wake();
+  };
+  const change = (patch: Partial<Live>) => {
+    calmly(() => store.set(patch));
+    stir();
+    room.remeasure();
+  };
+  if (!fromCache()) goLive();
+
+  return {
+    setState: (id) => change({ current: id }),
+    setProps: (props) => change({ base: props }),
+    setOverride: (override) => change({ override }),
+    setForce: (force) => change({ force }),
+    setVars: (vars) => {
+      setVars(vars);
+      varsNow = vars;
+      fit.changed();
+      room.remeasure();
+    },
+    setOver,
+    setSpotlight: (part) => spot?.set(part),
+    setFramed: (framed) => {
+      setFramed(framed);
+      framedNow = framed;
+      fit.changed();
+      room.remeasure();
+    },
+    destroy: () => {
+      dead = true;
+      reloaders.delete(reloadLive);
+      leaveTurn();
+      win.clearTimeout(freezeTimer);
+      dropPseudo(doc);
+      changes.disconnect();
+      fit.stop();
+      dropLook();
+      spot?.stop();
+      dropTimers();
+      room.stop();
+      if (entry) mounted.delete(entry);
+      const last = root;
+      root = null;
+      if (last) queueMicrotask(() => last.unmount());
+    },
+  };
+}

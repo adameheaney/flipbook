@@ -1,0 +1,59 @@
+import { useSyncExternalStore } from 'react';
+import { anyConnected } from '../agents/connect';
+import { said } from '../item/useDoing';
+import { useLive, useTools } from '../shell/context';
+import type { Workspace } from '../shell/live';
+import { firstStart, isMaking, stepOf, type Begin } from './begin';
+
+export const useBegin = () => {
+  const { setup } = useTools();
+  return useSyncExternalStore(setup.subscribe, setup.get);
+};
+
+export function useFull(workspace: Workspace | null) {
+  const { setup } = useTools();
+  const seen = useSyncExternalStore(setup.subscribe, setup.seen);
+  const { full } = useBegin();
+  return Boolean(workspace && (full || firstStart(workspace, seen)));
+}
+
+export function useStep(given = false) {
+  const begin = useBegin();
+  const { workspace } = useLive();
+  const making = !given && isMaking(begin, workspace!);
+  return { begin, making, ...stepOf(begin, making) };
+}
+
+type Moved = { current: { root: string } };
+const AFRESH: Partial<Begin> = { linking: false, asked: 0, waited: 0, at: '', name: '', words: '', parent: '' };
+
+export function useSpaces() {
+  const { api, live, setup, agents } = useTools();
+  const move = async (more: Partial<Begin> | null, path: string, body: unknown) => {
+    const from = live.get().workspace?.current.root;
+    if (more) setup.carry(more);
+    else setup.stay();
+    try {
+      const { current } = await api.post<Moved>(path, body);
+      if (current.root === from) {
+        setup.stay();
+        if (more) setup.set(more);
+      }
+      await live.retry();
+      return '';
+    } catch (e) {
+      if (e instanceof TypeError) return 'Flipbook didn’t answer. Try again in a moment.';
+      setup.stay();
+      return said(e);
+    }
+  };
+  return {
+    open: (path: string) => move(null, 'workspace', { path }),
+    openApp: (path: string) => move({ ...AFRESH, step: 2, fresh: false }, 'workspace', { path }),
+    make: (parent: string, name: string, about: string) => move({ ...AFRESH, step: 3, fresh: false }, 'workspace/create', { parent, name, about }),
+    startNew: async () => {
+      if (!agents.get().data) await agents.load();
+      setup.set({ ...AFRESH, full: true, path: 'new', step: anyConnected(agents.get().data) ? 2 : 1, fresh: true });
+    },
+  };
+}

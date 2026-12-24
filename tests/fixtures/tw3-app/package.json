@@ -1,0 +1,1 @@
+{ "name": "tw3-app", "private": true, "dependencies": { "react": "^18.3.0" }, "devDependencies": { "tailwindcss": "^3.4.0" } }

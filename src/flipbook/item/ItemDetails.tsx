@@ -1,0 +1,88 @@
+import type { Artifact, Spec } from '../../types';
+import { shellOf } from '../../shells';
+import { useShellHidden } from '../../shellView';
+import { staleLine } from '../../status';
+import { Check, Copy } from '../icons';
+import { addressOf, itemPlace } from '../shell/address';
+import { lookAgainAsk } from '../shell/asks';
+import { useCopy, useLive, useTools } from '../shell/context';
+import { spoken } from '../shell/places';
+import { Button, Menu, Switch, TextLink } from '../ui';
+import { usersOf } from './play';
+import { shellRows, type ShellRow } from './shellChoice';
+import { useDoing } from './useDoing';
+
+type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; again: () => Promise<void> };
+
+export function ItemDetails({ artifact, spec, now, again }: Props) {
+  const { api, live } = useTools();
+  const { project } = useLive();
+  const copy = useCopy();
+  const { busy, doing, back, undoStep } = useDoing(again);
+  const [hidden, setHidden] = useShellHidden();
+  const artifacts = project!.artifacts;
+  const uses = (spec?.uses?.components ?? []).filter((name) => artifacts.some((a) => a.kind === 'component' && a.name === name));
+  if (!artifact) return <Uses names={uses} />;
+  const { kind, name } = artifact;
+  const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
+  const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
+  const move = (row: ShellRow) =>
+    doing('shell', async () => {
+      const { step } = await api.put<{ step?: string }>('spec', { kind, name, spec: { shell: row.shell } });
+      await live.retry();
+      back(row.id === 'none' ? `${spoken(name)} has no app shell now` : `${spoken(name)} sits in ${spoken(row.name)} now`, undoStep(step));
+    });
+  const fine = () =>
+    doing('fine', async () => {
+      const { step } = await api.post<{ step?: string }>('review', { kind, name });
+      await live.retry();
+      back('Marked as fine', undoStep(step));
+    });
+  return (
+    <>
+      {now && artifact.stale.length > 0 && (
+        <section>
+          <h3>Worth another look</h3>
+          <p>{staleLine(artifact.stale)}</p>
+          <div className="fb-side-do">
+            <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
+            <Button icon={Copy} onClick={() => void copy(lookAgainAsk([artifact]))}>Copy for your agent</Button>
+          </div>
+        </section>
+      )}
+      {rows.length > 0 && (now || shell) && (
+        <section>
+          <h3>App shell</h3>
+          {now && (
+            <Menu label="App shell" text={shell ? spoken(shell.name) : 'None'} disabled={busy === 'shell'} items={rows.map((r) => ({ id: r.id, label: r.id === 'none' ? 'None' : spoken(r.name), sub: r.id === 'none' ? 'A page with no frame' : r.follows ? 'The default. Follows it if you change it' : rows.some((o) => o.follows && o.name === r.name) ? 'Always this one, whatever the default is' : undefined, checked: r.on, run: () => !r.on && void move(r) }))} />
+          )}
+          {shell && (
+            <div className="fb-side-switch">
+              <span>Hide it while I look</span>
+              <Switch label="Hide the app shell while I look" on={hidden} onChange={setHidden} />
+            </div>
+          )}
+        </section>
+      )}
+      <Uses names={uses} />
+      {kind === 'component' && <Links title="Used inside" items={usersOf(artifact, artifacts).filter((a) => a.kind === 'component')} />}
+      {kind === 'shell' && <Links title="Scenes in it" items={usersOf(artifact, artifacts)} />}
+    </>
+  );
+}
+
+const Uses = ({ names }: { names: string[] }) => <Links title="Built from" items={names.map((name) => ({ kind: 'component', name }))} />;
+
+const Links = ({ title, items }: { title: string; items: Pick<Artifact, 'kind' | 'name'>[] }) =>
+  items.length > 0 && (
+    <section>
+      <h3>{title}</h3>
+      <ul className="fb-links">
+        {items.map(({ kind, name }) => (
+          <li key={`${kind}/${name}`}>
+            <TextLink href={addressOf(itemPlace(kind, name)!)}>{spoken(name)}</TextLink>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );

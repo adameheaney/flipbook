@@ -1,0 +1,105 @@
+{
+  "name": "FlipbookSymbol",
+  "kind": "component",
+  "status": "approved",
+  "description": "A loose stack of two sticky notes, the front one happy, its little eyes close together.",
+  "props": [
+    {
+      "name": "view",
+      "type": "'logo' | 'symbol' | 'icons'",
+      "default": "'logo'",
+      "description": "The full logo, the symbol alone, or app icons and small sizes."
+    }
+  ],
+  "examples": [
+    {
+      "id": "logo",
+      "label": "Full logo",
+      "kind": "use",
+      "props": {},
+      "when": "The website, the README and the first screen."
+    },
+    {
+      "id": "symbol",
+      "label": "Symbol alone",
+      "kind": "use",
+      "props": {
+        "view": "symbol"
+      },
+      "when": "Where the name is already written nearby."
+    },
+    {
+      "id": "icons",
+      "label": "App icons and small sizes",
+      "kind": "use",
+      "props": {
+        "view": "icons"
+      },
+      "when": "The app icon and the browser tab, down to 16px."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    }
+  ],
+  "transitions": [],
+  "toggles": [],
+  "knobs": [],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "approvedFrom": {
+    "run": "20261223012303-f3ar",
+    "variant": "a"
+  },
+  "builtAgainst": {
+    "tokens": {
+      "color-bg": "#ececec",
+      "color-ink": "#111111",
+      "color-magenta-500": "#f81cb7",
+      "color-paper": "#ffffff",
+      "color-surface-inverse": "#111111",
+      "color-surface-raised": "#ffffff",
+      "color-text": "#111111",
+      "color-text-inverse": "#ffffff",
+      "gap-section": "2rem",
+      "inset-lg": "1.5rem"
+    },
+    "dark": {
+      "color-bg": "#101010",
+      "color-surface-inverse": "#f4f4f4",
+      "color-surface-raised": "#1b1b1b",
+      "color-text": "#f4f4f4",
+      "color-text-inverse": "#111111"
+    },
+    "standards": {},
+    "at": "2026-12-24T05:39:25.017Z",
+    "before": {
+      "tokens": {
+        "color-bg": "oklch(0.958 0 0)",
+        "color-ink": "#1b1b1b",
+        "color-magenta-500": "#f81cb7",
+        "color-paper": "#ffffff",
+        "color-surface-inverse": "oklch(0.22 0 0)",
+        "color-surface-raised": "oklch(1 0 0)",
+        "color-text": "oklch(0.22 0 0)",
+        "color-text-inverse": "oklch(0.972 0 0)",
+        "gap-section": "2rem",
+        "inset-lg": "1.625rem"
+      },
+      "dark": {
+        "color-bg": "oklch(0.18 0 0)",
+        "color-surface-inverse": "oklch(0.955 0 0)",
+        "color-surface-raised": "oklch(0.29 0 0)",
+        "color-text": "oklch(0.955 0 0)",
+        "color-text-inverse": "oklch(0.22 0 0)"
+      },
+      "standards": {},
+      "at": "2026-12-23T01:27:23.453Z"
+    }
+  }
+}

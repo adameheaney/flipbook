@@ -1,0 +1,32 @@
+[
+  {
+    "id": "motion-tokens",
+    "title": "Motion uses tokens",
+    "rule": "Animation uses Motion (Framer Motion) for enter, exit, layout and prop-driven state changes, and CSS transitions for hover, focus and active. Every timing and easing comes from a motion token. State changes use the hover motion; things that appear, leave or move use the enter, exit and move motion.",
+    "scope": "page"
+  },
+  {
+    "id": "reduced-motion",
+    "title": "Respect reduced motion",
+    "rule": "Under prefers-reduced-motion: reduce, remove movement and scaling. Opacity and color changes may remain.",
+    "scope": "all"
+  },
+  {
+    "id": "focus-visible",
+    "title": "Visible keyboard focus",
+    "rule": "Every interactive element shows a focus ring on :focus-visible using the focus color, ring width and ring offset tokens. Never remove the outline without replacing it.",
+    "scope": "all"
+  },
+  {
+    "id": "target-size",
+    "title": "Minimum target size",
+    "rule": "Interactive targets are at least 24px in both dimensions; primary actions are at least 32px tall.",
+    "scope": "component"
+  },
+  {
+    "id": "page-states",
+    "title": "Pages cover loading, empty and error",
+    "rule": "Every page that shows data defines loading, empty, error and ready states, and each one says what the user can do next.",
+    "scope": "page"
+  }
+]

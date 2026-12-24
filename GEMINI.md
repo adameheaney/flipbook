@@ -1,0 +1,143 @@
+# Flipbook
+
+Flipbook is a local, single-user design tool. A design system (tokens, rules, components, scenes, app shells) lives as
+plain files in a workspace folder; the person's own agent designs over MCP; Flipbook renders, lints, checks and stores.
+The [README](README.md) says what it does for a person; `docs/` says how each part works.
+
+This file mirrors [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) for Gemini CLI and Antigravity. When repository rules
+change, keep all three files in sync.
+
+## Trust the code, not memory
+
+The code is the only source of truth. There are no ADRs and no changelog on purpose: they described the past and
+misled agents. When a doc and the code disagree, the code wins, and you fix the doc in the same change. Do not
+describe a feature from memory or from an old conversation; read the code first.
+
+**Changing behavior means updating the doc that describes it, in the same change.** The docs describe Flipbook as it
+is today, never its history:
+
+| Doc | Covers |
+| --- | --- |
+| `docs/where-flipbook-fits.md` | Who Flipbook is for, its place next to other tools and the app's own code |
+| `docs/install.md` | Installing Flipbook, every script, the first five minutes |
+| `docs/using-flipbook.md` | Every screen and what it does |
+| `docs/desktop-app.md` | The desktop app: building it, connecting an agent, what differs from the browser, its files |
+| `docs/use-your-own-agent.md` | Connecting an agent, every MCP tool, a typical round, tokens rounds, safety |
+| `docs/briefs-and-checks.md` | The brief, what the agent is told, the linter, rendered checks, directions, how the app's components are read |
+| `docs/file-formats.md` | Workspace files field by field. **Sent word for word to the agent** by `flipbook_guide` topic `"formats"` |
+| `docs/workspaces.md` | Folders, what to commit, versions, disk space and Clean up |
+| `docs/reference.md` | Environment variables, project layout, view addresses |
+| `docs/limitations.md` | What Flipbook does not do yet |
+| `docs/flavors.md`, `libraries.md`, `references.md`, `patterns.md` | Research behind the built-in directions |
+
+Anything the agent reads (`file-formats.md`, the format and tool descriptions in `server/rounds/context.js`
+and `server/mcp/tools.js`) must be exactly true: the agent acts on it.
+
+## Run and test
+
+Node 22.12 or newer.
+
+```
+npm install
+npm run dev      # http://127.0.0.1:5199 (Vite picks the next free port if taken)
+npm run check    # tsc --noEmit, then node --test "tests/*.test.js"; CI runs the same on every pull request and push to main
+npm run build    # the production build into dist/ (vite.build.config.js); dist/ is gitignored
+npm start        # that build on a plain Node server (scripts/start.mjs), PORT or 5199, next free port if taken
+```
+
+- Work on Flipbook in the Vite dev server: it mounts the API (plain request handlers, `server/handlers.js`) and
+  reloads as you edit. Editing `server/` or `vite.config.js` restarts it. The built app runs the
+  same handlers without Vite and does not reload: in a browser with `npm run build` then `npm start`, or as the desktop
+  app below. Designs are compiled by Flipbook itself (`server/compile/compiler.js`) in all of them.
+- **To rebuild the desktop app** (Electron, in `desktop/`), close it, run `npm install` and `npm run build` in the
+  Flipbook folder, then `npm install` and `npm run pack` in `desktop/`. That writes `desktop/dist/Flipbook-win32-x64/`.
+  `npm start` in `desktop/` runs the last build without packing.
+- Do not run the desktop app and the browser version at once on the same config folder: they share `~/.flipbook` and the
+  open workspace, and the last write wins ([The desktop app](docs/desktop-app.md)).
+- `workspace/` is the sample workspace. It is gitignored and created on first start from the demo design
+  system in `server/sample/` (its rules from `server/starter/standards.json`). To test without touching yours, set `FLIPBOOK_WORKSPACE=<folder>` (and `FLIPBOOK_CONFIG_DIR=<folder>` instead of `~/.flipbook`).
+- The tests run each file in a fresh temporary folder (`tests/setup.js`) and never call a real agent;
+  `tests/mcp.test.js` drives the MCP tools directly.
+- Logic a test can reach lives in plain `.ts` or `.js` modules with no React imports (`src/status.ts`,
+  `src/names.ts`, `src/flipbook/shell/address.ts`, everything in `server/`); Node runs the `.ts` files directly. Screens
+  in `src/flipbook/` keep their React parts and call those modules. Add a test for new logic.
+- Check UI changes in a browser at 1920 by 1080, in light and dark, and changes to `desktop/` in the desktop app.
+- Flipbook's local MCP server is registered for this repo in `.agents/plugins/flipbook/mcp_config.json` (Antigravity) and
+  `.gemini/settings.json` (Gemini CLI), pointing at `http://127.0.0.1:5199/mcp`. Start Flipbook first.
+  Rendered checks run in the background with the Edge or Chrome on the machine, so no tab has to stay open.
+
+## Rules the product keeps
+
+- **Flipbook runs no model.** The person's own agent designs over MCP. Never add a path where Flipbook calls a model or
+  starts an agent CLI. Three exceptions, each only when the person asks for it: Connect or Disconnect may run that
+  agent's own command that adds or removes Flipbook as an MCP server (such as `claude mcp add`); **Link it with** an
+  agent in Setup, or **Sync with** it in a workspace already in use, may run Claude Code or Codex once per click to link
+  the app (`server/agents/link.js`), with writes only in the workspace folder; and a **comment** on an element in a
+  round, or a reply to one, may run one of them once (`server/agents/comment.js`), with writes only in that variant's
+  folder. Each run is on the agent's own sign-in, with the agent and model chosen in Settings, and without web access.
+  Claude Code gets no shell; Codex works through its shell, inside its own sandbox. A sync never changes the person's own designs, token values, brief or rules. A new job for an agent is a new exception to agree on.
+- **The brief stays slim.** Do not paste lists (tokens, roles, components) into what the agent is told each round. Put
+  what it needs in a file it already reads (`tokens.css`, `docs/file-formats.md`) and point it there.
+- **Plain files are the truth.** No database, no hidden state; Flipbook follows the files when anything else changes
+  them (`server/watch.js`).
+- **Undo is for the person.** A change the person makes in the app goes through `server/history/history.js` as one labeled
+  step; Undo and Redo are only for those. The agent takes back its own changes by making the reverse change, so MCP
+  tools, comments and background work never call `H.track` (`H.atomically` still puts a failed write back whole, with no step). An
+  Undo must really put things back without erasing a later change made outside the history, or be refused ([Undo and
+  Redo](docs/workspaces.md#undo-and-redo)).
+- **Local only.** The server binds `127.0.0.1`; the desktop app (`desktop/`) opens no port and uses a named pipe. Its
+  pages get no Node access, and starting a chat in an agent never opens it: only using a tool does. `server/origin.js` refuses changes sent from another web page, and
+  `/mcp` also refuses a `Host` that is not this machine.
+- **Designs never touch Flipbook.** A design's code runs only on the designs' address (`localhost`, or `flipbook://designs`
+  in the desktop app), never in Flipbook's page. The two speak only through the messages in `src/designs/wire.ts`, read as
+  plain text and numbers, and `server/designsHost.js` lists the few things that address may read. Never add to that list,
+  or run a design in Flipbook's page, without agreeing on it ([How designs are kept apart](docs/limitations.md#how-designs-are-kept-apart)).
+- **Flipbook's own UI** is in `src/flipbook/`: its own components in `ui/`, plain modern CSS with the colors of
+  `tokens.generated.css` (`npm run tokens` writes it from `.flipbook/tokens.json`), and icons through `icons.ts`. Icons sit
+  left of text. The canvas shows live previews, never source.
+- **Generated designs import** any package installed where Node finds it from the workspace (Flipbook ships `react`,
+  `react-dom`, `motion` and `lucide-react`), approved components (`@ds/...`) and `motionTokens` from `@tokens`. How to write a variant states this; the linter checks missing packages, unknown lucide icons and components.
+- **Words.** American English, plain and short. No em dashes anywhere: UI text, docs, commit messages. An app is
+  **linked** to Flipbook: its components are drawn from its own files and nothing is copied. Do not call this
+  an import: the old feature that copied components is gone.
+
+## No code comments
+
+`npm test` holds every file to its comment count in `scripts/comment-baseline.json`, which only goes down. Do not add
+comments. A decision a reader could not work out from the code goes into the `docs/` page that covers that area; a
+shortcut or workaround gets a GitHub issue. After deleting comments, run `npm run comments:baseline`. Only tool
+directives at the start of a comment are exempt (`@ts-expect-error`, `/// <reference>`, `@vite-ignore`,
+`#__PURE__`).
+`npm run comments:strip <path>` deletes comments safely; the `delete-comment` skill (`.agents/skills/delete-comment/`,
+mirrored from `.claude/skills/delete-comment/`) clears and sorts them in bulk. Moving or renaming a file that still has
+comments means clearing it in the same change.
+
+## Where things are
+
+`docs/reference.md` has the full layout. The main paths:
+
+- `.flipbook/` Flipbook's own design system, opened in Flipbook itself: the approved Flipbook logo (`FlipbookFullLogo`,
+  `FlipbookSymbol`, `FlipbookLogo`) and its tokens. It is committed; the drafts in `.flipbook/runs/` are not.
+- `src/flipbook/` the app: `shell/` the frame, the addresses and live data; `activity/`, `flip/` (looking at a round or a
+  design), `item/` (a component, scene or app shell), `tokens/`, `direction/` (product, brief, rules, mood board), `setup/`,
+  `agents/`, `settings/`, `help/`, `search/` (Ctrl+K); `ui/` its basic components.
+- `desktop/` the desktop app: `main.js` its windows and `flipbook://`, `server.js` the server on a named pipe,
+  `flipbook-connector.mjs` the MCP server an agent starts, `pack.mjs` the packaging. It has its own `package.json`.
+- `src/` beside `src/flipbook/` holds what the screens, the design pages and the checks share.
+- `src/preview/` with `preview/` renders previews in iframes sharing the designs page's React; `src/checks/` is the page the
+  background checker opens to run the rendered checks.
+- `server/` has the HTTP side at the top (`api.js` the `/api` routes, `handlers.js`, `watch.js` file watching,
+  `workspace.js`, `board.js` the mood board) and the rest in folders: `store/` workspace files; `versions/` every look
+  of an item; `history/` undo; `rounds/` opening rounds, storing what the agent writes, the brief and how to write a
+  variant; `checks/` the linter and the background checker; `directions/`; `mcp/` the MCP server and its tools;
+  `compile/` the design compiler; `app/` the connected app; `scan/` reading its code; `port/` writing a component of it
+  as a design. No module may import itself in a circle (`tests/moduleCycles.test.js`).
+
+## Preferences go in this file
+
+An agent's own memory folder does not reach other machines or contributors. Do not save memories for this repository; add a lasting preference or decision here, in the section it belongs to.
+
+## Pull requests
+
+Keep a change to one thing. Say what changed and why, what you verified and how, and what you did not. Never commit
+the `workspace/` changes testing made.

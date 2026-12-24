@@ -1,0 +1,7 @@
+version = 1
+name = "Flipbook"
+
+[[actions]]
+name = "Start Flipbook"
+icon = "run"
+command = "npm run dev -- --strictPort"

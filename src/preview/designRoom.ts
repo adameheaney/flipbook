@@ -1,0 +1,152 @@
+import type { MountHost, MountOptions } from './mountOptions';
+import type { Extent } from './frameFit';
+import { moving, reachOf, rectOf, restingRect } from './reachDom';
+import { anyPast, beyond, unionRects } from './rects';
+import type { ThumbFit } from './thumbFit';
+
+const SOON_MS = 16;
+const CALM_MS = 120;
+const LOOK_MS = 40;
+const SETTLE_MOST_MS = 1500;
+
+export type RoomState = { dead: () => boolean; page: () => boolean; ready: () => boolean };
+
+export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, { dead, page, ready }: RoomState) {
+  const { win, doc } = host;
+  const single = opts.mode === 'single';
+  const reports = !opts.fill || Boolean(opts.thumb);
+  let draw = 0;
+  let used = false;
+  let settled = false;
+  let settling = 0;
+  let changedAt = 0;
+  let soon = 0;
+  let later = 0;
+  let measured = () => {};
+  const first = new Promise<void>((done) => (measured = done));
+  if (!reports) measured();
+
+  const stages = () => Array.from(doc.querySelectorAll<HTMLElement>('.pv-stage'));
+  const tell = (seen: Omit<Extent, 'draw' | 'view' | 'down' | 'used'>) => opts.onSize({ draw, view: { w: win.innerWidth, h: win.innerHeight }, down: win.scrollY, used, ...seen });
+
+  const readThumb = (stage: HTMLElement) => {
+    fit.clear();
+    const { rect, whole } = reachOf(stage, win);
+    const rest = restingRect(stage, win);
+    const onScreen = fit.onScreen();
+    if (!onScreen && (whole || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen();
+    tell({ flow: rest, all: rect || rest, whole: fit.onScreen() });
+    if (fit.onScreen()) return onScreen;
+    fit.frameThumb();
+    return true;
+  };
+
+  const look = () => {
+    if (dead() || !settled || !reports || !doc.body || !win.innerWidth || !win.innerHeight) return;
+    const el = doc.documentElement;
+    const [stage] = stages();
+    if (page() && single) {
+      const flow = { left: 0, top: 0, right: el.scrollWidth, bottom: el.scrollHeight };
+      tell({ flow, all: flow, whole: !opts.thumb });
+    } else if (opts.thumb && stage && single) {
+      if (!readThumb(stage)) return;
+    } else if (single && stage) {
+      const { rect, whole } = reachOf(stage, win);
+      tell({ flow: restingRect(stage, win), all: rect, whole });
+    } else {
+      const root = doc.getElementById('root');
+      const reach = stages().map((one) => reachOf(one, win));
+      const shown = single ? root?.firstElementChild : root;
+      const flow = shown ? unionRects([rectOf(shown)]) : null;
+      tell({ flow, all: unionRects([flow, ...reach.map((r) => r.rect)]), whole: reach.some((r) => r.whole) });
+    }
+    measured();
+  };
+
+  const lookSoon = () => {
+    if (!soon) soon = win.setTimeout(() => ((soon = 0), look()), SOON_MS);
+  };
+  const lookLater = () => {
+    win.clearTimeout(later);
+    later = win.setTimeout(look, CALM_MS);
+  };
+
+  const Observer = (win as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver;
+  const sizes = new Observer(lookSoon);
+  const padCells = () => {
+    for (const stage of doc.querySelectorAll<HTMLElement>('.pv-cell > .pv-stage')) {
+      stage.style.padding = '';
+      const rest = restingRect(stage, win);
+      const { rect, whole } = reachOf(stage, win);
+      const pads = rest && !whole ? beyond(rest, rect) : null;
+      if (pads && anyPast(pads)) stage.style.padding = `${pads.top}px ${pads.right}px ${pads.bottom}px ${pads.left}px`;
+    }
+  };
+  const settle = () => {
+    if (!reports) return;
+    draw += 1;
+    settled = false;
+    win.clearTimeout(settling);
+    const from = (changedAt = Date.now());
+    const calm = () => ready() && Date.now() - changedAt >= CALM_MS && doc.fonts.status === 'loaded' && !moving(doc) && Array.from(doc.images).every((img) => img.complete || img.loading === 'lazy');
+    const wait = () => {
+      if (dead()) return;
+      if (!calm() && Date.now() - from < SETTLE_MOST_MS) {
+        settling = win.setTimeout(wait, LOOK_MS);
+        return;
+      }
+      settled = true;
+      used = false;
+      sizes.disconnect();
+      if (!single && !page() && !opts.probe) padCells();
+      look();
+      if (doc.body) for (const el of [doc.body, ...stages()]) sizes.observe(el);
+    };
+    settling = win.setTimeout(wait, LOOK_MS);
+  };
+
+  let unwatch = () => {};
+  const watch = () => {
+    unwatch();
+    if (!reports || !doc.body) return;
+    const Mutations = (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver;
+    const seen = new Mutations((records) => {
+      if (records.some((r) => r.type === 'childList' || r.attributeName !== 'style')) {
+        changedAt = Date.now();
+        lookSoon();
+      } else if (!opts.thumb) lookLater();
+    });
+    seen.observe(doc.body, { childList: true, subtree: true, attributes: true });
+    const using = () => {
+      used = true;
+      lookLater();
+    };
+    const events: [string, () => void][] = opts.thumb || opts.probe ? [] : [['pointerdown', using], ['keydown', using], ['pointerover', using], ['pointerout', lookLater], ['toggle', lookSoon], ['transitionend', lookLater], ['animationend', lookLater]];
+    for (const [name, fn] of events) doc.addEventListener(name, fn, true);
+    win.addEventListener('resize', lookSoon);
+    unwatch = () => {
+      seen.disconnect();
+      for (const [name, fn] of events) doc.removeEventListener(name, fn, true);
+      win.removeEventListener('resize', lookSoon);
+      unwatch = () => {};
+    };
+  };
+
+  return {
+    first,
+    known: () => measured(),
+    watch,
+    settle,
+    remeasure: () => {
+      fit.leaveScreen();
+      if (!settled || !used || !doc.hasFocus()) return settle();
+      draw += 1;
+      lookSoon();
+    },
+    stop: () => {
+      unwatch();
+      sizes.disconnect();
+      for (const timer of [soon, later, settling]) win.clearTimeout(timer);
+    },
+  };
+}

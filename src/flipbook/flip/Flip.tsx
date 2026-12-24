@@ -1,0 +1,409 @@
+import type { MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { shellPreviewKey, shellsStamp } from '../../shells';
+import { itemDrawKey } from '../../tokenShowcase';
+import type { Artifact, Kind, Run } from '../../types';
+import { viewPath } from '../../viewAddress';
+import { Check, Copy, RotateCcw, Trash2, X } from '../icons';
+import { ExampleTools, SaveExample } from '../item/ExampleTools';
+import { ItemDetails } from '../item/ItemDetails';
+import { PartPage, Situations } from '../item/PartPage';
+import { PlayPanel } from '../item/PlayPanel';
+import { Tune } from '../item/Tune';
+import { canSave, savedProps } from '../item/play';
+import { putAwayRounds, roundPlace, standIn } from '../item/history';
+import { isCurrent, tuningOf } from '../item/tunes';
+import { usePlay } from '../item/usePlay';
+import { useDoing } from '../item/useDoing';
+import type { Version } from '../../versions';
+import { useStory, type Story } from '../item/useStory';
+import { placeOf, placeOfRound, type Place } from '../shell/address';
+import { directionsAsk } from '../shell/asks';
+import { useCopy, useLive, useShortcuts, useTools } from '../shell/context';
+import { PageHead } from '../shell/Page';
+import { roundName, spoken, waitingRounds } from '../shell/places';
+import { MainWait, Trouble, Sheets } from '../shell/States';
+import { go } from '../shell/useAddress';
+import { useAnswer } from '../shell/useAnswer';
+import { Button, Dialog, IconButton } from '../ui';
+import { Approved } from './Approved';
+import { Board } from './Board';
+import { NOW, agentsPick, askFor, cardsOf, examplesOf, firstCard, inQuestion, isAgentsPick, isDone, nextLeft, nextUnpicked, othersReady, questionsOf, recordTitle, roundsOfItem, stepCard, type Card } from './cards';
+import type { Aim } from './Canvas';
+import { Coming, useComing } from './Coming';
+import { NotesOn, useNotes } from './Comments';
+import { useFailure } from './Cover';
+import { Earlier } from './Earlier';
+import { fixAsk, foundOn, oldLine, type ItemChecks } from './found';
+import { FoundButton, FoundList } from './FoundList';
+import type { Paper } from './look';
+import { RoundMenu } from './RoundMenu';
+import { About, Side, TryIt } from './Side';
+import { NewerNotice } from './NewerNotice';
+import { newerRound, restingRound } from './newer';
+import { LookTools, Pile, Room } from './Stage';
+import { RoundSteps, Strip } from './Strip';
+import { useAside, useRoundActions, useSpecs } from './useRound';
+import { YourNote } from './YourNote';
+
+const TRUST = 'studio.trustNotice';
+const trusted = () => {
+  try {
+    return localStorage.getItem(TRUST) === 'seen';
+  } catch {
+    return false;
+  }
+};
+const PICK_REST = 260;
+const NO_TUNES = {};
+
+type Landing = { run: string; variant: string } | null;
+let carried: Landing = null;
+type FlipProps = { place: Place; run?: Run; artifact?: Artifact; onList?: () => void };
+
+export function Flip({ place, run, artifact, onList }: FlipProps) {
+  const { runs, project } = useLive();
+  const item = artifact ?? project!.artifacts.find((a) => run && a.kind === run.kind && a.name === run.name);
+  const of = item ?? run!;
+  const kind = of.kind as Kind;
+  const story = useStory(kind, of.name, item);
+  const [landing, setLanding] = useState<Landing>(() => carried);
+  const [at, setAt] = useState('');
+  const [details, setDetails] = useState<HTMLElement | null>(null);
+  const { look: looks } = useTools();
+  const look = useSyncExternalStore(looks.subscribe, looks.get);
+  const land = (r: Run, variant: string) => {
+    carried = { run: r.id, variant };
+    setLanding(carried);
+    go(roundPlace(place, r));
+  };
+  const gone = place.round && !run ? putAwayRounds(story.past?.rounds ?? [], { kind, name: of.name }, runs).find((r) => r.id === place.round) : undefined;
+  const lost = !place.version && Boolean(place.round) && !run && !gone;
+  const pinned = Boolean(place.version || place.round);
+  const held = useRef('');
+  const resting = pinned ? undefined : restingRound(runs, { kind, name: of.name }, held.current);
+  useEffect(() => {
+    held.current = resting?.id ?? '';
+  }, [resting?.id]);
+  if (place.version ? !story.versions : lost && story.past?.of !== runs) return story.failed ? <Trouble title="Its history didn’t load" line="Your files are fine. Reading them back went wrong." said={story.failed}><Button onClick={() => void story.again()}>Try again</Button></Trouble> : <MainWait text="Opening its history" />;
+  const shown = place.version || lost ? undefined : (run ?? gone ?? resting);
+  const same = { place, kind, name: of.name, tokens: project!.tokens.hash, story };
+  const base = { ...same, artifact: item, onList, details, showing: setAt };
+  return (
+    <Room side={(hide) => <Side {...same} run={shown} at={lost ? '' : at} paper={look.paper === 'dark' ? 'dark' : 'light'} land={land} hide={hide} details={setDetails} />}>
+      {place.version ? (
+        <Earlier {...base} />
+      ) : lost ? (
+        <Trouble quiet title="That round isn’t here" line="It may have been deleted. The rounds that are left are in the side panel.">
+          <Button onClick={() => go({ ...place, round: '' })}>Open {spoken(of.name)}</Button>
+        </Trouble>
+      ) : (
+        <Round key={shown?.id ?? 'now'} {...base} run={shown} landing={landing} landed={() => {
+          carried = null;
+          setLanding(null);
+        }} />
+      )}
+    </Room>
+  );
+}
+
+export type StageProps = { place: Place; artifact?: Artifact; kind: Kind; name: string; tokens: string; story: Story; onList?: () => void; details: HTMLElement | null; showing: (at: string) => void };
+
+function Round({ place, run: stored, artifact, kind, name, tokens, story, onList, details, showing, landing, landed }: StageProps & { run?: Run; landing: Landing; landed: () => void }) {
+  const { api, live, look: looks, teller, tunes, quiet: silence } = useTools();
+  const quiet = useSyncExternalStore(silence.subscribe, silence.get).includes(stored?.id ?? '');
+  const { runs, project } = useLive();
+  const look = useSyncExternalStore(looks.subscribe, looks.get);
+  const tuned = useSyncExternalStore(tunes.subscribe, tunes.get);
+  const copy = useCopy();
+  const part = kind === 'component';
+  const gone = Boolean(stored?.dismissed);
+  const run = useMemo(() => (stored?.dismissed ? standIn(stored) : stored), [stored]);
+  const past = useAside(run, story.past);
+  const artifacts = project!.artifacts;
+  const cards = useMemo(() => {
+    const shell = shellsStamp(artifacts);
+    return cardsOf(run, artifact, past).map((c) => ({ ...c, mark: c.id === NOW ? itemDrawKey(artifact!.spec, shellPreviewKey(artifact!.spec, artifacts, kind)) : `${c.mark}-${shell}` }));
+  }, [run, artifact, artifacts, past, kind]);
+  const specOf = useSpecs(cards, artifact);
+  const rounds = run ? roundsOfItem(runs, run) : [];
+  const n = run ? rounds.findIndex((r) => r.id === run.id) : -1;
+  const act = useRoundActions(run, n + 1, story.again);
+  const questions = useMemo(() => questionsOf(run), [run]);
+  const wants = landing && landing.run === run?.id ? landing.variant : '';
+
+  const [topic, setTopic] = useState(() => (questions.find((q) => q.options.includes(wants)) ?? nextUnpicked(questions, act.picked) ?? questions[0])?.n ?? 0);
+  const question = questions.find((q) => q.n === topic) ?? questions[0];
+  const strip = inQuestion(cards, question);
+  const [wanted, setWanted] = useState(() => wants || firstCard(strip, run));
+  const before = useRef(wanted);
+  const touched = useRef(Boolean(wants));
+  const card = strip.find((c) => c.id === wanted) ?? strip.find((c) => c.id === firstCard(strip, run));
+  const at = card?.id ?? '';
+  const several = cards.length > 1 && Boolean(run);
+  const [wide, setWide] = useState(false);
+  const board = wide && several;
+  const [aim, setAim] = useState<Aim>(null);
+  const point = (to: string, how: 'fit' | 'center' = 'fit') => setAim((a) => ({ to, how, n: (a?.n ?? 0) + 1 }));
+  const [epoch, setEpoch] = useState(0);
+  const [spotOn, setSpot] = useState(false);
+  const [ask, setAsk] = useState<Card | null>(null);
+
+  const spec = specOf(card) ?? specOf(cards.find((c) => c.state === 'ready')) ?? artifact?.spec ?? null;
+  const examples = useMemo(() => examplesOf(spec), [spec]);
+  const [tried, setTried] = useState('');
+  const playing = usePlay(part ? spec : null);
+  const example = part ? playing.play.example : examples.some((x) => x.id === tried) ? tried : (examples[0]?.id ?? '');
+
+  const open = Boolean(run) && !run!.approved && !gone;
+  const done = isDone(run);
+  const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
+  const found = foundOn(card, checks);
+  const talk = useNotes(run?.id ?? '', open);
+  const commenting = open && !board && card?.state === 'ready' && at !== NOW && !card.away;
+  const failed = useFailure(card?.dir ?? '');
+  const drawn = card?.state === 'ready' && !failed;
+  const versions = story.versions?.versions;
+  const current = versions?.find((v) => v.live);
+  const earlierOne = run?.approved && at === run.approved && !isCurrent(card!, artifact, run.id) ? versions?.find((v) => !v.live && v.source.type === 'approved' && v.source.run === run.id && v.source.variant === at) : undefined;
+  const { busy, doing, back, undoStep } = useDoing(story.again);
+  const again = (v: Version) =>
+    doing('again', async () => {
+      const { step } = await api.post<{ step?: string }>('versions/restore', { kind, name, id: v.id, part: 'all' });
+      await live.retry();
+      await story.again();
+      back(`Version ${v.n} is what you have now`, undoStep(step), undefined, true);
+    });
+  const labelOf = (cell: string) => (part ? playing.examples : examples).find((x) => x.id === cell)?.label ?? '';
+  const tuning = (c: Card) => tuningOf(c, specOf(c), artifact, run?.id, done ? NO_TUNES : tuned);
+  const chosen = (c: Card) => c.id !== NOW && (questions.length ? questions.some((q) => act.picked(q.n) === c.id) : run?.approved === c.id);
+  const best = agentsPick(run, question);
+
+  const turning = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const still = () => {
+    clearTimeout(turning.current);
+    turning.current = undefined;
+  };
+  useEffect(() => still, []);
+  const choose = (id: string) => {
+    still();
+    if (!id) return;
+    touched.current = true;
+    if (id !== NOW) before.current = id;
+    setWanted(id);
+  };
+  const flipTo = (id: string) => {
+    choose(id);
+    if (board) point(id, 'center');
+  };
+  const show = (id: string) => {
+    const q = questions.find((x) => x.options.includes(id));
+    if (q) setTopic(q.n);
+    choose(id);
+    if (board) point(id, 'center');
+  };
+  const coming = useComing(cards, show);
+  const flip = useRef(flipTo);
+  flip.current = flipTo;
+  const openTopic = (q: number) => {
+    const next = questions.find((x) => x.n === q);
+    still();
+    if (!next) return;
+    setTopic(q);
+    choose(act.picked(q) || firstCard(inQuestion(cards, next).filter((c) => c.id !== NOW), undefined));
+    if (board) point(`q${q}`);
+  };
+  const pick = (id: string, e: MouseEvent) => {
+    if (e.detail > 1 || turning.current) return;
+    const had = act.picked(question!.n) === id;
+    act.pick(question!.n, had ? '' : id);
+    if (had || board) return;
+    const next = nextUnpicked(questions, (q) => (q === question!.n ? id : act.picked(q)));
+    if (next) turning.current = setTimeout(() => openTopic(next.n), PICK_REST);
+  };
+  const approve = (c: Card) => (trusted() ? void act.approve(c, tuning(c).values) : setAsk(c));
+  const toRound = (r: Run | undefined) => (r ? () => go(roundPlace(place, r)) : undefined);
+  const earlier = toRound(n > 0 ? rounds[n - 1] : undefined);
+  const later = toRound(n >= 0 ? rounds[n + 1] : undefined);
+
+  useEffect(() => {
+    if (!wants) return;
+    show(wants);
+    landed();
+  }, [wants]);
+  useEffect(() => {
+    if (touched.current || !card || card.state === 'ready') return;
+    const ready = strip.find((c) => c.id !== NOW && !c.away && c.state === 'ready');
+    if (ready) setWanted(ready.id);
+  }, [strip]);
+  useEffect(() => {
+    if (wanted !== at) setWanted(at);
+    showing(at);
+    talk.clear();
+  }, [at]);
+  useEffect(() => {
+    teller.holding(run && at !== NOW ? { round: run.id, variant: at } : null);
+    return () => teller.holding(null);
+  }, [teller, run?.id, at]);
+
+  const press = useRef<(key: string) => void>(() => {});
+  press.current = (key) => {
+    if (key === 'ArrowRight') return flipTo(stepCard(strip, at, 1));
+    if (key === 'ArrowLeft') return flipTo(stepCard(strip, at, -1));
+    if (key === 'M') return commenting ? talk.notes.setOn(!talk.notes.on) : undefined;
+    if (key === '[') return earlier?.();
+    if (key === ']') return later?.();
+    if (key === 'X') return strip.some((c) => c.id === NOW) && run ? flipTo(at === NOW ? before.current : NOW) : undefined;
+    if (/^[A-F]$/.test(key)) {
+      const to = strip.find((c) => c.id !== NOW && c.tag.endsWith(key));
+      return to && flipTo(to.id);
+    }
+    if (questions.length) return openTopic(Number(key));
+    if (board && part) return examples[Number(key) - 1] && point(`row${key}`);
+    const x = (part ? playing.examples : examples)[Number(key) - 1];
+    if (x) (part ? playing.tryWith : setTried)(x.id);
+  };
+  const [keys] = useState(() => ['ArrowRight', 'ArrowLeft', '[', ']', 'X', 'M', ...'ABCDEF', ...'123456789'].map((k) => ({ keys: k, label: '', stage: true, run: () => press.current(k) })));
+  useShortcuts(keys);
+
+  const newer = newerRound(runs, run);
+  const next = waitingRounds(runs).find((r) => r.id !== run?.id && r.id !== newer?.run.id);
+  const paper: Paper = board && look.paper === 'both' ? 'light' : look.paper;
+  const names = new Map(cards.map((c) => [c.id, c.name]));
+  const width = part ? look.part : look.scene;
+  const single = paper === 'dark' ? 'dark' : 'light';
+  const href = card?.state === 'ready' ? viewPath({ kind, name, ...(at === NOW ? {} : { runId: run!.id, variant: at }), theme: single, state: example || undefined, width: part ? width || undefined : undefined, vars: tuning(card).vars }) : '';
+  const now = at === NOW && Boolean(artifact);
+  const parts = questions.some((q) => q.part);
+  const shown = { kind, name, tokens };
+  const note = gone || (open && card?.away) ? 'Bring it back to keep it like this.' : questions.length ? (open ? 'Your agent hears how you tuned it.' : '') : open ? 'Approving keeps it like this.' : '';
+  const menu = <RoundMenu title={spoken(name)} artifact={artifact} place={place} again={story.again} busy={Boolean(act.busy)} remove={done ? act.removeRound : undefined} />;
+
+  return (
+    <>
+      {details && createPortal(
+        <About title={spoken(name)} card={card} run={run} question={question} questions={questions} best={best} names={names} picked={act.picked} open={open} gone={gone} busy={Boolean(act.busy)} ask={openTopic} dismissRound={act.dismissRound} removeRound={act.removeRound}>
+          {card && <FoundList found={found} old={at === NOW ? oldLine(checks) : ''} ask={fixAsk(run, card, name, found, isCurrent(card, artifact, run?.id))} labelOf={labelOf} see={(cell) => (part ? playing.tryWith : setTried)(cell)} />}
+          {open && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <YourNote key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={questions.length ? undefined : act.copyNotes} />}
+          {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
+          {drawn && !part && <TryIt examples={examples} example={example} keys={!questions.length} tryWith={setTried} />}
+          {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
+          {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
+          {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
+          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} again={story.again} />}
+        </About>,
+        details,
+      )}
+      <PageHead title={run ? roundName(run) : spoken(name)} menu={menu} found={!board && <FoundButton count={found.length} />} record={done && <Approved run={run!}>{recordActions()}</Approved>} notice={newer && <NewerNotice newer={newer} place={place} />} about={gone ? 'This round is dismissed' : done || board || !card ? '' : run ? card.name : current ? `Version ${current.n}` : ''} onList={onList} tools={card && (
+        <LookTools kind={kind} board={board} setBoard={several ? (on) => {
+          setAim(null);
+          setWide(on);
+        } : undefined} spot={spotOn} setSpot={parts ? setSpot : undefined} comment={commenting ? { on: talk.notes.on, set: talk.notes.setOn } : undefined} href={href} reload={() => {
+          setAim(null);
+          setEpoch(epoch + 1);
+        }} />
+      )} />
+      {!card ? (
+        <Trouble quiet art={<Sheets />} title={run ? 'Your agent is getting ready' : 'Nothing drawn yet'} line={run ? 'The first design shows up here by itself.' : 'Ask your agent for a design of it, and it lands here.'}>
+          {!run && <Button look="main" icon={Copy} onClick={() => void copy(directionsAsk(kind, name, false))}>Copy for your agent</Button>}
+        </Trouble>
+      ) : board ? (
+        <Board key={epoch} {...shown} cards={cards} at={at} paper={single} example={example} examples={examples} questions={questions} question={question} spot={spotOn} chosen={chosen} best={(id) => isAgentsPick(run, id)} aim={aim} varsOf={(c) => tuning(c).vars}
+          select={(id) => {
+            const q = questions.find((x) => x.options.includes(id));
+            if (q) setTopic(q.n);
+            choose(id);
+          }}
+          open={(id) => point(id)}
+        />
+      ) : part && !run ? (
+        <PartPage artifact={artifact!} spec={artifact!.spec} card={card} name={name} tokens={tokens} vars={tuning(card).vars} example={example} tryWith={playing.tryWith} played={playing.drawn(artifact!.spec)} epoch={epoch} />
+      ) : (
+        <div className="fb-solo">
+          <NotesOn notes={talk.notes}><Pile {...shown} cards={strip} at={at} example={example} epoch={epoch} part={question?.part} spotOn={spotOn} others={(id) => othersReady(strip, id)} ask={(c) => askFor(run, c, name, quiet)} varsOf={(c) => tuning(c).vars} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} /></NotesOn>
+          {part && <Situations card={card} name={name} tokens={tokens} vars={tuning(card).vars} examples={playing.examples} example={example} tryWith={playing.tryWith} />}
+        </div>
+      )}
+      {run && card && (!done || cards.length > 1) && (
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} where={gone ? <span>Dismissed round</span> : <RoundSteps number={n + 1} of={rounds.length} before={earlier} after={later} />} ask={openTopic} choose={flipTo} comments={talk.count}>
+          {gone ? goneActions() : open ? openActions() : doneActions()}
+        </Strip>
+      )}
+      <Dialog open={Boolean(ask)} title="Before you approve generated code" onClose={() => setAsk(null)} actions={
+        <>
+          <Button onClick={() => setAsk(null)}>Not now</Button>
+          <Button look="approve" icon={Check} onClick={() => {
+            try {
+              localStorage.setItem(TRUST, 'seen');
+            } catch {
+            }
+            const c = ask!;
+            setAsk(null);
+            void act.approve(c, tuning(c).values);
+          }}>Approve</Button>
+        </>
+      }>
+        <p>Flipbook runs the code your agent writes on this computer, kept apart from Flipbook and your files. It can still load pictures and fonts from the web. Use agents and workspaces you trust.</p>
+        <p>It already ran here when the designs were drawn. Approving puts it into your design system. You’re told this once.</p>
+      </Dialog>
+    </>
+  );
+
+  function bin(c: Card) {
+    return <IconButton label={`Delete ${c.tag}`} icon={Trash2} aria-disabled={Boolean(act.busy) || undefined} onClick={() => act.remove(c, stepCard(strip, at, 1), (id) => flip.current(id))} />;
+  }
+  function put(c: Card) {
+    return <>{bin(c)}<Button icon={RotateCcw} busy={act.busy === 'restore'} onClick={() => act.restore(c)}>Bring back</Button></>;
+  }
+  function drop(c: Card) {
+    return <Button look="danger" icon={X} busy={act.busy === 'dismiss'} onClick={() => act.dismiss(c, nextLeft(strip, at), (id) => flip.current(id))}>Dismiss</Button>;
+  }
+  function goneActions() {
+    return (
+      <>
+        {card!.id !== NOW && bin(card!)}
+        <Button look="main" icon={RotateCcw} busy={act.busy === 'restore'} onClick={() => act.restoreRound()}>Bring the round back</Button>
+      </>
+    );
+  }
+  function openActions() {
+    if (question) {
+      const picked = act.picked(question.n);
+      const all = !nextUnpicked(questions, act.picked);
+      if (at === NOW) return <Button onClick={() => flipTo(before.current)}>Back to {names.has(before.current) ? before.current.toUpperCase() : 'the options'}</Button>;
+      if (card!.state === 'drawing') return <Button disabled>Not ready yet</Button>;
+      if (card!.state !== 'ready') return card!.away ? put(card!) : drop(card!);
+      if (picked !== at) return <Button look="approve" icon={Check} onClick={(e) => pick(at, e)}>Pick {card!.tag}</Button>;
+      return (
+        <>
+          <Button onClick={(e) => pick(at, e)}>Clear pick</Button>
+          {all && <Button look="main" icon={Copy} onClick={act.copyPicks}>Copy request</Button>}
+        </>
+      );
+    }
+    if (at === NOW) return <Button busy={act.busy === 'round'} onClick={() => act.dismissRound()}>Keep this one</Button>;
+    if (card!.away) return put(card!);
+    if (card!.state === 'drawing') return <Button disabled>Not ready yet</Button>;
+    return (
+      <>
+        {drop(card!)}
+        {card!.state === 'ready' && talk.busy && <Button disabled>Finishing your change</Button>}
+        {card!.state === 'ready' && !talk.busy && <Button look="approve" icon={Check} busy={act.busy === 'approve'} onClick={() => approve(card!)}>Approve {card!.tag}</Button>}
+      </>
+    );
+  }
+  function doneActions() {
+    return card!.away && <>{bin(card!)}{card!.state === 'ready' && <Button icon={RotateCcw} busy={act.busy === 'approve'} onClick={() => act.approve(card!, tuning(card!).values, true)}>Use this instead</Button>}</>;
+  }
+  function recordActions() {
+    const use = earlierOne && <Button icon={RotateCcw} busy={busy === 'again'} onClick={() => again(earlierOne)}>Use this again</Button>;
+    return (
+      <>
+        {use}
+        {artifact && <Button look={next || newer ? 'plain' : 'main'} onClick={() => go({ ...placeOfRound(run!), round: '' })}>Open {spoken(name)}</Button>}
+        {next && <Button look="main" onClick={() => go(placeOf('activity', { round: next.id }))}>Next: {roundName(next)}</Button>}
+      </>
+    );
+  }
+}

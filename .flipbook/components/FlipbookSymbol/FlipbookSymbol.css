@@ -1,0 +1,97 @@
+.ds-flipbook-symbol {
+  --ds-ink: var(--color-text);
+  --ds-turning: var(--color-magenta-500);
+  --ds-ground: var(--color-bg);
+  --ds-face: var(--color-ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-section);
+  padding: var(--gap-section);
+  background: var(--ds-ground);
+}
+.ds-flipbook-symbol-mark {
+  display: block;
+  flex: 0 1 auto;
+  inline-size: 7rem;
+  block-size: 7rem;
+  overflow: visible;
+
+  & [data-tone='ink'] {
+    fill: var(--ds-ink);
+  }
+  & [data-tone='turning'] {
+    fill: var(--ds-turning);
+  }
+  & [data-tone='face'] {
+    fill: var(--ds-face);
+  }
+  & [data-tone='smile'] {
+    fill: none;
+    stroke: var(--ds-face);
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+  &[data-tiny] [data-tone='smile'] {
+    stroke-width: 1.5;
+  }
+  & [data-front] {
+    stroke: var(--ds-ground);
+    stroke-width: 6;
+  }
+}
+.ds-flipbook-symbol-word {
+  display: block;
+  inline-size: 26rem;
+  max-inline-size: 100%;
+  fill: var(--ds-ink);
+}
+.ds-flipbook-symbol[data-view='logo'] {
+  gap: var(--inset-lg);
+}
+.ds-flipbook-symbol[data-view='logo'] .ds-flipbook-symbol-mark {
+  translate: 0 calc(26rem * -29 / 786);
+}
+.ds-flipbook-symbol[data-view='symbol'] .ds-flipbook-symbol-mark {
+  inline-size: min(16rem, 100%);
+  block-size: auto;
+  aspect-ratio: 1;
+}
+.ds-flipbook-symbol-tile {
+  display: grid;
+  place-items: center;
+  inline-size: 7rem;
+  block-size: 7rem;
+  border-radius: 1.6rem;
+  background: var(--ds-ground);
+
+  & .ds-flipbook-symbol-mark {
+    inline-size: 4.4rem;
+    block-size: 4.4rem;
+  }
+}
+.ds-flipbook-symbol-tile[data-ground='paper'] {
+  --ds-ground: var(--color-surface-raised);
+}
+.ds-flipbook-symbol-tile[data-ground='ink'] {
+  --ds-ground: var(--color-surface-inverse);
+  --ds-ink: var(--color-text-inverse);
+}
+.ds-flipbook-symbol-tile[data-ground='pink'] {
+  --ds-ground: var(--color-magenta-500);
+  --ds-ink: var(--color-ink);
+  --ds-turning: var(--color-paper);
+}
+.ds-flipbook-symbol-size[data-size='large'] .ds-flipbook-symbol-mark {
+  inline-size: 3rem;
+  block-size: 3rem;
+}
+.ds-flipbook-symbol-size[data-size='medium'] .ds-flipbook-symbol-mark {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.ds-flipbook-symbol-size[data-size='small'] .ds-flipbook-symbol-mark {
+  inline-size: 1rem;
+  block-size: 1rem;
+}

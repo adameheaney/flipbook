@@ -1,0 +1,205 @@
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { FRAME_ALLOW, FRAME_SANDBOX, frameUrl } from '../designs/address';
+import { mountDesign, nextFrameName, type Design } from '../designs/client';
+import type { Theme } from '../types';
+import { cropFrame, fillFrame, frameOn, frameThumb, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, type Framing } from './frameFit';
+import type { LoadFailure } from './loadProblem';
+import { useShellHidden } from '../shellView';
+import { forceKey, overrideKey as keyOfOverride, type Force } from './previewLayers';
+
+type Props = {
+  dir: string;
+  name: string;
+  mode?: 'grid' | 'single';
+  state?: string;
+  props?: Record<string, unknown>;
+  override?: Record<string, unknown>;
+  force?: Force;
+  vars?: Record<string, string>;
+  spotlight?: string;
+  theme: Theme;
+  version: string;
+  minHeight?: number;
+  fill?: boolean;
+  thumb?: boolean;
+  still?: boolean;
+  restart?: boolean;
+  frameWidth?: number;
+  onWait?: (waiting: boolean) => void;
+  onFail?: (failure: LoadFailure | null) => void;
+};
+
+export const TokensAtContext = createContext<string | undefined>(undefined);
+
+const lastHeights = new Map<string, number>();
+const lastFramings = new Map<string, Framing>();
+const PLACE_MOST_MS = 700;
+
+export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, frameWidth = 0, onWait, onFail }: Props) {
+  const tokensAt = useContext(TokensAtContext);
+  const passive = Boolean(still || thumb);
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const handle = useRef<Design | null>(null);
+  const [frameName] = useState(nextFrameName);
+  const opened = useRef(false);
+  const onOpen = useRef(() => {});
+  const latest = useRef({ state, props, override, force, vars, spotlight, frameWidth, onWait, onFail });
+  latest.current = { state, props, override, force, vars, spotlight, frameWidth, onWait, onFail };
+  const varsKey = JSON.stringify(vars || {});
+  const propsKey = JSON.stringify(props || {});
+  const overrideKey = keyOfOverride(override);
+  const forceNow = forceKey(force);
+
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const measure = () => {
+      const [w, h] = [el.clientWidth, fill ? el.clientHeight : 0];
+      if (w) setRoom((was) => (was.w === w && was.h === h ? was : { w, h }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fill]);
+
+  const base = fill ? { w: frameWidth || room.w, h: room.h } : screenFor(room.w, frameWidth);
+  const [framing, setFraming] = useState(() => startFraming(base));
+  useLayoutEffect(() => {
+    setFraming((f) => {
+      if (thumb) return startFraming(base);
+      const next = rebase(f, base);
+      return next !== f && f.draw < 0 ? again(next) : next;
+    });
+  }, [base.w, base.h, thumb]);
+
+  const heightKey = `${name}|${mode}|${mode === 'single' ? state || '' : ''}|${frameWidth}|${passive}`;
+  const again = (f: Framing) => (thumb || fill ? restartFraming(f) : nextFraming(f, lastFramings.get(`${heightKey}|${f.base.w}`)));
+  useEffect(() => {
+    if (thumb || fill || framing.draw < 1 || framing.placing || !framing.seen) return;
+    if (lastFramings.size > 2000) lastFramings.clear();
+    lastFramings.set(`${heightKey}|${framing.base.w}`, framing);
+  }, [framing]);
+  useEffect(() => {
+    if (!framing.placing) return;
+    const late = setTimeout(() => setFraming((f) => ({ ...f, placing: false })), PLACE_MOST_MS);
+    return () => clearTimeout(late);
+  }, [framing.placing]);
+
+  const [shellOff] = useShellHidden();
+  const shellKey = /^(pages\/|runs\/|versions\/\.view\/pages\/)/.test(dir) && shellOff;
+  const used = useRef(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    let mounted: Design | null = null;
+    let gone = false;
+    setFraming(again);
+    const start = () => {
+      if (gone || mounted) return;
+      mounted = mountDesign(el, {
+        dir,
+        name,
+        mode,
+        state: latest.current.state,
+        props: latest.current.props,
+        override: latest.current.override,
+        force: latest.current.force,
+        vars: latest.current.vars,
+        spotlight: latest.current.spotlight,
+        tokensAt,
+        theme,
+        version,
+        fill,
+        thumb,
+        framed: Boolean(latest.current.frameWidth),
+        shell: !shellKey,
+        reset: used.current,
+        restart,
+        onSize: (seen) => setFraming((f) => (thumb ? frameThumb(f, seen, latest.current.frameWidth) : frameOn(f, seen, { tight: passive, grid: mode === 'grid' }))),
+        onFail: (failure) => latest.current.onFail?.(failure),
+        onWait: (waiting) => latest.current.onWait?.(waiting),
+      });
+      used.current = true;
+      handle.current = mounted;
+    };
+    if (opened.current) start();
+    else onOpen.current = start;
+    return () => {
+      gone = true;
+      onOpen.current = () => {};
+      handle.current = null;
+      mounted?.destroy();
+    };
+  }, [dir, name, mode, version, fill, thumb, passive, tokensAt, theme, shellKey]);
+
+  useEffect(() => {
+    setFraming(again);
+    if (mode === 'single' && state) handle.current?.set({ state });
+  }, [state, mode]);
+  useEffect(() => {
+    handle.current?.set({ props: props || {} });
+  }, [propsKey]);
+  useEffect(() => {
+    handle.current?.set({ override: override || {} });
+  }, [overrideKey]);
+  useEffect(() => {
+    handle.current?.set({ force: force || {} });
+  }, [forceNow]);
+  useEffect(() => {
+    handle.current?.set({ vars: vars || {} });
+  }, [varsKey]);
+  useEffect(() => {
+    handle.current?.set({ spotlight });
+  }, [spotlight]);
+  useEffect(() => {
+    handle.current?.set({ framed: Boolean(frameWidth) });
+  }, [Boolean(frameWidth)]);
+  useEffect(() => {
+    handle.current?.set({ over: framing.over });
+  }, [framing.over]);
+
+  const held = useRef(0);
+  const crop = fill ? null : cropFrame(room.w, framing, minHeight);
+  const own = crop && !framing.crop ? Math.max(crop.boxHeight, lastHeights.get(heightKey) || 0) : crop?.boxHeight;
+  const boxHeight = framing.placing && held.current ? held.current : own;
+  useEffect(() => {
+    if (!crop || !framing.crop || framing.placing) return;
+    held.current = crop.boxHeight;
+    if (lastHeights.size > 2000) lastHeights.clear();
+    lastHeights.set(heightKey, crop.boxHeight);
+  }, [heightKey, crop?.boxHeight, framing.crop, framing.placing]);
+
+  const placed = crop ?? (thumb && framing.high ? thumbFrame(room, framing) : fillFrame({ box: room, device: frameWidth, need: framing.wide }));
+  const frameStyle: CSSProperties = {
+    ...(placed.width ? { inlineSize: placed.width } : null),
+    ...(placed.height ? { blockSize: placed.height } : null),
+    ...(placed.scale < 1 || placed.x || placed.y ? { transform: `translate(${placed.x}px, ${placed.y}px) scale(${placed.scale})`, transformOrigin: '0 0' } : null),
+    ...(passive ? { pointerEvents: 'none' } : null),
+  };
+  const windowStyle: CSSProperties | undefined = crop ? { insetBlockStart: crop.window.y, insetInlineStart: crop.window.x, inlineSize: crop.window.w, blockSize: crop.window.h, ...(crop.cut ? { clipPath: crop.cut, zIndex: 3 } : null) } : undefined;
+  return (
+    <div ref={box} className="preview-box" data-fill={fill || undefined} style={crop ? { blockSize: boxHeight } : undefined}>
+      <div className="preview-window" data-placing={framing.placing || undefined} style={windowStyle}>
+        <iframe
+          ref={frame}
+          name={frameName}
+          sandbox={FRAME_SANDBOX}
+          allow={FRAME_ALLOW}
+          className="preview"
+          data-wait=""
+          title={`${name} preview`}
+          style={frameStyle}
+          src={frameUrl()}
+          onLoad={() => {
+            opened.current = true;
+            onOpen.current();
+          }}
+          inert={passive || undefined}
+          tabIndex={passive ? -1 : undefined}
+        />
+      </div>
+    </div>
+  );
+}

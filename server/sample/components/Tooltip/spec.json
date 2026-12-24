@@ -1,0 +1,271 @@
+{
+  "name": "Tooltip",
+  "kind": "component",
+  "status": "approved",
+  "description": "A short text hint in an ink pill that names or explains one control on hover or keyboard focus, laid out over the page.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "The hint: a name for an icon-only control, or one short line about any control."
+    },
+    {
+      "name": "shortcut",
+      "type": "string[]",
+      "default": "undefined",
+      "description": "Keys that run the same action, shown as keycaps after the label."
+    },
+    {
+      "name": "placement",
+      "type": "'top' | 'bottom' | 'start' | 'end'",
+      "default": "'top'",
+      "description": "Side of the trigger the tooltip sits on."
+    },
+    {
+      "name": "purpose",
+      "type": "'name' | 'describe'",
+      "default": "'name'",
+      "description": "Names the trigger (aria-labelledby) or adds a description (aria-describedby)."
+    },
+    {
+      "name": "delay",
+      "type": "number",
+      "default": "500",
+      "description": "Milliseconds the pointer rests before it shows; focus shows it at once."
+    },
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "undefined",
+      "description": "Controlled open state."
+    },
+    {
+      "name": "defaultOpen",
+      "type": "boolean",
+      "default": "false",
+      "description": "Open state when uncontrolled."
+    },
+    {
+      "name": "onOpenChange",
+      "type": "(open: boolean) => void",
+      "default": "undefined",
+      "description": "Called when hover, focus, blur or Escape opens or closes it."
+    },
+    {
+      "name": "animateIn",
+      "type": "boolean",
+      "default": "false",
+      "description": "Plays the entrance when mounted already open."
+    },
+    {
+      "name": "children",
+      "type": "ReactNode",
+      "default": "",
+      "description": "The one control the tooltip belongs to."
+    }
+  ],
+  "examples": [
+    {
+      "id": "name-icon-button",
+      "label": "Name an icon-only button",
+      "kind": "use",
+      "props": {},
+      "when": "Every icon-only button, mostly in toolbars and table rows, where the tooltip is the button's only visible name. Add the shortcut when the action has one.",
+      "notFor": "Anything with a link or an action inside: use Popover.",
+      "wording": "The same words as the button's label, a verb and its object, such as Archive order; keys as they are printed on the keyboard."
+    },
+    {
+      "id": "explain-control",
+      "label": "Explain a control",
+      "kind": "use",
+      "props": {
+        "purpose": "describe"
+      },
+      "when": "A labeled control whose effect is not obvious from its label, explained in one short line.",
+      "notFor": "Instructions a person needs before acting, or an error: put that text on the page.",
+      "wording": "One sentence fragment about what happens, no ending period, never a repeat of the label."
+    },
+    {
+      "id": "long-text",
+      "label": "Long text",
+      "kind": "edge",
+      "props": {
+        "purpose": "describe",
+        "label": "Publishes the product to the online store, the point of sale and every connected marketplace, replacing the price on each"
+      },
+      "note": "Checks that long text wraps at the max width and the notch stays centered."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Shown",
+      "via": {}
+    },
+    {
+      "id": "hidden",
+      "label": "Hidden",
+      "via": {
+        "props": {
+          "open": false
+        }
+      }
+    },
+    {
+      "id": "entering",
+      "label": "Entering",
+      "via": {
+        "props": {
+          "animateIn": true
+        }
+      }
+    },
+    {
+      "id": "held",
+      "label": "Held while hovered",
+      "via": {
+        "pseudo": "hover"
+      }
+    },
+    {
+      "id": "leaving",
+      "label": "Leaving",
+      "via": {
+        "props": {
+          "demoLeave": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "hidden",
+      "to": "entering",
+      "trigger": "Pointer rests on the trigger for the delay, or the trigger gets keyboard focus",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "entering",
+      "to": "default",
+      "trigger": "Entrance finishes",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "default",
+      "to": "held",
+      "trigger": "Pointer moves from the trigger onto the tooltip",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "default",
+      "to": "leaving",
+      "trigger": "Pointer leaves trigger and tooltip, the trigger blurs, or Escape",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity"
+      ]
+    },
+    {
+      "from": "held",
+      "to": "leaving",
+      "trigger": "Pointer leaves the tooltip, or Escape",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity"
+      ]
+    },
+    {
+      "from": "leaving",
+      "to": "hidden",
+      "trigger": "Exit finishes",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    }
+  ],
+  "knobs": [
+    {
+      "id": "travel",
+      "label": "Entrance travel",
+      "type": "range",
+      "min": 0,
+      "max": 12,
+      "step": 1,
+      "unit": "px",
+      "default": 1
+    },
+    {
+      "id": "speed",
+      "label": "Entrance speed",
+      "type": "range",
+      "min": 80,
+      "max": 400,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "max-width",
+      "label": "Max width",
+      "type": "range",
+      "min": 160,
+      "max": 360,
+      "step": 8,
+      "unit": "px",
+      "default": 256
+    }
+  ],
+  "uses": {
+    "components": [
+      "Button"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-surface-inverse": "#17171a",
+      "color-text-inverse": "#ffffff",
+      "float-offset": "8px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-related": "8px",
+      "layer-tooltip": "1200",
+      "motion-duration-enter": "200ms",
+      "motion-duration-exit": "120ms",
+      "motion-easing-enter": "cubic-bezier(0, 0, 0.2, 1)",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "radius-sm": "4px",
+      "space-1": "4px",
+      "space-16": "64px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-4": "16px",
+      "text-body-line": "1.5",
+      "text-caption-size": "12px",
+      "text-label-size": "13px",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-surface-inverse": "#f7f7f8",
+      "color-text-inverse": "#17171a"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.163Z"
+  }
+}

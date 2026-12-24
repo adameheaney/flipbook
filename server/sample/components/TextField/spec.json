@@ -1,0 +1,417 @@
+{
+  "name": "TextField",
+  "kind": "component",
+  "status": "approved",
+  "description": "A single-line text input with its label above, optional help or error text below, and an optional leading icon, prefix or suffix, for admin forms.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "Names the value; always visible above the field."
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "default": "undefined",
+      "description": "Controlled value."
+    },
+    {
+      "name": "defaultValue",
+      "type": "string",
+      "default": "undefined",
+      "description": "Starting value when uncontrolled."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: string) => void",
+      "default": "undefined",
+      "description": "Called with the new value on every change."
+    },
+    {
+      "name": "placeholder",
+      "type": "string",
+      "default": "undefined",
+      "description": "An example of the format, never the label."
+    },
+    {
+      "name": "help",
+      "type": "string",
+      "default": "undefined",
+      "description": "One short line below the field."
+    },
+    {
+      "name": "error",
+      "type": "string",
+      "default": "undefined",
+      "description": "Replaces the help and marks the field invalid."
+    },
+    {
+      "name": "prefix",
+      "type": "string",
+      "default": "undefined",
+      "description": "Short fixed text before the value, shown in an inset pill."
+    },
+    {
+      "name": "suffix",
+      "type": "string",
+      "default": "undefined",
+      "description": "Short fixed text after the value, shown in an inset pill."
+    },
+    {
+      "name": "icon",
+      "type": "LucideIcon",
+      "default": "undefined",
+      "description": "Leading icon."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md' | 'lg'",
+      "default": "'md'",
+      "description": "Matches the Button heights: 32, 40 and 48px."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Not editable and not submitted."
+    },
+    {
+      "name": "readOnly",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shown and focusable, but not editable."
+    },
+    {
+      "name": "required",
+      "type": "boolean",
+      "default": "false",
+      "description": "Marks the input as required for form validation."
+    },
+    {
+      "name": "type",
+      "type": "'text' | 'email' | 'url' | 'tel' | 'search' | 'password'",
+      "default": "'text'",
+      "description": "Native input type."
+    },
+    {
+      "name": "inputMode",
+      "type": "string",
+      "default": "undefined",
+      "description": "Keyboard hint, such as decimal for prices."
+    }
+  ],
+  "examples": [
+    {
+      "id": "labeled",
+      "label": "Labeled field",
+      "kind": "use",
+      "props": {},
+      "when": "Any single-line value in an admin form, such as a price, a SKU or an email. Add a prefix or suffix for a fixed unit or currency, an icon when the field is a search or a link, and help when the format is not obvious.",
+      "notFor": "Several lines of text, a choice from a fixed list or an on/off setting: use a text area, a select or the Toggle.",
+      "wording": "The label is a noun for the value, such as Price, never an instruction. Help says what happens with the value or which format to use, in one sentence."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "Compare-at price shown crossed out next to the sale price on every product page",
+        "icon": "tag",
+        "prefix": ""
+      },
+      "note": "Checks that the label wraps above the field and the icon holds its size."
+    },
+    {
+      "id": "long-value",
+      "label": "Long value",
+      "kind": "edge",
+      "props": {
+        "label": "Store URL",
+        "prefix": "https://",
+        "suffix": "",
+        "help": "Where customers find your store.",
+        "placeholder": "",
+        "inputMode": "url",
+        "type": "url",
+        "value": "northwind-outdoor-supply-co-wholesale-europe.myshopify.com/collections/all"
+      },
+      "note": "Checks that the value truncates while both prefix pill and border hold."
+    },
+    {
+      "id": "long-error",
+      "label": "Long error",
+      "kind": "edge",
+      "props": {
+        "value": "-5",
+        "error": "Price can't be negative. Enter 0 or more, or leave it empty to hide the price until the product is ready to sell."
+      },
+      "note": "Checks that a long error wraps under its icon, aligned to the first line."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Empty",
+      "via": {}
+    },
+    {
+      "id": "filled",
+      "label": "Filled",
+      "via": {
+        "props": {
+          "value": "24.00"
+        }
+      }
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover",
+        "props": {
+          "value": "24.00"
+        }
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible",
+        "focus": ".ds-text-field__input",
+        "props": {
+          "value": "24.00"
+        }
+      }
+    },
+    {
+      "id": "invalid",
+      "label": "Invalid",
+      "via": {
+        "props": {
+          "value": "-5",
+          "error": "Price can't be negative. Enter 0 or more."
+        }
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "value": "24.00",
+          "disabled": true
+        }
+      }
+    },
+    {
+      "id": "read-only",
+      "label": "Read only",
+      "via": {
+        "props": {
+          "value": "24.00",
+          "readOnly": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "filled",
+      "trigger": "Person types a value",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "filled",
+      "to": "hover",
+      "trigger": "Pointer enters the field",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color"
+      ]
+    },
+    {
+      "from": "filled",
+      "to": "focus-visible",
+      "trigger": "Field receives focus",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "focus-visible",
+      "to": "filled",
+      "trigger": "Field loses focus",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "filled",
+      "to": "invalid",
+      "trigger": "Validation fails",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "border-color",
+        "background-color",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "invalid",
+      "to": "filled",
+      "trigger": "Value is corrected",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "border-color",
+        "background-color",
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "filled",
+      "to": "disabled",
+      "trigger": "Form disables the field",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "filled",
+      "to": "read-only",
+      "trigger": "Form locks the value",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    }
+  ],
+  "knobs": [
+    {
+      "id": "field-speed",
+      "label": "State speed",
+      "type": "range",
+      "min": 60,
+      "max": 400,
+      "step": 20,
+      "unit": "ms",
+      "default": 120
+    },
+    {
+      "id": "aura-strength",
+      "label": "Focus aura",
+      "type": "range",
+      "min": 0,
+      "max": 50,
+      "step": 2,
+      "unit": "%",
+      "default": 28
+    },
+    {
+      "id": "corner",
+      "label": "Corners",
+      "type": "select",
+      "default": "var(--radius-full)",
+      "options": [
+        {
+          "label": "Small",
+          "value": "var(--radius-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        },
+        {
+          "label": "Pill",
+          "value": "var(--radius-full)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-surface": "#f7f7f8",
+      "color-surface-disabled": "color-mix(in oklab, #17171a 4%, #ffffff)",
+      "color-text": "#17171a",
+      "color-text-disabled": "#8b8b94",
+      "color-text-muted": "#55555e",
+      "color-text-subtle": "#6f6f78",
+      "control-font-size-lg": "16px",
+      "control-font-size-md": "14px",
+      "control-font-size-sm": "13px",
+      "control-gap": "8px",
+      "control-height-lg": "48px",
+      "control-height-md": "36px",
+      "control-height-sm": "32px",
+      "control-icon-lg": "20px",
+      "control-icon-md": "16px",
+      "control-padding-inline-lg": "20px",
+      "control-padding-inline-md": "16px",
+      "control-padding-inline-sm": "12px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "shadow-aura-rest": "0 4px 12px -4px",
+      "space-1": "4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-body-weight": "400",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-surface": "#222226",
+      "color-surface-disabled": "color-mix(in oklab, #f7f7f8 4%, #17171a)",
+      "color-text": "#f7f7f8",
+      "color-text-disabled": "#6f6f78",
+      "color-text-muted": "#a3a3ad",
+      "color-text-subtle": "#8f8f99"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.156Z"
+  }
+}

@@ -1,0 +1,358 @@
+{
+  "name": "Dialog",
+  "kind": "component",
+  "status": "approved",
+  "description": "A modal dialog whose title and sentence sit in an inset tinted well that turns red with a warning disc for destructive confirmations.",
+  "props": [
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": "false",
+      "description": "Whether the dialog is shown."
+    },
+    {
+      "name": "onClose",
+      "type": "() => void",
+      "default": "required",
+      "description": "Escape, the close button and Cancel. Ignored while busy."
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "default": "required",
+      "description": "Names the decision or task; labels the dialog."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "undefined",
+      "description": "One sentence on what happens; describes the dialog."
+    },
+    {
+      "name": "children",
+      "type": "ReactNode",
+      "default": "undefined",
+      "description": "Body content such as form fields; scrolls between the pinned header and footer."
+    },
+    {
+      "name": "tone",
+      "type": "'neutral' | 'danger'",
+      "default": "'neutral'",
+      "description": "danger tints the well, adds the warning disc and makes the primary action destructive."
+    },
+    {
+      "name": "primaryLabel",
+      "type": "string",
+      "default": "required",
+      "description": "The verb of the primary action."
+    },
+    {
+      "name": "onPrimary",
+      "type": "() => void",
+      "default": "undefined",
+      "description": "Runs the primary action."
+    },
+    {
+      "name": "onSubmit",
+      "type": "(event: FormEvent<HTMLFormElement>) => void",
+      "default": "undefined",
+      "description": "Makes the dialog a form; the primary action submits it."
+    },
+    {
+      "name": "cancelLabel",
+      "type": "string",
+      "default": "'Cancel'",
+      "description": "Label of the dismiss action."
+    },
+    {
+      "name": "showClose",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows a close button in the header."
+    },
+    {
+      "name": "closeLabel",
+      "type": "string",
+      "default": "'Close'",
+      "description": "Accessible name of the close button."
+    },
+    {
+      "name": "busy",
+      "type": "boolean",
+      "default": "false",
+      "description": "Primary action loading; Cancel, close and Escape are disabled."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md' | 'lg'",
+      "default": "'md'",
+      "description": "Width of the dialog."
+    },
+    {
+      "name": "animateIn",
+      "type": "boolean",
+      "default": "true",
+      "description": "Plays the enter animation when it opens."
+    }
+  ],
+  "examples": [
+    {
+      "id": "confirmation",
+      "label": "Confirmation",
+      "kind": "use",
+      "props": {},
+      "when": "Ask once before an action with wide reach that can be reversed later, such as publishing or sending.",
+      "notFor": "Anything that destroys data: use Destructive confirmation. Routine saves need no dialog at all.",
+      "wording": "The title is the question with its object, such as Publish 12 products?; the primary action repeats the verb, never OK or Yes."
+    },
+    {
+      "id": "destructive",
+      "label": "Destructive confirmation",
+      "kind": "use",
+      "props": {
+        "tone": "danger",
+        "content": "delete"
+      },
+      "when": "Before deleting or removing something that cannot be brought back. The red well and disc say so before the action is reached.",
+      "notFor": "Reversible actions such as archiving: use Confirmation.",
+      "wording": "Name the thing in the title and say what is lost in the sentence, ending with This can’t be undone. The action says Delete plus the object."
+    },
+    {
+      "id": "form",
+      "label": "Form",
+      "kind": "use",
+      "props": {
+        "content": "form",
+        "showClose": true
+      },
+      "when": "A short task of one to four fields that belongs to the page behind it, such as creating a collection. Show the close button so the task can be left from the top.",
+      "notFor": "Long or multi-step editing: give it a page of its own.",
+      "wording": "The title is the task, such as Add collection; the primary action names the result, such as Create collection."
+    },
+    {
+      "id": "long-body",
+      "label": "Long body",
+      "kind": "edge",
+      "props": {
+        "content": "long",
+        "showClose": true
+      },
+      "note": "Checks that the body scrolls with a fade while the well and footer stay pinned."
+    },
+    {
+      "id": "long-title",
+      "label": "Long title",
+      "kind": "edge",
+      "props": {
+        "tone": "danger",
+        "content": "delete",
+        "showClose": true,
+        "title": "Delete “Organic cotton crewneck sweatshirt, oatmeal heather, size XL” and all of its variants?"
+      },
+      "note": "Checks that a long title wraps beside the disc and the close button."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Open",
+      "via": {}
+    },
+    {
+      "id": "closed",
+      "label": "Closed",
+      "via": {
+        "props": {
+          "open": false
+        }
+      }
+    },
+    {
+      "id": "entering",
+      "label": "Entering",
+      "via": {
+        "props": {
+          "animateIn": true
+        }
+      }
+    },
+    {
+      "id": "leaving",
+      "label": "Leaving",
+      "via": {
+        "props": {
+          "leaving": true
+        }
+      }
+    },
+    {
+      "id": "busy",
+      "label": "Busy",
+      "via": {
+        "props": {
+          "busy": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "closed",
+      "to": "entering",
+      "trigger": "Trigger pressed; focus moves into the dialog",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "entering",
+      "to": "default",
+      "trigger": "Enter animation ends",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "default",
+      "to": "busy",
+      "trigger": "Primary action pressed",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "opacity"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "leaving",
+      "trigger": "Escape, the close button or Cancel",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "busy",
+      "to": "leaving",
+      "trigger": "Action completes",
+      "duration": "motion-duration-exit",
+      "easing": "motion-easing-exit",
+      "properties": [
+        "opacity",
+        "transform"
+      ]
+    },
+    {
+      "from": "leaving",
+      "to": "closed",
+      "trigger": "Exit animation ends; focus returns to the trigger",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    }
+  ],
+  "knobs": [
+    {
+      "id": "scrim",
+      "label": "Scrim strength",
+      "type": "range",
+      "min": 40,
+      "max": 100,
+      "step": 4,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "id": "corner",
+      "label": "Corners",
+      "type": "select",
+      "default": "var(--radius-lg)",
+      "options": [
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        },
+        {
+          "label": "Large",
+          "value": "var(--radius-lg)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": [
+      "Button",
+      "TextField"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-backdrop": "color-mix(in oklab, #17171a 44%, transparent)",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-border-strong": "#8b8b94",
+      "color-danger": "#dc2626",
+      "color-on-danger": "#ffffff",
+      "color-surface-raised": "#ffffff",
+      "color-surface-sunken": "color-mix(in oklab, #17171a 7%, #ffffff)",
+      "color-text": "#17171a",
+      "control-height-sm": "32px",
+      "control-icon-md": "16px",
+      "font-family-heading": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-line-relaxed": "1.65",
+      "gap-group": "12px",
+      "gap-related": "8px",
+      "inset-lg": "20px",
+      "inset-md": "16px",
+      "inset-sm": "8px",
+      "inset-xl": "24px",
+      "layer-overlay": "1000",
+      "motion-duration-enter": "200ms",
+      "motion-duration-exit": "120ms",
+      "motion-duration-slow": "320ms",
+      "motion-easing-enter": "cubic-bezier(0, 0, 0.2, 1)",
+      "motion-easing-exit": "cubic-bezier(0.4, 0, 1, 1)",
+      "overlay-radius": "24px",
+      "radius-full": "999px",
+      "shadow-dialog": "0 12px 32px color-mix(in oklab, #17171a 16%, transparent)",
+      "space-1": "4px",
+      "space-10": "40px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-4": "16px",
+      "space-8": "32px",
+      "surface-radius": "24px",
+      "text-body-line": "1.5",
+      "text-body-size": "14px",
+      "text-section-title-line": "1.25",
+      "text-section-title-size": "20px",
+      "text-section-title-weight": "600"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-border-strong": "#6f6f78",
+      "color-danger": "#f87171",
+      "color-on-danger": "#17171a",
+      "color-surface-raised": "#17171a",
+      "color-surface-sunken": "color-mix(in oklab, #f7f7f8 7%, #17171a)",
+      "color-text": "#f7f7f8",
+      "shadow-dialog": "0 12px 32px rgb(0 0 0 / 0.65)"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.121Z"
+  }
+}

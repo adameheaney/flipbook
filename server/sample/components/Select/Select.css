@@ -1,0 +1,318 @@
+.ds-select {
+  --knob-field-speed: calc(var(--motion-duration-hover) / 2);
+  --knob-aura-strength: 28%;
+  --knob-corner: var(--radius-full);
+  --_h: calc(var(--space-8) + var(--space-2));
+  --_pad: var(--space-3);
+  --_fs: var(--control-font-size-md);
+  --_icon: var(--space-4);
+  --_inset: calc(var(--space-3) / 2);
+  --_well: calc(var(--_h) - 2 * var(--_inset) - 2 * var(--border-width));
+  /* The curve the field actually shows; the list and its rows reuse it. */
+  --_corner: min(var(--knob-corner), calc(var(--_h) / 2));
+  --_list-pad: var(--space-2);
+  --_edge: var(--color-border);
+  --_aura-tone: var(--color-focus);
+  --_aura: 0 var(--space-1) var(--space-3) calc(var(--space-1) * -1)
+    color-mix(in oklab, var(--_aura-tone) var(--knob-aura-strength), transparent);
+  --_well-bg: color-mix(in oklab, var(--color-text) 7%, transparent);
+  --_well-fg: color-mix(in oklab, var(--color-text) 80%, var(--color-bg));
+
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+  color: var(--color-text);
+
+  & *,
+  & *::before,
+  & *::after {
+    box-sizing: border-box;
+  }
+
+  &[data-size="sm"] {
+    --_h: var(--space-8);
+    --_pad: var(--space-2);
+    --_fs: var(--control-font-size-sm);
+    --_inset: calc(var(--space-2) / 2);
+  }
+
+  &[data-size="lg"] {
+    --_h: var(--space-12);
+    --_pad: var(--space-4);
+    --_fs: var(--control-font-size-lg);
+    --_icon: calc(var(--space-4) + var(--space-1));
+    --_inset: var(--space-2);
+  }
+
+  & .ds-select__label {
+    margin-block-end: var(--space-2);
+    font-size: var(--_fs);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-line);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+    cursor: default;
+  }
+
+  /* The field and its chevron well share one grid cell, so the well centers on the field. */
+  & .ds-select__control {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & .ds-select__control .ds-menu {
+    --knob-row-corner: var(--_corner);
+    grid-area: 1 / 1;
+    display: flex;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  & .ds-select__control .ds-menu .ds-menu__trigger {
+    flex: 1 1 0%;
+    display: flex;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  /* The list is as wide as the field, and its corners sit concentric around rows rounded like the field. */
+  & .ds-select__control .ds-menu .ds-menu__panel {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    border-radius: calc(var(--_corner) + var(--_list-pad));
+  }
+
+  /* A closed list is never hit and never painted, so it covers nothing beside it. */
+  &:not([data-open]) .ds-select__control .ds-menu .ds-menu__panel {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* About four and a half rows: the cut row says the list scrolls, and the list stays near its field. */
+  & .ds-select__control .ds-menu .ds-menu__list {
+    padding: var(--_list-pad);
+    max-block-size: calc(var(--space-10) * 4.5 + var(--_list-pad) * 2);
+    overscroll-behavior: contain;
+  }
+
+  /* Menu's trigger, drawn as the field. */
+  & .ds-select__control .ds-menu .ds-menu__trigger button {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--gap-related);
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: var(--_h);
+    min-block-size: var(--_h);
+    margin: 0;
+    padding-block: 0;
+    padding-inline: var(--_pad) calc(var(--_well) + var(--_inset) + var(--space-2));
+    background: var(--color-bg);
+    color: var(--color-text);
+    border: var(--border-width) solid var(--_edge);
+    border-radius: var(--_corner);
+    box-shadow: 0 var(--space-1) var(--space-3) calc(var(--space-1) * -1) transparent;
+    font-family: inherit;
+    font-size: var(--_fs);
+    font-weight: var(--text-body-weight);
+    line-height: var(--text-label-line);
+    letter-spacing: normal;
+    text-align: start;
+    transform: none;
+    cursor: pointer;
+    overflow: hidden;
+    transition:
+      border-color var(--knob-field-speed) var(--motion-easing-hover),
+      background-color var(--knob-field-speed) var(--motion-easing-hover),
+      box-shadow var(--knob-field-speed) var(--motion-easing-hover),
+      color var(--knob-field-speed) var(--motion-easing-hover);
+
+    & span {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: inherit;
+      color: inherit;
+    }
+
+    & span:has(> svg) {
+      flex-shrink: 0;
+      display: inline-flex;
+      overflow: visible;
+    }
+
+    & svg {
+      flex-shrink: 0;
+      inline-size: var(--_icon);
+      block-size: var(--_icon);
+      color: var(--color-text-muted);
+    }
+
+    &:active {
+      transform: none;
+    }
+
+    &:focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    &:focus-visible {
+      --_edge: var(--color-text);
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: var(--focus-ring-offset);
+      box-shadow: var(--_aura);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      color: var(--color-text-disabled);
+    }
+  }
+
+  &[data-empty] .ds-select__control .ds-menu .ds-menu__trigger button {
+    color: var(--color-text-muted);
+  }
+
+  &:not([data-disabled], [data-readonly], [data-invalid], [data-open]):hover {
+    --_edge: color-mix(in oklab, var(--color-text) 45%, var(--color-bg));
+  }
+
+  & .ds-select__well {
+    grid-area: 1 / 1;
+    align-self: center;
+    justify-self: end;
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    inline-size: var(--_well);
+    block-size: var(--_well);
+    margin-inline-end: calc(var(--_inset) + var(--border-width));
+    border-radius: var(--radius-full);
+    background: var(--_well-bg);
+    color: var(--_well-fg);
+    pointer-events: none;
+    transition:
+      background-color var(--knob-field-speed) var(--motion-easing-hover),
+      color var(--knob-field-speed) var(--motion-easing-hover);
+
+    & svg {
+      display: block;
+      inline-size: var(--_icon);
+      block-size: var(--_icon);
+      transition: transform var(--knob-field-speed) var(--motion-easing-hover);
+    }
+  }
+
+  &[data-open] {
+    --_edge: var(--color-text);
+
+    & .ds-select__control .ds-menu .ds-menu__trigger button {
+      box-shadow: var(--_aura);
+    }
+
+    & .ds-select__well {
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+
+      & svg {
+        transform: rotate(180deg);
+      }
+    }
+  }
+
+  &[data-invalid] {
+    --_edge: var(--color-danger);
+    --_aura-tone: var(--color-danger);
+    --_well-bg: color-mix(in oklab, var(--color-danger) 12%, transparent);
+    --_well-fg: var(--color-danger-text);
+  }
+
+  &[data-readonly] {
+    & .ds-select__control .ds-menu .ds-menu__trigger button {
+      padding-inline-end: var(--_pad);
+      background: var(--color-surface);
+      border-style: dashed;
+      cursor: default;
+    }
+
+    & .ds-select__well {
+      display: none;
+    }
+  }
+
+  &[data-disabled] {
+    --_edge: color-mix(in oklab, var(--color-text) 8%, var(--color-bg));
+    --_well-fg: var(--color-text-muted);
+
+    & .ds-select__label {
+      color: var(--color-text-muted);
+    }
+
+    & .ds-select__control .ds-menu .ds-menu__trigger button {
+      background: var(--color-surface-disabled);
+    }
+  }
+
+  & .ds-select__message-slot:not(:empty) {
+    margin-block-start: var(--space-1);
+  }
+
+  & .ds-select__message {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-tight);
+    margin: 0;
+    font-size: var(--text-body-sm-size);
+    line-height: var(--text-body-sm-line);
+    color: var(--color-text-muted);
+
+    &[data-tone="error"] {
+      color: var(--color-danger-text);
+    }
+  }
+
+  & .ds-select__message-icon {
+    flex-shrink: 0;
+    inline-size: var(--control-icon-md);
+    block-size: var(--control-icon-md);
+    margin-block-start: calc((1lh - var(--control-icon-md)) / 2);
+  }
+
+  & .ds-select__message-text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ds-select-demo {
+  inline-size: calc(var(--space-12) * 7);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-select .ds-select__well svg {
+    transition: none;
+  }
+
+  .ds-select[data-open] .ds-select__well svg {
+    transform: none;
+  }
+}

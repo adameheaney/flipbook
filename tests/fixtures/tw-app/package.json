@@ -1,0 +1,3 @@
+{ "name": "tw-app", "private": true, "description": "A small team task tracker (Flipbook test fixture)",
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0", "react-router-dom": "^7.0.0", "clsx": "^2.1.0", "tailwind-merge": "^3.0.0", "lucide-react": "^1.0.0" },
+  "devDependencies": { "tailwindcss": "^4.0.0", "@tailwindcss/vite": "^4.0.0", "vite": "^7.0.0", "typescript": "^5.6.0" } }

@@ -1,0 +1,398 @@
+{
+  "name": "TextArea",
+  "kind": "component",
+  "status": "approved",
+  "description": "A multi-line text input with its label above, help or error below, fixed or auto-growing rows, and an optional character counter in a well inside the field.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "Names the value; always visible above the field."
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "default": "undefined",
+      "description": "Controlled value."
+    },
+    {
+      "name": "defaultValue",
+      "type": "string",
+      "default": "undefined",
+      "description": "Starting value when uncontrolled."
+    },
+    {
+      "name": "onValueChange",
+      "type": "(value: string) => void",
+      "default": "undefined",
+      "description": "Called on every edit."
+    },
+    {
+      "name": "placeholder",
+      "type": "string",
+      "default": "undefined",
+      "description": "Example text shown while empty."
+    },
+    {
+      "name": "help",
+      "type": "string",
+      "default": "undefined",
+      "description": "One short line below the field."
+    },
+    {
+      "name": "error",
+      "type": "string",
+      "default": "undefined",
+      "description": "Replaces the help and marks the field invalid."
+    },
+    {
+      "name": "rows",
+      "type": "number",
+      "default": "3",
+      "description": "Fixed rows, or the minimum when autoGrow is on."
+    },
+    {
+      "name": "autoGrow",
+      "type": "boolean",
+      "default": "false",
+      "description": "Grow with the text up to maxRows, then scroll."
+    },
+    {
+      "name": "maxRows",
+      "type": "number",
+      "default": "8",
+      "description": "Most rows an auto-growing field reaches."
+    },
+    {
+      "name": "limit",
+      "type": "number",
+      "default": "undefined",
+      "description": "Character limit; shows the counter and flags text past it."
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md' | 'lg'",
+      "default": "'md'",
+      "description": "Matches TextField sizes."
+    },
+    {
+      "name": "disabled",
+      "type": "boolean",
+      "default": "false",
+      "description": "Not editable and not focusable."
+    },
+    {
+      "name": "readOnly",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shown and selectable, not editable."
+    },
+    {
+      "name": "required",
+      "type": "boolean",
+      "default": "false",
+      "description": "Native required."
+    }
+  ],
+  "examples": [
+    {
+      "id": "fixed-height",
+      "label": "Fixed height",
+      "kind": "use",
+      "props": {},
+      "when": "Notes in a form or dialog whose layout must not move as the person types; the text scrolls inside a set number of rows.",
+      "notFor": "One-line values such as a name or a price: use TextField.",
+      "wording": "The label names the thing written, such as Order note; the placeholder shows an example, never the instructions."
+    },
+    {
+      "id": "grows-with-text",
+      "label": "Grows with text",
+      "kind": "use",
+      "props": {
+        "autoGrow": true,
+        "rows": 2,
+        "label": "Product description",
+        "help": "Shown on the product page.",
+        "value": "Lightweight two-person tent with a full rain fly.\nPacks down to the size of a water bottle."
+      },
+      "when": "Free writing whose length varies, such as descriptions and replies, where the page can make room as the text grows; it stops at maxRows and scrolls.",
+      "notFor": "Fields inside a fixed-height panel or table row: use Fixed height."
+    },
+    {
+      "id": "limited-length",
+      "label": "Limited length",
+      "kind": "use",
+      "props": {
+        "limit": 160,
+        "label": "Search description",
+        "help": "Shown under the page title in search results.",
+        "value": "Waterproof three-season tent for two, with a full rain fly and quick-clip poles."
+      },
+      "when": "Text that is published somewhere with a hard cap, such as a search snippet or a text message; the counter shows the count against the limit.",
+      "notFor": "Soft guidance on length: say it in the help instead of adding a counter.",
+      "wording": "The help says where the text appears, so the limit makes sense."
+    },
+    {
+      "id": "long-value",
+      "label": "Long value",
+      "kind": "edge",
+      "props": {
+        "value": "Customer called on Monday to ask for gift wrapping on both items.\nPlease leave the package with the building concierge, not at the door.\nShe also asked that the invoice be emailed to accounts@northwind.example instead of printed.\nThe second item is a replacement for an order lost in transit last month, so do not charge shipping.\nFollow up on Friday if tracking has not updated."
+      },
+      "note": "Checks that a long note scrolls inside the fixed rows with a visible scrollbar."
+    },
+    {
+      "id": "long-label",
+      "label": "Long label",
+      "kind": "edge",
+      "props": {
+        "label": "Instructions for the warehouse team when packing and labeling this order for international shipping"
+      },
+      "note": "Checks that the label wraps above the field."
+    },
+    {
+      "id": "long-error",
+      "label": "Long error",
+      "kind": "edge",
+      "props": {
+        "value": "See attached.",
+        "error": "The note is too short to be useful to the warehouse. Describe what to change about packing or delivery, or leave the note empty."
+      },
+      "note": "Checks that a long error wraps with its icon on the first line."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "filled",
+      "label": "Filled",
+      "via": {
+        "props": {
+          "value": "Gift wrap both items and leave with the concierge."
+        }
+      }
+    },
+    {
+      "id": "hover",
+      "label": "Hover",
+      "via": {
+        "pseudo": "hover",
+        "props": {
+          "value": "Gift wrap both items and leave with the concierge."
+        }
+      }
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible",
+        "props": {
+          "value": "Gift wrap both items and leave with the concierge."
+        }
+      }
+    },
+    {
+      "id": "invalid",
+      "label": "Invalid",
+      "via": {
+        "props": {
+          "value": "See attached.",
+          "error": "Describe what to change, or leave the note empty."
+        }
+      }
+    },
+    {
+      "id": "disabled",
+      "label": "Disabled",
+      "via": {
+        "props": {
+          "value": "Gift wrap both items and leave with the concierge.",
+          "disabled": true
+        }
+      }
+    },
+    {
+      "id": "read-only",
+      "label": "Read only",
+      "via": {
+        "props": {
+          "value": "Gift wrap both items and leave with the concierge.",
+          "readOnly": true
+        }
+      }
+    },
+    {
+      "id": "over-limit",
+      "label": "Over limit",
+      "via": {
+        "props": {
+          "limit": 160,
+          "label": "Search description",
+          "help": "Shown under the page title in search results.",
+          "value": "Waterproof three-season tent for two, with a full rain fly, quick-clip poles, two vestibules for gear and a stuff sack that packs down to the size of a water bottle."
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "hover",
+      "trigger": "Pointer enters",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "focus-visible",
+      "trigger": "Keyboard focus",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "border-color",
+        "box-shadow"
+      ]
+    },
+    {
+      "from": "filled",
+      "to": "invalid",
+      "trigger": "Validation fails",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "opacity",
+        "transform",
+        "border-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "over-limit",
+      "trigger": "Text passes the limit",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color",
+        "color",
+        "border-color"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "filled",
+      "trigger": "Text typed; an auto-growing field gains rows",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "block-size"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "field-speed",
+      "label": "Field speed",
+      "type": "range",
+      "min": 60,
+      "max": 320,
+      "step": 20,
+      "unit": "ms",
+      "default": 120
+    },
+    {
+      "id": "corner",
+      "label": "Corners",
+      "type": "select",
+      "default": "var(--radius-lg)",
+      "options": [
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        },
+        {
+          "label": "Large",
+          "value": "var(--radius-lg)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-focus": "#3b82f6",
+      "color-surface": "#f7f7f8",
+      "color-surface-disabled": "color-mix(in oklab, #17171a 4%, #ffffff)",
+      "color-text": "#17171a",
+      "color-text-disabled": "#8b8b94",
+      "color-text-muted": "#55555e",
+      "color-text-subtle": "#6f6f78",
+      "control-font-size-lg": "16px",
+      "control-font-size-md": "14px",
+      "control-font-size-sm": "13px",
+      "control-icon-md": "16px",
+      "control-padding-inline-lg": "20px",
+      "control-padding-inline-md": "16px",
+      "control-padding-inline-sm": "12px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "radius-lg": "24px",
+      "shadow-aura-rest": "0 4px 12px -4px",
+      "space-12": "48px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-4": "16px",
+      "space-6": "24px",
+      "text-body-line": "1.5",
+      "text-body-sm-line": "1.5",
+      "text-body-sm-size": "13px",
+      "text-body-weight": "400",
+      "text-caption-size": "12px",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-focus": "#60a5fa",
+      "color-surface": "#222226",
+      "color-surface-disabled": "color-mix(in oklab, #f7f7f8 4%, #17171a)",
+      "color-text": "#f7f7f8",
+      "color-text-disabled": "#6f6f78",
+      "color-text-muted": "#a3a3ad",
+      "color-text-subtle": "#8f8f99"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.151Z"
+  }
+}

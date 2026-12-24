@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flipbook</title>
+    <link rel="preload" href="/api/project" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="/api/runs" as="fetch" crossorigin="anonymous" />
+    <script id="st-quiet-ro">
+      window.addEventListener('error', function (e) {
+        if (String(e.message).replace(/\.$/, '') !== 'ResizeObserver loop completed with undelivered notifications') return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      });
+    </script>
+    <script id="st-recover">
+      (function () {
+        var waiting = false;
+        function reachable(url) {
+          return fetch(url, { cache: 'no-store' }).then(
+            function () {
+              return true;
+            },
+            function () {
+              return false;
+            },
+          );
+        }
+        function reloadIfBlank() {
+          var root = document.getElementById('root');
+          if (root && root.childElementCount > 0) return;
+          var last = Number(sessionStorage.getItem('st-recovered-at')) || 0;
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem('st-recovered-at', String(Date.now()));
+          window.location.reload();
+        }
+        function reloadWhenBack(url) {
+          reachable(url).then(function (up) {
+            if (up) window.location.reload();
+            else setTimeout(function () {
+              reloadWhenBack(url);
+            }, 1000);
+          });
+        }
+        window.addEventListener(
+          'error',
+          function (e) {
+            var el = e.target;
+            if (waiting || !el || el.tagName !== 'SCRIPT' || !el.src) return;
+            reachable(el.src).then(function (up) {
+              if (waiting) return;
+              waiting = true;
+              if (up) setTimeout(reloadIfBlank, 2000);
+              else reloadWhenBack(el.src);
+            });
+          },
+          true,
+        );
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/flipbook/main.tsx"></script>
+  </body>
+</html>

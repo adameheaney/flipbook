@@ -1,0 +1,365 @@
+.ds-table {
+  --knob-row-corner: var(--radius-md);
+  --knob-highlight-speed: var(--motion-duration-hover);
+  --knob-reveal-speed: var(--motion-duration-move);
+  --_pad-block: var(--gap-group);
+  --_pad-inline: var(--gap-group);
+  --_band: color-mix(in oklab, var(--color-text) var(--state-hover), var(--color-bg));
+  --_head-text: color-mix(in oklab, var(--color-text-muted) 70%, var(--color-text));
+  --_meta-text: color-mix(in oklab, var(--color-text-muted) 80%, var(--color-text));
+
+  container-type: inline-size;
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  color: var(--color-text);
+
+  &[data-density="compact"] {
+    --_pad-block: var(--gap-tight);
+  }
+
+  & .ds-table__table {
+    /* How far a header pill may reach past its cell's text: never past the cell's own padding */
+    --_pill-reach: min(var(--gap-related), var(--_pad-inline));
+
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0 calc(var(--gap-tight) / 2);
+  }
+
+  & .ds-table__sr {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Header: one band, rounded like the rows; every label reads in full */
+  & .ds-table__th {
+    padding: var(--gap-related) var(--_pad-inline);
+    background: var(--_band);
+    font-size: var(--text-caption-size);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-line);
+    color: var(--_head-text);
+    text-align: start;
+    white-space: nowrap;
+
+    &[data-align="end"] {
+      text-align: end;
+    }
+
+    &[data-primary] {
+      inline-size: 100%;
+      /* Floor so the primary label stays readable when the table is narrow */
+      min-inline-size: calc(var(--space-16) + var(--space-6));
+    }
+  }
+
+  /* The primary header gives way with its column, down to its floor */
+  & .ds-table__th-fit {
+    inline-size: 0;
+    min-inline-size: 100%;
+  }
+
+  & .ds-table__th-fit > .ds-table__th-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .ds-table__th-fit .ds-table__sort {
+    box-sizing: border-box;
+    max-inline-size: calc(100% + var(--_pill-reach) * 2);
+    vertical-align: middle;
+  }
+
+  & .ds-table__th-fit .ds-table__sort-label {
+    flex-shrink: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .ds-table__head-row > .ds-table__th:first-child {
+    border-start-start-radius: var(--knob-row-corner);
+    border-end-start-radius: var(--knob-row-corner);
+  }
+
+  & .ds-table__head-row > .ds-table__th:last-child {
+    border-start-end-radius: var(--knob-row-corner);
+    border-end-end-radius: var(--knob-row-corner);
+  }
+
+  & .ds-table__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-tight);
+    flex-shrink: 0;
+    min-block-size: var(--control-hit-min);
+    margin-inline: calc(var(--_pill-reach) * -1);
+    padding-inline: var(--_pill-reach);
+    border: 0;
+    border-radius: var(--control-radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--knob-highlight-speed) var(--motion-easing-hover),
+      color var(--knob-highlight-speed) var(--motion-easing-hover);
+
+    &:hover {
+      background: color-mix(in oklab, var(--color-text) var(--state-hover), transparent);
+      color: var(--color-text);
+    }
+
+    &:active {
+      background: color-mix(in oklab, var(--color-text) var(--state-pressed), transparent);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: var(--focus-ring-offset);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: var(--state-disabled-opacity);
+    }
+
+    /* The sorted column: an ink pill, like a selected tab */
+    &[data-active] {
+      background: var(--color-text);
+      color: var(--color-bg);
+      font-weight: var(--font-weight-semibold);
+
+      &:hover {
+        background: color-mix(in oklab, var(--color-bg) var(--state-pressed), var(--color-text));
+      }
+    }
+  }
+
+  & .ds-table__sort-label {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  & .ds-table__th[data-align="end"] .ds-table__sort {
+    flex-direction: row-reverse;
+  }
+
+  & .ds-table__sort-icon,
+  & .ds-table__sort-arrow {
+    display: inline-flex;
+    flex-shrink: 0;
+
+    & svg {
+      inline-size: var(--control-icon-sm);
+      block-size: var(--control-icon-sm);
+    }
+  }
+
+  & .ds-table__th--check,
+  & .ds-table__td--check {
+    inline-size: 1%;
+    padding-inline-end: 0;
+  }
+
+  & .ds-table__th--action,
+  & .ds-table__td--action {
+    inline-size: 1%;
+    padding-inline-start: 0;
+    padding-inline-end: var(--gap-tight);
+    text-align: end;
+  }
+
+  /* Checkbox keeps its label for screen readers only */
+  & .ds-table__check {
+    display: inline-flex;
+    vertical-align: middle;
+
+    & .ds-checkbox__text {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Body: the name leads, numbers follow, meta steps back */
+  & .ds-table__td {
+    padding: var(--_pad-block) var(--_pad-inline);
+    vertical-align: middle;
+    white-space: nowrap;
+    background-color: transparent;
+    transition: background-color var(--knob-highlight-speed) var(--motion-easing-hover);
+
+    &[data-align="end"] {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &[data-primary] {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    &[data-meta] {
+      font-size: var(--text-body-sm-size);
+      color: var(--_meta-text);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  /* Only the name gives way: it adds nothing to the column's minimum width */
+  & .ds-table__td[data-primary] .ds-table__cell {
+    inline-size: 0;
+    min-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .ds-table__row > .ds-table__td:first-child {
+    border-start-start-radius: var(--knob-row-corner);
+    border-end-start-radius: var(--knob-row-corner);
+  }
+
+  & .ds-table__row > .ds-table__td:last-child {
+    border-start-end-radius: var(--knob-row-corner);
+    border-end-end-radius: var(--knob-row-corner);
+  }
+
+  & .ds-table__row[data-part="row"]:is(:hover, :focus-within) > .ds-table__td {
+    background-color: color-mix(in oklab, var(--color-text) var(--state-hover), transparent);
+  }
+
+  & .ds-table__row[data-selected] > .ds-table__td {
+    background-color: color-mix(in oklab, var(--color-accent) var(--state-selected), transparent);
+  }
+
+  & .ds-table__row[data-selected]:is(:hover, :focus-within) > .ds-table__td {
+    background-color: color-mix(in oklab, var(--color-accent) calc(var(--state-selected) + var(--state-hover)), transparent);
+  }
+
+  /* Row menu: there when the row is touched, chosen or its menu is open */
+  & .ds-table__reveal {
+    display: inline-flex;
+    opacity: 0;
+    transition: opacity var(--knob-reveal-speed) var(--motion-easing-move);
+  }
+
+  & .ds-table__row[data-part="row"]:is(:hover, :focus-within, [data-selected]) .ds-table__reveal,
+  & .ds-table__reveal:has(.ds-menu[data-open]) {
+    opacity: 1;
+  }
+
+  /* Loading */
+  & .ds-table__skeleton {
+    display: block;
+    inline-size: var(--space-16);
+    max-inline-size: 100%;
+    block-size: var(--space-3);
+    border-radius: var(--radius-full);
+    background: var(--color-skeleton);
+    animation: ds-table-pulse var(--motion-duration-spin) var(--motion-easing-move) infinite alternate;
+
+    &[data-shape="mark"] {
+      inline-size: var(--control-mark-md);
+      block-size: var(--control-mark-md);
+      border-radius: var(--radius-sm);
+    }
+  }
+
+  /* The name's placeholder gives way like the name: it adds nothing to the table's minimum width */
+  & .ds-table__td[data-primary] .ds-table__skeleton {
+    inline-size: 0;
+    min-inline-size: min(100%, calc(var(--space-16) * 2));
+  }
+
+  & .ds-table__td[data-align="end"] .ds-table__skeleton,
+  & .ds-table__td--action .ds-table__skeleton {
+    margin-inline-start: auto;
+  }
+
+  /* Empty */
+  & .ds-table__empty {
+    padding: var(--space-10) var(--inset-md);
+    text-align: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-body-size);
+  }
+
+  & .ds-table__empty-inner {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap-related);
+  }
+
+  & .ds-table__empty-icon {
+    inline-size: var(--control-icon-lg);
+    block-size: var(--control-icon-lg);
+  }
+}
+
+/* Touch screens have no hover: the row menu is always there */
+@media (hover: none) {
+  .ds-table .ds-table__reveal {
+    opacity: 1;
+  }
+}
+
+@container (inline-size < 40rem) {
+  .ds-table [data-hide="md"] {
+    display: none;
+  }
+}
+
+@container (inline-size < 28rem) {
+  /* Narrow: meta columns step out so the name, the total and the row controls fit */
+  .ds-table [data-hide="sm"],
+  .ds-table [data-hide="md"],
+  .ds-table [data-meta] {
+    display: none;
+  }
+
+  .ds-table .ds-table__table {
+    --_pad-inline: var(--gap-tight);
+  }
+
+  /* Narrow: the name's header keeps three characters and its sort icon, no more */
+  .ds-table .ds-table__th[data-primary] {
+    min-inline-size: calc(var(--space-6) * 2);
+  }
+
+  .ds-table .ds-table__td:not([data-primary]) .ds-table__skeleton:not([data-shape="mark"]) {
+    inline-size: var(--space-8);
+  }
+}
+
+@keyframes ds-table-pulse {
+  to {
+    opacity: var(--state-disabled-opacity);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-table .ds-table__skeleton {
+    animation-duration: var(--motion-duration-spin-reduced);
+  }
+}
+
+.ds-table-frame {
+  inline-size: calc(var(--space-16) * 11);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}

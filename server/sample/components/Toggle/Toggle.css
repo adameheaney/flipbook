@@ -1,0 +1,269 @@
+.ds-toggle {
+  --knob-speed: var(--motion-duration-move);
+  --knob-draw: var(--motion-duration-slow);
+  --knob-word-blur: 1.5px;
+  --knob-aura: 32%;
+
+  --_track-h: calc(var(--control-mark-md) + var(--space-1)); /* thumb is the mark; track adds the 2px pad each side */
+  --_track-w: calc(var(--space-8) + var(--space-2));
+  --_pad: calc(var(--space-1) / 2);
+  --_thumb: calc(var(--_track-h) - 2 * var(--_pad));
+  --_travel: calc(var(--_track-w) - var(--_track-h));
+  --_dir: 1;
+  --_off-track: color-mix(in oklab, var(--color-text-muted) 85%, var(--color-text));
+  --_off-track-hover: color-mix(in oklab, var(--color-text-muted) 55%, var(--color-text));
+
+  /* Aura: a soft glow under the track, tinted from its fill, offset downward */
+  --_aura-y: calc(var(--space-1) / 2);
+  --_aura-blur: var(--space-2);
+  --_aura-spread: calc(var(--space-1) * -0.5);
+
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-apart);
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+  color: var(--color-text);
+
+  &:dir(rtl) { --_dir: -1; }
+
+  &[data-size="sm"] {
+    --_track-h: calc(var(--control-mark-sm) + var(--space-1));
+    --_track-w: var(--space-8);
+    --_aura-blur: calc(var(--space-1) * 1.5);
+  }
+
+  & .ds-toggle__text {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--gap-tight) / 2); /* differs from --gap-tight on purpose? kept as is (2px) */
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  & .ds-toggle__label {
+    font-size: var(--text-body-size);
+    font-weight: var(--text-label-weight);
+    line-height: var(--_track-h);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  &[data-size="sm"] .ds-toggle__label { font-size: var(--font-size-sm); }
+
+  & .ds-toggle__description {
+    font-size: var(--text-body-sm-size);
+    line-height: var(--text-body-sm-line);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  &[data-hide-label] .ds-toggle__text {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .ds-toggle__control {
+    --_fill: var(--_off-track);
+
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--control-gap);
+    max-inline-size: 50%;
+    min-block-size: var(--control-hit-min);
+    min-inline-size: var(--control-hit-min);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border-radius: var(--control-radius);
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible { outline: none; }
+
+    &[data-state="on"] { --_fill: var(--color-accent); }
+  }
+
+  &[data-hide-label] .ds-toggle__control { max-inline-size: 100%; }
+
+  /* The value word, said just before the switch. Every word shares one cell,
+     so the slot is as wide as the widest word and never jumps. */
+  & .ds-toggle__state {
+    display: grid;
+    justify-items: end;
+    align-items: start;
+    min-inline-size: 0;
+    font-size: var(--text-body-size);
+    font-weight: var(--text-label-weight);
+    line-height: var(--_track-h);
+    text-align: end;
+    color: var(--color-text-muted);
+    transition: color var(--knob-speed) var(--motion-easing-move);
+  }
+
+  &[data-size="sm"] .ds-toggle__state { font-size: var(--font-size-sm); }
+
+  & .ds-toggle__word {
+    grid-area: 1 / 1;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
+    opacity: 0;
+    filter: blur(var(--knob-word-blur));
+    transition:
+      opacity var(--motion-duration-exit) var(--motion-easing-exit),
+      filter var(--motion-duration-exit) var(--motion-easing-exit);
+
+    &[data-active] {
+      opacity: 1;
+      filter: blur(0);
+      transition:
+        opacity var(--knob-speed) var(--motion-easing-hover) calc(var(--motion-duration-hover) * 0.5),
+        filter var(--knob-speed) var(--motion-easing-hover) calc(var(--motion-duration-hover) * 0.5);
+    }
+  }
+
+  & .ds-toggle__track {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    inline-size: var(--_track-w);
+    block-size: var(--_track-h);
+    border-radius: var(--control-radius);
+    background: var(--_fill);
+    box-shadow: 0 var(--_aura-y) var(--_aura-blur) var(--_aura-spread)
+      color-mix(in oklab, var(--_fill) var(--knob-aura), transparent);
+    outline: var(--focus-ring-width) solid transparent;
+    outline-offset: var(--focus-ring-offset);
+    transition:
+      background-color var(--knob-speed) var(--motion-easing-move),
+      box-shadow var(--knob-speed) var(--motion-easing-move),
+      outline-color var(--motion-duration-hover) var(--motion-easing-hover);
+  }
+
+  & .ds-toggle__thumb {
+    position: absolute;
+    inset-block-start: var(--_pad);
+    inset-inline-start: var(--_pad);
+    display: grid;
+    place-items: center;
+    inline-size: var(--_thumb);
+    block-size: var(--_thumb);
+    border-radius: var(--radius-full);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-sm);
+    color: var(--color-accent);
+    transition:
+      transform var(--knob-speed) var(--motion-easing-move),
+      inline-size var(--motion-duration-hover) var(--motion-easing-hover),
+      background-color var(--knob-speed) var(--motion-easing-move);
+
+    & > * { grid-area: 1 / 1; }
+  }
+
+  & .ds-toggle__glyph { display: grid; place-items: center; }
+
+  & .ds-toggle__icon {
+    inline-size: calc(var(--_thumb) * 0.65);
+    block-size: calc(var(--_thumb) * 0.65);
+  }
+
+  /* The check is inked in from the inline start once the thumb has landed */
+  & .ds-toggle__check {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path var(--motion-duration-exit) var(--motion-easing-exit);
+  }
+  &:dir(rtl) .ds-toggle__check { clip-path: inset(0 0 0 100%); }
+
+  & .ds-toggle__control[data-state="on"] .ds-toggle__state { color: var(--color-accent); }
+  & .ds-toggle__control[data-state="on"] .ds-toggle__thumb {
+    background: var(--color-on-accent);
+    transform: translateX(calc(var(--_travel) * var(--_dir)));
+  }
+  & .ds-toggle__control[data-state="on"] .ds-toggle__check {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path var(--knob-draw) var(--motion-easing-move) calc(var(--knob-speed) * 0.6);
+  }
+
+  /* Hover: the fill deepens and the aura lifts */
+  & .ds-toggle__control:hover:not(:disabled):not([data-loading]) {
+    --_fill: var(--_off-track-hover);
+    --_aura-y: var(--space-1);
+    --_aura-blur: var(--space-3);
+
+    & .ds-toggle__state { color: var(--color-text); }
+  }
+  & .ds-toggle__control[data-state="on"]:hover:not(:disabled):not([data-loading]) {
+    --_fill: var(--color-accent-hover);
+
+    & .ds-toggle__state { color: var(--color-accent-hover); }
+  }
+
+  & .ds-toggle__control:focus-visible .ds-toggle__track { outline-color: var(--color-focus); }
+
+  /* Pressed: the aura settles in and the thumb stretches toward where it will go */
+  & .ds-toggle__control:active:not(:disabled):not([data-loading]) {
+    --_aura-y: 0px;
+    --_aura-blur: calc(var(--space-1) * 1.5);
+
+    & .ds-toggle__thumb { inline-size: calc(var(--_thumb) + var(--space-1)); }
+  }
+  & .ds-toggle__control[data-state="on"]:active:not(:disabled):not([data-loading]) .ds-toggle__thumb {
+    transform: translateX(calc((var(--_travel) - var(--space-1)) * var(--_dir)));
+  }
+
+  & .ds-toggle__control[data-loading] { cursor: progress; }
+  & .ds-toggle__control[data-loading] .ds-toggle__state { color: var(--color-text-muted); }
+  & .ds-toggle__control[data-loading] .ds-toggle__thumb { color: var(--color-text-muted); }
+  & .ds-toggle__control[data-loading] .ds-toggle__check { opacity: 0; }
+
+  & .ds-toggle__spinner { animation: ds-toggle-spin var(--motion-duration-spin) linear infinite; }
+
+  &[data-disabled] {
+    & .ds-toggle__label { color: var(--color-text-muted); cursor: not-allowed; }
+    & .ds-toggle__control { cursor: not-allowed; }
+    & .ds-toggle__state { color: var(--color-text-muted); }
+    & .ds-toggle__track { opacity: var(--state-disabled-opacity); box-shadow: none; }
+    & .ds-toggle__thumb { box-shadow: none; }
+  }
+}
+
+.ds-toggle-demo {
+  inline-size: calc(var(--space-12) * 8);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+@keyframes ds-toggle-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-toggle {
+    & .ds-toggle__thumb { transition: background-color var(--knob-speed) var(--motion-easing-move); }
+    & .ds-toggle__control:active .ds-toggle__thumb { inline-size: var(--_thumb); }
+    & .ds-toggle__control[data-state="on"]:active .ds-toggle__thumb { transform: translateX(calc(var(--_travel) * var(--_dir))); }
+    & .ds-toggle__word,
+    & .ds-toggle__word[data-active] { filter: none; }
+    & .ds-toggle__check,
+    &:dir(rtl) .ds-toggle__check {
+      clip-path: none;
+      opacity: 0;
+      transition: opacity var(--knob-speed) var(--motion-easing-move);
+    }
+    & .ds-toggle__control[data-state="on"] .ds-toggle__check {
+      clip-path: none;
+      opacity: 1;
+      transition: opacity var(--knob-speed) var(--motion-easing-move);
+    }
+    & .ds-toggle__control[data-loading] .ds-toggle__check { opacity: 0; }
+    & .ds-toggle__spinner { animation-duration: var(--motion-duration-spin-reduced); }
+  }
+}

@@ -1,0 +1,230 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import * as S from '../store.js';
+import { ITEM_KINDS, dirOf, isItemKind } from '../kinds.js';
+import { isPlainName, staysIn } from '../paths.js';
+
+export const DIRS = { ...Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)])), tokens: 'tokens', rules: 'rules', product: 'product' };
+
+export const SINGLE_FILE = { tokens: 'tokens.json', rules: 'standards.json', product: 'product.md' };
+const ID_RE = /^v[1-9][0-9]{0,5}$/;
+const HASH_RE = /^[0-9a-f]{64}$/;
+export const VERSION_PICK = 'version';
+
+export const { designOf, designFields, NAME_RE, recentDecisions } = S;
+
+export const isItem = (kind) => isItemKind(kind);
+export const checkKind = (kind) => {
+  if (!DIRS[kind]) throw new S.HttpError(400, 'Unknown kind.');
+  return kind;
+};
+export const checkId = (id) => {
+  if (!ID_RE.test(id || '')) throw new S.HttpError(400, 'Bad version id.');
+  return id;
+};
+export const base = () => path.join(S.getRoot(), 'versions');
+export const kindDir = (kind) => path.join(base(), DIRS[checkKind(kind)]);
+export const itemDir = (kind, name) => (isItem(kind) ? path.join(kindDir(kind), S.checkName(name)) : kindDir(kind));
+export const indexFile = (kind, name) => path.join(itemDir(kind, name), 'index.json');
+export const versionDir = (kind, name, id) => path.join(base(), '.view', DIRS[checkKind(kind)], ...(isItem(kind) ? [S.checkName(name)] : []), checkId(id));
+
+export const exists = (p) => fs.existsSync(p);
+
+export function current(kind, name) {
+  if (!isItem(kind)) {
+    const text = S.readText(path.join(S.getRoot(), SINGLE_FILE[kind]));
+    if (kind === 'product') {
+      if (text !== null) return { [SINGLE_FILE[kind]]: text };
+      return exists(indexFile(kind, name)) ? { [SINGLE_FILE[kind]]: '' } : null;
+    }
+    if (text === null) return null;
+    try {
+      JSON.parse(text);
+    } catch {
+      return null;
+    }
+    return { [SINGLE_FILE[kind]]: text };
+  }
+  const dir = S.artifactDir(kind, name);
+  const spec = S.readJson(path.join(dir, 'spec.json'), null);
+  const code = S.readCode(dir);
+  if (!spec || !code[`${name}.tsx`]) return null;
+  return { ...code, 'spec.json': JSON.stringify({ name, kind, ...designFields(spec) }, null, 2) + '\n' };
+}
+
+export function bookkeeping(kind, name) {
+  if (!isItem(kind)) return undefined;
+  const spec = S.readJson(path.join(S.artifactDir(kind, name), 'spec.json'), {});
+  return Object.fromEntries(['status', 'specDirty', 'approvedFrom', 'builtAgainst'].filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
+}
+
+export function hashFiles(kind, files) {
+  const parts = [];
+  for (const f of Object.keys(files).sort()) {
+    let text = files[f];
+    if (f.endsWith('.json')) {
+      try {
+        const value = JSON.parse(text);
+        text = JSON.stringify(f === 'spec.json' && isItem(kind) ? designOf(value) : value);
+      } catch {
+      }
+    }
+    parts.push(`${f}\n${text}`);
+  }
+  return S.hash(parts.join('\n\u0000'));
+}
+
+const blobDir = () => path.join(base(), 'blobs');
+const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
+export const blobFile = (hash, name) => path.join(blobDir(), `${hash}${path.extname(name)}`);
+
+export function store(files) {
+  const manifest = {};
+  for (const f of Object.keys(files).sort()) {
+    const hash = sha(files[f]);
+    const file = blobFile(hash, f);
+    if (!exists(file)) {
+      fs.mkdirSync(blobDir(), { recursive: true });
+      S.writeText(file, files[f]);
+    }
+    manifest[f] = hash;
+  }
+  return manifest;
+}
+
+export function filesOf(version) {
+  const out = {};
+  for (const [f, hash] of Object.entries(version?.files || {})) {
+    const text = S.readText(blobFile(hash, f));
+    if (text !== null) out[f] = text;
+  }
+  return out;
+}
+
+export function materialize(kind, name, version) {
+  const dir = versionDir(kind, name, version.id);
+  const stamp = JSON.stringify(version.files || {});
+  if (S.readText(path.join(dir, '.manifest')) === stamp) return dir;
+  const ignore = path.join(base(), '.gitignore');
+  if (!exists(ignore)) {
+    fs.mkdirSync(base(), { recursive: true });
+    fs.writeFileSync(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
+  }
+  if (!staysIn(S.getRoot(), dir)) throw new S.HttpError(409, `${dir} leads outside the workspace, so this version was not laid out. Remove the link and try again.`);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [f, hash] of Object.entries(version.files || {})) {
+    const dest = path.join(dir, f);
+    S.forget(dest);
+    try {
+      fs.linkSync(blobFile(hash, f), dest);
+    } catch {
+      fs.copyFileSync(blobFile(hash, f), dest);
+    }
+  }
+  S.writeText(path.join(dir, '.manifest'), stamp);
+  return dir;
+}
+
+const itemNames = (kind) => {
+  try {
+    return fs.readdirSync(kindDir(kind)).filter((n) => NAME_RE.test(n));
+  } catch {
+    return [];
+  }
+};
+
+function allIndexes() {
+  const out = [];
+  const take = (file) => {
+    const index = S.readJson(file, null);
+    if (index && Array.isArray(index.versions)) out.push(index);
+  };
+  take(path.join(kindDir('tokens'), 'index.json'));
+  take(path.join(kindDir('rules'), 'index.json'));
+  take(path.join(kindDir('product'), 'index.json'));
+  for (const kind of ITEM_KINDS) {
+    for (const name of itemNames(kind)) take(path.join(kindDir(kind), name, 'index.json'));
+    let trashed = [];
+    try {
+      trashed = fs.readdirSync(path.join(base(), '.trash', DIRS[kind]));
+    } catch {
+    }
+    for (const name of trashed) take(path.join(base(), '.trash', DIRS[kind], name, 'index.json'));
+  }
+  return out;
+}
+
+export function sweep({ dryRun = false } = {}) {
+  const used = new Set();
+  for (const index of allIndexes()) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));
+  if (!staysIn(S.getRoot(), blobDir())) return { removed: 0, bytes: 0 };
+  let names = [];
+  try {
+    names = fs.readdirSync(blobDir());
+  } catch {
+    return { removed: 0, bytes: 0 };
+  }
+  let removed = 0;
+  let bytes = 0;
+  for (const f of names) {
+    if (used.has(f)) continue;
+    const file = path.join(blobDir(), f);
+    try {
+      if (dryRun) {
+        bytes += fs.statSync(file).size;
+        removed += 1;
+        continue;
+      }
+      bytes += fs.statSync(file).size;
+      fs.rmSync(file);
+      S.forget(file);
+      removed += 1;
+    } catch {
+    }
+  }
+  return { removed, bytes };
+}
+
+export const parse = (text, fallback) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return fallback;
+  }
+};
+
+const isVersion = (v) => ID_RE.test(v?.id || '') && (!v.files || (typeof v.files === 'object' && Object.entries(v.files).every(([f, hash]) => isPlainName(f) && HASH_RE.test(hash))));
+
+export function readIndex(kind, name) {
+  const index = S.readJson(indexFile(kind, name), null);
+  if (!index || !Array.isArray(index.versions)) return null;
+  index.versions = index.versions.filter(isVersion);
+  let moved = false;
+  for (const v of index.versions) {
+    if (v.files) continue;
+    const old = path.join(itemDir(kind, name), v.id);
+    if (!staysIn(S.getRoot(), old)) continue;
+    const files = {};
+    try {
+      for (const f of fs.readdirSync(old)) files[f] = fs.readFileSync(path.join(old, f), 'utf8');
+    } catch {
+    }
+    if (isItem(kind) && files['spec.json']) {
+      const spec = parse(files['spec.json'], {});
+      v.kept = Object.fromEntries(['status', 'specDirty', 'approvedFrom', 'builtAgainst'].filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
+      files['spec.json'] = JSON.stringify({ name, kind, ...designFields(spec) }, null, 2) + '\n';
+    }
+    v.files = store(files);
+    fs.rmSync(old, { recursive: true, force: true });
+    moved = true;
+  }
+  if (moved) {
+    S.forget();
+    S.writeJson(indexFile(kind, name), index);
+  }
+  return index;
+}
+export const writeIndex = (kind, name, index) => S.writeJson(indexFile(kind, name), index);
+export const byId = (index, id) => index.versions.find((v) => v.id === id) || null;

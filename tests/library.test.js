@@ -1,0 +1,532 @@
+import { TMP } from './setup.js';
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import * as S from '../server/store.js';
+import { callTool } from '../server/mcp/tools.js';
+import { clearScanCache, scanRepo } from '../server/scan/scan.js';
+import { learnShortcuts } from '../server/scan/shortcuts.js';
+import { nameFromFile } from '../server/scan/source.js';
+import { addToLibrary, planLibrary, writeLibrary, groupOf, libraryNow, libraryProblems, linkCode, searchLibrary } from '../server/app/library.js';
+import { createCompiler } from '../server/compile/compiler.js';
+import { deleteArtifact, renameArtifact } from '../server/artifacts.js';
+import { plainSource } from '../server/scan/source.js';
+import { parseSync } from 'oxc-parser';
+import * as React from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
+import * as ReactDOM from 'react-dom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { factoryOf, runInFrame } from '../src/preview/frameDesign.ts';
+import { holdStyles } from '../src/preview/previewStyles.ts';
+import { asksForChecks, missedChecks } from '../src/liveTopics.ts';
+import { topicOf } from '../server/watch.js';
+import { health } from '../server/overview.js';
+import * as V from '../server/versions.js';
+
+const APP = path.join(TMP, 'library-app');
+const put = (rel, text) => {
+  const file = path.join(APP, ...rel.split('/'));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+};
+const say = async (name, args = {}) => {
+  const out = await callTool(name, args);
+  const text = out.content.map((c) => c.text || '').join('\n');
+  return { error: Boolean(out.isError), text, json: () => JSON.parse(text) };
+};
+const newIds = (states = ['new']) => libraryNow().entries.filter((e) => states.includes(e.state)).map((e) => e.component.id);
+const linkAll = async () => {
+  const { updated } = await addToLibrary();
+  const ids = newIds();
+  return ids.length ? { ...(await addToLibrary({ ids })), updated } : { added: [], updated, kept: [] };
+};
+const scanned = (rel) => {
+  clearScanCache();
+  return scanRepo(APP).components.filter((c) => c.file.startsWith(rel));
+};
+
+before(() => {
+  put('package.json', '{ "name": "shop", "dependencies": { "react": "19" } }');
+  put('src/main.jsx', "import { createRoot } from 'react-dom/client';\nimport App from './App';\ncreateRoot(document.body).render(<App />);\n");
+  put('src/App.jsx', "import { Orders } from 'pages/Orders';\nexport default function App() { return <Orders />; }\n");
+  put('src/pages/Orders.jsx', "import { Button } from 'kit/button';\nimport Kit from 'kit/all';\nimport { Stepper, Toned, Panel } from '~odd/ways';\nimport { DueDate } from '~odd/old';\nexport function Orders() { return <main><Button tone=\"loud\">Pay now</Button><Kit.Note text=\"Hi\" /><Stepper value={2} /><Toned /><Panel><Panel.Head>Due</Panel.Head></Panel><DueDate days={3} /></main>; }\n");
+  put('src/kit/button.jsx', "import PropTypes from 'prop-types';\n/** The main way to act: pay, save, send. */\nexport function Button({ tone, size, children }) { return <button className={tone + size}>{children}</button>; }\nButton.propTypes = { tone: PropTypes.oneOf(['calm', 'loud']), size: PropTypes.string, children: PropTypes.node.isRequired };\nButton.defaultProps = { tone: 'calm', size: 'md' };\n");
+  put('src/kit/all.jsx', 'const Note = ({ text }) => <p>{text}</p>;\nconst kit = { Note };\nexport default kit;\n');
+  put('src/odd/ways.jsx', "import React from 'react';\nimport { withTone } from './hoc';\nconst Base = ({ children }) => <b>{children ?? 'toned'}</b>;\nexport class Stepper extends React.Component { render() { return <output>{this.props.value}</output>; } }\nexport const Toned = withTone(Base);\nconst Root = ({ children }) => <section>{children}</section>;\nconst Head = ({ children }) => <h2>{children}</h2>;\nexport const Panel = Object.assign(Root, { Head });\n");
+  put('src/odd/hoc.jsx', 'export const withTone = (Inner) => (props) => <Inner {...props} tone="x" />;\n');
+  put('src/odd/old.js', "const React = require('react');\nfunction DueDate({ days }) { return <span>{days} days overdue</span>; }\nmodule.exports = { DueDate };\n");
+});
+after(() => S.setWorkspace(null));
+
+test('import shortcuts are worked out from the imports themselves', () => {
+  const files = ['src/ui/Card.jsx', 'src/ui/Pill/index.jsx', 'src/areas/shop/Tile.jsx', 'packages/x/lib/deep/Thing.tsx'];
+  const learned = learnShortcuts({ unresolved: [{ from: 'a.js', spec: '#ui/Card' }, { from: 'a.js', spec: '#ui/Pill' }, { from: 'a.js', spec: 'areas/shop/Tile' }, { from: 'a.js', spec: '@x/deep/Thing' }, { from: 'a.js', spec: 'lodash/get' }], files, isPackage: () => false, scopeOf: () => '' });
+  const to = (find) => learned.find((l) => l.find === find)?.to;
+  assert.equal(to('#ui'), 'src/ui');
+  assert.equal(to('areas'), 'src/areas');
+  assert.equal(to('@x'), 'packages/x/lib');
+  assert.equal(to('lodash'), undefined);
+});
+
+test('components written in unusual ways are found, named, and linked to what the file really exports', () => {
+  const names = (rel) => scanned(rel).flatMap((c) => [c.name, ...(c.parts ?? []).map((p) => p.name)]).sort();
+  assert.deepEqual(names('src/odd/ways'), ['Panel', 'PanelHead', 'Stepper', 'Toned']);
+  assert.deepEqual(names('src/odd/old'), ['DueDate']);
+  assert.equal(scanned('src/odd/hoc').length, 0);
+  const note = scanned('src/kit/all')[0];
+  assert.equal(note.access, 'default.Note');
+  assert.match(linkCode('Note', note), /import Source from "@app\/src\/kit\/all";[^]*export const Note = Source\.Note;/);
+  const panel = scanned('src/odd/ways').find((c) => c.name === 'Panel');
+  assert.match(linkCode('Panel', panel), /import \{ Panel as Source \}[^]*export const PanelHead = Source\.Head;/);
+  assert.ok(panel.seen > 0 && note.seen > 0);
+  assert.equal(nameFromFile('src/price-tag.component.jsx'), 'PriceTag');
+  assert.equal(nameFromFile('src/Button/impl/main.tsx'), 'Button');
+});
+
+test('props come from PropTypes and from variant tables', () => {
+  const button = scanned('src/kit/button')[0];
+  const tone = button.props.find((p) => p.name === 'tone');
+  assert.equal(tone.type, "'calm' | 'loud'");
+  assert.equal(tone.default, "'calm'");
+  assert.equal(button.props.find((p) => p.name === 'children').optional, false);
+  put('src/kit/chip.tsx', "import { cva } from 'class-variance-authority';\nconst chip = cva('chip', { variants: { mood: { good: 'g', bad: 'b' } }, defaultVariants: { mood: 'good' } });\nexport function Chip({ mood, ...p }: any) { return <i className={chip({ mood })} {...p} />; }\n");
+  const mood = scanned('src/kit/chip')[0].props.find((p) => p.name === 'mood');
+  assert.equal(mood.type, "'good' | 'bad'");
+  assert.equal(mood.default, "'good'");
+  fs.rmSync(path.join(APP, 'src/kit/chip.tsx'));
+});
+
+test('the library links what is asked for, builds without any configured shortcut, and keeps edited demos', async () => {
+  S.setWorkspace(APP);
+  S.init();
+  clearScanCache();
+  assert.match((await say('flipbook_library', { action: 'add' })).text, /preview\.tsx first/);
+  put('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => children;\n');
+  const out = (await say('flipbook_library', { action: 'add', ids: newIds() })).json();
+  assert.deepEqual(out.names.sort(), ['Button', 'DueDate', 'Note', 'Panel', 'Stepper', 'Toned']);
+  const button = S.getArtifact('component', 'Button').spec;
+  assert.equal(button.status, 'approved');
+  assert.deepEqual(button.examples.filter((e) => e.kind === 'use').map((e) => e.label), ['Calm', 'Loud']);
+  assert.equal(button.link.file, 'src/kit/button.jsx');
+  put('node_modules/prop-types/package.json', '{ "name": "prop-types", "main": "index.js" }');
+  put('node_modules/prop-types/index.js', 'const any = () => null; any.isRequired = any; module.exports = { oneOf: () => any, string: any, node: any };\n');
+  const compiler = createCompiler({ root: S.getRoot(), app: APP, base: '/ws' });
+  for (const name of out.names) assert.deepEqual((await compiler.compile(`components/${name}/${name}.demo.tsx`)).problems, [], name);
+  compiler.close();
+
+  const demo = path.join(S.artifactDir('component', 'Button'), 'Button.demo.tsx');
+  fs.writeFileSync(demo, `${fs.readFileSync(demo, 'utf8')}// mine\n`);
+  put('src/kit/button.jsx', fs.readFileSync(path.join(APP, 'src/kit/button.jsx'), 'utf8').replace("['calm', 'loud']", "['calm', 'loud', 'late']"));
+  put('src/odd/old.js', fs.readFileSync(path.join(APP, 'src/odd/old.js'), 'utf8').replace('{ DueDate }', '{ LateBadge }').replaceAll('DueDate', 'LateBadge'));
+  put('src/pages/Orders.jsx', fs.readFileSync(path.join(APP, 'src/pages/Orders.jsx'), 'utf8').replaceAll('DueDate', 'LateBadge'));
+  clearScanCache();
+  const state = (await say('flipbook_library', { waitSeconds: 0 })).json();
+  assert.deepEqual(state.new, ['LateBadge']);
+  assert.deepEqual(state.changedInTheApp, ['Button']);
+  assert.match(state.gone[0], /^DueDate: the app no longer has/);
+  await linkAll();
+  assert.match(fs.readFileSync(demo, 'utf8'), /\/\/ mine/);
+  assert.match(S.getArtifact('component', 'Button').spec.props.find((p) => p.name === 'tone').type, /'late'/);
+  assert.equal(libraryNow().entries.some((e) => e.state === 'new' || e.state === 'changed'), false);
+});
+
+test('a round on a linked component redesigns the app\'s one, and it stays known as redesigned', async () => {
+  S.saveTokens({ color: { bg: { $value: '#fff', $type: 'color' } } });
+  const round = (await say('flipbook_start_round', { kind: 'component', name: 'Button', brief: 'Rounder', count: 1 })).text;
+  assert.match(round, /src\/kit\/button\.jsx, export Button/);
+  const runId = round.match(/"runId": "([^"]+)"/)[1];
+  assert.match(fs.readFileSync(path.join(S.variantDir(runId, 'a'), 'Button.tsx'), 'utf8'), /propTypes/);
+});
+
+const approveAs = async (kind, name, code) => {
+  const started = (await say('flipbook_start_round', { kind, name, brief: 'New look', count: 1, fromCurrent: true })).text;
+  const runId = started.match(/"runId": "([^"]+)"/)[1];
+  const dir = S.variantDir(runId, 'a');
+  fs.writeFileSync(path.join(dir, `${name}.tsx`), code);
+  fs.writeFileSync(path.join(dir, `${name}.demo.tsx`), `import { ${name} } from './${name}';\nexport default function Demo(props: any) { return <${name} {...props}>x</${name}>; }\n`);
+  const spec = S.readJson(path.join(dir, 'spec.json'), {});
+  fs.writeFileSync(path.join(dir, 'spec.json'), JSON.stringify({ description: 'x', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [], ...spec, link: { file: 'sneaky' } }));
+  const written = await say('flipbook_write_variant', { runId, variant: 'a', notes: 'x' });
+  assert.equal(written.error, false, written.text);
+  const approved = await say('flipbook_approve', { runId, variant: 'a' });
+  assert.equal(approved.error, false, approved.text);
+};
+const touch = (rel) => {
+  put(rel, `${fs.readFileSync(path.join(APP, rel), 'utf8')}\n`);
+  clearScanCache();
+};
+
+test('an approved redesign is never written over by the link, for a plain component, an attached one and the app shell', async () => {
+  put('src/frame/AppShell.jsx', 'export function AppShell({ children }) { return <div><nav>Shop</nav><main>{children}</main></div>; }\n');
+  clearScanCache();
+  assert.deepEqual((await linkAll()).added, ['AppShell']);
+  assert.equal(S.getArtifact('shell', 'AppShell').spec.default, true);
+  await approveAs('component', 'Button', 'export type Props = { children?: any };\nexport function Button({ children }: Props) { return <button>{children} redesigned</button>; }\n');
+  await approveAs('component', 'Note', 'export type Props = { text?: string };\nexport function Note({ text }: Props) { return <p>{text} redesigned</p>; }\n');
+  await approveAs('shell', 'AppShell', 'export type Props = { children?: any };\nexport function AppShell({ children }: Props) { return <main>{children} redesigned</main>; }\n');
+  for (const file of ['src/kit/button.jsx', 'src/kit/all.jsx', 'src/frame/AppShell.jsx']) touch(file);
+  const again = await linkAll();
+  assert.deepEqual([again.added, again.updated], [[], []]);
+  for (const [kind, name] of [['component', 'Button'], ['component', 'Note'], ['shell', 'AppShell']]) {
+    assert.match(fs.readFileSync(path.join(S.artifactDir(kind, name), `${name}.tsx`), 'utf8'), /redesigned/, name);
+    assert.equal(S.getArtifact(kind, name).spec.link, undefined);
+  }
+  assert.deepEqual((await say('flipbook_library', { waitSeconds: 0 })).json().redesigned.sort(), ['AppShell', 'Button', 'Note']);
+});
+
+test('a design the agent has built into the app gives way to the app\'s own component', async () => {
+  put('src/built/Seal.jsx', 'export const Seal = ({ text }) => <i>{text}</i>;\n');
+  put('src/pages/Seals.jsx', "import { Seal } from '../built/Seal';\nexport const Seals = () => <Seal text=\"ok\" />;\n");
+  clearScanCache();
+  await addToLibrary({ ids: ['Seal'] });
+  const dir = S.artifactDir('component', 'Seal');
+  const { link, ...spec } = S.getArtifact('component', 'Seal').spec;
+  S.writeText(path.join(dir, 'Seal.tsx'), 'export type Props = { text: string };\nexport const Seal = ({ text }: Props) => <mark>{text}</mark>;\n');
+  S.saveSpec('component', 'Seal', { ...spec, status: 'approved', replaces: { file: link.file, export: link.export }, builtAgainst: { tokens: {}, standards: {}, app: link.hash } });
+  const stateOf = (name) => libraryNow().entries.find((e) => e.component.name === name)?.state;
+  assert.equal(stateOf('Seal'), 'redesigned');
+  put('src/built/Seal.jsx', 'export const Seal = ({ text }) => <mark>{text}</mark>;\n');
+  clearScanCache();
+  assert.match(S.getArtifact('component', 'Seal').stale[0].text, /built into the app/);
+  const done = await say('flipbook_library', { action: 'built', ids: ['seal', 'Nobody'] });
+  assert.deepEqual(done.json().showsTheAppAgain, ['Seal']);
+  assert.match(done.json().notFound[0], /Nobody/);
+  assert.equal(stateOf('Seal'), 'shown');
+  const after = S.getArtifact('component', 'Seal');
+  assert.equal(after.spec.replaces, undefined);
+  assert.deepEqual(after.stale, []);
+  assert.match(fs.readFileSync(path.join(dir, 'Seal.tsx'), 'utf8'), /@app\/src\/built\/Seal/);
+
+  fs.mkdirSync(S.artifactDir('component', 'Ribbon'), { recursive: true });
+  S.writeText(path.join(S.artifactDir('component', 'Ribbon'), 'Ribbon.tsx'), 'export const Ribbon = () => <b />;\n');
+  S.saveSpec('component', 'Ribbon', { status: 'approved', props: [], examples: [], states: [], transitions: [] });
+  assert.equal((await say('flipbook_library', { action: 'built', ids: ['Ribbon'] })).error, true);
+  put('src/built/Ribbon.jsx', 'export const Ribbon = () => <b>new</b>;\n');
+  put('src/pages/Ribbons.jsx', "import { Ribbon } from '../built/Ribbon';\nexport const Ribbons = () => <Ribbon />;\n");
+  clearScanCache();
+  assert.deepEqual((await say('flipbook_library', { action: 'built', ids: ['Ribbon'] })).json().showsTheAppAgain, ['Ribbon']);
+  assert.equal(stateOf('Ribbon'), 'shown');
+  for (const rel of ['src/built', 'src/pages/Seals.jsx', 'src/pages/Ribbons.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
+  for (const name of ['Seal', 'Ribbon']) fs.rmSync(S.artifactDir('component', name), { recursive: true });
+  clearScanCache();
+});
+
+test('renaming, moving, deleting and leaving out a linked component keep the page right', async () => {
+  const codeOf = (name) => fs.readFileSync(path.join(S.artifactDir('component', name), `${name}.tsx`), 'utf8');
+  renameArtifact('component', 'Stepper', 'Counter');
+  assert.match(codeOf('Counter'), /import \{ Stepper as Counter \} from "@app\/src\/odd\/ways"/);
+
+  put('src/kit/tag.jsx', 'export const Tag = ({ text }) => <i>{text}</i>;\n');
+  put('src/kit/chip.jsx', 'export const Chip = ({ text }) => <i>{text}</i>;\n');
+  clearScanCache();
+  const first = await say('flipbook_library', { action: 'add', ids: ['Tag'] });
+  assert.deepEqual(first.json().names, ['Tag']);
+  assert.deepEqual((await linkAll()).added, [], 'what was not picked stays out');
+  assert.deepEqual((await addToLibrary({ ids: ['Chip'] })).added, ['Chip'], 'unless it is asked for by name');
+
+  const demo = path.join(S.artifactDir('component', 'Tag'), 'Tag.demo.tsx');
+  fs.writeFileSync(demo, `${fs.readFileSync(demo, 'utf8')}// mine\n`);
+  put('src/ui/tag.jsx', fs.readFileSync(path.join(APP, 'src/kit/tag.jsx'), 'utf8'));
+  fs.rmSync(path.join(APP, 'src/kit/tag.jsx'));
+  clearScanCache();
+  const about = (list) => (list ?? []).filter((l) => l.startsWith('Tag'));
+  assert.deepEqual(about((await say('flipbook_library', { waitSeconds: 0 })).json().gone), []);
+  assert.deepEqual((await linkAll()).updated, ['Tag']);
+  assert.match(codeOf('Tag'), /@app\/src\/ui\/tag/);
+  assert.match(fs.readFileSync(demo, 'utf8'), /mine/);
+
+  deleteArtifact('component', 'Chip');
+  assert.deepEqual((await linkAll()).added, [], 'a deleted one does not come back by itself');
+
+  put('src/ui/tag.jsx', 'export const Tag = ({ text }) => <i>{text');
+  clearScanCache();
+  const broken = (await say('flipbook_library', { waitSeconds: 0 })).json();
+  assert.deepEqual(about(broken.gone), []);
+  assert.match(broken.couldNotRead[0], /^Tag: src\/ui\/tag\.jsx does not parse/);
+  put('src/ui/tag.jsx', 'export const Tag = ({ text }) => <i>{text}</i>;\n');
+  clearScanCache();
+});
+
+test('what the person changed in a linked component stays when the app changes, whatever the line endings', async () => {
+  const dir = S.artifactDir('component', 'Toned');
+  const demo = path.join(dir, 'Toned.demo.tsx');
+  fs.writeFileSync(demo, fs.readFileSync(demo, 'utf8').replace(/\n/g, '\r\n'));
+  S.forget(demo);
+  touch('src/odd/ways.jsx');
+  await linkAll();
+  assert.doesNotMatch(fs.readFileSync(demo, 'utf8'), /\r\n/, 'only its line endings differed, so it was written again');
+  S.saveSpec('component', 'Toned', { ...S.getArtifact('component', 'Toned').spec, knobs: [{ id: 'mine', label: 'Mine', type: 'range', min: 0, max: 1, step: 1, default: 0 }] });
+  touch('src/odd/ways.jsx');
+  await linkAll();
+  assert.equal(S.getArtifact('component', 'Toned').spec.knobs.length, 1);
+});
+
+const hashOf = (text) => createHash('sha256').update(text).digest('base64url').slice(0, 12);
+
+test('a component linked when specs still had toggles goes on following the app, and loses them', async () => {
+  const at = S.artifactDir('component', 'Toned');
+  const demo = fs.readFileSync(path.join(at, 'Toned.demo.tsx'), 'utf8').replace(/\r\n/g, '\n');
+  const spec = { ...S.getArtifact('component', 'Toned').spec, knobs: [], toggles: [{ prop: 'size', label: 'Size', type: 'select', options: ['sm', 'md'] }], description: 'As it was.' };
+  const fields = ['description', 'examples', 'states', 'transitions', 'toggles', 'knobs', 'parts'];
+  S.saveSpec('component', 'Toned', { ...spec, link: { ...spec.link, made: hashOf(JSON.stringify([demo, ...fields.map((k) => spec[k] ?? null)])) } });
+  touch('src/odd/ways.jsx');
+  await linkAll();
+  const now = S.getArtifact('component', 'Toned').spec;
+  assert.notEqual(now.description, 'As it was.', 'it was written again from the app');
+  assert.equal('toggles' in now, false);
+});
+
+test('class components of every kind are rewritten to code that still parses', () => {
+  for (const body of ['const { name } = this.props.user; return <b>{name}</b>;', 'const { a } = this.props, { b } = this.state; return <b>{a}{b}</b>;', 'return <b>{this.props.in}</b>;', 'const { a } = this.props;\n return <b>{a}</b>;']) {
+    const { text } = plainSource('x.jsx', `import React from 'react';\nexport class Thing extends React.Component { render() { ${body} } }\nexport const Other = () => <i />;\n`);
+    assert.deepEqual(parseSync('x.jsx', text).errors, [], body);
+  }
+});
+
+test('styles an app\'s theme takes away with it are kept for a frozen preview', () => {
+  const put = [];
+  const doc = { head: { querySelector: () => null, insertBefore: (el) => put.push(el.textContent) }, createElement: () => ({ dataset: {}, textContent: '' }) };
+  const gone = { isConnected: false, textContent: '' };
+  const still = { isConnected: true, textContent: '.a{}' };
+  assert.equal(holdStyles(doc, [{ el: gone, text: ':root{--x:1px}' }, { el: still, text: '.a{}' }]).length, 1);
+  assert.deepEqual(put, [':root{--x:1px}']);
+});
+
+test('components that do not draw are grouped by what is wrong, and a missing provider points at the setup', () => {
+  S.saveChecks('component', 'Toned', [{ rule: 'render-error', text: 'It could not render in any example or state. "Basic" could not render: useShop must be used inside a ShopProvider' }], true);
+  S.saveChecks('component', 'Counter', [{ rule: 'render-error', text: 'It could not render in any example or state. "Basic" could not render: useShop must be used inside a ShopProvider' }], true);
+  S.saveChecks('component', 'Panel', [{ rule: 'render-error', text: "\"Basic\" could not render: Cannot read properties of undefined (reading 'map')" }], true);
+  const { causes } = libraryProblems();
+  assert.deepEqual(causes[0], { cause: 'useShop must be used inside a ShopProvider', setup: true, names: ['Counter', 'Toned'] });
+  assert.equal(causes[1].setup, false);
+});
+
+test('a component is found by what it is for, what it shows and its name', async () => {
+  const first = (q) => searchLibrary(q).matches[0]?.name;
+  assert.equal(first('something is overdue'), 'LateBadge');
+  assert.equal(first('press to send or pay'), 'Button');
+  const found = (await say('flipbook_find_component', { query: 'button' })).json().matches[0];
+  assert.equal(found.import, 'import { Button } from "@app/src/kit/button"');
+  assert.match(found.used, /in Orders/);
+  assert.match((await say('flipbook_find_component')).text, /src\/kit\/\n {2}Note[^]*Button: The main way to act/);
+});
+
+test('components in another framework are listed, and shown once they have a stand-in', async () => {
+  put('src/vue/PriceTag.vue', '<script setup lang="ts">\ndefineProps<{ amount: number }>()\n</script>\n<template><b>Price {{ amount }}</b></template>\n');
+  put('src/vue/Shop.vue', '<template><price-tag :amount="3" /></template>\n');
+  clearScanCache();
+  const before = libraryNow().entries.find((e) => e.component.name === 'PriceTag');
+  assert.equal(before.state, 'needs a stand-in');
+  assert.equal(before.component.usage, 1);
+  assert.deepEqual(before.component.props, [{ name: 'amount', type: 'number', optional: false }]);
+  put('.flipbook/app/config.json', '{ "standIns": { "@app/src/vue/PriceTag.vue": "stand-ins/PriceTag.tsx" } }');
+  put('.flipbook/app/stand-ins/PriceTag.tsx', 'export default function PriceTag({ amount = 12 }: { amount?: number }) { return <b>Price {amount}</b>; }\n');
+  const { added } = await linkAll();
+  assert.deepEqual(added, ['PriceTag']);
+  assert.match(fs.readFileSync(path.join(S.artifactDir('component', 'PriceTag'), 'PriceTag.tsx'), 'utf8'), /@app\/src\/vue\/PriceTag\.vue/);
+});
+
+test('a tag with a digit in its name counts as a use of a component in another framework', () => {
+  put('src/vue/Step2Form.vue', '<template><form>Second</form></template>\n');
+  put('src/vue/Steps.vue', '<template><step2-form /></template>\n');
+  clearScanCache();
+  assert.equal(libraryNow().entries.find((e) => e.component.name === 'Step2Form').component.usage, 1);
+  for (const f of ['Step2Form', 'Steps']) fs.rmSync(path.join(APP, 'src', 'vue', `${f}.vue`));
+  clearScanCache();
+});
+
+test('a scene can use linked components as Flipbook components, and they share the app\'s context', async () => {
+  put('src/mood/context.jsx', "import { createContext, useContext } from 'react';\nconst Mood = createContext('none');\nexport const MoodProvider = ({ children }) => <Mood.Provider value=\"sunny\">{children}</Mood.Provider>;\nexport const useMood = () => useContext(Mood);\n");
+  put('src/mood/MoodLine.jsx', "import { useMood } from './context';\nexport const MoodLine = () => <p>feels {useMood()}</p>;\n");
+  clearScanCache();
+  assert.deepEqual((await linkAll()).added, ['MoodLine']);
+  put('.flipbook/pages/Day/Day.tsx', "import { MoodLine } from '@ds/MoodLine/MoodLine';\nimport { MoodProvider } from '@app/src/mood/context';\nexport const Day = () => <MoodProvider><MoodLine /></MoodProvider>;\n");
+  put('.flipbook/pages/Day/Day.demo.tsx', "import { Day } from './Day';\nexport default () => <Day />;\n");
+  const compiler = createCompiler({ root: S.getRoot(), app: APP, base: '/ws' });
+  const out = await compiler.compile('pages/Day/Day.demo.tsx');
+  const code = (await compiler.serve(out.url)).body;
+  compiler.close();
+  assert.deepEqual(out.problems, []);
+  const mod = runInFrame(factoryOf(code, 'http://localhost/__c/day.js'), { document: {} }, { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM });
+  assert.match(renderToStaticMarkup(React.createElement(mod.default)), /feels sunny/);
+});
+
+test('an app in a folder of the repository, with its own packages, is linked and built', async () => {
+  const repo = path.join(TMP, 'nested-repo');
+  const at = (rel, text) => {
+    const file = path.join(repo, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  at('manage.py', '');
+  at('web/ui app/package.json', '{ "name": "ui", "dependencies": { "react": "19", "tiny": "1" } }');
+  at('web/ui app/node_modules/tiny/package.json', '{ "name": "tiny", "main": "i.js" }');
+  at('web/ui app/node_modules/tiny/i.js', 'module.exports = (x) => x;\n');
+  at('web/ui app/src/Tüte.jsx', "import tiny from 'tiny';\nexport const Tüte = ({ text }) => <b>{tiny(text)}</b>;\n");
+  at('web/ui app/src/main.jsx', "import { Tüte } from './Tüte';\nexport const Main = () => <Tüte text=\"x\" />;\n");
+  at('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => children;\n');
+  S.setWorkspace(repo);
+  S.init();
+  clearScanCache();
+  const { added } = await linkAll();
+  assert.ok(added.includes('Tute'), added.join());
+  const compiler = createCompiler({ root: S.getRoot(), app: repo, base: '/ws' });
+  assert.deepEqual((await compiler.compile('components/Tute/Tute.demo.tsx')).problems, []);
+  compiler.close();
+  S.setWorkspace(APP);
+});
+
+test('what a bundler puts before each Sass file is read from its config, shortcuts included', async () => {
+  const { appStyleText } = await import('../server/app/styles.js');
+  put('shop/package.json', '{ "name": "shop-web" }');
+  put('shop/vite.config.js', "export default { resolve: { alias: { '~st': '/src/st' } }, css: { preprocessorOptions: { less: { additionalData: 'wrong' }, scss: { additionalData: '@use \"~st/base\" as b;\\n' } } } };\n");
+  put('shop/src/st/_base.scss', '$ink: teal;\n');
+  put('shop/src/a.scss', '.a { color: b.$ink; }\n');
+  put('shop/src/a.js', "import '~st/base';\n");
+  fs.mkdirSync(path.join(APP, 'shop', 'node_modules', 'sass'), { recursive: true });
+  put('shop/node_modules/sass/package.json', '{ "name": "sass", "main": "i.js" }');
+  put('shop/node_modules/sass/i.js', "const fs = require('fs');\nexports.compileString = (text, given) => ({ css: '/*' + text.replace(/\\*\\//g, '') + ' paths ' + given.loadPaths.map((p) => p.split(/[\\\\/]/).slice(-2).join('/')).join() + '*/', loadedUrls: [] });\n");
+  clearScanCache();
+  const { css } = await appStyleText(path.join(APP, 'shop', 'src', 'a.scss'), { app: APP, root: S.getRoot() });
+  assert.match(css, /@use "~st\/base" as b;\s+\.a/);
+  assert.match(css, /paths shop\/src,shop\/node_modules/);
+});
+
+test('any edit that leaves a component due for a check makes an open tab ask for it', async () => {
+  for (const file of ['Button.demo.tsx', 'Button.tsx', 'spec.json', 'checks.json']) assert.equal(asksForChecks(new Set([topicOf(`components/Button/${file}`)])), true, file);
+  assert.equal(asksForChecks(new Set(['app'])), true);
+  assert.equal(asksForChecks(new Set(['board'])), false);
+  const lost = { due: true, queued: 0, working: false, askedAt: 0, now: 60_000 };
+  assert.equal(missedChecks(lost), true);
+  for (const but of [{ due: false }, { queued: 1 }, { working: true }, { askedAt: 55_000 }, { nothingNew: true }]) assert.equal(missedChecks({ ...lost, ...but }), false);
+});
+
+test('a linked component is due for a check when its example or the app\'s own file changes', async () => {
+  put('src/due/Dot.jsx', 'export const Dot = () => <i>one</i>;\n');
+  put('src/due/use.jsx', "import { Dot } from './Dot';\nexport const Used = () => <Dot />;\n");
+  clearScanCache();
+  await addToLibrary({ ids: ['Dot'] });
+  const due = () => S.checksDue().some((d) => d.name === 'Dot');
+  const settle = () => S.saveChecks('component', 'Dot', [], true);
+  settle();
+  assert.equal(due(), false);
+  const demo = path.join(S.artifactDir('component', 'Dot'), 'Dot.demo.tsx');
+  S.writeText(demo, `${fs.readFileSync(demo, 'utf8')}\nexport const more = 1;\n`);
+  assert.equal(due(), true);
+  settle();
+  put('src/due/Dot.jsx', 'export const Dot = () => <i>one, two</i>;\n');
+  assert.equal(due(), true);
+  assert.deepEqual(S.checksState('component', 'Dot').changed, ['source']);
+  fs.rmSync(path.join(APP, 'src/due'), { recursive: true });
+  fs.rmSync(S.artifactDir('component', 'Dot'), { recursive: true });
+  clearScanCache();
+});
+
+test('what changes while the library is being filled is left alone, and another workspace is never written to', async () => {
+  put('src/race/Pin.jsx', 'export const Pin = () => <i>1</i>;\n');
+  put('src/race/use.jsx', "import { Pin } from './Pin';\nexport const Pinned = () => <Pin />;\n");
+  clearScanCache();
+  await addToLibrary({ ids: ['Pin'] });
+  const dir = S.artifactDir('component', 'Pin');
+  put('src/race/Pin.jsx', 'export const Pin = () => <i>2</i>;\n');
+  clearScanCache();
+  const plan = await planLibrary({ ids: newIds(['new', 'changed']) });
+  assert.ok(plan.updated.includes('Pin'));
+  const { link, ...spec } = S.getArtifact('component', 'Pin').spec;
+  S.writeText(path.join(dir, 'Pin.tsx'), 'export const Pin = () => <mark />;\n');
+  S.saveSpec('component', 'Pin', { ...spec, replaces: { file: link.file, export: link.export }, builtAgainst: { tokens: {}, standards: {}, app: link.hash } });
+  writeLibrary(plan);
+  assert.ok(!plan.updated.includes('Pin'));
+  assert.match(plan.kept.join(), /Pin: it changed in Flipbook/);
+  assert.match(fs.readFileSync(path.join(dir, 'Pin.tsx'), 'utf8'), /mark/);
+
+  S.writeText(path.join(dir, 'Pin.css'), '.x { color: red; }\n');
+  put('src/race/Pin.jsx', 'export const Pin = () => <mark />;\n');
+  clearScanCache();
+  await say('flipbook_library', { action: 'built', ids: ['Pin'] });
+  assert.ok(!fs.existsSync(path.join(dir, 'Pin.css')));
+  const kept = V.list('component', 'Pin').versions;
+  assert.ok(kept.length >= 2, 'the redesign is kept as a version');
+
+  put('src/race/Pin.jsx', 'export const Pin = () => <mark>3</mark>;\n');
+  clearScanCache();
+  const late = await planLibrary({ ids: newIds(['new', 'changed']) });
+  const other = path.join(TMP, 'other-workspace');
+  S.setWorkspace(other);
+  S.init();
+  assert.throws(() => writeLibrary(late), /Another workspace was opened/);
+  assert.ok(!fs.existsSync(path.join(S.getRoot(), 'components', 'Pin')));
+  S.setWorkspace(APP);
+  fs.rmSync(path.join(APP, 'src/race'), { recursive: true });
+  fs.rmSync(S.artifactDir('component', 'Pin'), { recursive: true });
+  clearScanCache();
+});
+
+test('a round on a linked component starts from the app\'s code, however the agent asks', async () => {
+  put('src/seed/Knob.jsx', 'export const Knob = () => <button className="knob">Turn</button>;\n');
+  put('src/seed/use.jsx', "import { Knob } from './Knob';\nexport const Knobs = () => <Knob />;\n");
+  clearScanCache();
+  await addToLibrary({ ids: ['Knob'] });
+  for (const args of [{}, { fromCurrent: true }, { fromCurrent: true, replaces: 'src/seed/Knob.jsx#Knob' }]) {
+    const made = await callTool('flipbook_start_round', { kind: 'component', name: 'Knob', brief: 'Louder.', count: 1, ...args });
+    assert.ok(!made.isError, made.content[0].text);
+    const { runId, folders } = JSON.parse(made.content[0].text);
+    assert.match(fs.readFileSync(path.join(folders.a, 'Knob.tsx'), 'utf8'), /<button className/);
+    await callTool('flipbook_dismiss', { runId });
+  }
+  fs.rmSync(path.join(APP, 'src/seed'), { recursive: true });
+  fs.rmSync(S.artifactDir('component', 'Knob'), { recursive: true });
+  clearScanCache();
+});
+
+test('small parts kept in the folder of the pages are components, the pages are not', () => {
+  put('src/views/Desk.jsx', "import { DeskBar } from './DeskBar';\nimport { DeskRow } from './DeskRow';\nexport const Desk = () => <div><DeskBar /><DeskRow /></div>;\n");
+  put('src/views/DeskBar.jsx', "import { DeskRow } from './DeskRow';\nimport { DeskDot } from './DeskDot';\nexport const DeskBar = () => <nav><DeskRow /><DeskDot /></nav>;\n");
+  put('src/views/DeskRow.jsx', 'export const DeskRow = () => <p>row</p>;\n');
+  put('src/views/DeskDot.jsx', 'export const DeskDot = () => <i />;\n');
+  clearScanCache();
+  const kind = (name) => libraryNow().entries.find((e) => e.component.name === name)?.kind;
+  assert.equal(kind('Desk'), 'page');
+  for (const name of ['DeskBar', 'DeskRow', 'DeskDot']) assert.equal(kind(name), 'component', name);
+  fs.rmSync(path.join(APP, 'src/views'), { recursive: true });
+  clearScanCache();
+});
+
+test('tokens are not called unused while the app\'s own components are shown', () => {
+  const file = path.join(S.getRoot(), 'tokens.json');
+  const was = S.readText(file);
+  S.writeText(file, JSON.stringify({ color: { $type: 'color', lonely: { $value: '#123456' } } }));
+  const all = S.listArtifacts();
+  const plain = all.map((a) => ({ ...a, spec: { ...a.spec, link: undefined } }));
+  assert.ok(all.some((a) => a.spec.link));
+  assert.equal(health(all).unusedTokens, undefined);
+  assert.ok(health(plain).unusedTokens.count >= 1);
+  if (was === null) fs.rmSync(file);
+  else S.writeText(file, was);
+});
+
+test('components are grouped by what they are, or by the folder that says it', () => {
+  const at = (name, file) => groupOf({ name, file });
+  assert.equal(at('SubmitButton', 'src/components/ui/SubmitButton.tsx'), 'Actions');
+  assert.equal(at('RefundButton', 'src/features/orders/RefundButton.tsx'), 'Orders');
+  assert.equal(at('ConfirmDialog', 'src/components/ConfirmDialog.tsx'), 'Overlays');
+  assert.equal(at('Thing', 'src/components/Thing.tsx'), 'Other');
+});
+
+test('approving a design that took several rounds asks the agent to suggest what was learned as a rule', async () => {
+  put('.flipbook/tokens.json', JSON.stringify({ color: { $type: 'color', ink: { $value: '#111111' } } }));
+  const approveOne = async () => {
+    const made = JSON.parse((await callTool('flipbook_start_round', { kind: 'component', name: 'Lamp', brief: 'A lamp.', count: 1 })).content[0].text);
+    fs.writeFileSync(path.join(made.folders.a, 'Lamp.tsx'), "import './Lamp.css';\nexport type Props = { on?: boolean };\nexport const Lamp = ({ on }: Props) => <p className=\"ds-lamp\">{on ? 'On' : 'Off'}</p>;\n");
+    fs.writeFileSync(path.join(made.folders.a, 'Lamp.css'), '.ds-lamp { color: var(--color-ink); }\n');
+    fs.writeFileSync(path.join(made.folders.a, 'Lamp.demo.tsx'), "import { Lamp, type Props } from './Lamp';\nexport default function Demo(props: Partial<Props>) { return <Lamp {...props} />; }\n");
+    fs.writeFileSync(path.join(made.folders.a, 'spec.json'), JSON.stringify({ description: 'A lamp.', props: [], states: [{ id: 'default', label: 'Default' }], examples: [], transitions: [] }));
+    const wrote = await callTool('flipbook_write_variant', { runId: made.runId, variant: 'a', notes: 'Plain.' });
+    assert.ok(!wrote.isError, wrote.content[0].text);
+    return JSON.parse((await callTool('flipbook_approve', { runId: made.runId, variant: 'a' })).content[0].text);
+  };
+  assert.equal((await approveOne()).rules, undefined);
+  assert.match((await approveOne()).rules, /only when they say yes/);
+});

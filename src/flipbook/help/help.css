@@ -1,0 +1,40 @@
+.fb-steps { margin: 0; padding: 0; list-style: none; }
+.fb-steps li { display: grid; grid-template-columns: minmax(150px, 240px) minmax(0, 68ch); gap: var(--inset-sm) var(--gap-section); padding-block: 22px; border-block-start: var(--border-width) solid var(--color-border); }
+.fb-help :is(.fb-steps, .fb-words) p { font: 400 1.125rem / 1.55 var(--font-family-sans); }
+.fb-doc-part { margin-block: var(--gap-section) var(--inset-md); }
+.fb-doc-part p { color: var(--color-text-muted); }
+
+.fb-answer {
+  max-width: 80ch;
+  border-block-start: var(--border-width) solid var(--color-border);
+
+  & summary { padding-block: 16px; border-radius: var(--control-radius-inner); font: var(--text-section-title-weight) var(--text-section-title-size) / var(--text-section-title-line) var(--font-family-heading); cursor: pointer; }
+  & summary:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: calc(-1 * var(--focus-ring-width)); }
+  & > div { display: grid; gap: var(--gap-related); padding-block-end: 22px; }
+  & p { font: var(--text-body-lg-weight) var(--text-body-lg-size) / var(--text-body-lg-line) var(--font-family-sans); }
+  & ul { display: grid; gap: 6px; margin: 0; padding-inline-start: 20px; color: var(--color-text-muted); }
+}
+.fb-verbatim-do { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); }
+.fb-verbatim {
+  max-height: 60vh;
+  margin: 0;
+  padding: var(--inset-md);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: var(--surface-radius);
+  background: var(--color-surface-sunken);
+  font: var(--text-code-weight) var(--text-code-size) / var(--text-code-line) var(--font-family-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fb-verbatim:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
+
+.fb-keys { margin: 0; }
+.fb-keys > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); align-items: center; padding-block: 14px; border-block-start: var(--border-width) solid var(--color-border); }
+.fb-keys dt { display: flex; gap: 6px; }
+.fb-keys dd { margin: 0; font-size: 1.125rem; }
+.fb-help .fb-keys-title { margin-block: var(--gap-section) var(--gap-related); }
+
+@container (max-width: 620px) {
+  .fb-steps li { grid-template-columns: minmax(0, 1fr); }
+}

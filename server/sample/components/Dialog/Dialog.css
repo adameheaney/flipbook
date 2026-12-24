@@ -1,0 +1,187 @@
+.ds-dialog {
+  --knob-scrim: 100%;
+  --knob-corner: var(--overlay-radius);
+
+  --_inline: calc(var(--space-12) * 11);
+  --_inset: var(--inset-sm);
+  --_pad: var(--inset-lg);
+  --_panel: var(--color-surface-raised);
+  --_well: var(--color-surface-sunken);
+  --_well-text: color-mix(in oklab, var(--color-text) 78%, var(--_well));
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-overlay);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: var(--inset-md);
+  font-family: var(--font-family-sans);
+  color: var(--color-text);
+
+  &[data-size="sm"] {
+    --_inline: calc(var(--space-10) * 10);
+    --_pad: var(--inset-md);
+  }
+  &[data-size="lg"] {
+    --_inline: calc(var(--space-12) * 15);
+    --_pad: var(--inset-xl);
+  }
+  &[data-tone="danger"] {
+    --_well: color-mix(in oklab, var(--color-danger) 11%, var(--color-bg));
+  }
+
+  & .ds-dialog__scrim {
+    position: absolute;
+    inset: 0;
+    background-color: color-mix(in oklab, var(--color-backdrop) var(--knob-scrim), transparent);
+  }
+
+  & .ds-dialog__panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    inline-size: var(--_inline);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    max-block-size: 100%;
+    padding: var(--_inset);
+    overflow: hidden;
+    background-color: var(--_panel);
+    border: var(--border-width) solid color-mix(in oklab, var(--color-border) 70%, transparent);
+    border-radius: var(--knob-corner);
+    box-shadow: var(--shadow-dialog);
+    outline: none;
+  }
+
+  & .ds-dialog__frame {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  & .ds-dialog__well {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-group);
+    flex-shrink: 0;
+    min-inline-size: 0;
+    padding: var(--_pad);
+    padding-inline-end: var(--space-3); /* differs from --_pad (inset) on purpose? kept as is: the close button sits closer to the edge */
+    border-radius: calc(var(--knob-corner) - var(--_inset));
+    background-color: var(--_well);
+  }
+
+  & .ds-dialog__disc {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: var(--control-height-sm);
+    block-size: var(--control-height-sm);
+    border-radius: var(--radius-full);
+    background-color: var(--color-danger);
+    color: var(--color-on-danger);
+  }
+  & .ds-dialog__disc-icon {
+    inline-size: var(--control-icon-md);
+    block-size: var(--control-icon-md);
+    stroke-width: 2.25;
+  }
+
+  & .ds-dialog__heading {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding-inline-end: var(--space-2);
+  }
+  & .ds-dialog__title {
+    margin: 0;
+    margin-block-start: calc((var(--control-height-sm) - var(--text-section-title-size) * var(--text-section-title-line)) / 2);
+    font-family: var(--font-family-heading);
+    font-size: var(--text-section-title-size);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-line);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  & .ds-dialog__description {
+    margin: 0;
+    margin-block-start: var(--gap-related);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-line);
+    color: var(--_well-text);
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+
+  & .ds-dialog__close {
+    display: flex;
+    flex-shrink: 0;
+    margin-block-start: calc(var(--space-1) * -1);
+  }
+
+  & .ds-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4); /* differs from --gap-group on purpose? kept as is */
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: var(--_pad);
+    padding-block-end: var(--inset-sm);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: var(--text-body-size);
+    line-height: var(--font-line-relaxed);
+    scrollbar-color: var(--color-border-strong) transparent;
+    scrollbar-width: thin;
+    background:
+      linear-gradient(var(--_panel) 30%, transparent) center top / 100% var(--space-8) no-repeat local,
+      linear-gradient(transparent, var(--_panel) 70%) center bottom / 100% var(--space-8) no-repeat local,
+      linear-gradient(color-mix(in oklab, var(--color-text) 14%, transparent), transparent) center top / 100% var(--space-3) no-repeat scroll,
+      linear-gradient(transparent, color-mix(in oklab, var(--color-text) 14%, transparent)) center bottom / 100% var(--space-3) no-repeat scroll,
+      var(--_panel);
+
+    & > p {
+      margin: 0;
+      text-wrap: pretty;
+    }
+  }
+
+  & .ds-dialog__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--gap-related);
+    flex-shrink: 0;
+    padding: var(--inset-md) var(--_pad) var(--_pad);
+    padding-block-end: calc(var(--_pad) - var(--_inset));
+  }
+}
+
+.ds-dialog-demo {
+  display: grid;
+  justify-items: start;
+  gap: var(--gap-group);
+  inline-size: calc(var(--space-12) * 17);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+
+  & .ds-dialog-demo__stage {
+    position: relative;
+    contain: layout paint;
+    justify-self: stretch;
+    min-inline-size: 0;
+    block-size: calc(var(--space-12) * 11);
+    border-radius: var(--surface-radius);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-dialog .ds-dialog__body {
+    scroll-behavior: auto;
+  }
+}

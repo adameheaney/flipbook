@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# The sample workspace is each person's own. Flipbook creates it on first start from server/sample/.
+workspace/
+
+# Flipbook data written when this repository is opened as a workspace. .flipbook/ is committed: it holds the logo and the
+# rest of this app's own design system, and its own .gitignore leaves out the drafts in runs/.
+design-system/
+
+# Logs and local environment
+npm-debug.log*
+*.log
+.env
+.env.local
+*.tsbuildinfo
+
+# Operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# The production build (npm run build)
+dist/
+

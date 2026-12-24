@@ -1,0 +1,186 @@
+.ds-button {
+  --knob-press-scale: 0.93;
+  --knob-hover-speed: 200ms;
+  --knob-tint: 13%;
+  --knob-aura: 28%;
+
+  --_h: var(--control-height-md);
+  --_px: calc(var(--control-padding-inline-md) + var(--space-1)); /* differs from --control-padding-inline-md on purpose? kept as is */
+  --_px-icon: var(--control-padding-inline-md);
+  --_gap: var(--control-gap);
+  --_fs: var(--control-font-size-md);
+  --_icon: var(--control-icon-md);
+  --_bg: var(--color-text);
+  --_bg-hover: color-mix(in oklab, var(--color-text) 82%, var(--color-bg));
+  --_bg-press: color-mix(in oklab, var(--color-text) 70%, var(--color-bg));
+  --_fg: var(--color-bg);
+
+  --_aura-color: var(--color-text);
+  --_aura-mix: var(--knob-aura);
+  --_aura-pull: calc(var(--space-1) * -1);
+  --_aura-rest: var(--shadow-aura-rest)
+    color-mix(in oklab, var(--_aura-color) var(--_aura-mix), transparent);
+  --_aura-hover: var(--shadow-aura-hover)
+    color-mix(in oklab, var(--_aura-color) calc(var(--_aura-mix) * 1.4), transparent);
+  --_aura-press: var(--shadow-aura-press)
+    color-mix(in oklab, var(--_aura-color) calc(var(--_aura-mix) * 0.8), transparent);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--_h);
+  margin: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--_px);
+  border: 0;
+  border-radius: var(--control-radius);
+  background-color: var(--_bg);
+  color: var(--_fg);
+  box-shadow: var(--_aura-rest);
+  font-family: var(--font-family-sans);
+  font-size: var(--_fs);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--knob-hover-speed) var(--motion-easing-hover),
+    color var(--knob-hover-speed) var(--motion-easing-hover),
+    box-shadow var(--knob-hover-speed) var(--motion-easing-hover),
+    transform var(--knob-hover-speed) var(--motion-easing-hover);
+
+  &[data-has-icon] {
+    padding-inline-start: var(--_px-icon);
+  }
+
+  &[data-size="sm"] {
+    --_h: var(--control-height-sm);
+    --_px: var(--control-padding-inline-sm);
+    --_px-icon: calc(var(--control-padding-inline-sm) - var(--space-1) / 2); /* differs from --control-padding-inline-sm on purpose? kept as is */
+    --_gap: calc(var(--control-gap) - var(--space-1) / 2); /* differs from --control-gap on purpose? kept as is */
+    --_fs: var(--control-font-size-sm);
+    --_icon: var(--control-icon-sm);
+  }
+  &[data-size="lg"] {
+    --_h: var(--control-height-lg);
+    --_px: calc(var(--control-padding-inline-lg) + var(--space-2)); /* differs from --control-padding-inline-lg on purpose? kept as is */
+    --_px-icon: var(--control-padding-inline-lg);
+    --_fs: var(--control-font-size-lg);
+    --_icon: var(--control-icon-lg);
+  }
+
+  &[data-kind="secondary"] {
+    --_bg: color-mix(in oklab, var(--color-text) var(--knob-tint), var(--color-bg));
+    --_bg-hover: color-mix(in oklab, var(--color-text) calc(var(--knob-tint) + var(--state-hover)), var(--color-bg));
+    --_bg-press: color-mix(in oklab, var(--color-text) calc(var(--knob-tint) + 12%), var(--color-bg));
+    --_fg: var(--color-text);
+    --_aura-mix: calc(var(--knob-aura) * 0.5);
+  }
+  &[data-kind="plain"] {
+    --_bg: color-mix(in oklab, var(--color-accent) calc(var(--knob-tint) - 3%), var(--color-bg));
+    --_bg-hover: color-mix(in oklab, var(--color-accent) calc(var(--knob-tint) + 5%), var(--color-bg));
+    --_bg-press: color-mix(in oklab, var(--color-accent) calc(var(--knob-tint) + 11%), var(--color-bg));
+    --_fg: var(--color-accent-text);
+    --_px: var(--control-padding-inline-sm); /* differs from --control-padding-inline-md on purpose? kept as is */
+    --_px-icon: calc(var(--control-padding-inline-sm) - var(--space-1)); /* differs from --control-padding-inline-sm on purpose? kept as is */
+    --_aura-color: var(--color-accent);
+    --_aura-mix: calc(var(--knob-aura) * 0.5);
+  }
+  &[data-kind="destructive"] {
+    --_bg: var(--color-danger);
+    --_bg-hover: var(--color-danger-hover);
+    --_bg-press: color-mix(in oklab, var(--color-danger-hover) 85%, var(--color-text));
+    --_fg: var(--color-on-danger);
+    --_aura-color: var(--color-danger);
+  }
+
+  &[data-icon-only] {
+    padding: 0;
+    inline-size: var(--_h);
+    block-size: var(--_h);
+    min-inline-size: var(--_h);
+    flex-shrink: 0;
+  }
+  &[data-full-width] {
+    display: flex;
+    inline-size: 100%;
+  }
+
+  &:hover:not(:disabled):not([data-loading]) {
+    background-color: var(--_bg-hover);
+    box-shadow: var(--_aura-hover);
+  }
+  &:active:not(:disabled):not([data-loading]) {
+    background-color: var(--_bg-press);
+    box-shadow: var(--_aura-press);
+    transform: scale(var(--knob-press-scale));
+  }
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+  &[data-loading] {
+    cursor: progress;
+  }
+  &:disabled {
+    cursor: not-allowed;
+    --_bg: var(--color-surface-disabled);
+    --_fg: var(--color-text-disabled);
+    box-shadow: none;
+  }
+
+  & .ds-button__content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--_gap);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  & .ds-button__label {
+    min-inline-size: 3ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .ds-button__icon {
+    display: block;
+    flex-shrink: 0;
+    inline-size: var(--_icon);
+    block-size: var(--_icon);
+    stroke-width: 2.25;
+  }
+  & .ds-button__spinner {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  & .ds-button__spin {
+    animation: ds-button-spin var(--motion-duration-spin) linear infinite;
+  }
+}
+
+.ds-button-demo-frame {
+  inline-size: calc(var(--space-12) * 7);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+@keyframes ds-button-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-button {
+    &:active:not(:disabled):not([data-loading]) { transform: none; }
+    & .ds-button__spin { animation-duration: var(--motion-duration-spin-reduced); }
+  }
+}

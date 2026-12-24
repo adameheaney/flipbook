@@ -1,0 +1,68 @@
+# The desktop app
+
+Flipbook as an app of its own, in Electron, for Windows. It shows the same screens as the browser version and runs the same server, but opens no network port. It has no installer and does not update itself yet: you build it from a checkout. Back to the [README](../README.md).
+
+## Get it
+
+```
+npm install                      # in the Flipbook folder
+npm run build
+cd desktop && npm install
+npm run pack                     # writes desktop/dist/Flipbook-win32-x64/Flipbook.exe
+```
+
+`npm start` in `desktop/` runs it from the checkout instead. To update it, pull, then run `npm run build` and `npm run pack` again with the app closed.
+
+It uses the same config folder (`~/.flipbook`) as the browser version, so it opens the workspace you had open there. Do not run both at once: when both change the same file, the last write wins. The theme and other choices kept by the browser start fresh. The packaged app keeps its sample workspace in `workspace` in the config folder, because it cannot write inside itself; `npm start` uses `workspace/` in the Flipbook folder. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` work as in [Reference](reference.md#environment-variables).
+
+## Connect your agent
+
+**Connect** under **Your agent**, in Setup or in Settings, adds Flipbook to the agent's own settings with the agent's own command. An entry for the browser version's address is replaced. **Use a different agent** shows the settings to paste into any other MCP client. Then start a new chat.
+
+The entry starts a small program, `flipbook-connector.mjs`, with the app's own `Flipbook.exe`. It names the app by its full path, so connect again after you move the app's folder.
+
+- **Starting a chat does not open Flipbook.** While the app is closed, the connector answers the agent's greeting and its list of tools from `mcp-greeting.json` in the config folder, which Flipbook writes each time it starts.
+- **Using a tool does.** The first call opens Flipbook without taking the keyboard from what you are doing, and waits up to 45 seconds for it.
+- **Closing the window quits Flipbook.** The agent's next call opens it again.
+
+## What differs from the browser version
+
+- **Checks** run in a hidden window of the app, so no Edge or Chrome is needed and a covered or minimized window does not slow them. `FLIPBOOK_BROWSER` has no effect.
+- **Screenshots.** Agents get one more tool, `flipbook_screenshot`, which draws a design in a hidden window and returns pictures of it. A page taller than 4,200px comes in several calls. A design's own page has no web address an agent's browser could open.
+- **Links.** Web links open in your browser. **Open in its own window** (**Open in new tab** in a browser) opens a design in a second Flipbook window, with a bar that names the design. A picture on the mood board opens the same way. Neither happens unless you clicked or pressed a key just before, so a design cannot open them by itself. A link to a Flipbook screen always opens in the same window: holding Ctrl, Shift or Alt changes nothing, and the middle button does nothing.
+- **The window** has a bar across the top with **Menu**, **Back**, **Forward** and the workspace's name. Drag it to move the window.
+- **Menu** (the three lines) opens **File** (show the workspace folder, Settings, close, quit), **Edit** (undo, redo, cut, copy, paste, select all), **View** (back, forward, zoom, full screen) and **Help** (how a round works, keyboard shortcuts). While you type in a field, or after you click in a design, its Undo and Redo change only text; anywhere else they take back or repeat your last change in Flipbook. During the first setup, and when Flipbook cannot open, the items that lead to a screen are gray.
+- **Keys.** Ctrl and + or - zoom Flipbook, and Ctrl+0 puts it back. Ctrl+R draws the design you are looking at again, and does not reload Flipbook. Alt+Left and Alt+Right go back and forward. F11 fills the screen.
+- **Starting.** The window opens at once, in the black of the rail, and Flippy and Booky, the white note behind him, trade places: the front one slides out and tucks in behind while the other comes forward. As soon as your designs are read he flies to his place in the rail and the black draws back after him. A normal start takes about a second; in a slow one they keep trading places until Flipbook is ready, and he leaves from the front. With less motion set in your system he stands still and fades away.
+- **Opening it again.** The window opens where you left it. Opening Flipbook twice shows the window that is already open.
+- **When something fails.** If Flipbook cannot start, or its server or window stops, it says why and offers to try again.
+
+## How it is private
+
+There is no port, so no other device can reach Flipbook, and no page in your browser can either. A website shown inside a design is refused: Electron says where each request comes from. The window loads `flipbook://localhost`, an address that exists only inside the app, and each request goes to the server over a named pipe, one per config folder (`desktop/place.js`). Windows lets only your account, administrators and the system write to that pipe. Programs that run as you can still call Flipbook, as they can already change your files.
+
+Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 12 to 16 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`).
+
+## What the package leaves out
+
+`npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs `Flipbook.exe` as plain Node.
+
+## The files
+
+```
+desktop/main.js                 The app: windows, links, starting the server again, and answering flipbook://.
+desktop/server.js               Runs server/handlers.js in a process of its own and listens on the pipe.
+desktop/place.js                The pipe's name and the greeting file.
+desktop/shoot.js                Pictures of a design's page, for flipbook_screenshot (server/mcp/screenshot.js).
+desktop/opening.js, start.html  What covers the window while Flipbook starts: a view of its own, so the app loading under it
+                                never makes it stutter. It goes when the page sets `data-opened`, after 4 seconds at most.
+desktop/appMenu.js              What Menu holds. The page asks for it at /menu, and is told what was chosen when it closes.
+desktop/windowPlace.js          Where the window opens.
+desktop/zoom.js                 The zoom keys.
+desktop/flipbook-connector.mjs  The MCP server an agent starts.
+desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
+desktop/trial/probe.js          Checks the app from inside.
+server/host.js                  What the app gives the server: the connector and the screenshots.
+```
+
+`tests/desktop.test.js` covers the connector, the agents' settings, the screenshot tool and the window's place. For the rest, set `FLIPBOOK_TRIAL` to an existing folder and start the app from the checkout, or a build made with `npm run pack -- --trial` (in `desktop/dist/trial`): it runs `probe.js` in hidden windows, writes a report and pictures there, and quits. `FLIPBOOK_TRIAL_APPS` names copies of apps to link, separated by `;`. `FLIPBOOK_TRIAL_CONNECT=1` also presses Connect, so set `CLAUDE_CONFIG_DIR` to an empty folder with it. `FLIPBOOK_TRIAL_HOSTILE=1` runs `hostile.js` instead: a design that tries to reach Flipbook, your files and other sites, and one that never stops. Run it after changing `server/designsHost.js`, `src/designs/` or how `main.js` handles requests.

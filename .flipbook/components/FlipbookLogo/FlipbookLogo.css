@@ -1,0 +1,48 @@
+.ds-flipbook-logo,
+.ds-flipbook-logo-sizes {
+  --ds-accent: var(--color-magenta-500);
+  background: var(--color-bg);
+}
+.ds-flipbook-logo {
+  --knob-speed: 115%;
+  --ds-ink: var(--color-text);
+  --ds-paper: var(--color-bg);
+  --ds-sheet: var(--color-surface-raised);
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 60rem;
+  padding: 0;
+  border: 0;
+  cursor: default;
+}
+:is(.ds-flipbook-logo, .ds-flipbook-logo-sizes)[data-color='highlighter'] {
+  --ds-accent: var(--color-highlighter-400);
+}
+:is(.ds-flipbook-logo, .ds-flipbook-logo-sizes)[data-color='pencil'] {
+  --ds-accent: var(--color-pencil-500);
+}
+.ds-flipbook-logo:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+.ds-flipbook-logo-canvas {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+}
+.ds-flipbook-logo-sizes {
+  display: grid;
+  gap: var(--gap-section);
+  padding: var(--inset-lg);
+  fill: var(--color-text);
+
+  & span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-section);
+  }
+  & svg {
+    max-inline-size: 100%;
+  }
+}

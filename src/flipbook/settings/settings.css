@@ -1,0 +1,33 @@
+.fb-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--inset-lg);
+  max-width: 860px;
+  min-height: 84px;
+  padding-block: 20px;
+  border-block-start: var(--border-width) solid var(--color-border);
+
+  & > :first-child { flex: 1; min-width: 0; }
+  & > :last-child:not(:first-child) { flex: none; }
+  & b { font: var(--text-section-title-weight) var(--text-section-title-size) / var(--text-section-title-line) var(--font-family-heading); overflow-wrap: anywhere; }
+  & p { max-width: 62ch; text-wrap: pretty; color: var(--color-text-muted); }
+  & small { display: block; margin-block-start: var(--gap-tight); }
+  & code { font: var(--text-code-weight) var(--text-code-size) / var(--text-code-line) var(--font-family-mono); overflow-wrap: anywhere; }
+}
+.fb-settings .fb-setting-note { margin-block-end: var(--inset-lg); color: var(--color-text-muted); }
+.fb-setting-agents { max-width: 860px; padding-block: 22px; border-block-start: var(--border-width) solid var(--color-border); }
+.fb-setting-wait { width: 48px; height: var(--control-height-sm); border-radius: var(--radius-round); background: var(--color-surface-sunken); animation: fb-listen 1.6s infinite ease-in-out; }
+.fb-setting-do { display: flex; align-items: center; gap: var(--inset-sm); }
+.fb-settings .fb-setting-group { margin-block: var(--gap-section) var(--gap-related); }
+
+.fb-sizes { margin: 0; }
+.fb-sizes > div { display: flex; justify-content: space-between; gap: var(--inset-md); padding-block: var(--inset-sm); border-block-start: var(--border-width) solid var(--color-border); }
+.fb-sizes dd { flex: none; margin: 0; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.fb-sizes-all summary { width: max-content; max-width: 100%; padding-block: var(--gap-tight); border-radius: var(--control-radius-inner); color: var(--color-text-muted); font-size: var(--text-caption-size); cursor: pointer; }
+.fb-sizes-all summary:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
+
+@container (max-width: 620px) {
+  .fb-setting { flex-wrap: wrap; gap: var(--gap-related); }
+  .fb-setting > :first-child { flex-basis: 100%; }
+}

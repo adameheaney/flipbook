@@ -1,0 +1,180 @@
+{
+  "name": "FlipbookLogo",
+  "kind": "component",
+  "status": "approved",
+  "description": "The word opens like a book from the gap between the p and b, and folds back to the spine.",
+  "props": [
+    {
+      "name": "color",
+      "type": "'magenta' | 'highlighter' | 'pencil'",
+      "default": "'magenta'",
+      "description": "The accent color."
+    },
+    {
+      "name": "loop",
+      "type": "boolean",
+      "default": "false",
+      "description": "Keep opening and closing."
+    },
+    {
+      "name": "still",
+      "type": "boolean",
+      "default": "false",
+      "description": "Show the finished logo with no motion."
+    },
+    {
+      "name": "sizes",
+      "type": "boolean",
+      "default": "false",
+      "description": "Show the logo at four heights."
+    },
+    {
+      "name": "onFinish",
+      "type": "() => void",
+      "default": "",
+      "description": "Called when the reveal ends."
+    }
+  ],
+  "examples": [
+    {
+      "id": "reveal",
+      "label": "Open and close",
+      "kind": "use",
+      "props": {
+        "loop": true
+      },
+      "when": "Loading, a video or the website. Repeats, opening outward and folding back inward."
+    },
+    {
+      "id": "once",
+      "label": "Open once",
+      "kind": "use",
+      "props": {},
+      "when": "The first start. Hover or click to fold it shut and open it again."
+    },
+    {
+      "id": "still",
+      "label": "Finished logo",
+      "kind": "use",
+      "props": {
+        "still": true
+      },
+      "when": "Anywhere the logo sits still, and for people who ask for less motion."
+    },
+    {
+      "id": "sizes",
+      "label": "Large to small",
+      "kind": "use",
+      "props": {
+        "sizes": true
+      },
+      "when": "Judging the letters and their spacing at real sizes."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "focus",
+      "label": "Focus",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "default",
+      "trigger": "The pointer enters, or a click",
+      "motion": "The pages fold back to the spine, then open again.",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "transform"
+      ]
+    }
+  ],
+  "toggles": [
+    {
+      "prop": "color",
+      "label": "Page color",
+      "type": "select",
+      "options": [
+        "magenta",
+        "highlighter",
+        "pencil"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "speed",
+      "label": "Speed",
+      "description": "How fast the reveal plays.",
+      "type": "range",
+      "min": 25,
+      "max": 150,
+      "step": 5,
+      "unit": "%",
+      "default": 115
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "approvedFrom": {
+    "run": "20261223005740-dnlf",
+    "variant": "a"
+  },
+  "builtAgainst": {
+    "tokens": {
+      "color-bg": "#ececec",
+      "color-focus": "#c60090",
+      "color-highlighter-400": "#c3de00",
+      "color-magenta-500": "#f81cb7",
+      "color-pencil-500": "#3075fe",
+      "color-surface-raised": "#ffffff",
+      "color-text": "#111111",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "gap-section": "2rem",
+      "inset-lg": "1.5rem"
+    },
+    "dark": {
+      "color-bg": "#101010",
+      "color-focus": "#ff5dc4",
+      "color-surface-raised": "#1b1b1b",
+      "color-text": "#f4f4f4"
+    },
+    "standards": {},
+    "at": "2026-12-24T05:39:25.015Z",
+    "before": {
+      "tokens": {
+        "color-bg": "oklch(0.958 0 0)",
+        "color-focus": "#c60090",
+        "color-highlighter-400": "#c3de00",
+        "color-magenta-500": "#f81cb7",
+        "color-pencil-500": "#3075fe",
+        "color-surface-raised": "oklch(1 0 0)",
+        "color-text": "oklch(0.22 0 0)",
+        "focus-ring-offset": "2px",
+        "focus-ring-width": "2px",
+        "gap-section": "2rem",
+        "inset-lg": "1.625rem"
+      },
+      "dark": {
+        "color-bg": "oklch(0.18 0 0)",
+        "color-focus": "#ff5dc4",
+        "color-surface-raised": "oklch(0.29 0 0)",
+        "color-text": "oklch(0.955 0 0)"
+      },
+      "standards": {},
+      "at": "2026-12-23T01:08:33.966Z"
+    }
+  }
+}

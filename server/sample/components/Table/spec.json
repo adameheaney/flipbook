@@ -1,0 +1,383 @@
+{
+  "name": "Table",
+  "kind": "component",
+  "status": "approved",
+  "description": "A data table for admin lists of orders, customers and the like, with sortable columns, row selection and a row action menu.",
+  "props": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "description": "What the rows are, such as Orders. Names the table for screen readers."
+    },
+    {
+      "name": "columns",
+      "type": "TableColumn<T>[]",
+      "default": "",
+      "description": "Column definitions; a sortable column gives a sortValue so the table can order rows by it."
+    },
+    {
+      "name": "rows",
+      "type": "T[]",
+      "default": "",
+      "description": "The rows, each with an id."
+    },
+    {
+      "name": "rowLabel",
+      "type": "(row: T) => string",
+      "default": "",
+      "description": "Short name of a row, used in Select and Actions for labels."
+    },
+    {
+      "name": "sort",
+      "type": "TableSort | null",
+      "default": "undefined",
+      "description": "Controlled sort. Leave it out and the table keeps its own."
+    },
+    {
+      "name": "defaultSort",
+      "type": "TableSort | null",
+      "default": "null",
+      "description": "The sort the table starts with when it keeps its own."
+    },
+    {
+      "name": "onSortChange",
+      "type": "(sort: TableSort) => void",
+      "default": "",
+      "description": "Called when a column header is pressed."
+    },
+    {
+      "name": "manualSort",
+      "type": "boolean",
+      "default": "false",
+      "description": "Rows arrive already sorted, for example by the server; the table shows them as given."
+    },
+    {
+      "name": "selectable",
+      "type": "boolean",
+      "default": "true",
+      "description": "Shows a checkbox per row and a select-all in the header."
+    },
+    {
+      "name": "selectedIds",
+      "type": "string[]",
+      "default": "undefined",
+      "description": "Controlled selection. Leave it out and the table keeps its own."
+    },
+    {
+      "name": "defaultSelectedIds",
+      "type": "string[]",
+      "default": "[]",
+      "description": "Rows selected at first when the table keeps its own selection."
+    },
+    {
+      "name": "onSelectedIdsChange",
+      "type": "(ids: string[]) => void",
+      "default": "",
+      "description": "Called when a row or select-all is checked."
+    },
+    {
+      "name": "rowActions",
+      "type": "(row: T) => MenuSection[]",
+      "default": "",
+      "description": "Commands in each row's menu; leave out for no menu."
+    },
+    {
+      "name": "onRowAction",
+      "type": "(rowId: string, actionId: string) => void",
+      "default": "",
+      "description": "Called when a row command is chosen."
+    },
+    {
+      "name": "loading",
+      "type": "boolean",
+      "default": "false",
+      "description": "Shows placeholder rows while data loads."
+    },
+    {
+      "name": "emptyMessage",
+      "type": "string",
+      "default": "'Nothing to show yet.'",
+      "description": "Said when there are no rows."
+    },
+    {
+      "name": "density",
+      "type": "'comfortable' | 'compact'",
+      "default": "'comfortable'",
+      "description": "Row height."
+    }
+  ],
+  "examples": [
+    {
+      "id": "selectable-list",
+      "label": "Selectable list",
+      "kind": "use",
+      "props": {},
+      "when": "A list people act on in bulk or one at a time, such as orders to fulfill or refund. Each row's menu holds that row's commands.",
+      "notFor": "A list that only reports: use Read-only list.",
+      "wording": "Row commands are verbs that name the thing, such as Open order or Print packing slip."
+    },
+    {
+      "id": "read-only-list",
+      "label": "Read-only list",
+      "kind": "use",
+      "props": {
+        "selectable": false,
+        "actions": false
+      },
+      "when": "A list people scan and sort but do not change here, such as recent orders on a customer page.",
+      "notFor": "A list with bulk actions: use Selectable list."
+    },
+    {
+      "id": "long-values",
+      "label": "Long values",
+      "kind": "edge",
+      "props": {
+        "longValues": true
+      },
+      "note": "Checks that only the customer name truncates and the total stays whole."
+    },
+    {
+      "id": "many-rows",
+      "label": "Many rows",
+      "kind": "edge",
+      "props": {
+        "manyRows": true
+      },
+      "note": "Checks that twelve rows keep their rhythm and sort as one list."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "focus-visible",
+      "label": "Focus visible",
+      "via": {
+        "pseudo": "focus-visible"
+      }
+    },
+    {
+      "id": "sorted-ascending",
+      "label": "Sorted by total",
+      "via": {
+        "props": {
+          "sort": {
+            "column": "total",
+            "direction": "ascending"
+          }
+        }
+      }
+    },
+    {
+      "id": "some-selected",
+      "label": "Some selected",
+      "via": {
+        "props": {
+          "selectedIds": [
+            "1047",
+            "1044"
+          ]
+        }
+      }
+    },
+    {
+      "id": "all-selected",
+      "label": "All selected",
+      "via": {
+        "props": {
+          "selectedIds": [
+            "1048",
+            "1047",
+            "1046",
+            "1045",
+            "1044",
+            "1043"
+          ]
+        }
+      }
+    },
+    {
+      "id": "loading",
+      "label": "Loading",
+      "via": {
+        "props": {
+          "loading": true
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "label": "Empty",
+      "via": {
+        "props": {
+          "empty": true
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "default",
+      "to": "sorted-ascending",
+      "trigger": "Header pressed: rows move to their new places and the arrow turns",
+      "duration": "motion-duration-slow",
+      "easing": "motion-easing-emphasized",
+      "properties": [
+        "transform"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "some-selected",
+      "trigger": "Row checkbox checked",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "some-selected",
+      "to": "all-selected",
+      "trigger": "Select all checked",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "loading",
+      "to": "default",
+      "trigger": "Data arrives",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    },
+    {
+      "from": "default",
+      "to": "empty",
+      "trigger": "Filters leave no rows",
+      "duration": "",
+      "easing": "",
+      "properties": []
+    }
+  ],
+  "knobs": [
+    {
+      "id": "row-corner",
+      "label": "Row corners",
+      "type": "select",
+      "default": "var(--radius-md)",
+      "options": [
+        {
+          "label": "Small",
+          "value": "var(--radius-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        },
+        {
+          "label": "Pill",
+          "value": "var(--radius-full)"
+        }
+      ]
+    },
+    {
+      "id": "highlight-speed",
+      "label": "Highlight speed",
+      "type": "range",
+      "min": 60,
+      "max": 320,
+      "step": 20,
+      "unit": "ms",
+      "default": 120
+    },
+    {
+      "id": "reveal-speed",
+      "label": "Row menu reveal",
+      "type": "range",
+      "min": 80,
+      "max": 400,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    }
+  ],
+  "uses": {
+    "components": [
+      "Checkbox",
+      "Menu",
+      "Badge"
+    ]
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "color-accent": "#2563eb",
+      "color-bg": "#ffffff",
+      "color-focus": "#3b82f6",
+      "color-skeleton": "color-mix(in oklab, #17171a 11%, transparent)",
+      "color-text": "#17171a",
+      "color-text-muted": "#55555e",
+      "control-hit-min": "24px",
+      "control-icon-lg": "20px",
+      "control-icon-sm": "14px",
+      "control-mark-md": "20px",
+      "control-radius": "999px",
+      "focus-ring-offset": "2px",
+      "focus-ring-width": "2px",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-weight-semibold": "600",
+      "gap-group": "12px",
+      "gap-related": "8px",
+      "gap-tight": "4px",
+      "inset-md": "16px",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-duration-slow": "320ms",
+      "motion-duration-spin": "700ms",
+      "motion-duration-spin-reduced": "2400ms",
+      "motion-easing-emphasized": "cubic-bezier(0.3, 0, 0, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "radius-md": "8px",
+      "radius-sm": "4px",
+      "space-10": "40px",
+      "space-16": "64px",
+      "space-3": "12px",
+      "space-6": "24px",
+      "space-8": "32px",
+      "state-disabled-opacity": "0.4",
+      "state-hover": "6%",
+      "state-pressed": "11%",
+      "state-selected": "10%",
+      "text-body-line": "1.5",
+      "text-body-size": "14px",
+      "text-body-sm-size": "13px",
+      "text-caption-size": "12px",
+      "text-label-line": "1.25",
+      "text-label-weight": "500"
+    },
+    "dark": {
+      "color-accent": "#60a5fa",
+      "color-bg": "#17171a",
+      "color-focus": "#60a5fa",
+      "color-skeleton": "color-mix(in oklab, #f7f7f8 11%, transparent)",
+      "color-text": "#f7f7f8",
+      "color-text-muted": "#a3a3ad"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.145Z"
+  }
+}

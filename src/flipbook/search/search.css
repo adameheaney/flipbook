@@ -1,0 +1,43 @@
+.fb-search {
+  width: min(620px, 100vw - 2 * var(--inset-md));
+  margin-block-start: min(14dvh, 120px);
+  overflow: hidden;
+
+  & > div { gap: 0; padding: 0; }
+}
+.fb-search-ask {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-related);
+  padding: 0 var(--inset-md);
+  border-block-end: var(--border-width) solid var(--color-border);
+  color: var(--color-text-muted);
+
+  & > svg { flex: none; width: 20px; height: 20px; }
+  & input { flex: 1; min-width: 0; height: 60px; padding: 0; border: 0; outline: 0; background: none; color: var(--color-text); font: var(--text-section-title-weight) var(--text-section-title-size) / 1.2 var(--font-family-heading); }
+  & ::placeholder { color: var(--color-text-muted); font-weight: 400; opacity: 1; }
+}
+.fb-search-list {
+  max-height: min(460px, 62dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 40px var(--inset-sm);
+  padding: var(--inset-sm);
+
+  & h3 { margin: 0; padding: var(--inset-sm) var(--inset-sm) var(--gap-tight); color: var(--color-text-muted); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); }
+}
+.fb-search-none { padding: var(--inset-md) var(--inset-sm) var(--gap-tight); }
+.fb-search-hit {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-related);
+  min-height: var(--control-height-md);
+  padding: var(--gap-tight) var(--inset-sm);
+  border-radius: var(--control-radius);
+  cursor: pointer;
+
+  & > svg { flex: none; width: var(--control-icon-md); height: var(--control-icon-md); }
+  & > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line) var(--font-family-heading); }
+  & > small { flex: 1 1 0; min-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font-size: var(--text-caption-size); opacity: var(--state-quiet-opacity); }
+  &[aria-selected='true'] { background: var(--color-accent); color: var(--color-on-accent); }
+}

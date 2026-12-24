@@ -1,0 +1,313 @@
+{
+  "name": "Avatar",
+  "kind": "component",
+  "status": "approved",
+  "description": "A picture, initials or icon that stands for a person or an organization, with presence shown in a notch cut out of the face.",
+  "props": [
+    {
+      "name": "name",
+      "type": "string",
+      "default": "''",
+      "description": "Full name. Gives the initials, the name-based color and the accessible name."
+    },
+    {
+      "name": "src",
+      "type": "string | null",
+      "default": "undefined",
+      "description": "Picture URL. Falls back to initials, then to an icon."
+    },
+    {
+      "name": "kind",
+      "type": "'person' | 'organization'",
+      "default": "'person'",
+      "description": "Circle for a person, rounded square for an organization or workspace."
+    },
+    {
+      "name": "size",
+      "type": "'xs' | 'sm' | 'md' | 'lg'",
+      "default": "'md'",
+      "description": "24, 32, 40 or 48 pixels."
+    },
+    {
+      "name": "status",
+      "type": "'none' | 'online' | 'away' | 'busy' | 'offline'",
+      "default": "'none'",
+      "description": "Presence, for people only."
+    },
+    {
+      "name": "imageStatus",
+      "type": "'loading' | 'loaded' | 'error'",
+      "default": "undefined",
+      "description": "Overrides the tracked image status, for previews and server rendering."
+    }
+  ],
+  "examples": [
+    {
+      "id": "person",
+      "label": "Person",
+      "kind": "use",
+      "props": {},
+      "when": "Stands for a person in lists, comments and the user menu. Set status where presence helps someone decide whether to reach out, such as chat and assignee pickers.",
+      "notFor": "A team, workspace or company: use Organization.",
+      "wording": "Pass the full display name; the initials and color come from it."
+    },
+    {
+      "id": "organization",
+      "label": "Organization",
+      "kind": "use",
+      "props": {
+        "kind": "organization",
+        "name": "Northwind Traders",
+        "src": null
+      },
+      "when": "Stands for a workspace, team or company, such as in a workspace switcher. Pass the logo as src when there is one.",
+      "notFor": "A person, even an admin acting for the company: use Person.",
+      "wording": "The organization's name as the product shows it, without legal suffixes such as Inc."
+    },
+    {
+      "id": "long-name",
+      "label": "Long name",
+      "kind": "edge",
+      "props": {
+        "name": "Maria Fernanda de la Cruz Villanueva-Ortega",
+        "src": null
+      },
+      "note": "Checks that a long name still gives two initials that fit at xs."
+    },
+    {
+      "id": "broken-image",
+      "label": "Broken image",
+      "kind": "edge",
+      "props": {
+        "src": "https://example.invalid/ada.jpg"
+      },
+      "note": "Checks that a failing URL falls back to initials."
+    },
+    {
+      "id": "no-name",
+      "label": "No name",
+      "kind": "edge",
+      "props": {
+        "name": "",
+        "src": null
+      },
+      "note": "Checks the icon fallback when there is neither picture nor name."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    },
+    {
+      "id": "loading-image",
+      "label": "Loading image",
+      "via": {
+        "props": {
+          "imageStatus": "loading"
+        }
+      }
+    },
+    {
+      "id": "image-failed",
+      "label": "Image failed",
+      "via": {
+        "props": {
+          "imageStatus": "error"
+        }
+      }
+    },
+    {
+      "id": "online",
+      "label": "Online",
+      "via": {
+        "props": {
+          "status": "online"
+        }
+      }
+    },
+    {
+      "id": "away",
+      "label": "Away",
+      "via": {
+        "props": {
+          "status": "away"
+        }
+      }
+    },
+    {
+      "id": "busy",
+      "label": "Busy",
+      "via": {
+        "props": {
+          "status": "busy"
+        }
+      }
+    },
+    {
+      "id": "offline",
+      "label": "Offline",
+      "via": {
+        "props": {
+          "status": "offline"
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "from": "loading-image",
+      "to": "default",
+      "trigger": "Picture finishes loading",
+      "duration": "motion-duration-enter",
+      "easing": "motion-easing-enter",
+      "properties": [
+        "opacity"
+      ]
+    },
+    {
+      "from": "loading-image",
+      "to": "image-failed",
+      "trigger": "Picture fails to load",
+      "duration": "",
+      "easing": "",
+      "properties": [
+        "content"
+      ]
+    },
+    {
+      "from": "default",
+      "to": "online",
+      "trigger": "Presence becomes known",
+      "duration": "motion-duration-hover",
+      "easing": "motion-easing-hover",
+      "properties": [
+        "transform",
+        "opacity",
+        "mask"
+      ]
+    },
+    {
+      "from": "online",
+      "to": "away",
+      "trigger": "Person goes idle",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "online",
+      "to": "busy",
+      "trigger": "Person sets do not disturb",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color"
+      ]
+    },
+    {
+      "from": "online",
+      "to": "offline",
+      "trigger": "Person disconnects",
+      "duration": "motion-duration-move",
+      "easing": "motion-easing-move",
+      "properties": [
+        "background-color",
+        "box-shadow"
+      ]
+    }
+  ],
+  "knobs": [
+    {
+      "id": "fade-speed",
+      "label": "Picture fade",
+      "type": "range",
+      "min": 0,
+      "max": 600,
+      "step": 20,
+      "unit": "ms",
+      "default": 200
+    },
+    {
+      "id": "org-corner",
+      "label": "Organization corners",
+      "type": "select",
+      "default": "var(--radius-md)",
+      "options": [
+        {
+          "label": "Small",
+          "value": "var(--radius-sm)"
+        },
+        {
+          "label": "Medium",
+          "value": "var(--radius-md)"
+        }
+      ]
+    }
+  ],
+  "uses": {
+    "components": []
+  },
+  "specDirty": false,
+  "builtAgainst": {
+    "tokens": {
+      "border-width": "1px",
+      "color-bg": "#ffffff",
+      "color-border": "#dddde1",
+      "color-border-strong": "#8b8b94",
+      "color-danger": "#dc2626",
+      "color-danger-text": "#b91c1c",
+      "color-info": "#2563eb",
+      "color-info-text": "#1d4ed8",
+      "color-skeleton": "color-mix(in oklab, #17171a 11%, transparent)",
+      "color-success": "#16a34a",
+      "color-success-text": "#166534",
+      "color-text": "#17171a",
+      "color-warning": "#d97706",
+      "color-warning-text": "#92400e",
+      "font-family-sans": "Inter, 'Segoe UI', system-ui, sans-serif",
+      "font-size-lg": "16px",
+      "font-size-sm": "13px",
+      "font-size-xl": "20px",
+      "font-size-xs": "12px",
+      "font-weight-semibold": "600",
+      "motion-duration-enter": "200ms",
+      "motion-duration-hover": "120ms",
+      "motion-duration-move": "200ms",
+      "motion-duration-spin-reduced": "2400ms",
+      "motion-easing-enter": "cubic-bezier(0, 0, 0.2, 1)",
+      "motion-easing-hover": "cubic-bezier(0.2, 0, 0, 1)",
+      "motion-easing-move": "cubic-bezier(0.2, 0, 0, 1)",
+      "radius-full": "999px",
+      "radius-md": "8px",
+      "space-10": "40px",
+      "space-12": "48px",
+      "space-6": "24px",
+      "space-8": "32px"
+    },
+    "dark": {
+      "color-bg": "#17171a",
+      "color-border": "#3a3a40",
+      "color-border-strong": "#6f6f78",
+      "color-danger": "#f87171",
+      "color-danger-text": "#fca5a5",
+      "color-info": "#60a5fa",
+      "color-info-text": "#93c5fd",
+      "color-skeleton": "color-mix(in oklab, #f7f7f8 11%, transparent)",
+      "color-success": "#4ade80",
+      "color-success-text": "#86efac",
+      "color-text": "#f7f7f8",
+      "color-warning": "#fbbf24",
+      "color-warning-text": "#fcd34d"
+    },
+    "standards": {
+      "reduced-motion": "r2:90ee74579e",
+      "focus-visible": "r2:b8a9485661",
+      "target-size": "r2:dd9524df7b"
+    },
+    "at": "2026-12-21T17:24:29.099Z"
+  }
+}

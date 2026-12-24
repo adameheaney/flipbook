@@ -1,0 +1,194 @@
+.ds-orders-list {
+  --knob-lift: var(--shadow-md);
+
+  container-type: inline-size;
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+  color: var(--color-text);
+
+  & .ds-orders-list__page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-section);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--page-padding) var(--page-padding) var(--space-10);
+  }
+
+  /* Header: the title leads, meta steps back by size and color */
+  & .ds-orders-list__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--gap-apart);
+    min-inline-size: 0;
+  }
+
+  & .ds-orders-list__heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-tight);
+    min-inline-size: 0;
+  }
+
+  & .ds-orders-list__title {
+    margin: 0;
+    font-family: var(--font-family-heading);
+    font-size: var(--text-page-title-size);
+    font-weight: var(--text-page-title-weight);
+    line-height: var(--text-page-title-line);
+    letter-spacing: -0.01em;
+  }
+
+  & .ds-orders-list__meta {
+    margin: 0;
+    font-size: var(--text-body-sm-size);
+    line-height: var(--text-body-sm-line);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .ds-orders-list__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-related);
+    flex-shrink: 0;
+  }
+
+  & .ds-orders-list__wide,
+  & .ds-orders-list__narrow {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  & .ds-orders-list__narrow {
+    display: none;
+  }
+
+  /* Rolling numbers keep their width steady */
+  & .ds-orders-list__roll {
+    display: inline-grid;
+    overflow: hidden;
+    vertical-align: bottom;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .ds-orders-list__roll-digit {
+    grid-area: 1 / 1;
+    display: inline-block;
+  }
+
+  /* Work area: the slot sits tight on the table it controls */
+  & .ds-orders-list__work {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-related);
+    min-inline-size: 0;
+  }
+
+  /* One slot, two forms: the views, or the actions for what is selected */
+  & .ds-orders-list__slot {
+    display: grid;
+    align-items: start;
+    min-inline-size: 0;
+    min-block-size: calc(var(--control-height-md) + var(--space-4));
+  }
+
+  & .ds-orders-list__views,
+  & .ds-orders-list__bar {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+
+  & .ds-orders-list__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-apart);
+    box-sizing: border-box;
+    block-size: calc(var(--control-height-md) + var(--space-2));
+    margin-block-start: calc(var(--space-1) / 2);
+    padding-inline: var(--inset-md) var(--space-1);
+    border-radius: var(--control-radius);
+    background: color-mix(in oklab, var(--color-accent) var(--state-selected), var(--color-bg));
+    box-shadow: var(--knob-lift);
+    transition: box-shadow var(--motion-duration-hover) var(--motion-easing-hover);
+  }
+
+  & .ds-orders-list__count {
+    flex-shrink: 0;
+    font-size: var(--text-body-size);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .ds-orders-list__bulk {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-tight);
+    margin-inline-start: auto;
+    min-inline-size: 0;
+  }
+
+  & .ds-orders-list__clear {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-inline-start: var(--gap-tight);
+  }
+
+  & .ds-orders-list__panel,
+  & .ds-orders-list__panel-inner {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  /* The Banner keeps the width it was designed at instead of spanning the table */
+  & .ds-orders-list__error {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: min(100%, calc(var(--space-8) * 19.5));
+    min-inline-size: 0;
+    padding-block: var(--space-2);
+  }
+}
+
+@container (inline-size < 48rem) {
+  .ds-orders-list .ds-orders-list__bulk .ds-orders-list__wide {
+    display: none;
+  }
+
+  .ds-orders-list .ds-orders-list__bulk .ds-orders-list__narrow {
+    display: inline-flex;
+  }
+}
+
+@container (inline-size < 36rem) {
+  .ds-orders-list .ds-orders-list__page {
+    gap: var(--space-6);
+    padding: var(--space-5) var(--space-4) var(--space-8);
+  }
+
+  .ds-orders-list .ds-orders-list__actions .ds-orders-list__wide {
+    display: none;
+  }
+
+  .ds-orders-list .ds-orders-list__actions .ds-orders-list__narrow {
+    display: inline-flex;
+  }
+
+  .ds-orders-list .ds-orders-list__bar {
+    gap: var(--gap-related);
+    padding-inline-start: var(--inset-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-orders-list .ds-orders-list__bar {
+    transition: none;
+  }
+}

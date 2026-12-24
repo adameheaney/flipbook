@@ -1,0 +1,220 @@
+.ds-banner {
+  --knob-disc-size: calc(var(--space-6) + var(--space-1));
+  --knob-tint: 7%;
+  --knob-corner: var(--surface-radius);
+  --_tone: var(--color-accent);
+
+  container-type: inline-size;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: clip;
+  overflow-clip-margin: calc(var(--focus-ring-width) + var(--focus-ring-offset));
+  font-family: var(--font-family-sans);
+
+  &[data-tone="success"] { --_tone: var(--color-success); }
+  &[data-tone="warning"] { --_tone: var(--color-warning); }
+  &[data-tone="critical"] { --_tone: var(--color-danger); }
+
+  & .ds-banner__box {
+    display: grid;
+    grid-template-columns: var(--knob-disc-size) minmax(0, 1fr) auto;
+    grid-template-areas: "disc content dismiss";
+    align-items: start;
+    column-gap: var(--gap-group);
+    row-gap: var(--gap-group);
+    padding: var(--inset-md);
+    background: color-mix(in oklab, var(--_tone) var(--knob-tint), var(--color-bg));
+    border: var(--border-width) solid color-mix(in oklab, var(--_tone) 35%, var(--color-bg));
+    border-radius: var(--knob-corner);
+
+    &[data-has-action] {
+      grid-template-areas:
+        "disc content dismiss"
+        ". action action";
+    }
+  }
+
+  & .ds-banner__disc {
+    grid-area: disc;
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--knob-disc-size);
+    block-size: var(--knob-disc-size);
+    flex-shrink: 0;
+    border-radius: var(--radius-full);
+    background: var(--_tone);
+    color: var(--color-on-accent);
+  }
+
+  & .ds-banner__icon {
+    inline-size: calc(var(--knob-disc-size) * 0.55);
+    block-size: calc(var(--knob-disc-size) * 0.55);
+  }
+
+  & .ds-banner__content {
+    grid-area: content;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-tight);
+    min-inline-size: 0;
+    /* Centers the title's first line on the disc. */
+    padding-block-start: max(0px, calc((var(--knob-disc-size) - var(--text-card-title-size) * var(--text-card-title-line)) / 2));
+  }
+
+  & .ds-banner__title {
+    margin: 0;
+    font-family: var(--font-family-heading);
+    font-size: var(--text-card-title-size);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-line);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  & .ds-banner__body {
+    margin: 0;
+    font-size: var(--text-body-size);
+    font-weight: var(--text-body-weight);
+    line-height: var(--text-body-line);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+
+  & .ds-banner__action {
+    grid-area: action;
+    display: flex;
+    flex-shrink: 0;
+    min-inline-size: 0;
+
+    /* Tone pill: the approved Button outlined in the banner's tone, no grey fill and no aura. */
+    & button {
+      border-radius: var(--control-radius);
+      background-color: transparent;
+      border: var(--border-width) solid color-mix(in oklab, var(--_tone) 55%, var(--color-bg));
+      box-shadow: none;
+      color: var(--color-text);
+      transition:
+        background-color var(--motion-duration-hover) var(--motion-easing-hover),
+        border-color var(--motion-duration-hover) var(--motion-easing-hover);
+
+      &::before,
+      &::after {
+        box-shadow: none;
+        opacity: 0;
+      }
+
+      &:hover {
+        background-color: color-mix(in oklab, var(--_tone) 14%, transparent);
+        border-color: color-mix(in oklab, var(--_tone) 75%, var(--color-bg));
+        box-shadow: none;
+      }
+
+      &:active {
+        background-color: color-mix(in oklab, var(--_tone) 24%, transparent);
+        border-color: var(--_tone);
+        box-shadow: none;
+        transform: none;
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring-width) solid var(--color-focus);
+        outline-offset: var(--focus-ring-offset);
+      }
+    }
+  }
+
+  & .ds-banner__dismiss {
+    grid-area: dismiss;
+    flex-shrink: 0;
+    margin-block-start: calc(var(--space-1) * -1);
+    margin-inline-end: calc(var(--space-2) * -1);
+
+    /* Ghost dismiss: the approved Button with no fill, edge or aura at rest, as a full circle. */
+    & button {
+      border-radius: var(--control-radius);
+      background-color: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--color-text);
+      transition:
+        background-color var(--motion-duration-hover) var(--motion-easing-hover),
+        color var(--motion-duration-hover) var(--motion-easing-hover);
+
+      &::before,
+      &::after {
+        box-shadow: none;
+        opacity: 0;
+      }
+
+      &:hover {
+        background-color: color-mix(in oklab, var(--_tone) 14%, transparent);
+        box-shadow: none;
+      }
+
+      &:active {
+        background-color: color-mix(in oklab, var(--_tone) 24%, transparent);
+        box-shadow: none;
+        transform: none;
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring-width) solid var(--color-focus);
+        outline-offset: var(--focus-ring-offset);
+        border-radius: var(--control-radius);
+      }
+    }
+  }
+
+  & .ds-banner__sr {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (inline-size >= 560px) {
+  .ds-banner .ds-banner__box[data-has-action] {
+    grid-template-columns: var(--knob-disc-size) minmax(0, 1fr) auto auto;
+    grid-template-areas: "disc content action dismiss";
+    column-gap: var(--gap-apart);
+
+    & .ds-banner__action {
+      align-self: center;
+    }
+  }
+}
+
+.ds-banner-demo {
+  inline-size: calc(var(--space-12) * 13);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+
+  /* Holds the middle frame of the enter motion with the reveal only, so text keeps full contrast. */
+  &[data-pose="entering"] .ds-banner {
+    opacity: 1 !important;
+    clip-path: inset(0 0 45% 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-banner {
+    transition: none;
+  }
+
+  .ds-banner .ds-banner__dismiss button,
+  .ds-banner .ds-banner__action button {
+    transition:
+      background-color var(--motion-duration-hover) linear,
+      border-color var(--motion-duration-hover) linear;
+  }
+
+  .ds-banner-demo[data-pose="entering"] .ds-banner {
+    clip-path: none;
+  }
+}

@@ -1,0 +1,223 @@
+.ds-text-field {
+  --knob-field-speed: var(--motion-duration-hover);
+  --knob-aura-strength: 28%;
+  --knob-corner: var(--control-radius);
+  --_h: calc(var(--control-height-md) + var(--space-1)); /* differs from --control-height-md (36) on purpose? kept as is (40) */
+  --_pad: calc(var(--control-padding-inline-md) - var(--space-1)); /* differs from --control-padding-inline-md (16) on purpose? kept as is (12) */
+  --_fs: var(--control-font-size-md);
+  --_icon: var(--control-icon-md);
+  --_inset: calc(var(--space-3) / 2);
+  --_edge: var(--color-border);
+  --_aura-tone: var(--color-focus);
+  --_well-bg: color-mix(in oklab, var(--color-text) 7%, transparent);
+  --_well-fg: color-mix(in oklab, var(--color-text) 80%, var(--color-bg));
+
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-family-sans);
+  color: var(--color-text);
+
+  & *,
+  & *::before,
+  & *::after {
+    box-sizing: border-box;
+  }
+
+  &[data-size="sm"] {
+    --_h: var(--control-height-sm);
+    --_pad: calc(var(--control-padding-inline-sm) - var(--space-1)); /* differs from --control-padding-inline-sm (12) on purpose? kept as is (8) */
+    --_fs: var(--control-font-size-sm);
+    --_inset: calc(var(--space-2) / 2);
+  }
+
+  &[data-size="lg"] {
+    --_h: var(--control-height-lg);
+    --_pad: calc(var(--control-padding-inline-lg) - var(--space-1)); /* differs from --control-padding-inline-lg (20) on purpose? kept as is (16) */
+    --_fs: var(--control-font-size-lg);
+    --_icon: var(--control-icon-lg);
+    --_inset: var(--space-2);
+  }
+
+  & .ds-text-field__label {
+    margin-block-end: var(--gap-related);
+    font-size: var(--_fs);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-line);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  & .ds-text-field__control {
+    display: flex;
+    align-items: center;
+    gap: var(--control-gap);
+    block-size: var(--_h);
+    min-inline-size: 0;
+    padding-inline: var(--_pad);
+    background: var(--color-bg);
+    border: var(--border-width) solid var(--_edge);
+    border-radius: var(--knob-corner);
+    box-shadow: var(--shadow-aura-rest) transparent;
+    cursor: text;
+    transition:
+      border-color var(--knob-field-speed) var(--motion-easing-hover),
+      background-color var(--knob-field-speed) var(--motion-easing-hover),
+      box-shadow var(--knob-field-speed) var(--motion-easing-hover);
+
+    &[data-leading="well"] {
+      padding-inline-start: var(--_inset);
+    }
+
+    &[data-trailing="well"] {
+      padding-inline-end: var(--_inset);
+    }
+  }
+
+  & .ds-text-field__icon {
+    flex-shrink: 0;
+    inline-size: var(--_icon);
+    block-size: var(--_icon);
+    color: var(--color-text-muted);
+  }
+
+  & .ds-text-field__affix {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    block-size: calc(var(--_h) - 2 * var(--_inset) - 2 * var(--border-width));
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--_well-bg);
+    color: var(--_well-fg);
+    font-size: var(--_fs);
+    font-weight: var(--text-label-weight);
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      background-color var(--knob-field-speed) var(--motion-easing-hover),
+      color var(--knob-field-speed) var(--motion-easing-hover);
+  }
+
+  & .ds-text-field__input {
+    appearance: none;
+    flex: 1 1 auto;
+    min-inline-size: 3ch;
+    block-size: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--_fs);
+    font-weight: var(--text-body-weight);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    caret-color: var(--color-focus);
+    /* The ring is drawn on the control around the whole field. */
+    outline: none;
+
+    &::placeholder {
+      color: var(--color-text-subtle);
+      opacity: 1;
+    }
+
+    &::selection {
+      background: color-mix(in oklab, var(--color-focus) 28%, transparent);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      color: var(--color-text-disabled);
+    }
+  }
+
+  &:not([data-disabled], [data-readonly], [data-invalid]):hover .ds-text-field__control {
+    --_edge: color-mix(in oklab, var(--color-text) 45%, var(--color-bg));
+  }
+
+  & .ds-text-field__control:has(.ds-text-field__input:focus-visible) {
+    --_edge: var(--color-text);
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: var(--shadow-aura-rest)
+      color-mix(in oklab, var(--_aura-tone) var(--knob-aura-strength), transparent);
+  }
+
+  &[data-invalid] {
+    --_aura-tone: var(--color-danger);
+    --_well-bg: color-mix(in oklab, var(--color-danger) 12%, transparent);
+    --_well-fg: var(--color-danger-text);
+
+    & .ds-text-field__control {
+      --_edge: var(--color-danger);
+    }
+  }
+
+  &[data-readonly] .ds-text-field__control {
+    background: var(--color-surface);
+    border-style: dashed;
+    cursor: default;
+  }
+
+  &[data-disabled] {
+    & .ds-text-field__label {
+      color: var(--color-text-muted);
+    }
+
+    & .ds-text-field__control {
+      --_edge: color-mix(in oklab, var(--color-text) 8%, var(--color-bg));
+      background: var(--color-surface-disabled);
+      cursor: not-allowed;
+    }
+
+    & .ds-text-field__affix {
+      color: var(--color-text-muted);
+    }
+  }
+
+  & .ds-text-field__message-slot:not(:empty) {
+    margin-block-start: var(--gap-tight);
+  }
+
+  & .ds-text-field__message {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-tight);
+    margin: 0;
+    font-size: var(--text-body-sm-size);
+    line-height: var(--text-body-sm-line);
+    color: var(--color-text-muted);
+
+    &[data-tone="error"] {
+      color: var(--color-danger-text);
+    }
+  }
+
+  & .ds-text-field__message-icon {
+    flex-shrink: 0;
+    inline-size: var(--control-icon-md);
+    block-size: var(--control-icon-md);
+    margin-block-start: calc((1lh - var(--control-icon-md)) / 2);
+  }
+
+  & .ds-text-field__message-text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ds-text-field-demo {
+  inline-size: calc(var(--space-12) * 7);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-text-field .ds-text-field__control {
+    transition-property: border-color, background-color;
+  }
+}

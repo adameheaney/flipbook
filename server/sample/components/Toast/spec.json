@@ -1,0 +1,18 @@
+{
+  "status": "draft",
+  "description": "A short, temporary message that confirms an action or reports a problem without interrupting the page.",
+  "props": [],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {}
+    }
+  ],
+  "transitions": [],
+  "uses": {
+    "components": []
+  },
+  "name": "Toast",
+  "kind": "component"
+}

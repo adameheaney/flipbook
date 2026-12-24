@@ -1,0 +1,545 @@
+import { TMP } from './setup.js';
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createCompiler } from '../server/compile/compiler.js';
+import { appPublicFile } from '../server/compile/routes.js';
+import * as React from 'react';
+import * as jsxRuntime from 'react/jsx-runtime';
+import * as ReactDOM from 'react-dom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { factoryOf, runInFrame } from '../src/preview/frameDesign.ts';
+import { alreadyReplaced, appSeed, appSeedFiles, replacedFrom } from '../server/app/redesigns.js';
+import { appStyleText } from '../server/app/styles.js';
+import { standInsUsed } from '../server/app/files.js';
+
+const APP = path.join(TMP, 'live-app');
+const ROOT = path.join(APP, '.flipbook');
+const put = (rel, text) => {
+  const file = path.join(APP, ...rel.split('/'));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+};
+const built = async (code) => {
+  put('.flipbook/pages/Home/Home.tsx', code);
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  try {
+    const out = await compiler.compile('pages/Home/Home.tsx');
+    return { ...out, code: out.url ? (await compiler.serve(out.url)).body : '', css: (await Promise.all(out.styles.map((s) => compiler.serve(s.url)))).map((s) => s.body).join('\n') };
+  } finally {
+    compiler.close();
+  }
+};
+
+before(() => {
+  put('package.json', '{ "name": "live-app" }');
+  put('tsconfig.json', '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } }, "include": ["src"] }');
+  put('.flipbook/tokens.ts', 'export const motionTokens = {};\n');
+  put('src/ui/shared.module.css', '.ring { outline: 1px solid red; }\n');
+  put('src/ui/Button.module.css', ".button { composes: ring from './shared.module.css'; color: teal; }\n");
+  put('src/ui/Button.tsx', "import styles from './Button.module.css';\nexport const Button = () => <button className={styles.button}>app button</button>;\n");
+  put('src/ui/Bar.tsx', "import { Button } from '@/ui/Button';\nimport note from './note.txt?raw';\nexport const Bar = () => <div title={note}><Button /></div>;\n");
+  put('src/ui/note.txt', 'a raw note');
+});
+
+test('a design imports the app\'s own component with its alias, CSS module and raw file', async () => {
+  const out = await built("import { Bar } from '@app/src/ui/Bar';\nexport default Bar;\n");
+  assert.deepEqual(out.problems, []);
+  assert.match(out.code, /app button/);
+  assert.match(out.code, /a raw note/);
+  assert.match(out.css, /color: teal/);
+  assert.match(out.css, /outline: 1px solid red/);
+});
+
+test('a redesigned component takes the place of the app\'s inside its other components', async () => {
+  put('.flipbook/components/Button/Button.tsx', 'export const Button = () => <button>new button</button>;\n');
+  put('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => children;\n');
+  put('.flipbook/components/Button/spec.json', '{ "status": "approved", "replaces": { "file": "src/ui/Button.tsx", "export": "Button" } }');
+  const out = await built("import { Bar } from '@app/src/ui/Bar';\nexport default Bar;\n");
+  for (const dir of ['components', 'app']) fs.rmSync(path.join(ROOT, dir), { recursive: true, force: true });
+  assert.match(out.code, /new button/);
+});
+
+test('a server action is replaced by one that never finishes, and its server code stays out', async () => {
+  put('src/actions.ts', "'use server';\nimport { db } from 'some-database';\nexport async function addNote() { return db.write('secret query'); }\n");
+  const out = await built("import { addNote } from '@app/src/actions';\nexport default () => <form action={addNote} />;\n");
+  assert.deepEqual(out.problems, []);
+  assert.doesNotMatch(out.code, /secret query|some-database/);
+});
+
+test('an app file that does not exist is reported, not built', async () => {
+  const out = await built("import { Gone } from '@app/src/ui/Gone';\nexport default Gone;\n");
+  assert.equal(out.url, null);
+  assert.match(out.problems[0].message, /@app\/src\/ui\/Gone/);
+});
+
+test('the preview wraps a demo, brings the sample answers and gives the page its look', async () => {
+  put('.flipbook/app/preview.tsx', "export const page = { light: { className: 'app-light' } };\nexport const Preview = ({ children, path }) => <main data-path={path}>{children}</main>;\n");
+  put('.flipbook/app/answers.json', '{ "/api/orders": ["sample order"] }');
+  put('.flipbook/tokens.json', '{ "color": { "accent": { "$value": "teal", "$type": "color", "$extensions": { "from": ["--primary"] } } } }');
+  put('.flipbook/pages/Home/Home.tsx', "export const Home = () => <p>home page</p>;\n");
+  put('.flipbook/pages/Home/Home.demo.tsx', "import { Home } from './Home';\nexport const preview = { path: '/orders/42' };\nexport default () => <Home />;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const out = await compiler.compile('pages/Home/Home.demo.tsx');
+  const code = (await compiler.serve(out.url)).body;
+  const css = (await Promise.all(out.styles.map((s) => compiler.serve(s.url)))).map((s) => s.body).join('\n');
+  compiler.close();
+  fs.rmSync(path.join(ROOT, 'app'), { recursive: true, force: true });
+  assert.deepEqual(out.problems, []);
+  for (const part of [/data-path/, /\/orders\/42/, /sample order/, /app-light/, /flipbookPage/]) assert.match(code, part);
+  assert.match(css, /--primary: var\(--color-accent\)/);
+});
+
+test('a redesign starts from the app\'s code, with its imports turned into @app paths', () => {
+  const where = { app: APP, root: ROOT };
+  const replaces = replacedFrom('src/ui/Bar.tsx', 'Bar', where);
+  assert.deepEqual(replaces, { file: 'src/ui/Bar.tsx', export: 'Bar' });
+  const code = appSeed(replaces, 'Bar', where);
+  assert.match(code, /from '@app\/src\/ui\/Button'/);
+  assert.match(code, /from '@app\/src\/ui\/note.txt\?raw'/);
+  assert.match(replacedFrom('src/ui/Bar.tsx#Nope', 'Bar', where).error, /does not export Nope/);
+  put('src/ui/Named.tsx', 'const Inner = () => null;\nexport { Inner as Outer };\n');
+  assert.match(replacedFrom('src/ui/Named.tsx#Inner', 'Named', where).error, /does not export Inner/);
+  assert.equal(replacedFrom('src/ui/Named.tsx#Outer', 'Named', where).export, 'Outer');
+  assert.match(replacedFrom('../secrets.tsx', 'Bar', where).error, /is not a component file/);
+});
+
+test('a default export can be redesigned under Flipbook\'s own name', () => {
+  put('src/ui/Tag.js', "import React from 'react';\nexport default function Tag() { return <b>app tag</b>; }\n");
+  put('src/ui/Row.tsx', "import Tag from './Tag';\nexport const Row = () => <Tag />;\n");
+  const where = { app: APP, root: ROOT };
+  const replaces = replacedFrom('src/ui/Tag', 'Tag', where);
+  assert.equal(replaces.export, 'default');
+  assert.match(appSeed(replaces, 'Tag', where), /export function Tag\(/);
+});
+
+const approve = (name, file, exported) => {
+  put(`.flipbook/components/${name}/${name}.tsx`, `export const ${name} = () => <button>${name} redesigned</button>;\n`);
+  put(`.flipbook/components/${name}/spec.json`, JSON.stringify({ status: 'approved', replaces: { file, export: exported } }));
+};
+const clear = () => {
+  for (const dir of ['components', 'app']) fs.rmSync(path.join(ROOT, dir), { recursive: true, force: true });
+};
+const withPreview = () => put('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => children;\n');
+
+test('a scene compiled before a redesign existed shows it once it is approved, and the app\'s own again once it is not', async () => {
+  withPreview();
+  put('.flipbook/pages/Home/Home.tsx', "import { Bar } from '@app/src/ui/Bar';\nexport default Bar;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const code = async () => (await compiler.serve((await compiler.compile('pages/Home/Home.tsx')).url)).body;
+  assert.match(await code(), /app button/);
+  approve('Button', 'src/ui/Button.tsx', 'Button');
+  assert.match(await code(), /Button redesigned/);
+  fs.rmSync(path.join(ROOT, 'components'), { recursive: true });
+  assert.match(await code(), /app button/);
+  compiler.close();
+  clear();
+});
+
+test('two redesigns of one export are refused, and never stop the app\'s file from building', async () => {
+  withPreview();
+  approve('Button', 'src/ui/Button.tsx', 'Button');
+  approve('ButtonB', 'src/ui/Button.tsx', 'Button');
+  assert.match(alreadyReplaced({ file: 'src/ui/Button.tsx', export: 'Button' }, 'Third', ROOT), /already the approved redesign/);
+  assert.equal(alreadyReplaced({ file: 'src/ui/Button.tsx', export: 'Other' }, 'Third', ROOT), null);
+  const out = await built("import { Bar } from '@app/src/ui/Bar';\nexport default Bar;\n");
+  clear();
+  assert.deepEqual(out.problems, []);
+  assert.match(out.code, /Button redesigned/);
+});
+
+test('a component exported by name and as the default is replaced both ways', async () => {
+  withPreview();
+  put('src/ui/Chip.tsx', 'export const Chip = () => <i>app chip</i>;\nexport default Chip;\n');
+  put('src/ui/Both.tsx', "import Chip, { Chip as Named } from './Chip';\nexport const Both = () => <><Chip /><Named /></>;\n");
+  approve('Chip', 'src/ui/Chip.tsx', 'Chip');
+  const out = await built("import { Both } from '@app/src/ui/Both';\nexport default Both;\n");
+  clear();
+  assert.match(out.code, /Chip redesigned/);
+});
+
+test('every kind of default export gives the redesign its name to start from', () => {
+  const where = { app: APP, root: ROOT };
+  for (const code of ['function Tag() { return null; }\nexport default Tag\n', 'const Inner = () => null;\nexport default memo(Inner);\n', 'export default () => null;\n', 'const Tag = () => null;\nexport { Tag as default };\n']) {
+    put('src/ui/Tag2.tsx', code);
+    const seeded = appSeed({ file: 'src/ui/Tag2.tsx', export: 'default' }, 'Tag', where);
+    assert.match(seeded, /export \{[^}]*\bTag\b[^}]*\}|export (?:const|function) Tag/, code);
+  }
+});
+
+test('a secret, and a file linked in from outside the app, never reach the page', async () => {
+  put('.env', 'DATABASE_PASSWORD=hunter2\n');
+  fs.mkdirSync(path.join(TMP, 'outside'), { recursive: true });
+  fs.writeFileSync(path.join(TMP, 'outside', 'key.txt'), 'outside text');
+  if (!fs.existsSync(path.join(APP, 'src', 'link'))) fs.symlinkSync(path.join(TMP, 'outside'), path.join(APP, 'src', 'link'), 'junction');
+  for (const at of ['.env', 'src/link/key.txt']) {
+    const out = await built(`import text from '@app/${at}?raw';\nexport default () => <p>{text}</p>;\n`);
+    assert.equal(out.url, null, at);
+  }
+  fs.rmSync(path.join(APP, '.env'));
+});
+
+test('a changed VITE_ value reaches the design', async () => {
+  put('.env', 'VITE_NAME=first\n');
+  put('src/name.ts', 'export const name = import.meta.env.VITE_NAME;\n');
+  put('.flipbook/pages/Home/Home.tsx', "import { name } from '@app/src/name';\nexport default () => <p>{name}</p>;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const code = async () => (await compiler.serve((await compiler.compile('pages/Home/Home.tsx')).url)).body;
+  assert.match(await code(), /first/);
+  put('.env', 'VITE_NAME=second one\n');
+  assert.match(await code(), /second one/);
+  compiler.close();
+  fs.rmSync(path.join(APP, '.env'));
+});
+
+test('an app whose tsconfig cannot be read does not stop a plain design', async () => {
+  const was = fs.readFileSync(path.join(APP, 'tsconfig.json'), 'utf8');
+  put('tsconfig.json', '{ "extends": "@nobody/tsconfig-that-is-not-installed" }');
+  const out = await built('export default () => <p>plain</p>;\n');
+  put('tsconfig.json', was);
+  assert.deepEqual(out.problems, []);
+  assert.match(out.code, /plain/);
+});
+
+test('with an app set up, a design is compiled to run once per preview, on that preview\'s own page', async () => {
+  withPreview();
+  put('.flipbook/pages/Home/Home.css', '.home { color: red; }\n');
+  put('.flipbook/pages/Home/Home.tsx', "import { createPortal } from 'react-dom';\nimport './Home.css';\nlet opened = 0;\nexport const Home = () => { opened += 1; return createPortal(<p>{opened}</p>, document.body); };\n");
+  put('.flipbook/pages/Home/Home.demo.tsx', "import { Home } from './Home';\nexport default () => <Home />;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const out = await compiler.compile('pages/Home/Home.demo.tsx');
+  const code = (await compiler.serve(out.url)).body;
+  compiler.close();
+  clear();
+  assert.deepEqual(out.problems, []);
+  assert.equal(out.framed, true);
+  const factory = factoryOf(code, 'http://localhost/__c/x.js');
+  const jsx = (type, props) => ({ type, props });
+  const shared = { react: {}, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-dom': { createPortal: (child, into) => ({ child, into }) } };
+  const draw = (page) => {
+    const mod = runInFrame(factory, page, shared);
+    const demo = mod.default({}).props.children;
+    return demo.type(demo.props).type({});
+  };
+  const [one, two] = [{ document: { body: 'first' } }, { document: { body: 'second' } }].map(draw);
+  assert.deepEqual([one.into, two.into], ['first', 'second']);
+  assert.deepEqual([one.child.props.children, two.child.props.children], [1, 1]);
+});
+
+test('an app in a subfolder is found with its packages, and its globs and url imports work', async () => {
+  const REPO = path.join(TMP, 'nested-app');
+  const root = path.join(REPO, '.flipbook');
+  const write = (rel, text) => {
+    const file = path.join(REPO, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  write('package.json', '{ "name": "repo" }');
+  write('frontend/package.json', '{ "dependencies": { "react": "19", "tiny-thing": "1" } }');
+  write('frontend/node_modules/tiny-thing/package.json', '{ "name": "tiny-thing", "main": "index.js" }');
+  write('frontend/node_modules/tiny-thing/index.js', 'export const tiny = "from the package";\n');
+  write('frontend/node_modules/tiny-thing/worker.js', 'postMessage("worker");\n');
+  write('frontend/src/docs/one.md', '# One doc');
+  write('frontend/src/Docs.jsx', "import worker from 'tiny-thing/worker.js?url';\nconst docs = import.meta.glob('./docs/*.md', { query: '?raw', import: 'default', eager: true });\nexport const Docs = () => <p title={worker}>{Object.values(docs)}</p>;\n");
+  write('.flipbook/tokens.ts', 'export const motionTokens = {};\n');
+  write('.flipbook/pages/Home/Home.tsx', "import { tiny } from 'tiny-thing';\nimport { Docs } from '@app/frontend/src/Docs';\nexport default () => <div>{tiny}<Docs /></div>;\n");
+  const compiler = createCompiler({ root, app: REPO, base: '/ws' });
+  const out = await compiler.compile('pages/Home/Home.tsx');
+  const code = out.url ? (await compiler.serve(out.url)).body : '';
+  compiler.close();
+  assert.deepEqual(out.problems, []);
+  for (const part of [/from the package/, /# One doc/, /data:text\/javascript;base64,/]) assert.match(code, part);
+  assert.doesNotMatch(code, /import\.meta\.glob/);
+});
+
+test('Tailwind\'s Vite plugin is used even when its packages only offer an ES module', async () => {
+  const REPO = path.join(TMP, 'vite-tailwind-app');
+  const root = path.join(REPO, '.flipbook');
+  const write = (rel, text) => {
+    const file = path.join(REPO, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  const esm = (name, code, deps = '{}') => {
+    write(`node_modules/${name}/package.json`, JSON.stringify({ name, type: 'module', exports: { '.': { import: './index.mjs' } }, dependencies: JSON.parse(deps) }));
+    write(`node_modules/${name}/index.mjs`, code);
+  };
+  write('package.json', '{ "dependencies": { "react": "19", "@tailwindcss/vite": "4" } }');
+  esm('@tailwindcss/vite', 'export default () => [];\n');
+  esm('@tailwindcss/node', 'export const compile = async (css) => ({ root: null, sources: [], build: (found) => `.built { content: "${found.join(" ")}"; }` });\n');
+  esm('@tailwindcss/oxide', 'export class Scanner { constructor({ sources }) { this.sources = sources; } scan() { return this.sources.map((s) => s.pattern); } }\n');
+  write('src/index.css', '@import "tailwindcss" source(".");\n');
+  write('.flipbook/tokens.ts', 'export const motionTokens = {};\n');
+  write('.flipbook/pages/Home/Home.tsx', "import '@app/src/index.css';\nexport default () => <p>home</p>;\n");
+  const compiler = createCompiler({ root, app: REPO, base: '/ws' });
+  const out = await compiler.compile('pages/Home/Home.tsx');
+  const css = (await Promise.all(out.styles.map((s) => compiler.serve(s.url)))).map((s) => s.body).join('\n');
+  compiler.close();
+  assert.deepEqual(out.problems, []);
+  assert.match(css, /\.built/);
+  assert.match(css, /tsx,jsx/);
+});
+
+test('an app\'s public images are served, and nothing else of the app is', () => {
+  put('public/logos/mark.svg', '<svg/>');
+  put('src/assets/inner.svg', '<svg/>');
+  assert.ok(appPublicFile('/logos/mark.svg', APP, ROOT));
+  for (const at of ['/src/assets/inner.svg', '/../src/assets/inner.svg', '/logos/none.svg', '/logos', '/package.json']) assert.equal(appPublicFile(at, APP, ROOT), null, at);
+  assert.equal(appPublicFile('/logos/mark.svg', null, ROOT), null);
+});
+
+test('a redesign reaches the uses of a component inside the file that defines it', async () => {
+  withPreview();
+  put('src/ui/List.jsx', "import { useState } from 'react';\nexport function Due({ day }) { return <i>app due {day}</i>; }\nDue.displayName = 'Due';\nfunction Row() { const Dues = Due; return <li><Due day=\"Mon\" /><Dues day=\"Tue\" /></li>; }\nexport default function List() { useState(0); return <ul><Row /></ul>; }\n");
+  approve('Due', 'src/ui/List.jsx', 'Due');
+  const own = await built("import List, { Due } from '@app/src/ui/List';\nexport default () => <><List /><Due /></>;\n");
+  put('.flipbook/components/Due/Due.tsx', "import { Due as Before } from '@app/src/ui/List';\nexport const Due = (props: any) => <b>new due <Before {...props} /></b>;\n");
+  const wrapping = await built("import List from '@app/src/ui/List';\nexport default List;\n");
+  clear();
+  assert.deepEqual([...own.problems, ...wrapping.problems], []);
+  assert.match(own.code, /Due redesigned/);
+  assert.match(wrapping.code, /new due/);
+  assert.match(wrapping.code, /app due/);
+});
+
+const shown = async (code) => {
+  withPreview();
+  put('.flipbook/pages/Shown/Shown.demo.tsx', code);
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const out = await compiler.compile('pages/Shown/Shown.demo.tsx');
+  const text = out.url ? (await compiler.serve(out.url)).body : '';
+  compiler.close();
+  assert.deepEqual(out.problems, []);
+  const mod = runInFrame(factoryOf(text, 'http://localhost/__c/shown.js'), { document: {} }, { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM });
+  return renderToStaticMarkup(React.createElement(mod.default));
+};
+const redesign = (name, file, exported, code) => {
+  approve(name, file, exported);
+  put(`.flipbook/components/${name}/${name}.tsx`, code);
+};
+
+test('a redesign shows in its own file, by name and as the default, and nothing of the original does', async () => {
+  redesign('Due', 'src/ui/List.jsx', 'Due', 'export const Due = ({ day }: any) => <b>new {day}</b>;\n');
+  assert.equal(await shown("import List, { Due } from '@app/src/ui/List';\nexport default () => <><List /><Due day=\"Wed\" /></>;\n"), '<ul><li><b>new Mon</b><b>new Tue</b></li></ul><b>new Wed</b>');
+  redesign('Chip', 'src/ui/Chip.tsx', 'Chip', 'export const Chip = () => <b>new chip</b>;\n');
+  assert.equal(await shown("import { Both } from '@app/src/ui/Both';\nexport default () => <Both />;\n"), '<b>new chip</b><b>new chip</b>');
+  clear();
+});
+
+test('a redesign works for overloads, reassigned components, and parts attached to a component', async () => {
+  put('src/ui/Over.tsx', 'export function Over(p: { a: string }): any;\nexport function Over(p: { b: string }): any;\nexport function Over(p: any) { return <i>old {p.a}</i>; }\nexport const Uses = () => <Over a="x" />;\n');
+  redesign('Over', 'src/ui/Over.tsx', 'Over', 'export const Over = (p: any) => <b>new {p.a}</b>;\n');
+  assert.equal(await shown("import { Uses } from '@app/src/ui/Over';\nexport default () => <Uses />;\n"), '<b>new x</b>');
+  clear();
+  put('src/ui/Again.jsx', 'let Again = () => <i>old</i>;\nAgain = Object.assign(Again, { Part: () => <u>part</u> });\nexport { Again };\n');
+  redesign('Again', 'src/ui/Again.jsx', 'Again', 'export const Again = () => <b>new</b>;\n');
+  assert.equal(await shown("import { Again } from '@app/src/ui/Again';\nexport default () => <Again />;\n"), '<b>new</b>');
+  clear();
+  put('src/ui/Card.jsx', "export function Card({ children }) { return <i>{children}</i>; }\nCard.displayName = 'Card';\nCard.Header = () => <i>old header</i>;\nCard.Footer = () => <i>old footer</i>;\n");
+  redesign('Card', 'src/ui/Card.jsx', 'Card', "export function Card({ children }: any) { return <b>{children}</b>; }\nCard.Header = () => <b>new header</b>;\n");
+  assert.equal(await shown("import { Card } from '@app/src/ui/Card';\nexport default () => <Card><Card.Header /><Card.Footer /></Card>;\n"), '<b><b>new header</b><i>old footer</i></b>');
+  clear();
+});
+
+test('a redesign that wraps the original shares its context, also when it wraps it while loading', async () => {
+  put('src/ui/Panel.jsx', "import { createContext, useContext } from 'react';\nconst Tone = createContext('none');\nexport const Panel = ({ children }) => <Tone.Provider value=\"set\"><i>{children}</i></Tone.Provider>;\nexport const PanelTitle = () => <u>{useContext(Tone)}</u>;\n");
+  redesign('Panel', 'src/ui/Panel.jsx', 'Panel', "import { Panel as Before } from '@app/src/ui/Panel';\nexport const Panel = (p: any) => <b><Before {...p} /></b>;\n");
+  const page = "import { Panel, PanelTitle } from '@app/src/ui/Panel';\nexport default () => <Panel><PanelTitle /></Panel>;\n";
+  assert.equal(await shown(page), '<b><i><u>set</u></i></b>');
+  put('.flipbook/components/Panel/Panel.tsx', "import { memo } from 'react';\nimport { Panel as Before } from '@app/src/ui/Panel';\nconst Kept = memo(Before);\nexport const Panel = (p: any) => <b><Kept {...p} /></b>;\n");
+  assert.match(await shown(page), /^<b><i><u>/);
+  clear();
+});
+
+test('a redesign and the app\'s files can import each other', async () => {
+  put('src/ui/Tip.jsx', "import { Press } from './Press';\nexport const Tip = () => <u>tip <Press small /></u>;\n");
+  put('src/ui/Press.jsx', "export const Press = () => <i>old</i>;\nPress.displayName = 'Press';\n");
+  redesign('Press', 'src/ui/Press.jsx', 'Press', "import { Tip } from '@app/src/ui/Tip';\nexport const Press = ({ small }: any) => (small ? <b>new</b> : <b>new <Tip /></b>);\n");
+  assert.equal(await shown("import { Press } from '../../components/Press/Press';\nexport default () => <Press />;\n"), '<b>new <u>tip <b>new</b></u></b>');
+  clear();
+});
+
+test('app code may declare the names of the page\'s globals, and cannot leave the page or empty Flipbook\'s storage', async () => {
+  put('src/names.js', "export const Image = 'my image';\nconst history = ['mine'];\nexport const count = history.length;\nexport const act = () => { window.location.href = '/login'; location.assign('/x'); window.location = '/y'; localStorage.setItem('theme', 'dark'); window.localStorage.clear(); return innerWidth; };\n");
+  put('.flipbook/pages/Shown/Shown.demo.tsx', "import { Image, act, count } from '@app/src/names';\nexport const run = act;\nexport default () => <p>{Image} {count}</p>;\nexport const preview = { run: act };\n(globalThis as any).run = act;\n");
+  withPreview();
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const out = await compiler.compile('pages/Shown/Shown.demo.tsx');
+  const text = (await compiler.serve(out.url)).body;
+  compiler.close();
+  clear();
+  const kept = new Map([['studio.route', '#/x']]);
+  const localStorage = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) };
+  const location = { href: 'http://localhost/view', assign: () => assert.fail('it left the page') };
+  const win = { document: {}, location, localStorage, sessionStorage: localStorage, innerWidth: 390 };
+  runInFrame(factoryOf(text, 'http://localhost/__c/names.js'), win, { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM });
+  assert.equal(win.run(), 390);
+  win.innerWidth = 800;
+  assert.equal(win.run(), 800);
+  assert.equal(location.href, 'http://localhost/view');
+  assert.deepEqual([...kept.keys()], ['studio.route']);
+});
+
+test('a style tool that never answers is given up on', async () => {
+  put('slow/package.json', '{ "dependencies": { "stuck": "1" } }');
+  put('slow/node_modules/stuck/package.json', '{ "name": "stuck", "main": "index.js" }');
+  put('slow/node_modules/stuck/index.js', "module.exports = () => ({ postcssPlugin: 'stuck', Once: () => new Promise(() => {}) });\nmodule.exports.postcss = true;\n");
+  put('slow/postcss.config.cjs', 'module.exports = { plugins: { stuck: {} } };\n');
+  put('slow/a.css', 'a { color: red; }\n');
+  await assert.rejects(appStyleText(path.join(APP, 'slow', 'a.css'), { app: APP, root: ROOT, limit: 1500 }), /did not answer within/);
+});
+
+const card = () => {
+  put('src/ui/Card.vue', '<template><div class="card"><slot /></div></template>\n');
+  put('src/ui/Wraps.tsx', "import Card from './Card.vue';\nimport { Total } from '@/ui/Total';\nexport const Wraps = () => <Card title=\"t\"><Total /></Card>;\n");
+  put('src/ui/Total.tsx', "import { db } from 'only-on-the-server';\nexport async function Total() { return <i>{await db.total()}</i>; }\n");
+  put('.flipbook/app/config.json', '{ "standIns": { "@app/src/ui/Card.vue": "stand-ins/Card.tsx", "@app/src/ui/Total.tsx": "stand-ins/Total.tsx" } }');
+  put('.flipbook/app/stand-ins/Card.css', '.card { color: plum; }\n');
+  put('.flipbook/app/stand-ins/Card.tsx', "import './Card.css';\nexport default function Card({ title, children }: any) { return <div className=\"card\">{title}{children}</div>; }\n");
+  put('.flipbook/app/stand-ins/Total.tsx', 'export const Total = () => <i>42</i>;\n');
+};
+
+test('a stand-in is used for an app file that cannot run here, in designs and in the app\'s own files', async () => {
+  card();
+  assert.equal(await shown("import Card from '@app/src/ui/Card.vue';\nimport { Wraps } from '@app/src/ui/Wraps';\nexport default () => <Card title=\"a\"><Wraps /></Card>;\n"), '<div class="card">a<div class="card">t<i>42</i></div></div>');
+  assert.match((await built("import Card from '@app/src/ui/Card.vue';\nexport default Card;\n")).css, /plum/);
+  clear();
+});
+
+test('a file that is not React and has no stand-in says what to do', async () => {
+  card();
+  put('.flipbook/app/config.json', '{}');
+  for (const code of ["import Card from '@app/src/ui/Card.vue';\nexport default Card;\n", "import { Total } from '@app/src/ui/Total';\nexport default Total;\n"]) {
+    const out = await built(code);
+    assert.equal(out.url, null);
+    assert.match(out.problems[0].message, /stand-in/);
+  }
+  assert.match(replacedFrom('src/ui/Card.vue', 'Card', { app: APP, root: ROOT }).error, /stand-in first/);
+  clear();
+});
+
+test('a redesign of a part with a stand-in starts from the stand-in and then takes its place', async () => {
+  card();
+  const where = { app: APP, root: ROOT };
+  const replaces = replacedFrom('src/ui/Card.vue', 'Card', where);
+  assert.deepEqual(replaces, { file: 'src/ui/Card.vue', export: 'default' });
+  const files = appSeedFiles(replaces, 'Card', where);
+  assert.match(files['Card.tsx'], /export function Card/);
+  assert.match(files['Card.css'], /plum/);
+  redesign('Card', 'src/ui/Card.vue', 'default', 'export const Card = ({ children }: any) => <b>{children}</b>;\n');
+  assert.equal(await shown("import { Wraps } from '@app/src/ui/Wraps';\nexport default () => <Wraps />;\n"), '<b><i>42</i></b>');
+  clear();
+});
+
+test('the app files a design\'s stand-ins copy are found through the app\'s own files', () => {
+  card();
+  const files = { 'Home.tsx': "import { Wraps } from '@app/src/ui/Wraps';\nexport const Home = () => <Wraps />;\n" };
+  const used = standInsUsed(files, { app: APP, root: ROOT });
+  assert.deepEqual(Object.keys(used).sort(), ['src/ui/Card.vue', 'src/ui/Total.tsx']);
+  put('src/ui/Card.vue', '<template><div class="card wide"><slot /></div></template>\n');
+  assert.notEqual(standInsUsed(files, { app: APP, root: ROOT })['src/ui/Card.vue'], used['src/ui/Card.vue']);
+  clear();
+});
+
+test('a stand-in has to be a file in the app folder, never a secret one, and a missing one is reported until it is written', async () => {
+  card();
+  put('.env', 'SECRET_KEY=hunter2');
+  put('outside.txt', 'outside');
+  for (const to of ['../../.env', '../../outside.txt', 'stand-ins/Later.tsx']) {
+    put('.flipbook/app/config.json', JSON.stringify({ standIns: { '@app/src/ui/Card.vue': to } }));
+    const out = await built("import text from '@app/src/ui/Card.vue?raw';\nexport default text;\n");
+    assert.equal(out.url, null);
+    assert.match(out.problems[0].message, /stand-in for @app\/src\/ui\/Card\.vue/);
+  }
+  put('src/ui/Plain.tsx', 'export const Plain = () => <i>original</i>;\n');
+  put('.flipbook/app/config.json', '{ "standIns": { "@app/src/ui/Plain.tsx": "stand-ins/Plain.tsx" } }');
+  put('.flipbook/pages/Home/Home.tsx', "import { Plain } from '@app/src/ui/Plain';\nexport default Plain;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  assert.match((await compiler.compile('pages/Home/Home.tsx')).problems[0].message, /no such file/);
+  put('.flipbook/app/stand-ins/Plain.tsx', 'export const Plain = () => <i>stand-in</i>;\n');
+  assert.deepEqual((await compiler.compile('pages/Home/Home.tsx')).problems, []);
+  compiler.close();
+  fs.rmSync(path.join(APP, '.env'));
+  clear();
+});
+
+test('a redesign can wrap a stand-in, and a stand-in can use its original', async () => {
+  card();
+  redesign('Card', 'src/ui/Card.vue', 'default', "import Before from '@app/src/ui/Card.vue';\nexport const Card = (p: any) => <b><Before {...p} /></b>;\n");
+  const page = "import { Wraps } from '@app/src/ui/Wraps';\nexport default () => <Wraps />;\n";
+  assert.equal(await shown(page), '<b><div class="card">t<i>42</i></div></b>');
+  clear();
+  put('src/ui/Two.tsx', 'export const Kept = () => <u>kept</u>;\nexport const Two = () => <i>old</i>;\n');
+  put('.flipbook/app/config.json', '{ "standIns": { "@app/src/ui/Two.tsx": "stand-ins/Two.tsx" } }');
+  put('.flipbook/app/stand-ins/Two.tsx', "import { Kept } from '@app/src/ui/Two';\nexport { Kept };\nexport const Two = () => <i>stand-in</i>;\n");
+  const both = "import { Kept, Two } from '@app/src/ui/Two';\nexport default () => <><Kept /><Two /></>;\n";
+  assert.equal(await shown(both), '<u>kept</u><i>stand-in</i>');
+  redesign('Two', 'src/ui/Two.tsx', 'Two', 'export const Two = () => <b>new</b>;\n');
+  assert.equal(await shown(both), '<u>kept</u><b>new</b>');
+  clear();
+});
+
+test('two app files that share a stand-in are refused once one of them is redesigned', async () => {
+  card();
+  put('src/ui/Panel.vue', '<template />');
+  put('.flipbook/app/config.json', '{ "standIns": { "@app/src/ui/Card.vue": "stand-ins/Card.tsx", "@app/src/ui/Panel.vue": "stand-ins/Card.tsx" } }');
+  redesign('Card', 'src/ui/Card.vue', 'default', 'export const Card = () => <b>new</b>;\n');
+  assert.match((await built("import Panel from '@app/src/ui/Panel.vue';\nexport default Panel;\n")).problems[0].message, /share one stand-in/);
+  clear();
+});
+
+test('stand-ins inside stand-ins and behind a large barrel count as used', () => {
+  card();
+  put('src/ui/Panel.vue', '<template />');
+  put('.flipbook/app/config.json', '{ "standIns": { "@app/src/ui/Card.vue": "stand-ins/Card.tsx", "@app/src/ui/Panel.vue": "stand-ins/Panel.tsx" } }');
+  put('.flipbook/app/stand-ins/Panel.tsx', "import Card from '@app/src/ui/Card.vue';\nexport default Card;\n");
+  put('src/many/Uses.tsx', "import Panel from '../ui/Panel.vue';\nexport const Uses = Panel;\n");
+  for (let i = 0; i < 450; i += 1) put(`src/many/I${i}.tsx`, `export const I${i} = 1;\n`);
+  put('src/many/index.ts', `export * from './Uses';\n${Array.from({ length: 450 }, (_, i) => `export * from './I${i}';`).join('\n')}\n`);
+  assert.deepEqual(Object.keys(standInsUsed({ 'A.tsx': "import { Uses } from '@app/src/many';\n" }, { app: APP, root: ROOT })).sort(), ['src/ui/Card.vue', 'src/ui/Panel.vue']);
+  clear();
+});
+
+test('a round that starts from a stand-in keeps its helpers, images and styles working', async () => {
+  card();
+  put('.flipbook/app/stand-ins/Card.tsx', "import './box.css';\nimport { rows } from './rows';\nimport { Card as Helper } from './parts/Card';\nimport logo from './logo.svg';\nexport default function Box() { return <div title={rows}><Helper />{logo.slice(0, 4)}</div>; }\n");
+  put('.flipbook/app/stand-ins/box.css', 'div { color: plum; }\n');
+  put('.flipbook/app/stand-ins/rows.ts', "export const rows = 'rows';\n");
+  put('.flipbook/app/stand-ins/parts/Card.tsx', 'export const Card = () => <u>helper</u>;\n');
+  put('.flipbook/app/stand-ins/logo.svg', '<svg />');
+  const files = appSeedFiles({ file: 'src/ui/Card.vue', export: 'default' }, 'Card', { app: APP, root: ROOT });
+  assert.deepEqual(Object.keys(files).sort(), ['Card.tsx', 'box.css']);
+  for (const [n, text] of Object.entries(files)) put(`.flipbook/components/Card/${n}`, text);
+  assert.match(await shown("import { Card } from '../../components/Card/Card';\nexport default () => <Card />;\n"), /^<div title="rows"><u>helper<\/u>/);
+  clear();
+});
+
+test('an approved design needs review once the original of its stand-in changes, unless a redesign took its place', async () => {
+  const S = await import('../server/store.js');
+  card();
+  S.setWorkspace(APP);
+  S.init();
+  try {
+    put('.flipbook/pages/Used/Used.tsx', "import Card from '@app/src/ui/Card.vue';\nexport const Used = () => <Card />;\n");
+    put('.flipbook/pages/Used/spec.json', '{ "kind": "page", "name": "Used", "status": "approved" }');
+    await S.markReviewed('page', 'Used');
+    const why = () => S.getArtifact('page', 'Used').stale.map((r) => r.text);
+    assert.deepEqual(why(), []);
+    put('src/ui/Card.vue', '<template><p>another card</p></template>\n');
+    assert.match(why()[0], /src\/ui\/Card\.vue changed, so the stand-in/);
+    redesign('Card', 'src/ui/Card.vue', 'default', 'export const Card = () => <b>new</b>;\n');
+    assert.deepEqual(why(), []);
+  } finally {
+    S.setWorkspace(null);
+    S.init();
+    clear();
+  }
+});
+
+test('an inline style on an svg brought in as a component reaches React as an object', async () => {
+  put('src/ui/dot.svg', '<svg xmlns="http://www.w3.org/2000/svg" style="fill:red; stroke-width: 2; --tone: 1" viewBox="0 0 4 4"><circle r="2"/></svg>');
+  const { code, problems } = await built("import Dot from '@app/src/ui/dot.svg?react';\nexport const Home = () => <Dot />;\n");
+  assert.deepEqual(problems, []);
+  assert.match(code, /"?style"?: \{\s*"?fill"?: "red",\s*"?strokeWidth"?: "2",\s*"--tone": "1"\s*\}/);
+});

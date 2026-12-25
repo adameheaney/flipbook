@@ -327,7 +327,7 @@ describe('prompts', () => {
     put('product.md', 'A ledger for small shops.');
     const p = buildPrompt({ kind: 'component', name: 'Card', brief: '', count: 1 });
     assert.match(p, /## How to work\nThe design should look like it belongs to this product: its tokens and its approved components\. The Demo's content is in the product's own words \(the product description above says what they are\), never placeholder text\.\n1\. Come up with your ideas first/);
-    assert.match(p, /2\. Then, for each part an idea needs \(an action, a field, a menu, a label\), find the approved component that does it in the list below\. Before you use one, read its props in its Props type and its code in components\/<Name>\/ in the workspace\./);
+    assert.match(p, /2\. Then, for each part an idea needs \(an action, a field, a menu, a label\), find the approved component that does it in the list below\. Take its props from the Props type in its components\/<Name>\/<Name>\.tsx in the workspace, and open the rest of its code only for what they leave open/);
     assert.match(p, /3\. Build on the approved components unless the request asks for something experimental.* Every value still comes from the tokens\./);
     assert.doesNotMatch(p, /page header|approved scenes/);
   });
@@ -365,7 +365,7 @@ describe('prompts', () => {
     assert.match(p, /App shells, to read and never import:\n- Main: Side navigation and a top bar\.$/m);
     assert.doesNotMatch(p, /^- Draft/m);
     assert.match(p, /its tokens, its approved components and the way its approved scenes lay out a page\./);
-    assert.match(p, /3\. Look at the approved scenes for how pages in this product are laid out/);
+    assert.match(p, /3\. Look at the approved scene nearest to this one for how pages in this product are laid out/);
     assert.doesNotMatch(buildPrompt({ kind: 'page', name: 'Orders', brief: 'x', count: 1 }), /^- Orders:/m, 'a scene is not listed in its own brief');
   });
 
@@ -390,13 +390,13 @@ describe('prompts', () => {
       const p = buildPrompt({ kind, name: 'Orders', brief: 'A list of orders', count: 1 });
       assert.match(p, /## Props of the approved components\n.*\n- Button: label: string; kind: 'primary' \| 'plain'; tone: '(a+)' \| '(b+)' \| 'c+\.\.\.\n- Dot: no props$/m, kind);
       assert.equal(p.match(/tone: (.*)$/m)[1].length, 160, 'a long type is cut to 160 characters');
-      assert.match(p, /read its props under "Props of the approved components" below/);
+      assert.match(p, /Take its props from "Props of the approved components" below, and open its code in components\/<Name>\/ only for what they leave open/);
     }
     const parts = promptParts({ kind: 'page', name: 'Orders', brief: 'x', count: 1 });
     assert.ok(parts.find((p) => p.label === 'the props of the approved components').order > 3.5, 'how to write a variant is cut before the props');
     const c = buildPrompt({ kind: 'component', name: 'Card', brief: '', count: 1 });
     assert.doesNotMatch(c, /Props of the approved components/);
-    assert.match(c, /read its props in its Props type and its code in components\/<Name>\//);
+    assert.match(c, /Take its props from the Props type in its components\/<Name>\/<Name>\.tsx/);
   });
 });
 

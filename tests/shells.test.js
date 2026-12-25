@@ -181,7 +181,7 @@ describe('what the designer is told about shells', () => {
     assert.match(text, /Leave a slot out when none of its values fits this page/);
     assert.match(text, /- current, one of home, settings/);
     assert.match(text, /1200px at a 1440px screen/);
-    assert.match(text, /The shell's code, to read and never to import or copy: shells\/MainShell\/MainShell\.tsx in the workspace\.$/);
+    assert.match(text, /Its code, to open only if these lines leave something open and never to import or copy: shells\/MainShell\/MainShell\.tsx in the workspace\.$/);
     assert.doesNotMatch(text, /--- MainShell\.tsx ---/);
     assert.match(shellSection({ shell: 'none' }), /no app shell/);
     S.createArtifact('page', 'Settings');

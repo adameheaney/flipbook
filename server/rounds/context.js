@@ -285,9 +285,9 @@ function workSection(kind, { components, scenes, product, repo, bare, layoutOnly
   const goal = `The design should look like it belongs to this product${own.length ? ': ' : ''}${own.length > 2 ? `${own.slice(0, -1).join(', ')} and ${own.at(-1)}` : own.join(' and ')}. The Demo's content is in the product's own words${product ? ' (the product description above says what they are)' : ''}, never placeholder text.`;
   const parts = wide ? 'an action, a field, a list, a page header' : 'an action, a field, a menu, a label';
   const steps = ['Come up with your ideas first, from the request and what the product is for.'];
-  if (components) steps.push(`Then, for each part an idea needs (${parts}), find the approved component that does it in the list below. Before you use one, read its props ${wide ? 'under "Props of the approved components" below' : 'in its Props type'} and its code in components/<Name>/ in the workspace. Change one only through its props.`);
+  if (components) steps.push(`Then, for each part an idea needs (${parts}), find the approved component that does it in the list below. Take its props from ${wide ? '"Props of the approved components" below' : 'the Props type in its components/<Name>/<Name>.tsx in the workspace'}, and open ${wide ? 'its code in components/<Name>/' : 'the rest of its code'} only for what they leave open and your design depends on, or to match it in a part you draw yourself. Change one only through its props.`);
   if (repo) steps.push(`The connected app's own components are real parts to build with: find the one that does the job with flipbook_find_component and import it as "@app/<path from the app's folder>", with the props its code takes. Never copy it or draw it again, unless it cannot run here (not React, server only, or it does not build): then give it a stand-in, as flipbook_guide topic "app" says. A scene that shows the app's own frame imports that too and sets "shell": "none" in its spec.json. Where an approved component replaces it, Flipbook shows that one by itself.`);
-  if (wide && scenes) steps.push('Look at the approved scenes for how pages in this product are laid out: each one\'s code is in pages/<Name>/ in the workspace.');
+  if (wide && scenes) steps.push('Look at the approved scene nearest to this one for how pages in this product are laid out: a screenshot, and its <Name>.tsx and <Name>.css in pages/<Name>/ in the workspace.');
   const values = !bare ? '' : components ? 'Values are plain CSS: take them from the approved designs where they have one that fits.' : 'Values are plain CSS, yours to choose.';
   steps.push(components ? `Build on the approved components unless the request asks for something experimental, or a direction for this round steers elsewhere.${repo ? ' Where none fits, use the app\'s own.' : ''} Draw a part yourself only where no component fits${repo ? ' and the app has none' : ''}, or the request asks to experiment. ${values || 'Every value still comes from the tokens.'}` : values || 'Every value comes from the tokens.');
   if (!layoutOnly) steps.push('When the request wants an effect or art the workspace lacks, such as a gradient, a shader, dithering or an illustration, look for it first: flipbook_guide topic "sites" lists where.');
@@ -446,7 +446,7 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
   return parts;
 }
 
-const SHELL_CODE = "The shell's code, to read and never to import or copy:";
+const SHELL_CODE = "Its code, to open only if these lines leave something open and never to import or copy:";
 
 export function shellSection(spec = {}) {
   const index = S.shellIndex();

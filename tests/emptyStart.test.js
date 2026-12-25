@@ -309,6 +309,20 @@ describe('review: building rounds after the workspace has tokens', () => {
     assert.equal(jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a' })).changes.length, 12);
   });
 
+  test('a token can be a plain value or a light and dark pair, and the file stays as the agent wrote it', async () => {
+    const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
+    const short = '{ "set": { "color.bg": ["#ffffff", "#101012"], "space.4": "16px", "z.dialog": 40, "color.ink.900": { "$value": "#111111", "$type": "color" } } }';
+    const file = path.join(S.variantDir(run.id, 'a'), 'tokens.json');
+    fs.writeFileSync(file, short);
+    jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a', notes: 'Short.' }));
+    const { tokens } = S.getRun(run.id).variants[0];
+    assert.deepEqual(tokens.set, { 'color.bg': { $value: '#ffffff' }, 'space.4': { $value: '16px' }, 'z.dialog': { $value: '40' }, 'color.ink.900': { $value: '#111111', $type: 'color' } });
+    assert.deepEqual(tokens.dark, { 'color.bg': '#101012' });
+    assert.equal(fs.readFileSync(file, 'utf8'), short);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff'] } } }), /not \["light value", "dark value"\]/);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff', '#000'] }, dark: { 'color.bg': '#111' } } }), /two dark values/);
+  });
+
   test('an empty showcase is the same as leaving it out', () => {
     const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
     const v = T.writeTokenVariant(run.id, 'a', reply(BUILT, ''));

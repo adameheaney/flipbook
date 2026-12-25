@@ -665,19 +665,19 @@ function approvedRowNames(spec = {}, name = '') {
 }
 
 export const TOKEN_FORMAT = `Write each variant in its folder (flipbook_start_round gives them), then call flipbook_write_variant with notes. tokens.json:
-{ "set": { "color.success": { "$value": "{color.green.700}" } }, "dark": { "color.success": "{color.green.500}" } }
+{ "set": { "color.success": ["{color.green.700}", "{color.green.500}"], "radius.control": "8px" } }
 showcase.txt, only to set the round's showcase:
 component Toast success: the success tone on its own surface
 component Badge success: small text on a tint, where contrast is tightest`;
 
 export const TOKEN_RULES = `- A variant is a set of changes to existing tokens. Flipbook draws each one on a showcase beside the tokens as they are, in light and dark, and nothing changes until the person approves one.
 - Work out which tokens the request means. It may be several: a role, its hover, the text on it, and their dark values.
-- Change only the "$value" and dark value of tokens that exist, pointing a role at a palette step ("{color.green.700}") where one fits. flipbook_set_tokens adds a missing role. A round on a workspace with no tokens builds the whole set instead, as its brief says.
+- Change only the value and dark value of tokens that exist, pointing a role at a palette step ("{color.green.700}") where one fits. flipbook_set_tokens adds a missing role. A round on a workspace with no tokens builds the whole set instead, as its brief says.
 - Make variants differ in a way the person can see and name.
 - Choose one showcase of 2 to 8 approved examples, where the difference shows most and is riskiest, for every variant: write showcase.txt with the first, since a changed showcase replaces it for all of them and clears their checks. With no approved design, Flipbook draws a specimen sheet instead: flipbook_checks then measures the contrast of the sheet's text from the token values.
 - Keep text at 4.5:1 against what is behind it (3:1 when large), in light and dark.`;
 
-export const TOKEN_FORMAT_NOTES = `- tokens.json is a JSON patch: "set" by token path with each new "$value", "dark" by token path with each dark value (null removes it). Leave out what does not change.
+export const TOKEN_FORMAT_NOTES = `- tokens.json is a JSON patch: "set" by token path with each new value, or ["light", "dark"]; "dark" changes only a dark value (null removes it). Leave out what does not change.
 - showcase.txt has one line per entry: the kind (component, scene or shell), the item name and the id of one of its examples or states (the brief lists them), separated by spaces, then a colon and why it is there. Leave it out, or the same, to keep the round's showcase.
 - notes, an argument of flipbook_write_variant: what the variant changes and what to look at, in one sentence.`;
 

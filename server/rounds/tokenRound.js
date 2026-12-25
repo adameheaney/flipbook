@@ -78,7 +78,7 @@ function reachText(list) {
   return parts.length ? parts.join('; ') : 'used by nothing approved';
 }
 
-const BUILDING_BRIEF = `The workspace has no tokens yet, so this round builds the whole set, and approving a variant replaces tokens.json with it. Each variant is a complete system. Read flipbook_guide topic "roles" first: it lists the ${ROLES.length} standard roles with their exact names, types and jobs, and every variant defines all of them. "set" gives each token its "$value"; a role's "$type" is known, and any other token needs one (color, dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow). "dark" gives the color and shadow roles their dark values. A role holds a raw value, or an alias such as "{color.blue.600}" to a palette step or a spacing scale the variant also defines, when several roles should move together. Variants differ in character: palette, type, density, motion.`;
+const BUILDING_BRIEF = `The workspace has no tokens yet, so this round builds the whole set, and approving a variant replaces tokens.json with it. Each variant is a complete system. Read flipbook_guide topic "roles" first: it lists the ${ROLES.length} standard roles with their exact names, types and jobs, and every variant defines all of them. "set" gives each token its value, and the color and shadow roles their dark value too, as ["light", "dark"]; a role's type is known, and any other token needs one, as { "$value": "...", "$type": "color" } (or dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow). A role holds a raw value, or an alias such as "{color.blue.600}" to a palette step or a spacing scale the variant also defines, when several roles should move together. Variants differ in character: palette, type, density, motion.`;
 
 export function tokenBrief() {
   return `${tokenBriefParts().map((p) => p.text).join('\n')}`.trim() + '\n';
@@ -165,6 +165,24 @@ export function startTokenRound({ brief, count, requestedAt, picks, instruction,
 
 const BUILD_KEYS = ['$value', '$type', '$description'];
 
+const isValue = (x) => typeof x === 'string' || typeof x === 'number';
+
+function spelledOut(patch) {
+  if (!isObject(patch.set)) return patch;
+  const set = {};
+  const dark = {};
+  for (const [p, token] of Object.entries(patch.set)) {
+    if (Array.isArray(token)) {
+      if (token.length !== 2 || !token.every(isValue)) throw bad(`"set" gives ${p} a list that is not ["light value", "dark value"].`);
+      if (isObject(patch.dark) && p in patch.dark) throw bad(`${p} has two dark values: one in "set" and one in "dark". Keep one.`);
+      set[p] = { $value: token[0] };
+      dark[p] = String(token[1]);
+    } else set[p] = isValue(token) ? { $value: token } : token;
+  }
+  const both = Object.keys(dark).length && (patch.dark === undefined || isObject(patch.dark)) ? { ...dark, ...patch.dark } : patch.dark;
+  return { ...patch, set, ...(both === undefined ? {} : { dark: both }) };
+}
+
 function parsePatch(input, building = false) {
   let patch;
   if (isObject(input)) patch = input;
@@ -180,12 +198,13 @@ function parsePatch(input, building = false) {
     if (key === 'remove') throw bad('A tokens round cannot remove tokens. Leave out "remove" and only change values in "set" and "dark".');
     if (key !== 'set' && key !== 'dark') throw bad(`tokens.json has "${key}", but only "set" and "dark" are allowed.`);
   }
+  patch = spelledOut(patch);
   const out = {};
   if (patch.set !== undefined) {
     if (!isObject(patch.set)) throw bad('"set" in tokens.json must be an object of token paths.');
     out.set = {};
     for (const [p, token] of Object.entries(patch.set)) {
-      if (!isObject(token)) throw bad(`"set" gives ${p} something that is not { "$value": "..." }.`);
+      if (!isObject(token)) throw bad(`"set" gives ${p} something that is not a value, ["light", "dark"] or { "$value": "..." }.`);
       const extra = Object.keys(token).filter((k) => !(building ? BUILD_KEYS : ['$value']).includes(k));
       if (extra.length) throw bad(building ? `"set" gives ${p} ${extra.map((k) => `"${k}"`).join(', ')}, but a token here takes only "$value", "$type" and "$description"; dark values go in "dark".` : `"set" gives ${p} ${extra.map((k) => `"${k}"`).join(', ')}, but a tokens round may only change "$value".`);
       if (typeof token.$value !== 'string' && typeof token.$value !== 'number') throw bad(`"set" gives ${p} no "$value", or one that is not text.`);
@@ -388,6 +407,14 @@ function variantOf(run, variantId) {
   return v;
 }
 
+function sameTokens(file, tokens, building) {
+  try {
+    return JSON.stringify(parsePatch(fs.readFileSync(file, 'utf8'), building)) === JSON.stringify(tokens);
+  } catch {
+    return false;
+  }
+}
+
 export function writeTokenVariant(runId, variantId, { tokens, showcase = null, notes = '' } = {}, plan) {
   refuseDismissed(runId, variantId);
   const run = tokensRun(runId);
@@ -410,7 +437,7 @@ export function writeTokenVariant(runId, variantId, { tokens, showcase = null, n
   }
   const dir = S.variantDir(run.id, v.id);
   fs.mkdirSync(dir, { recursive: true });
-  S.writeJson(path.join(dir, 'tokens.json'), parsed.tokens);
+  if (!sameTokens(path.join(dir, 'tokens.json'), parsed.tokens, run.building)) S.writeJson(path.join(dir, 'tokens.json'), parsed.tokens);
   const now = S.getRun(run.id);
   const target = now.variants.find((x) => x.id === v.id);
   if (!target) throw bad(`Variant ${v.id.toUpperCase()} was dismissed while it was being written.`);

@@ -12,6 +12,12 @@ export function groupsOf(catalog: Catalog, tab: IdeaTab): { id: string; label: s
   return [{ id: YOURS, label: 'Yours' }, ...groups].filter((g) => used.has(g.id));
 }
 
+export function tagsOf(e: Entry, catalog: Catalog): string[] {
+  const tab = IDEA_TABS.find((t) => TYPE_OF[t.id] === e.type)!.id;
+  const groups = groupsOf(catalog, tab);
+  return e.facets.map((f) => groups.find((g) => g.id === f)?.label ?? f);
+}
+
 export const allIdeas = (catalog: Catalog): Entry[] => IDEA_TABS.flatMap((t) => entriesOf(catalog, t.id));
 
 export function ideasShown(catalog: Catalog, tab: IdeaTab, group: string, find: string): Entry[] {

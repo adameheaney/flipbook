@@ -20,9 +20,9 @@ export function PinPicture({ pin, entry, playing, ideas }: { pin: Pin; entry?: E
   return pin.note ? <q>{pin.note}</q> : <b>{pin.title[0]}</b>;
 }
 
-type CardProps = { name: string; line: string; kind: string; onOpen: () => void; picture: (playing: boolean) => ReactNode; children: ReactNode };
+type CardProps = { name: string; line: string; kind: string; tags?: string[]; onOpen: () => void; picture: (playing: boolean) => ReactNode; children: ReactNode };
 
-export function Card({ name, line, kind, onOpen, picture, children }: CardProps) {
+export function Card({ name, line, kind, tags = [], onOpen, picture, children }: CardProps) {
   const [playing, setPlaying] = useState(false);
   const live = { onPointerEnter: () => setPlaying(true), onPointerLeave: () => setPlaying(false), onFocus: () => setPlaying(true), onBlur: () => setPlaying(false) };
   return (
@@ -35,6 +35,7 @@ export function Card({ name, line, kind, onOpen, picture, children }: CardProps)
         <span>{line}</span>
       </figcaption>
       {children}
+      {tags.length > 0 && <ul className="fb-idea-tags" aria-label="Tags">{tags.map((t) => <li key={t}>{t}</li>)}</ul>}
     </figure>
   );
 }

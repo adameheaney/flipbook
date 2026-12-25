@@ -107,6 +107,8 @@
 .fb-idea-grid .fb-idea { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; }
 .fb-idea-grid .fb-media { grid-column: 1 / -1; }
 .fb-idea-grid .fb-idea > .fb-tip-host { margin-block-start: 10px; }
+.fb-idea-tags { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 6px; margin: 8px 0 0; padding: 0 2px; list-style: none; }
+.fb-idea-tags li { padding: 1px var(--inset-sm); border-radius: var(--control-radius-inner); box-shadow: inset 0 0 0 var(--border-width) var(--color-border); color: var(--color-text-muted); font-size: var(--text-caption-size); }
 
 .fb-idea { position: relative; margin: 0; }
 .fb-idea figcaption { min-width: 0; padding: 10px 12px 0 2px; color: var(--color-text-muted); font-size: var(--text-caption-size); font-weight: 400; overflow-wrap: anywhere; }

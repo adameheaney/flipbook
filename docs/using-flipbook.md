@@ -88,7 +88,7 @@ Activity opens the first round waiting for you. With nothing waiting it says **A
 A round is one request to your agent, with the options it drew for it. The bar at the bottom has a small picture of each option, **Now** for the approved design if there is one, and what you can do with the option in view. The button beside the name, such as **Round 3**, opens the design's [history](#history), with what you asked for in each round. The [ and ] keys go to the round before and after.
 
 - **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu (the button that says the size and theme, such as **Laptop, light**), puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. For a component, the canvas has a row per example.
-- **Approve** makes that option the design. The first time, Flipbook tells you once what generated code can do. Approving is what puts code into your design system, and the design before it stays as a version.
+- **Approve** makes that option the design. The first time, Flipbook tells you once what generated code can do. When the option leaves out examples the design has now, Flipbook names them and asks first; examples you added or edited yourself are always kept. **Use this instead** asks the same. Approving is what puts code into your design system, and the design before it stays as a version.
 - **Dismiss**, with the option's letter, puts that one aside, and **Bring back** returns it. **Dismiss round**, in the **...** menu, puts the whole round aside. **Keep this one**, on **Now**, dismisses the round and keeps what you have.
 - **Your note**, in the side panel, says what to keep and what to change in an option. It saves as you write, and your agent reads it with your next request. **Copy request** asks for the next round from your notes.
 - **A comment** asks for a small change right now, on one element: see [Comments on an element](#comments-on-an-element). A note waits for the next round.
@@ -268,6 +268,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
 ## Help
 
 - **How a round works**: the steps, and who does each.
+- **Working with someone**: sharing the design system through Git with someone who has Flipbook, what goes along and what stays on your computer. **Copy for your agent** copies a request to commit and push the `.flipbook` folder; the sample workspace does not have it.
 - **What your agent is told**: links to everything it reads, and Flipbook's own words to it, word for word: the first instructions, the tools, the brief for any of your designs, the design guide, and how to write a design or tokens.
 - **When something's wrong**: common problems and what to do. **Report a problem** opens a form on GitHub in your browser, with your Flipbook version and kind of computer filled in. Nothing is sent until you send it there.
 - **Words**: what Flipbook means by round, option, scene and the rest.

@@ -6,6 +6,7 @@ import type { Artifact } from '../../types';
 import { DocHead } from '../direction/Heads';
 import { Copy, ExternalLink } from '../icons';
 import { addressOf, placeOf } from '../shell/address';
+import { commitAsk } from '../shell/asks';
 import { useCopy, useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
 import { spoken } from '../shell/places';
@@ -13,9 +14,9 @@ import { TryAgain } from '../shell/States';
 import { useAnswer } from '../shell/useAnswer';
 import { Button, Kbd, Menu, TextLink } from '../ui';
 import { reportLink, type About } from './report';
-import { DESIGN_KEYS, FIXES, STEPS, TOLD, WORDS, WRITE_KEYS, toolsText, type AgentText } from './words';
+import { DESIGN_KEYS, FIXES, STEPS, TOGETHER, TOLD, WORDS, WRITE_KEYS, toolsText, type AgentText, type Step } from './words';
 
-export type HelpTab = 'how' | 'told' | 'fix' | 'words' | 'keys';
+export type HelpTab = 'how' | 'together' | 'told' | 'fix' | 'words' | 'keys';
 type PageProps = { at: string; onList?: () => void };
 
 function Fold({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) {
@@ -32,22 +33,42 @@ function Fold({ title, open = false, children }: { title: string; open?: boolean
   );
 }
 
+const Steps = ({ list }: { list: Step[] }) => (
+  <ol className="fb-steps">
+    {list.map((s) => (
+      <li key={s.title}>
+        <h2>{s.title}</h2>
+        <div>
+          <small>{s.who}</small>
+          <p>{s.text}</p>
+        </div>
+      </li>
+    ))}
+  </ol>
+);
+
 const How = ({ onList }: PageProps) => (
   <>
     <DocHead title="How a round works" line="Your own agent is the designer. You ask in its chat, and pick here." onList={onList} />
-    <ol className="fb-steps">
-      {STEPS.map((s) => (
-        <li key={s.title}>
-          <h2>{s.title}</h2>
-          <div>
-            <small>{s.who}</small>
-            <p>{s.text}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <Steps list={STEPS} />
   </>
 );
+
+function Together({ onList }: PageProps) {
+  const { workspace } = useLive();
+  const copy = useCopy();
+  return (
+    <>
+      <DocHead title="Working with someone" line="Your design system is plain files, so you share it the way you share code." onList={onList} />
+      <Steps list={TOGETHER} />
+      {workspace?.current.path && <Button icon={Copy} onClick={() => void copy(commitAsk)}>Copy for your agent</Button>}
+      <header className="fb-doc-part">
+        <h2>Someone without Flipbook</h2>
+        <p>Open a design, choose Share, then Save as a file. It opens in any browser.</p>
+      </header>
+    </>
+  );
+}
 
 type AnswerProps<T> = { now: { data: T | null; error: string; load: () => Promise<void> }; children: (data: T) => ReactNode };
 function Answer<T>({ now, children }: AnswerProps<T>) {
@@ -198,7 +219,7 @@ function Keys({ onList }: PageProps) {
   );
 }
 
-const PAGES = { how: How, told: Told, fix: Fixes, words: Words, keys: Keys };
+const PAGES = { how: How, together: Together, told: Told, fix: Fixes, words: Words, keys: Keys };
 
 export function HelpPage({ tab, at, onList }: PageProps & { tab: HelpTab }) {
   const Shown = PAGES[tab];

@@ -58,7 +58,11 @@ export function useDoor(door: Door, open: () => void) {
   }, [doors, door, asked]);
 }
 
-export const openPopover = (label: string) => document.querySelector<HTMLButtonElement>(`button[popovertarget][aria-label="${label}"], button[popovertarget][aria-label^="${label}: "]`)?.popoverTargetElement as HTMLElement | null | undefined;
+export function openPopover(label: string) {
+  const button = document.querySelector<HTMLButtonElement>(`button[popovertarget][aria-label="${label}"], button[popovertarget][aria-label^="${label}: "]`);
+  button?.focus();
+  (button?.popoverTargetElement as HTMLElement | null)?.showPopover();
+}
 
 export function useCopy() {
   const { toasts } = useTools();

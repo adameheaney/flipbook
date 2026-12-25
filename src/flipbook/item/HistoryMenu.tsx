@@ -22,7 +22,7 @@ export type HistoryProps = {
 };
 
 export function HistoryMenu(props: HistoryProps) {
-  useDoor('history', () => openPopover('History')?.showPopover());
+  useDoor('history', () => openPopover('History'));
   return (
     <Popover label="History" text={props.text} icon={History} wide>
       {(close) => <Timeline {...props} close={close} />}

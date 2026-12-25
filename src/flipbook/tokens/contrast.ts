@@ -3,12 +3,12 @@ import { contrastRatio } from '../../checks/renderMath.ts';
 import { nearestOn } from '../../contrastFix.ts';
 import { tokenIndex } from '../../tokenRowView.ts';
 import type { Token } from '../../types';
-import { failingPairs, measuredPairs } from '../../../server/contrastPairs.js';
+import { failingPairs, measuredPairs, worstOf } from '../../../server/contrastPairs.js';
 import { rolesIn } from '../../../server/tokenRoles.js';
 import { ownValue, type Mode } from './edits.ts';
 import { hexOf, niceName } from './sheets.ts';
 
-export type HardPair = { fg: string; bg: string; ratio: number; fix: string };
+export type HardPair = { fg: string; bg: string; under: string; ratio: number; fix: string };
 export type HardIn = HardPair & { mode: Mode };
 export type Paint = (value: string) => string;
 
@@ -22,14 +22,14 @@ export function hardToRead(get: (path: string) => string, dark: boolean, only = 
   };
   return failingPairs(pairs, contrastRatio)
     .filter((p) => !only || p.fg === only || p.bg === only)
-    .map(({ fg, bg, ratio }) => ({ fg, bg, ratio, fix: fixOf(fg) }));
+    .map(({ fg, bg, under, ratio }) => ({ fg, bg, under, ratio, fix: fixOf(fg) }));
 }
 
 export const worseThan = (before: HardPair[], after: HardPair[]) =>
-  after.filter((p) => {
-    const was = before.find((x) => x.fg === p.fg && x.bg === p.bg);
+  worstOf(after.filter((p) => {
+    const was = before.find((x) => x.fg === p.fg && x.bg === p.bg && x.under === p.under);
     return !was || p.ratio < was.ratio - 0.1;
-  });
+  }));
 
 export const modesOf = (flat: Token[]): Mode[] => (flat.some((t) => t.dark !== undefined) ? ['light', 'dark'] : ['light']);
 

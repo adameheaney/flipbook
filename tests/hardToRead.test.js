@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../server/store.js';
 import { hardToRead as said, health } from '../server/overview.js';
+import { specimenContrast } from '../server/checks/tokenContrast.js';
+import { worstOf } from '../server/contrastPairs.js';
 import { fixFor, matchAccent } from '../src/flipbook/tokens/colors.ts';
 import { hardIn, hardRows, hardTokens, worseThan } from '../src/flipbook/tokens/contrast.ts';
 import { setValue } from '../src/flipbook/tokens/edits.ts';
@@ -72,6 +74,19 @@ describe('a fix for text that is hard to read', () => {
     assert.ok(ratio >= 4.5);
   });
 
+  test('text on a see-through fill is checked on the page and in a card, and the fix reads on both', () => {
+    const raw = leafs({ bg: '#ffffff', surface: '#d8d8d8', 'success-soft': '#00a04020', 'success-text': '#4fae72' });
+    const flat = flatOf(raw);
+    const hard = hardIn(flat);
+    assert.deepEqual(hard.map((p) => p.under).sort(), ['', 'color.surface']);
+    assert.deepEqual(worstOf(hard).map((p) => p.under), ['color.surface']);
+    assert.equal(worseThan([], hard).length, 1);
+    assert.equal(worseThan(hard.filter((p) => !p.under), hard).length, 1, 'a new failure in the card is not hidden by the one on the page');
+    const next = flatOf(changed(raw, ...fixFor(flat, 'color.success-text', 'light').drafts));
+    assert.deepEqual(hardIn(next), []);
+    assert.deepEqual(specimenContrast([], next).findings.filter((f) => f.fg === 'color.success-text'), []);
+  });
+
   test('a light fix keeps dark as it is when dark would stop reading', () => {
     const raw = leafs({ 'on-accent': '#ffffff', accent: ['#e5e7eb', '#1d4ed8'] });
     const fix = fixFor(flatOf(raw), 'color.on-accent', 'light');
@@ -130,7 +145,8 @@ describe('where it says so', () => {
     assert.deepEqual(hardRows(flat), []);
     assert.equal(hardTokens(flat).size, 0);
     put('tokens.json', SAMPLE);
-    assert.equal(said(), null);
+    assert.equal(said().count, 0);
+    assert.doesNotMatch(health([]).summary ?? '', /hard to read/);
   });
 
   test('the list has one row per text color, and both sides are marked', () => {
@@ -146,11 +162,21 @@ describe('where it says so', () => {
     put('tokens.json', PALE);
     const h = health([]);
     assert.match(h.summary, /1 color pair is hard to read/);
-    assert.equal(h.hardToRead, 'color.on-accent on color.accent is 1.2 to 1 in light. Text needs 4.5 to 1.');
+    assert.ok(h.hardToRead.startsWith('color.on-accent on color.accent is 1.2 to 1 in light. Text needs 4.5 to 1. Not measured'), h.hardToRead);
     const raw = changed(PALE, ...['text', 'text-muted', 'link', 'danger-text'].map((p) => color(p, 'dark', '#333333')));
     put('tokens.json', raw);
     assert.equal(said().count, hardIn(flatOf(raw)).length);
     assert.match(said().line, /; and \d+ more\. Text needs/);
+  });
+
+  test('a color the server cannot read is named as not measured, never passed over', () => {
+    for (const value of ['gray', 'lab(60% 0 0)', 'color(srgb 0.5 0.5 0.5)', 'color-mix(in oklab, red, blue)']) {
+      put('tokens.json', leafs({ text: value, bg: '#ffffff' }));
+      assert.deepEqual(said(), { count: 0, line: 'Not measured, because Flipbook cannot read a color here: color.text on color.bg.' }, value);
+      assert.doesNotMatch(health([]).summary ?? '', /color pair/);
+    }
+    put('tokens.json', leafs({ text: '#111111', bg: '#ffffff' }));
+    assert.equal(said(), null);
   });
 
   test('tokens that do not parse, or are not there, say nothing about reading', () => {

@@ -30,6 +30,8 @@ export const SPECIMEN_PAIRS = [
 
 const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
 
+const drawnPairs = (colorOf) => SPECIMEN_PAIRS.filter((p) => !p.tint && !(p.seeThrough && colorOf(p.bg)?.[3] === 1));
+
 export function measuredPairs(colorOf, dark) {
   const base = dark ? [0, 0, 0] : [255, 255, 255];
   const page = colorOf('color.bg');
@@ -39,12 +41,19 @@ export function measuredPairs(colorOf, dark) {
     if (!c) return null;
     return path === 'color.bg' ? paper : over(c, (under && behind(under)) || paper);
   };
-  return SPECIMEN_PAIRS.filter((p) => !p.tint && !p.seeThrough).flatMap(({ fg, bg, over: under }) => {
+  return drawnPairs(colorOf).flatMap(({ fg, bg, over: under }) => {
     const ink = colorOf(fg);
     const ground = behind(bg, under);
-    return ink && ground ? [{ fg, bg, ink: over(ink, ground), ground }] : [];
+    return ink && ground ? [{ fg, bg, under: under ?? '', ink: over(ink, ground), ground }] : [];
   });
 }
+
+export function unreadPairs(colorOf) {
+  const pairs = drawnPairs(colorOf).filter(({ fg, bg }) => colorOf(fg) !== undefined && colorOf(bg) !== undefined && !(colorOf(fg) && colorOf(bg)));
+  return pairs.filter((p, i) => pairs.findIndex((x) => x.fg === p.fg && x.bg === p.bg) === i).map(({ fg, bg }) => ({ fg, bg }));
+}
+
+export const worstOf = (pairs) => pairs.filter((p, i) => !pairs.some((x, j) => x.fg === p.fg && x.bg === p.bg && x.mode === p.mode && (x.ratio < p.ratio || (x.ratio === p.ratio && j < i))));
 
 export const failingPairs = (pairs, ratioOf) =>
   pairs.map((p) => ({ ...p, exact: ratioOf(p.ink, p.ground) })).filter((p) => p.exact < NEED).map(({ exact, ...p }) => ({ ...p, ratio: Math.floor(exact * 10 + 1e-9) / 10 }));

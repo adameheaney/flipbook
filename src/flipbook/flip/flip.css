@@ -256,7 +256,7 @@
 .fb-room[data-tight] { position: relative; }
 .fb-room[data-tight] > .fb-side { position: absolute; z-index: var(--layer-sticky); inset: 0 0 0 auto; max-width: 100%; box-shadow: var(--shadow-popover); }
 .fb-room[data-tight] .fb-page-head > p { display: none; }
-@container fb-head (max-width: 800px) {
+@container fb-head (max-width: 640px) {
   .fb-menu-long { display: none; }
   .fb-menu-short { display: inline; }
 }

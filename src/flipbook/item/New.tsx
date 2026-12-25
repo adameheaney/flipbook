@@ -7,7 +7,7 @@ import { newAsk } from './newAsk';
 export function New({ noun, example }: { noun: 'scene' | 'component'; example: string }) {
   const copy = useCopy();
   const [text, setText] = useState('');
-  useDoor(`new-${noun}`, () => openPopover(`New ${noun}`)?.showPopover());
+  useDoor(`new-${noun}`, () => openPopover(`New ${noun}`));
   return (
     <Popover label={`New ${noun}`} icon={Plus} title={`New ${noun}`}>
       {(close) => (

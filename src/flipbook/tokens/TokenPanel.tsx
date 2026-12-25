@@ -4,6 +4,7 @@ import { shellPreviewKey } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import { tokenVars } from '../../tokenRound';
 import type { Artifact, Token } from '../../types';
+import { worstOf } from '../../../server/contrastPairs.js';
 import { roleOf, rolesIn } from '../../../server/tokenRoles.js';
 import { examplesOf, nowCard } from '../flip/cards';
 import { Thumb } from '../flip/Design';
@@ -226,7 +227,7 @@ type ReadingProps = { path: string; role: string; flat: Token[]; matching: boole
 
 function Reading({ path, role, flat, matching, matchUp, open, use }: ReadingProps) {
   const pairs = useMemo(() => {
-    const hard = role ? hardIn(flat, painted, role) : [];
+    const hard = role ? worstOf(hardIn(flat, painted, role)) : [];
     return hard.map((p, i) => {
       const last = !hard.slice(i + 1).some((x) => x.mode === p.mode && x.fg === p.fg);
       return { ...p, last, fixed: fixFor(flat, p.fg, p.mode, painted) };

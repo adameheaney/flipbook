@@ -157,6 +157,7 @@ export function designGuideSection(guide = designGuide()) {
 
 
 const STRENGTH_NOTE = 'A (must) is a hard constraint; a (prefer) is the default to follow unless the request asks otherwise.';
+const SAY_HOW = 'In spec.json, "rules" says in one short, plain line how this design follows each rule above, by its id: { "<rule id>": "Only Save is filled." }. The person reads it beside the design, so say plainly when it does not follow one.';
 const standardLine = (s) => `- [${s.id}] (${S.ruleLevel(s)}) ${s.title}: ${s.rule}`;
 
 export function buildPrompt(round) {
@@ -368,7 +369,7 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
   const perDecision = Array.isArray(decisions) && decisions.length > 0;
   add(flavorSection({ flavors, count: perDecision ? Math.max(1, ...decisions.map((d) => d.options?.length || 0)) : count, perDecision }));
 
-  add(`## Rules\n${standards.length ? `${STRENGTH_NOTE}\n${standards.map(standardLine).join('\n')}` : '(none)'}`);
+  add(`## Rules\n${standards.length ? `${STRENGTH_NOTE}\n${standards.map(standardLine).join('\n')}\n${SAY_HOW}` : '(none)'}`);
 
   const scenes = isWide(kind) ? approvedIndex('page', kind === 'page' ? name : undefined) : [];
   const shells = isWide(kind) ? approvedIndex('shell', kind === 'shell' ? name : undefined) : [];
@@ -472,6 +473,8 @@ export const importsOwnCss = (tsx, name) => new RegExp(`['"]\\./${name}\\.css['"
 
 export const KEPT_FILE = /^[A-Za-z0-9.]+\.(tsx|css)$/;
 
+const SAID_MOST = 200;
+
 function finishSpec(spec) {
   delete spec.toggles;
   if (!Array.isArray(spec.states) || !spec.states.length) spec.states = [{ id: 'default', label: 'Default', via: {} }];
@@ -479,6 +482,9 @@ function finishSpec(spec) {
   spec.examples = (Array.isArray(spec.examples) ? spec.examples : [])
     .filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id)
     .map(cleanExample);
+  const said = spec.rules && typeof spec.rules === 'object' && !Array.isArray(spec.rules) ? Object.entries(spec.rules).filter(([, line]) => typeof line === 'string' && line.trim()) : [];
+  if (said.length) spec.rules = Object.fromEntries(said.map(([id, line]) => [id, line.replace(/\s+/g, ' ').trim().slice(0, SAID_MOST)]));
+  else delete spec.rules;
   return spec;
 }
 

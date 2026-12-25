@@ -1,3 +1,4 @@
+import path from 'node:path';
 import * as S from '../store.js';
 import { lintFiles, lintBatch } from './lint.js';
 
@@ -22,7 +23,7 @@ export function checksFor(rule) {
 }
 
 export function missingPageStates(spec) {
-  const names = (Array.isArray(spec?.states) ? spec.states : []).map((s) => `${s?.id || ''} ${s?.label || ''}`.toLowerCase());
+  const names = [spec?.states, spec?.examples].flatMap((list) => (Array.isArray(list) ? list : [])).map((s) => `${s?.id || ''} ${s?.label || ''}`.toLowerCase());
   return ['loading', 'empty', 'error'].filter((want) => !names.some((n) => n.includes(want)));
 }
 
@@ -31,12 +32,12 @@ function verdict(check, { lint, rendered, spec, kind }) {
   if (def.by === 'spec') {
     if (kind !== 'page') return null;
     const missing = missingPageStates(spec);
-    return missing.length ? { status: 'fails', texts: [`Its spec has no ${missing.join(', ')} state`] } : { status: 'passes', texts: [] };
+    return missing.length ? { status: 'fails', found: [{ text: `It shows no ${missing.join(', ')} state` }] } : { status: 'passes', found: [] };
   }
   const found = def.by === 'linter' ? lint : rendered;
-  if (!found) return { status: 'unknown', texts: [] };
-  const texts = found.filter((w) => def.rules.includes(w.rule)).map((w) => w.text);
-  return texts.length ? { status: 'fails', texts: [...new Set(texts)] } : { status: 'passes', texts: [] };
+  if (!found) return { status: 'unknown', found: [] };
+  const hits = new Map(found.filter((w) => def.rules.includes(w.rule)).map((w) => [w.text, { text: w.text, ...(w.cells?.length ? { cells: w.cells } : {}) }]));
+  return { status: hits.size ? 'fails' : 'passes', found: [...hits.values()] };
 }
 
 function renderedFindings(art, code) {
@@ -53,6 +54,43 @@ function renderedFindings(art, code) {
   } catch {
     return null;
   }
+}
+
+function rulesOf(inputs, rules, made) {
+  return rules.map((rule) => {
+    const checks = checksFor(rule);
+    const seen = checks.map((c) => verdict(c, inputs)).filter(Boolean);
+    const found = [...new Map(seen.flatMap((v) => v.found).map((f) => [f.text, f])).values()];
+    const line = inputs.spec.rules?.[rule.id];
+    const said = typeof line === 'string' && S.builtWithRule(made?.[rule.id], rule) ? line : '';
+    const passed = seen.length > 0 && seen.every((v) => v.status === 'passes');
+    const state = found.length ? 'broken' : passed && !(said && checks.some((c) => c.partly)) ? 'passed' : said ? 'said' : 'open';
+    return { id: rule.id, title: rule.title, rule: rule.rule, state, found, said };
+  });
+}
+
+export const rulesToAnswer = (kind, name, spec) => S.standardsFor(kind, name).filter((r) => !checksFor(r).length && !spec.rules?.[r.id]).map((r) => r.id);
+
+export function rulesOn(kind, name, runId) {
+  const rules = S.standardsFor(kind, name);
+  if (!rules.length) return {};
+  return lintBatch(() => {
+    const out = {};
+    const inputs = (code, spec, rendered) => ({ kind, spec, lint: lintFiles(code, { kind, name }), rendered });
+    const art = S.listArtifacts().find((a) => a.kind === kind && a.name === name);
+    if (art?.hasCode) {
+      const code = S.readCode(S.artifactDir(kind, name));
+      out.now = rulesOf(inputs(code, art.spec, renderedFindings(art, code)), rules, art.spec.builtAgainst?.standards);
+    }
+    const run = runId ? S.getRun(runId) : null;
+    for (const v of run?.kind === kind && run.name === name ? run.variants : []) {
+      if (v.status !== 'ready') continue;
+      const dir = S.variantDir(run.id, v.id);
+      const spec = S.readJson(path.join(dir, 'spec.json'), {});
+      out[v.id] = rulesOf(inputs(S.readCode(dir), spec, v.checked ? (v.warnings || []).filter((w) => w.file === S.RENDERED) : null), rules, v.standards);
+    }
+    return out;
+  });
 }
 
 export function ruleEffects() {
@@ -83,7 +121,7 @@ function effectsOfRules() {
       for (const a of scoped) {
         const v = verdict(check, inputsOf(a));
         if (!v) continue;
-        if (v.status === 'fails') failing.push({ ...ref(a), texts: v.texts.slice(0, 3) });
+        if (v.status === 'fails') failing.push({ ...ref(a), texts: v.found.slice(0, 3).map((f) => f.text) });
         else if (v.status === 'unknown') unknown.push(ref(a));
       }
       return { id: check.id, failing, unknown };

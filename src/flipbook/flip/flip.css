@@ -298,6 +298,18 @@
   &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
 }
 .fb-found-list { display: grid; gap: var(--gap-related); margin: 0; padding: 0; list-style: none; }
+.fb-rules-on {
+  display: grid;
+  gap: var(--gap-related);
+
+  & h4 { margin: var(--gap-tight) 0 0; color: var(--color-text-muted); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); }
+  & ul { display: grid; gap: var(--gap-related); margin: 0; padding: 0; list-style: none; }
+  & li { display: flex; align-items: flex-start; gap: var(--gap-related); }
+  & li > svg { flex: none; width: var(--control-icon-md); height: var(--control-icon-md); color: var(--color-text-muted); }
+  & li[data-broken] > svg { color: var(--color-danger-text); }
+  & li[data-passed] > svg { color: var(--color-success-text); }
+  & li > div { display: grid; justify-items: start; min-width: 0; }
+}
 .fb-pop .fb-found-old { color: var(--color-text-muted); font-size: var(--text-caption-size); }
 .fb-your-note .fb-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

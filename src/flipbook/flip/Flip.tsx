@@ -38,7 +38,7 @@ import { Coming, useComing } from './Coming';
 import { NotesOn, useNotes, type Followed } from './Comments';
 import { useFailure } from './Cover';
 import { Earlier } from './Earlier';
-import { fixAsk, foundOn, oldLine, problems, type ItemChecks } from './found';
+import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
 import { RoundMenu } from './RoundMenu';
@@ -185,7 +185,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const open = Boolean(run) && !run!.approved && !gone;
   const done = isDone(run);
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
-  const found = foundOn(card, checks);
+  const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
+  const { on: rules, rest, all: found } = withRules(card, foundOn(card, checks), ruled?.rules ?? null);
   const failed = useFailure(card?.dir ?? '');
   const design = approvedDesign(run, artifact);
   const talk = useNotes({ round: run?.id ?? '', can: open || Boolean(design), design, follow: wants ? landing?.comment : undefined, begun });
@@ -335,9 +336,9 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         title={run ? roundName(run) : spoken(name)}
         past={history(seen)}
         found={card && (
-          <FoundMenu count={found.length} title={at === NOW || !run ? `The checks found ${problems(found.length)}` : `${problems(found.length)} with ${card.tag}`}>
+          <FoundMenu count={found.length} rules={rules.length > 0} title={at === NOW || !run ? `The checks found ${problems(found.length)}` : `${problems(found.length)} with ${card.tag}`}>
             {(close) => (
-              <FoundList found={found} old={at === NOW ? oldLine(checks) : ''} ask={fixAsk(run, card, name, found, isCurrent(card, artifact, run?.id))} labelOf={labelOf} see={(cell) => {
+              <FoundList found={rest} rules={rules} old={at === NOW ? oldLine(checks) : ''} ask={fixAsk(run, card, name, found, isCurrent(card, artifact, run?.id)) ?? rulesAsk(run, card, name, rules)} labelOf={labelOf} see={(cell) => {
                 close();
                 setWide(false);
                 see(cell);

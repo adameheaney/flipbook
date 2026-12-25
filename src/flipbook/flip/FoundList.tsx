@@ -1,33 +1,91 @@
 import type { ReactNode } from 'react';
-import { Copy, TriangleAlert } from '../icons';
+import { Check, Copy, ListChecks, MessageSquareText, Minus, TriangleAlert } from '../icons';
 import { useCopy } from '../shell/context';
 import { Button, Popover, TextLink } from '../ui';
 import type { Found } from './cards';
-import { problems } from './found';
+import { problems, type RuleOn } from './found';
 
-type MenuProps = { count: number; title: string; children: (close: () => void) => ReactNode };
+type MenuProps = { count: number; title: string; rules?: boolean; children: (close: () => void) => ReactNode };
 
-export const FoundMenu = ({ count, title, children }: MenuProps) => count > 0 && <Popover label={problems(count)} text={problems(count)} title={title} icon={TriangleAlert} bad wide>{children}</Popover>;
+export const FoundMenu = ({ count, title, rules, children }: MenuProps) => count > 0 ? <Popover label={problems(count)} text={problems(count)} title={title} icon={TriangleAlert} bad wide>{children}</Popover> : rules && <Popover label="Your rules" title="Your rules" icon={ListChecks} wide>{children}</Popover>;
 
-type FoundProps = { found: Found[]; old?: string; ask?: { label: string; text: string } | null; labelOf: (cell: string) => string; see: (cell: string) => void };
+type FoundProps = { found: Found[]; rules?: RuleOn[]; old?: string; ask?: { label: string; text: string } | null; labelOf: (cell: string) => string; see: (cell: string) => void };
 
-export function FoundList({ found, old, ask, labelOf, see }: FoundProps) {
+type SeeProps = Pick<FoundProps, 'labelOf' | 'see'>;
+
+function Line({ f, labelOf, see }: { f: Found } & SeeProps) {
+  const cell = f.cells?.find(labelOf);
+  return (
+    <>
+      <p>{f.text}</p>
+      {cell && <TextLink onClick={() => see(cell)}>See {labelOf(cell)}</TextLink>}
+    </>
+  );
+}
+
+function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
+  const of = (state: RuleOn['state']) => rules.filter((r) => r.state === state);
+  const [broken, said, open, passed] = [of('broken'), of('said'), of('open'), of('passed')];
+  return (
+    <div className="fb-rules-on">
+      {broken.length > 0 && (
+        <ul>
+          {broken.map((r) => (
+            <li key={r.id} data-broken>
+              <TriangleAlert aria-hidden />
+              <div>
+                <b>{r.title}</b>
+                {r.found.map((f) => <Line key={f.text} f={f} {...to} />)}
+                {r.said && <p>Your agent says: {r.said}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {said.length > 0 && (
+        <>
+          <h4>What your agent says</h4>
+          <ul>
+            {said.map((r) => (
+              <li key={r.id}>
+                <MessageSquareText aria-hidden />
+                <div>
+                  <b>{r.title}</b>
+                  <p>{r.said}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {open.length > 0 && (
+        <>
+          <h4>Not checked</h4>
+          <ul>{open.map((r) => <li key={r.id}><Minus aria-hidden /><b>{r.title}</b></li>)}</ul>
+        </>
+      )}
+      {passed.length > 0 && (
+        <>
+          <h4>Checked by Flipbook</h4>
+          <ul>{passed.map((r) => <li key={r.id} data-passed><Check aria-hidden /><b>{r.title}</b></li>)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function FoundList({ found, rules = [], old, ask, labelOf, see }: FoundProps) {
   const copy = useCopy();
-  if (!found.length) return null;
+  if (!found.length && !rules.length) return null;
   return (
     <>
       {old && <p className="fb-found-old">{old}</p>}
-      <ul className="fb-found-list">
-        {found.map((f, i) => {
-          const cell = f.cells?.find(labelOf);
-          return (
-            <li key={`${i}|${f.text}`}>
-              <p>{f.text}</p>
-              {cell && <TextLink onClick={() => see(cell)}>See {labelOf(cell)}</TextLink>}
-            </li>
-          );
-        })}
-      </ul>
+      {found.length > 0 && (
+        <ul className="fb-found-list">
+          {found.map((f, i) => <li key={`${i}|${f.text}`}><Line f={f} labelOf={labelOf} see={see} /></li>)}
+        </ul>
+      )}
+      {rules.length > 0 && <RuleList rules={rules} labelOf={labelOf} see={see} />}
       {ask && (
         <div className="fb-side-do">
           <Button icon={Copy} onClick={() => void copy(ask.text)}>{ask.label}</Button>

@@ -10,7 +10,7 @@
 A local design tool for the coding agent you already use.<br>
 Ask for a screen, get up to four real designs, flip through them and keep the one you like.
 
-[**Get started**](#get-started) &nbsp;·&nbsp; [**How it works**](#how-it-works) &nbsp;·&nbsp; [**Docs**](#docs) &nbsp;·&nbsp; [**License**](#license)
+[**Download**](#get-flipbook) &nbsp;·&nbsp; [**How it works**](#how-it-works) &nbsp;·&nbsp; [**Docs**](#docs) &nbsp;·&nbsp; [**License**](#license)
 
 <br>
 
@@ -35,6 +35,40 @@ It should make watering feel like fun, not a chore. Give me three.
 </picture>
 
 **3. Pick one.** Approve it and it joins your design system as plain files. Or leave a note, such as "A's layout with C's colors", and ask for another round. The ones you passed on stay in the round until you clear them out.
+
+## Get Flipbook
+
+Flipbook is an app for your computer. It's free, and there's no account to make.
+
+| Your computer | Download |
+| --- | --- |
+| Windows | [**Flipbook-Setup.exe**](https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Setup.exe) |
+| Mac with Apple silicon (M1 or newer) | [**Flipbook-Mac-Apple-silicon.dmg**](https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Mac-Apple-silicon.dmg) |
+| Mac with Intel | [**Flipbook-Mac-Intel.dmg**](https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Mac-Intel.dmg) |
+| Ubuntu, Debian and systems based on them, on Intel or AMD | [**Flipbook-Linux.deb**](https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Linux.deb) |
+
+1. **Install it and open it.** Your computer may warn you, because Flipbook isn't signed yet. On Windows, choose **More info**, then **Run anyway**. On a Mac, drag it into Applications and open it, then choose **Open Anyway** in **System Settings**, under **Privacy & Security**.
+2. **Connect your agent.** Press **Connect** next to Claude Code, Codex or Antigravity. [Other agents](docs/use-your-own-agent.md) work too.
+3. **Start a new chat in your agent** and ask for a screen.
+
+**Or let your agent do it.** Paste this into its chat:
+
+```text
+Install Flipbook on this computer and connect yourself to it. It's a design tool that runs on my computer.
+
+The steps are here. Read them first, and tell me what you're about to do:
+https://github.com/adameheaney/flipbook/blob/main/docs/install-with-an-agent.md
+
+It isn't signed yet, so if my computer stops it, tell me what to press. Don't turn off any protection.
+```
+
+> [!NOTE]
+> **Flipbook is in beta.** It works, but expect rough edges, and things may change between versions. So far, people have only used it on Windows. The Mac and Linux apps have only been through an automatic check. Please [report anything odd](https://github.com/adameheaney/flipbook/issues/new/choose).
+
+> [!IMPORTANT]
+> Flipbook runs the code your agent writes, kept apart from Flipbook and your files. Use agents and folders you trust. [What is stopped, and what is not](docs/limitations.md#how-designs-are-kept-apart).
+
+New to it? Take [the five-minute tour](docs/install.md#your-first-five-minutes). You can also [run Flipbook from its code](docs/install.md#run-it-from-the-code), in your browser.
 
 ## What you get
 
@@ -71,30 +105,6 @@ Browse flavors, libraries, references and motion patterns. Pin what you like to 
 | **Checked as it is drawn** | Flipbook lints each design and renders it to catch overlap, clipping and overflow. |
 | **Plain files** | Tokens, rules and components live in a `.flipbook/` folder you can commit. No database. |
 | **Local** | No account and no API key. Flipbook runs no AI model: you guide the design, and your own agent carries it out on its own plan. |
-
-## Get started
-
-You need [Node.js](https://nodejs.org) 22.12 or newer and an agent that speaks MCP, such as Claude Code or Codex.
-
-```sh
-git clone https://github.com/adameheaney/flipbook.git
-cd flipbook
-npm install
-npm run build
-npm start
-```
-
-Open **http://127.0.0.1:5199**. A short setup connects your agent and starts your first design.
-
-> [!NOTE]
-> **Flipbook is in beta.** It works, but expect rough edges, and things may change between versions. Please [report anything odd](https://github.com/adameheaney/flipbook/issues/new/choose).
->
-> Installers for Windows, Mac and Linux are on the way. Until then you can also [build the desktop app](docs/desktop-app.md) yourself. Flipbook has only been tried on Windows 11 so far.
-
-More ways to install it, every script and a five-minute tour are in [Install and first steps](docs/install.md).
-
-> [!IMPORTANT]
-> Flipbook runs the code your agent writes, kept apart from Flipbook and your files. Use agents and folders you trust. [What is stopped, and what is not](docs/limitations.md#how-designs-are-kept-apart).
 
 ## Docs
 

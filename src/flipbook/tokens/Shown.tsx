@@ -17,7 +17,7 @@ function Surfaces({ get, at }: HalfProps) {
   const line = `1px solid ${get('border', 'transparent')}`;
   const inside = ['surface', 'surface-sunken', 'surface-raised', 'surface-inverse', 'surface-disabled'].some((n) => get(n));
   return (
-    <Part of={['bg']} at={at} style={{ background: get('bg'), padding: 10 }}>
+    <Part of={['bg']} at={at} style={{ background: get('bg'), padding: 14 }}>
       <span style={quiet}>Page</span>
       {inside && (
         <Part of={get('surface') ? ['surface'] : []} at={at} style={{ background: get('surface', get('bg')), border: line, padding: 10 }}>

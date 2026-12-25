@@ -3,6 +3,7 @@ import { Copy, Plug } from '../icons';
 import { useCopy } from '../shell/context';
 import { Button, Dialog } from '../ui';
 import { OutLink } from './IdeaDialog';
+import { ShotOrLetter } from './Pictures';
 import { checkedOn, searchAsk, setupAsk } from './sites';
 
 export function SiteDialog({ site, close }: { site: Site; close: () => void }) {
@@ -20,6 +21,9 @@ export function SiteDialog({ site, close }: { site: Site; close: () => void }) {
       }
     >
       <div className="fb-about">
+        <div className="fb-media" role="group" aria-label={site.name} tabIndex={-1} ref={(el) => el?.setAttribute('autofocus', '')}>
+          <span aria-hidden="true"><ShotOrLetter image={site.image} name={site.name} /></span>
+        </div>
         <p>{site.line}</p>
         <ul className="fb-traits">{site.needs.map((n) => <li key={n}>{n}</li>)}</ul>
         <OutLink href={site.link} />

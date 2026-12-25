@@ -112,7 +112,9 @@
 
 .fb-idea { position: relative; margin: 0; }
 .fb-idea figcaption { min-width: 0; padding: 10px 12px 0 2px; color: var(--color-text-muted); font-size: var(--text-caption-size); font-weight: 400; overflow-wrap: anywhere; }
-.fb-idea figcaption b { display: block; color: var(--color-text); font: var(--text-card-title-weight) var(--text-card-title-size) / var(--text-card-title-line) var(--font-family-heading); }
+.fb-idea figcaption b { display: flow-root; color: var(--color-text); font: var(--text-card-title-weight) var(--text-card-title-size) / var(--text-card-title-line) var(--font-family-heading); }
+
+.fb-idea-logo { float: inline-start; width: 24px; height: 24px; margin-inline-end: var(--inset-sm); border-radius: var(--control-radius-inner); background: #fff; box-shadow: 0 0 0 var(--border-width) var(--color-border); object-fit: contain; }
 
 .fb-media {
   --k-surface: var(--color-surface);

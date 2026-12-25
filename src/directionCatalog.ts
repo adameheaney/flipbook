@@ -17,10 +17,10 @@ export type Flavor = { id: string; name: string; group: string; line: string; gu
 type DirectionLink = { title: string; url: string };
 type DirectionMode = 'look' | 'anatomy' | 'both';
 export type Library = { type: 'library'; id: string; name: string; link?: string; image?: string; kind: string; builtOn: string; styling: string; frameworks: string; license: string; rebuildable: 'yes' | 'partly' | 'no'; mode: DirectionMode; line: string; guidance: string; refs?: DirectionLink[] };
-export type Reference = { type: 'reference'; id: string; name: string; link?: string; kind: 'system' | 'app'; group: string; platforms: string; mode: DirectionMode; line: string; guidance: string; refs?: DirectionLink[] };
+export type Reference = { type: 'reference'; id: string; name: string; link?: string; image?: string; logo?: string; kind: 'system' | 'app'; group: string; platforms: string; mode: DirectionMode; line: string; guidance: string; refs?: DirectionLink[] };
 export type Pattern = { type: 'pattern'; id: string; name: string; uses: string[]; line: string; guidance: string; preview?: string; refs?: DirectionLink[] };
 export type OwnDirection = { type: 'library' | 'reference' | 'pattern'; id: string; name: string; link: string; line: string; guidance: string; group: 'Yours'; own: true };
-export type Site = { id: string; name: string; needs: string[]; line: string; link: string; cost: string; terms: string; look: string; setup?: { kind: 'MCP' | 'skill'; how: string; needs: string }; hand?: boolean; ask: string; checked: string };
+export type Site = { id: string; name: string; image?: string; logo?: string; needs: string[]; line: string; link: string; cost: string; terms: string; look: string; setup?: { kind: 'MCP' | 'skill'; how: string; needs: string }; hand?: boolean; ask: string; checked: string };
 export type Catalog = {
   groups: string[];
   flavors: Flavor[];

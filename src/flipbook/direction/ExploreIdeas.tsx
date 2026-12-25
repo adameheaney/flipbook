@@ -11,7 +11,7 @@ import { FoundDialog } from './FoundDialog';
 import { Explore } from './Heads';
 import { IdeaDialog } from './IdeaDialog';
 import { IdeaForm, type IdeaAsk } from './IdeaForm';
-import { Card, IdeaPicture } from './Pictures';
+import { Card, IdeaPicture, ShotOrLetter, logoOf } from './Pictures';
 import { IDEA_TABS, TYPE_OF, allIdeas, groupsOf, ideasShown, tagsOf, type IdeaTab } from './ideas';
 import { SiteDialog } from './SiteDialog';
 import { SITES_TAB, siteGroups, sitesShown, type Found } from './sites';
@@ -60,13 +60,13 @@ export function ExploreIdeas() {
         {shown.map((e) => {
           const on = board.has(e.id);
           return (
-            <Card key={`${e.type}/${e.id}`} name={e.name} line={e.line} kind={e.type} tags={tagsOf(e, data)} onOpen={() => setOpen(e.id)} picture={(playing) => <IdeaPicture entry={e} playing={playing} />}>
+            <Card key={`${e.type}/${e.id}`} name={e.name} line={e.line} kind={e.type} logo={logoOf(e)} tags={tagsOf(e, data)} onOpen={() => setOpen(e.id)} picture={(playing) => <IdeaPicture entry={e} playing={playing} />}>
               <IconButton label={on ? `Take ${e.name} off your board` : `Add ${e.name} to your board`} icon={on ? Check : Plus} pressed={on} aria-busy={board.waits(e.id) || undefined} disabled={board.waits(e.id)} onClick={() => board.toggle(e)} />
             </Card>
           );
         })}
         {sites.map((s) => (
-          <Card key={`site/${s.id}`} name={s.name} line={s.line} kind="site" tags={s.needs} onOpen={() => setSite(s.id)} picture={() => <b>{s.name[0]}</b>}>
+          <Card key={`site/${s.id}`} name={s.name} line={s.line} kind="site" logo={s.logo} tags={s.needs} onOpen={() => setSite(s.id)} picture={() => <ShotOrLetter image={s.image} name={s.name} />}>
             <a className="fb-site-out" href={s.link} target="_blank" rel="noreferrer noopener" aria-label={`Open ${s.name} in your browser`}><ExternalLink aria-hidden />Open</a>
           </Card>
         ))}

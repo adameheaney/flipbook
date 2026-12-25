@@ -31,9 +31,13 @@ const PATTERN_IDS = new Set(PATTERNS.map((p) => p.id));
 
 const publicDir = (name) => path.join(PROJECT, process.env.NODE_ENV === 'production' ? 'dist' : 'public', name);
 const has = (dir, id) => fs.existsSync(path.join(publicDir(dir), `${id}.webp`));
-const withPicture = (e) => (has('library-pictures', e.id) ? { ...e, image: `/library-pictures/${e.id}.webp` } : e);
+const withPicture = (kind) => (e) => ({
+  ...e,
+  ...(has(`${kind}-pictures`, e.id) ? { image: `/${kind}-pictures/${e.id}.webp` } : {}),
+  ...(has(`${kind}-logos`, e.id) ? { logo: `/${kind}-logos/${e.id}.webp` } : {}),
+});
 let pictured = null;
-const builtInPictured = () => (pictured ||= { library: BUILT_IN.library.map(withPicture), reference: BUILT_IN.reference });
+const builtInPictured = () => (pictured ||= { library: BUILT_IN.library.map(withPicture('library')), reference: BUILT_IN.reference.map(withPicture('reference')), site: SITES.map(withPicture('site')) });
 
 const file = (type) => path.join(S.getRoot(), typeOf(type).file);
 const words = (text) => String(text || '').trim().split(/\s+/).filter(Boolean);
@@ -130,7 +134,7 @@ export const flavorCatalog = () => ({
   libraries: { kinds: LIBRARY_KINDS, list: builtInPictured().library, own: readOwn('library') },
   references: { groups: REFERENCE_GROUPS, list: builtInPictured().reference, own: readOwn('reference') },
   patterns: { uses: PATTERN_USES, list: BUILT_IN.pattern, own: readOwn('pattern') },
-  sites: { needs: SITE_NEEDS, list: SITES },
+  sites: { needs: SITE_NEEDS, list: builtInPictured().site },
   max: MAX_FLAVORS,
 });
 

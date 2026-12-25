@@ -126,4 +126,4 @@ Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), 
 
 Flipbook is **source available** under the [PolyForm Internal Use License 1.0.0](LICENSE.md), with a few extra permissions at the end of that file. Use it for your own projects, at work and for clients, and change your own copy. You may not share Flipbook itself, changed or not: send people here instead. What you design with it is yours to use, share and sell. The license text is what counts, not this summary.
 
-The license covers the code. It gives no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. The logos of other products on the website belong to their owners.
+The license covers the code. It gives no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. The logos and screens of other products, on the website and in **Explore ideas**, belong to their owners.

@@ -106,11 +106,12 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         shell/LeftOut.tsx lists what was not linked. reacts.ts keeps which states a design's styles react to. activity/ is the Activity
                         list: rounds.ts its lines and which designs are worth another look, RoundThumb a round's picture,
                         CaughtUp the page Activity opens when nothing waits, FirstAsk the page an empty Activity, Scenes, Components or App shells opens, asked.ts what was asked there and
-                        whether a round has come of it, and steps.ts with FirstSteps the first steps in a linked app. shell/quiet.ts asks
+                        whether a round has come of it, and steps.ts with FirstSteps the first steps in a linked app, and missing.ts with NextSteps what the design system still
+                        needs. shell/quiet.ts asks
                         `GET /api/runs/quiet`, while something is being drawn, which rounds went quiet. tokens/ is the token
                         sheets and token rounds: sheets.ts what is on each sheet, edits.ts what an edit, rename or delete does
                         to the file, useEdits.ts when an edit is a draft and when it is saved, contrast.ts the pairs that are
-                        hard to read, options.ts what a round's option changes, colors.ts the colors to try and what goes with a new accent. direction/ is what the agent goes by: DocPage
+                        hard to read, options.ts what a round's option changes, colors.ts the colors to try, what goes with a new accent and the fix for text that is hard to read. direction/ is what the agent goes by: DocPage
                         edits product.md and design-brief.md part by part (parts.ts what is asked and where an answer goes,
                         markdown.ts what is drawn), RulesPage and ExploreRules the rules (rules.ts), MoodPage and ExploreIdeas
                         the mood board and the built-in and own ideas (ideas.ts) and the sites to look on (sites.ts), Earlier the kept versions. shell/kept.ts holds
@@ -128,7 +129,8 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         the dialog that says what goes for good. shell/opening.ts keeps where the app starts, and where you left off, in the
                         browser; an address kept for another workspace, or for a design that is gone or a round already approved in Activity, opens Activity, and one for a version or a round that is gone opens the design. help/ is the Help pages:
                         words.ts holds all their words, and "What your agent is told" shows Flipbook's own texts as `GET /api/help/agent` gives them.
-                        search/ is Ctrl+K: find.ts what can be found and in what order, Search the dialog. flip/picks.ts says which options the
+                        search/ is Ctrl+K: find.ts what can be found and in what order, features.ts what can be done from it, Search the dialog. shell/doors.ts
+                        lets it open a form or menu on another page. flip/picks.ts says which options the
                         agent refines (picked ones, or ones with your note, kept in run.json as `yourNotes`), YourNote writes the note, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
@@ -205,8 +207,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         origin Flipbook is served at).
   board.js              The mood board: reads and cleans board.json, saves and serves the images in board/, and finds
                         the images no pin uses for Clean up.
-  contrastPairs.js      Which colors are read against which: the pairs tokenContrast.js and the Tokens page
-                        measure.
+  contrastPairs.js      Which colors are read against which, and how those pairs are measured, for the app and the
+                        server.
   packagePaths.js       The Flipbook folder, found from the server's own files and never from the current folder, and
                         the node_modules folders above it, as Node searches them: compile/compiler.js, compile/lucide.js
                         and fonts.js find packages there, so an installed package whose dependencies sit in a parent

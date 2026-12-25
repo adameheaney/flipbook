@@ -91,3 +91,5 @@ A **product** can be a good or service, or a combination of them.
 ---
 
 Required Notice: Copyright 2026 Adam Heaney (https://github.com/adameheaney)
+
+Required Notice: The terms above cover Flipbook's code. They give no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. You may leave them in an unchanged copy, and in a changed copy you keep to yourself. Remove them from any changed copy you share, except one made to propose a change to Flipbook. You may always say truthfully that your work is based on Flipbook.

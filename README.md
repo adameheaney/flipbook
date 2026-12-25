@@ -116,4 +116,4 @@ Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), 
 
 Flipbook is **source available** under the [PolyForm Shield License 1.0.0](LICENSE.md). Use it for anything, at work included, change it, and share it with the license and its notice. The one thing you may not do is use it to provide a product that competes with Flipbook, paid or free. The license text is what counts, not this summary.
 
-The license covers the code. It gives no right to use the Flipbook name or logo for another product.
+The license covers the code. It gives no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. If you share a changed version, take those out and give it its own name. The logos of other products on the website belong to their owners.

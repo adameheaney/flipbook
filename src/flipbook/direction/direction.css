@@ -92,7 +92,6 @@
   & > .fb-btn { min-width: 104px; }
 }
 .fb-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 14px; }
-.fb-groups .fb-chip:not([aria-pressed='true']) { background-color: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--color-border); }
 
 .fb-mood { padding: 24px 32px 48px; }
 .fb-mood[data-over] { box-shadow: inset 0 0 0 4px var(--color-accent); }
@@ -148,7 +147,7 @@
   border: 0;
   border-radius: 14px;
   background: var(--color-surface);
-  box-shadow: 0 0 0 var(--border-width) var(--color-border);
+  box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-card);
   color: var(--color-text);
   text-align: start;
 

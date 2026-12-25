@@ -5,7 +5,7 @@ import '@fontsource-variable/outfit/index.css';
 import '@fontsource-variable/newsreader/opsz.css';
 import '../../src/flipbook/tokens.generated.css';
 import { to, type PageId } from '../pages';
-import { LICENSE, PROMPT, REPO } from '../release';
+import { LICENSE, OUT, PROMPT, REPO } from '../release';
 import { Flippy, type FlippyHandle } from './Flippy';
 import { Notes } from './Notes';
 import './shared.css';
@@ -56,8 +56,8 @@ export function Ask({ children }: { children: ReactNode }) {
 
 export const Get = () => (
   <div className="site-get" data-part="get">
-    <a href={to('download')} className="site-btn" data-main><Download aria-hidden />Download</a>
-    <Ask>Ask your agent to get started</Ask>
+    <a href={to('download')} className="site-btn" data-main><Download aria-hidden />{OUT ? 'Download' : 'Download, coming soon'}</a>
+    {OUT && <Ask>Ask your agent to get started</Ask>}
   </div>
 );
 

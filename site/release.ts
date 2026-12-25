@@ -1,8 +1,9 @@
 export type System = 'windows' | 'mac' | 'linux';
 export type Installer = System | 'macIntel';
 
-export const SITE = 'https://adameheaney.github.io/flipbook/';
+export const SITE = 'https://useflipbook.app/';
 export const REPO = 'https://github.com/adameheaney/flipbook';
+export const OUT: boolean = false;
 export const LICENSE = `${REPO}/blob/main/LICENSE.md`;
 
 const LATEST = `${REPO}/releases/latest/download`;

@@ -47,7 +47,7 @@ npm run dev      # http://127.0.0.1:5199 (Vite picks the next free port if taken
 npm run check    # tsc --noEmit, then node --test "tests/*.test.js"; CI runs the same on every pull request and push to main
 npm run build    # the production build into dist/ (vite.build.config.js); dist/ is gitignored
 npm start        # that build on a plain Node server (scripts/start.mjs), PORT or 5199, next free port if taken
-npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/flipbook/
+npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
 ```
 
 - Work on Flipbook in the Vite dev server: it mounts the API (plain request handlers, `server/handlers.js`) and

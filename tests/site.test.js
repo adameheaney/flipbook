@@ -22,7 +22,7 @@ after(() => vite?.close());
 
 const linksIn = (html) => [...html.matchAll(/<a\b[^>]*?href="([^"]*)"/g)].map(([, href]) => href);
 const ready = {
-  site: 'https://example.test/flipbook/', version: '1.2.0', prompt: 'Install Flipbook from https://example.test/flipbook.exe', repo: 'https://example.test/repo', license: 'https://example.test/license', space: '400 MB',
+  out: true, site: 'https://example.test/flipbook/', version: '1.2.0', prompt: 'Install Flipbook from https://example.test/flipbook.exe', repo: 'https://example.test/repo', license: 'https://example.test/license', space: '400 MB',
   links: { windows: 'https://example.test/1.2.0/w', mac: 'https://example.test/1.2.0/m', macIntel: 'https://example.test/1.2.0/i', linux: 'https://example.test/latest/l' },
   sizes: { windows: '120 MB', mac: '120 MB', linux: '120 MB' },
 };
@@ -56,7 +56,12 @@ test('the example screens add no headings and no buttons that do nothing', () =>
   }
 });
 
-test('Download offers every system without scripts', () => {
+test('Download offers every system without scripts, or says it is coming', () => {
+  if (!RELEASE.out) {
+    assert.match(drawn.download, /Coming soon/);
+    for (const html of Object.values(drawn)) for (const link of Object.values(RELEASE.links)) assert.ok(!html.includes(link), link);
+    return;
+  }
   const plain = drawn.download.match(/<noscript>.*?<\/noscript>/s)?.[0] ?? '';
   for (const system of ['mac', 'macIntel', 'linux']) assert.ok(plain.includes(RELEASE.links[system]), system);
 });
@@ -133,6 +138,7 @@ test('the site is not published while a link does not answer', async () => {
   assert.deepEqual(await unreachable(ready, answers(ready.repo)), [`${ready.repo} answered 404`]);
   const broken = await unreachable(ready, async () => { throw new Error('offline'); });
   assert.equal(broken.length, 7);
+  assert.deepEqual(await unreachable({ ...ready, out: false }, answers(ready.links.windows)), []);
   const asked = `${ready.repo}/releases/download/v1.2.0/Flipbook-Setup.exe`;
   assert.deepEqual(await unreachable(ready, answers(asked)), [`${asked} answered 404`]);
 });

@@ -249,6 +249,9 @@ describe('truncated and clipped content', () => {
     assert.equal(isSqueezed(62, 2, 13, 3), false);
     assert.equal(isSqueezed(220, 4, 13, 30), false);
     assert.equal(isSqueezed(80, 4, 13, 12), false, 'three words to a line still reads');
+    assert.equal(isSqueezed(312, 4, 60, 5, 390), false, 'a big headline that has the whole frame has nothing beside it');
+    assert.equal(isSqueezed(180, 5, 40, 6, 390), true, 'a headline in half the frame is squeezed');
+    assert.equal(isSqueezed(62, 9, 13, 11, 300), true);
   });
 });
 

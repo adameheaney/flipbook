@@ -395,7 +395,7 @@ export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
       const size = parseFloat(cs.fontSize) || 14;
       const line = parseFloat(cs.lineHeight) || size * 1.4;
       const box = el.getBoundingClientRect();
-      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length)) continue;
+      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length, doc.documentElement.clientWidth)) continue;
       out.push(`In ${cellQ(stage)}${wide ? '' : ' in a narrow frame'}, ${quoted(own)} is squeezed into a column ${Math.round(box.width)}px wide, about a word to a line: let what sits beside it (an action, a button, a meta column) move below the text when the width runs out`);
       break;
     }

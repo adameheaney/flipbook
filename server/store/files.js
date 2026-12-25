@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { HttpError } from './root.js';
@@ -12,6 +13,7 @@ const dirCache = new Map();
 const MAX_DIRS = 2000;
 const SETTLED_MS = 2000;
 const watchedRoots = new Map();
+let edits = 0;
 
 function stampOf(file) {
   try {
@@ -29,6 +31,7 @@ const isWatched = (file) => {
 };
 
 export function watching(root, on) {
+  edits += 1;
   const n = (watchedRoots.get(root) || 0) + (on ? 1 : -1);
   if (n > 0) watchedRoots.set(root, n);
   else watchedRoots.delete(root);
@@ -48,6 +51,7 @@ export function watchingFromNow(root) {
 const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history)|versions[\\/]+blobs)[\\/]+[^\\/]+$/;
 
 export function changed(root, rel, event = 'rename') {
+  edits += 1;
   if (!rel) {
     for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(root, file)) cache.delete(file);
     return;
@@ -89,6 +93,7 @@ const remember = (cache, file, entry) => {
 const missing = (cache, file) => (isWatched(file) ? remember(cache, file, { missing: true }) : cache.delete(file));
 
 export function forget(file) {
+  edits += 1;
   if (file === undefined) {
     textCache.clear();
     jsonCache.clear();
@@ -135,6 +140,10 @@ export function jsonEntry(file) {
       return null;
     }
   }
+  return keepJson(file, found, text);
+}
+
+function keepJson(file, found, text) {
   const was = jsonCache.get(file);
   const kept = found.settled === false && text !== undefined ? { ...found, text } : found;
   if (was?.text !== undefined && was.text === text) return remember(jsonCache, file, { ...kept, ok: was.ok, value: was.value, load: was.load });
@@ -146,6 +155,29 @@ export function jsonEntry(file) {
     ok = false;
   }
   return remember(jsonCache, file, { ...kept, ok, value, load: hash(text) });
+}
+
+async function readSoon(file) {
+  const [asText, asJson] = [cachedEntry(textCache, file), file.endsWith('.json') ? cachedEntry(jsonCache, file) : { ok: true }];
+  const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
+  if (!wants.text && !wants.json) return;
+  const began = edits;
+  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
+  if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
+  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, { ...asText, text });
+  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, text);
+}
+
+export async function readTogether(files, { atOnce = 8, stopped = () => false } = {}) {
+  const left = files.values();
+  const work = async () => {
+    for (const file of left) {
+      if (stopped()) return;
+      await readSoon(file);
+    }
+  };
+  await Promise.all(Array.from({ length: atOnce }, work));
+  return !stopped();
 }
 
 export function readJsonShared(file, fallback) {

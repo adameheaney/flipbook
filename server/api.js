@@ -156,11 +156,12 @@ async function tokenRoundRoute(id, action, body, onStep) {
   return T.recordTokenChecks(id, String(body.variant || ''), { unchanged: body.unchanged, findings: body.findings, writtenAt: body.writtenAt, tokens: body.tokens, showcase: body.showcase, drawn: body.drawn });
 }
 
-async function handle(route, q, body, { loadProblem, compiled, ahead, checker, onStep }) {
+async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead, checker, onStep }) {
   const tokenRound = TOKEN_ROUND.exec(route);
   if (tokenRound) return tokenRoundRoute(tokenRound[1], tokenRound[2], body, onStep);
   switch (route) {
     case 'GET /api/project': {
+      await itemsRead?.();
       const tokens = S.getTokens();
       const artifacts = S.listArtifacts().map((a) => {
         const inApp = builtState(a);
@@ -413,7 +414,7 @@ export function viewOriginOf(a) {
 
 const NOT_FROM_OTHER_SITES = ['/api/load-problem', '/api/compiled', '/api/workspace/check', '/api/folders'];
 
-export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
+export function apiHandlers({ loadProblem, compiled, ahead, browser, itemsRead } = {}) {
   S.init();
   const stops = [];
   const checker = runChecker(browser);
@@ -468,7 +469,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
         const url = new URL(req.url, 'http://localhost');
         const body = req.method === 'GET' ? {} : await readBody(req);
         const route = `${req.method} ${url.pathname}`;
-        const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
+        const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, itemsRead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
         send(res, 200, HISTORY_LABELS[route] ? await tracked(route, body, run, res) : await run(), req);
       } catch (e) {
         send(res, e.status || 500, { error: String(e.message || e) });

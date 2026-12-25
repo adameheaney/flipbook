@@ -12,9 +12,9 @@ import { configDir } from './brand.js';
 import { setHost } from './host.js';
 import { packageVersion } from './about.js';
 import { onWorkspaceChange } from './workspace.js';
-import { readAhead } from './readAhead.js';
+import { readAhead, readFirst } from './readAhead.js';
 
-const READ_AHEAD_MS = 3000;
+const READ_AHEAD_MS = 1000;
 
 export { packageVersion };
 
@@ -26,7 +26,9 @@ export function notFound(_req, res) {
 
 export function createFlipbook({ version = packageVersion(), browser, host = null } = {}) {
   const unhost = setHost(host);
-  const api = apiHandlers({ loadProblem: (url) => compiler.problemOf(url), compiled: (entry) => compiler.compile(entry), ahead: () => compiler.ahead(), browser });
+  const api = apiHandlers({ loadProblem: (url) => compiler.problemOf(url), compiled: (entry) => compiler.compile(entry), ahead: () => compiler.ahead(), browser, itemsRead: () => itemsRead });
+  const readItems = () => readFirst().catch(() => {});
+  let itemsRead = readItems();
   const compiler = createCompiler({ follow: true, cache: compileCache(path.join(configDir(), 'cache', 'designs')), onInvalidate: ({ files }) => api.events.broadcast({ compiled: { files } }) });
   const forget = setActiveCompiler(compiler);
   const warm = () => void compiler.warm().catch(() => {});
@@ -40,6 +42,7 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
     reading.unref();
   };
   const unfollow = onWorkspaceChange(() => {
+    itemsRead = readItems();
     compiler.letGo();
     warm();
     readSoon();

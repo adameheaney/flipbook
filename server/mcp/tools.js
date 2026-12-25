@@ -232,15 +232,34 @@ const quietly = (sync) => {
   }
 };
 
-export async function callTool(name, args, { session = null, job = null } = {}) {
-  const tool = toolsNow().find((t) => t.name === name);
-  const changes = Boolean(tool) && !tool.annotations?.readOnlyHint && !KEEPS_VERSIONS.has(name);
-  if (changes) quietly(V.syncAll);
+const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action));
+
+let last = Promise.resolve();
+const inTurn = (action) => {
+  const turn = last.then(action);
+  last = turn.catch(() => {});
+  return turn;
+};
+
+async function keepingVersions(action) {
+  const root = S.getRoot();
+  quietly(V.syncAll);
   try {
-    return await tool.run(args && typeof args === 'object' ? args : {}, { session, job });
+    return await action();
+  } finally {
+    if (S.getRoot() === root) quietly(V.syncAgent);
+  }
+}
+
+export async function callTool(name, given, { session = null, job = null } = {}) {
+  const tool = toolsNow().find((t) => t.name === name);
+  const args = given && typeof given === 'object' ? given : {};
+  const run = () => tool.run(args, { session, job });
+  try {
+    if (!tool || readsOnly(tool, args)) return await run();
+    if (name === 'flipbook_library') return await keepingVersions(run);
+    return await inTurn(() => keepingVersions(run));
   } catch (e) {
     return fail(String(e?.message || e));
-  } finally {
-    if (changes) quietly(V.syncAgent);
   }
 }

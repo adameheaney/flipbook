@@ -13,8 +13,7 @@ export function New({ noun, example }: { noun: string; example: string }) {
         <>
           <Field label="Say what you need. Your agent takes it from there." rows={5} value={text} placeholder={example} onChange={setText} />
           <Button look="main" icon={Copy} disabled={!text.trim()} onClick={() => {
-            void copy(newAsk(noun, text));
-            setText('');
+            void copy(newAsk(noun, text)).then((copied) => copied && setText(''));
             close();
           }}>Copy for your agent</Button>
         </>

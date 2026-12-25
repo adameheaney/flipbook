@@ -1494,6 +1494,14 @@ describe('what the agent changes is kept as versions, without anything listing t
     assert.deepEqual(last.map((v) => JSON.parse(V.versionFiles('tokens', 'tokens', v.id)['tokens.json']).color.bg.$value), values);
   });
 
+  test('changes sent all at once are each kept, by the agent', async () => {
+    const values = ['#e1e1e1', '#e2e2e2', '#e3e3e3', '#e4e4e4'];
+    await Promise.all(values.map(($value) => call('flipbook_set_tokens', { patch: { set: { 'color.bg': { $value, $type: 'color' } } } })));
+    const last = indexOf('tokens').slice(-4);
+    assert.deepEqual(last.map((v) => v.source.by), ['agent', 'agent', 'agent', 'agent']);
+    assert.deepEqual(last.map((v) => JSON.parse(V.versionFiles('tokens', 'tokens', v.id)['tokens.json']).color.bg.$value), values);
+  });
+
   test('two rule changes in a row are two versions', async () => {
     const before = V.list('rules', 'rules').versions.length;
     for (const title of ['Ledger one', 'Ledger two']) {

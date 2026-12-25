@@ -1,7 +1,7 @@
 .fb-room { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; container: fb-room / inline-size; }
 .fb-stage { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
 .fb-tools { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: var(--control-gap); }
-.fb-tools > .fb-icon[aria-pressed='true'] { --fb-ink: var(--color-on-accent); background-color: var(--color-accent); color: var(--color-on-accent); }
+.fb-tools > .fb-tip-host > .fb-icon[aria-pressed='true'] { --fb-ink: var(--color-on-accent); background-color: var(--color-accent); color: var(--color-on-accent); }
 .fb-stage .fb-page-head { container: fb-head / inline-size; }
 .fb-menu-short { display: none; }
 .fb-tools-rule { width: 1px; height: 22px; background: var(--color-border-strong); opacity: 0.5; }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { createPortal } from 'react-dom';
 import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
-import type { Artifact, Kind, Run } from '../../types';
+import type { Artifact, Kind, Run, Spec } from '../../types';
 import { viewPath } from '../../viewAddress';
 import { Check, Copy, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
@@ -41,7 +41,7 @@ import { Earlier } from './Earlier';
 import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
-import { goingLine, goingWith } from './going';
+import { goingSaid } from './going';
 import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
@@ -257,8 +257,13 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     const next = nextUnpicked(questions, (q) => (q === question!.n ? id : act.picked(q)));
     if (next) turning.current = setTimeout(() => openTopic(next.n), PICK_REST);
   };
-  const approve = (c: Card, late = false) => {
-    const goes = artifact?.hasCode ? goingLine(goingWith(artifact.spec, specOf(c))) : '';
+  const readSpec = (c: Card) =>
+    api.get<{ spec: Spec | null }>(`files?runId=${run!.id}&variant=${c.id}`).then(({ spec }) => spec ?? { states: [] }, () => null);
+  const approve = async (c: Card, late = false) => {
+    const from = window.location.hash;
+    const next = artifact?.hasCode ? (specOf(c) ?? (await readSpec(c))) : null;
+    if (window.location.hash !== from) return;
+    const goes = artifact?.hasCode ? goingSaid(artifact.spec, next) : '';
     const first = !late && !trusted();
     if (!goes && !first) return void act.approve(c, tuning(c).values, late);
     setAsk({ card: c, goes, first, late });
@@ -460,12 +465,12 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       <>
         {drop(card!)}
         {card!.state === 'ready' && talk.busy && <Button disabled>Finishing your change</Button>}
-        {card!.state === 'ready' && !talk.busy && <Button look="approve" icon={Check} busy={act.busy === 'approve'} onClick={() => approve(card!)}>Approve {card!.tag}</Button>}
+        {card!.state === 'ready' && !talk.busy && <Button look="approve" icon={Check} busy={act.busy === 'approve'} onClick={() => void approve(card!)}>Approve {card!.tag}</Button>}
       </>
     );
   }
   function doneActions() {
-    return card!.away && <>{bin(card!)}{card!.state === 'ready' && <Button icon={RotateCcw} busy={act.busy === 'approve'} onClick={() => approve(card!, true)}>Use this instead</Button>}</>;
+    return card!.away && <>{bin(card!)}{card!.state === 'ready' && <Button icon={RotateCcw} busy={act.busy === 'approve'} onClick={() => void approve(card!, true)}>Use this instead</Button>}</>;
   }
   function recordActions() {
     const use = earlierOne && <Button icon={RotateCcw} busy={busy === 'again'} onClick={() => again(earlierOne)}>Use this again</Button>;

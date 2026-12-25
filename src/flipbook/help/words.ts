@@ -13,10 +13,10 @@ export const STEPS: Step[] = [
 
 export const TOGETHER: Step[] = [
   { who: 'You', title: 'Open your project’s folder', text: 'Flipbook keeps the design system in a .flipbook folder inside it. In the sample store, start your own first.' },
-  { who: 'You', title: 'Approve what they should have', text: 'Rounds stay on your computer, with your notes and comments. What goes along is what you approved with its earlier versions, and your tokens, rules, product, brief and mood board.' },
+  { who: 'You', title: 'Approve what they should have', text: 'Options you did not approve stay on your computer, and so do your comments. What goes along is what you approved with its earlier versions, your tokens, rules, product, brief and mood board, and a log of what you asked for, with your notes that a next round was made from.' },
   { who: 'You', title: 'Commit and push .flipbook', text: 'With the rest of your project, for example to GitHub. Your agent can do it for you.' },
   { who: 'They', title: 'They open the same project', text: 'They pull it, then choose Open another folder from the workspace button in their Flipbook, and pick the project’s folder. Their own agent designs from there.' },
-  { who: 'Both of you', title: 'Pull before you start, push when you are done', text: 'Flipbook shows what changed as soon as the files do. Two people who change the same design at once get a conflict in Git, as with code.' },
+  { who: 'Both of you', title: 'Pull before you start, push when you are done', text: 'Flipbook shows what changed as soon as the files do. If you both worked at once, Git can report a conflict, as with code. In the log, decisions.jsonl, keep the lines from both.' },
 ];
 
 type Told = { title: string; text: string; href: string };

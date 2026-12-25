@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { goingLine, goingWith } from '../src/flipbook/flip/going.ts';
+import { UNREAD, goingLine, goingSaid, goingWith } from '../src/flipbook/flip/going.ts';
 
 const spec = (...examples) => ({ examples });
 const ex = (id, label, more = {}) => ({ id, label, ...more });
@@ -35,4 +35,15 @@ test('states the panel lists count as examples, and hover and focus do not', () 
   assert.equal(goingLine(goingWith(now, { examples: [ex('usual', 'A usual day')], states: [{ id: 'default' }] })), 'This drops 1 of its 2 examples: Loading.');
   assert.equal(goingLine(goingWith(now, { examples: [ex('usual'), ex('busy', 'Loading')], states: [] })), '');
   assert.equal(goingLine(goingWith(now, { examples: [ex('x', 'X')], states: [] })), 'This drops both its examples: A usual day and Loading.');
+});
+
+test('the plain default state is never named as lost', () => {
+  const bare = { states: [{ id: 'default', label: 'Default' }] };
+  assert.equal(goingSaid(bare, { examples: [ex('a', 'A')], states: [{ id: 'default' }] }), '');
+  assert.equal(goingSaid(bare, null), '');
+});
+
+test('an option that could not be read is said to be so, instead of passing in silence', () => {
+  assert.equal(goingSaid(spec(ex('a', 'A')), null), UNREAD);
+  assert.equal(goingSaid(spec(ex('a', 'A')), { states: [] }), 'This drops its only example: A.');
 });

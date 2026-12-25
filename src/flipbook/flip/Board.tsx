@@ -47,7 +47,7 @@ export function Board({ cards, at, kind, name, tokens, paper, example, examples,
   const acts = (card: Card) => (
     <span className="fb-frame-acts">
       <IconButton label={`Focus on ${card.tag}`} icon={Maximize2} onClick={() => focus(card.id)} />
-      {pick && card.id !== NOW && card.state === 'ready' && !card.away && <IconButton label={chosen(card) ? `Clear ${card.tag}` : `Pick ${card.tag}`} icon={Check} pressed={chosen(card)} onClick={() => pick(card.id)} />}
+      {pick && card.id !== NOW && card.state === 'ready' && !card.away && <IconButton label={chosen(card) ? `Clear ${card.tag}` : `Pick ${card.tag}`} icon={Check} data-picked={chosen(card) || undefined} onClick={(e) => e.detail < 2 && pick(card.id)} />}
     </span>
   );
   const frame = (card: Card, tall: number, note: string, part?: string) => (

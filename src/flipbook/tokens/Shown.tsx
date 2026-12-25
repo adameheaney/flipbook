@@ -15,12 +15,13 @@ const Part = ({ of, at, style, children }: { of: string[]; at: string; style?: C
 function Surfaces({ get, at }: HalfProps) {
   const quiet = { color: get('text-muted', get('text')) };
   const line = `1px solid ${get('border', 'transparent')}`;
+  const inside = ['surface', 'surface-sunken', 'surface-raised', 'surface-inverse', 'surface-disabled'].some((n) => get(n));
   return (
     <Part of={['bg']} at={at} style={{ background: get('bg'), padding: 10 }}>
       <span style={quiet}>Page</span>
-      {get('surface') && (
-        <Part of={['surface']} at={at} style={{ background: get('surface'), border: line, padding: 10 }}>
-          <span style={quiet}>Surface</span>
+      {inside && (
+        <Part of={get('surface') ? ['surface'] : []} at={at} style={{ background: get('surface', get('bg')), border: line, padding: 10 }}>
+          {get('surface') && <span style={quiet}>Surface</span>}
           {get('surface-sunken') && <Part of={['surface-sunken']} at={at} style={{ background: get('surface-sunken'), padding: '7px 10px', ...quiet }}>Sunken</Part>}
           <div className="fb-shown-row">
             {get('surface-raised') && <Part of={['surface-raised']} at={at} style={{ background: get('surface-raised'), border: line, boxShadow: '0 3px 10px rgb(0 0 0 / 0.14)' }}>Raised</Part>}

@@ -84,9 +84,9 @@ export function boardOf(flat: Token[], sheet: string): BoardGroup[] {
 
 export const SHOWN = new Set(sheetInfo('color').groups);
 
-export function findTokens(flat: Token[], words: string, say: (t: Token) => string): BoardGroup[] {
+export function findTokens(flat: Token[], words: string, say: (t: Token) => string, keep = ''): BoardGroup[] {
   const asked = words.trim().toLowerCase();
-  const hit = ({ path, use, token }: BoardRow) => `${niceName(path)} ${path} ${nameOf(path)} ${use} ${token ? say(token) : ''}`.toLowerCase().includes(asked);
+  const hit = ({ path, use, token }: BoardRow) => path === keep || `${niceName(path)} ${path} ${nameOf(path)} ${use} ${token ? say(token) : ''}`.toLowerCase().includes(asked);
   return SHEETS.flatMap((s) => boardOf(flat, s.id))
     .map((g) => ({ ...g, rows: [...g.rows, ...g.ramps.flatMap((r) => r.rows)].filter(hit), ramps: [], missing: 0 }))
     .filter((g) => g.rows.length);

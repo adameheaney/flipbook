@@ -19,10 +19,20 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
   const [words, setWords] = useState('');
   const finding = Boolean(words.trim());
   const index = useMemo(() => tokenIndex(flat), [flat]);
-  const groups = useMemo(
-    () => (finding ? findTokens(flat, words, (t) => `${sayValue(t.type, index.resolve(t.value))} ${sayValue(t.type, index.resolveDark(t.dark ?? t.value))}`) : boardOf(flat, sheet)),
-    [flat, sheet, words, finding, index],
-  );
+  const [kept, setKept] = useState('');
+  const find = (text: string, keep = '') => findTokens(flat, text, (t) => `${sayValue(t.type, index.resolve(t.value))} ${sayValue(t.type, index.resolveDark(t.dark ?? t.value))}`, keep);
+  const groups = useMemo(() => (finding ? find(words, kept) : boardOf(flat, sheet)), [flat, sheet, words, kept, finding, index]);
+  const look = (text: string) => {
+    setWords(text);
+    setKept(text.trim() && find(text).some((g) => g.rows.some((r) => r.path === at)) ? at : '');
+  };
+  const choose = (path: string) => {
+    if (finding) setKept(path);
+    pick?.(path);
+  };
+  useEffect(() => {
+    if (finding && at && !groups.some((g) => g.rows.some((r) => r.path === at))) setWords('');
+  }, [at]);
   const modes = useMemo(() => modesOf(flat), [flat]);
   const roles = useMemo<Map<string, Token>>(() => rolesIn(flat), [flat]);
   const colorOf = (name: string, mode: Theme) => {
@@ -47,7 +57,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
     if (!token) {
       if (!all && !finding) return null;
       return (
-        <button key={path} type="button" className="fb-token" data-token data-unset aria-pressed={path === at} disabled={!pick} onClick={() => pick?.(path)}>
+        <button key={path} type="button" className="fb-token" data-token data-unset aria-pressed={path === at} disabled={!pick} onClick={() => choose(path)}>
           <i aria-hidden="true" />
           <b>{niceName(path)}</b>
           <span>{use}</span>
@@ -57,7 +67,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
     const { light, dark } = read(token);
     const color = token.type === 'color';
     return (
-      <button key={path} type="button" className="fb-token" data-token data-color={color || undefined} aria-pressed={path === at} disabled={!pick} onClick={() => pick?.(path)}>
+      <button key={path} type="button" className="fb-token" data-token data-color={color || undefined} aria-pressed={path === at} disabled={!pick} onClick={() => choose(path)}>
         <Face path={path} type={token.type} light={light} dark={dark} />
         <b>
           {hard.has(path) && (
@@ -69,7 +79,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
         </b>
         <span>{sayValue(token.type, light)}</span>
         {color && <span>{sayValue(token.type, dark)}</span>}
-        {path === at && <Pencil aria-hidden />}
+        {color && path === at && <Pencil aria-hidden />}
       </button>
     );
   };
@@ -86,7 +96,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
           </TextLink>
         )}
         <div className="fb-token-tools">
-          <div ref={field}><SearchField label="Find a token" hint="/" value={words} onChange={setWords} /></div>
+          <div ref={field}><SearchField label="Find a token" hint="/" value={words} onChange={look} /></div>
           {tools}
         </div>
       </header>
@@ -114,7 +124,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
                     {r.rows.map(({ path, token }) => {
                       const { light, dark } = read(token!);
                       return (
-                        <button key={path} type="button" data-token aria-label={niceName(path)} title={`${niceName(path)}, ${sayValue(token!.type, light)}`} aria-pressed={path === at} disabled={!pick} onClick={() => pick?.(path)}>
+                        <button key={path} type="button" data-token aria-label={niceName(path)} title={`${niceName(path)}, ${sayValue(token!.type, light)}`} aria-pressed={path === at} disabled={!pick} onClick={() => choose(path)}>
                           <Face path={path} type={token!.type} light={light} dark={dark} />
                         </button>
                       );
@@ -126,7 +136,8 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
             {!finding && !isBare(g) && <Shown group={g.id} at={at ? nameOf(at).replace(/^color-/, '') : ''} modes={modes} get={colorOf} />}
           </section>
         ))}
-      {finding && !groups.length && <p className="fb-token-none" role="status">No token matches “{words.trim()}”.</p>}
+      <p className="fb-sr" role="status">{finding && `${groups.reduce((n, g) => n + g.rows.length, 0)} found`}</p>
+      {finding && !groups.length && <p className="fb-token-none">No token matches “{words.trim()}”.</p>}
       {!finding && !all && bare.length > 0 && <p className="fb-token-none">Nothing set yet in {listed(bare.map((g) => g.title.toLowerCase()))}.</p>}
       {!finding && id === 'other' && !groups.length && <p className="fb-token-none">You have no tokens of your own yet. Add one for anything the standard ones don’t cover.</p>}
     </div>

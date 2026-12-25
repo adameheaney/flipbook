@@ -35,7 +35,6 @@
 
   &[data-color] { grid-template-columns: 60px minmax(0, 1fr) 76px 76px 16px; gap: 12px; }
   & > svg { width: 16px; height: 16px; }
-  &:not([data-color]) > svg { display: none; }
   & > b { overflow-wrap: anywhere; font-weight: 500; }
   & > span:not([data-face]) { overflow: hidden; color: var(--color-text-muted); font-size: var(--text-caption-size); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
   &:enabled:hover { background: var(--color-surface-sunken); }

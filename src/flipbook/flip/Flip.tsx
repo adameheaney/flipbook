@@ -391,6 +391,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           focus={(id) => {
             show(id);
             setWide(false);
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('.fb-cards [aria-pressed="true"]')?.focus());
           }}
           pick={open && questions.length ? (id) => {
             const q = questions.find((x) => x.options.includes(id));

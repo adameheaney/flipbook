@@ -262,7 +262,7 @@
 .fb-frame-label small + .fb-frame-acts { margin-inline-start: 0; }
 .fb-frame-acts .fb-icon { width: 28px; height: 28px; border-radius: var(--control-radius-inner); background-color: var(--color-surface); box-shadow: 0 0 0 var(--border-width) var(--color-border); cursor: pointer; }
 .fb-frame-acts .fb-icon svg { width: 14px; height: 14px; stroke-width: 2.25; }
-.fb-frame-acts .fb-icon[aria-pressed='true'] { --fb-ink: var(--color-on-success); background-color: var(--color-success); color: var(--color-on-success); box-shadow: none; }
+.fb-frame-acts .fb-icon[data-picked] { --fb-ink: var(--color-on-success); background-color: var(--color-success); color: var(--color-on-success); box-shadow: none; }
 
 .fb-matrix { display: grid; grid-template-columns: 210px repeat(var(--fb-cols), 350px); gap: 14px; }
 .fb-matrix > .fb-frame-label { position: relative; height: 80px; }

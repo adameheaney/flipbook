@@ -63,10 +63,10 @@ function StateFace({ card, name, tokens, vars, id, label, paper }: Shown & { id:
   );
 }
 
-const Advice = ({ example }: { example: PartExample }) => {
+const Advice = ({ example, id }: { example: PartExample; id: string }) => {
   const said = ([['Use it for', example.when], ['Not for', example.notFor], ['Wording', example.wording]] as const).filter(([, text]) => text);
   return said.length > 0 && (
-    <dl>
+    <dl id={id}>
       {said.map(([title, text]) => (
         <div key={title}>
           <dt>{title}</dt>
@@ -114,12 +114,12 @@ export function PartPage({ artifact, spec, example, tryWith, played, epoch, ...s
               <div>
                 {list.map((e) => (list.some(isAdvised) ? (
                   <article key={e.id} className="fb-use" data-on={e.id === at.id || undefined}>
-                    <button type="button" className="fb-tile" aria-label={e.label} aria-pressed={e.id === at.id} onClick={() => tryHere(e.id)}>
+                    <button type="button" className="fb-tile" aria-label={e.label} aria-describedby={`fb-advice-${e.id}`} aria-pressed={e.id === at.id} onClick={() => tryHere(e.id)}>
                       <Thumb {...shown} kind="component" example={e.id} paper={single} />
                     </button>
                     <div>
                       <h4>{e.label}</h4>
-                      <Advice example={e} />
+                      <Advice example={e} id={`fb-advice-${e.id}`} />
                     </div>
                   </article>
                 ) : (

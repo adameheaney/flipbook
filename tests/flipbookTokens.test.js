@@ -75,6 +75,7 @@ test('finding a token looks across every sheet, at names, uses and values', () =
   assert.deepEqual(find('8px'), [['scale-space', ['space.2']]]);
   assert.deepEqual(find('checked control'), [['accent', ['color.accent']]]);
   assert.deepEqual(find('zebra'), []);
+  assert.deepEqual(findTokens(flat, 'zebra', () => '', 'color.accent').map((g) => g.rows.map((r) => r.path)), [['color.accent']], 'the token being edited stays in the results');
   assert.ok(find('skeleton')[0][1].includes('color.skeleton'));
 });
 

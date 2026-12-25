@@ -17,7 +17,7 @@ const KINDS = {
       const include = path.join(work, 'installer.nsh');
       const close = closeCommand(fs.readFileSync(path.join(HERE, 'closeFlipbook.ps1'), 'utf8'));
       fs.writeFileSync(include, `!define CLOSE_FLIPBOOK \`${close}\`\n${fs.readFileSync(path.join(HERE, 'installer.nsh'), 'utf8')}`);
-      return { win: { icon: path.join(HERE, 'icon.ico') }, nsis: { oneClick: true, perMachine: false, createDesktopShortcut: false, packElevateHelper: false, differentialPackage: false, include, uninstallDisplayName: 'Flipbook' } };
+      return { win: { icon: path.join(HERE, 'icon.ico') }, nsis: { oneClick: false, perMachine: false, allowElevation: false, installerLanguages: ['en_US'], installerSidebar: path.join(HERE, 'installerSide.bmp'), packElevateHelper: false, differentialPackage: false, include, uninstallDisplayName: 'Flipbook' } };
     },
   },
   darwin: {

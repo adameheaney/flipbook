@@ -14,13 +14,13 @@
   --color-text: #1f2023; /* Default text and icons. */
   --color-text-muted: #5b5e65; /* Secondary text that must still be read. */
   --color-text-inverse: #fcfcfd; /* Text on surface-inverse. */
-  --color-link: #2a548c; /* A link in text. */
+  --color-link: #1f2023; /* A link in text. */
   /* Lines: Edges, dividers and the focus ring. */
   --color-border: #1f20231f; /* Dividers and the edges of cards. */
   --color-border-strong: #85888f; /* An edge that must be seen, such as a field or a checkbox. */
-  --color-focus: #2f5a94; /* The keyboard focus ring. */
+  --color-focus: #1f2023; /* The keyboard focus ring. */
   /* Accent: The brand color: primary actions and what is selected. */
-  --color-accent: #1d3b66; /* Steel, for what you can click or what is on: the main button, switches, sliders. Never for what is only selected. */
+  --color-accent: #2b2d31; /* Graphite, for what you can click or what is on: the main button, switches, sliders. Never for what is only selected. */
   --color-on-accent: #ffffff; /* Text and icons on the accent fill. */
   /* Status: What went wrong, what went well, what to watch and what to know. */
   --color-danger: #b3322a; /* Errors and destructive actions: a solid fill, such as a badge or a bar. */
@@ -155,8 +155,8 @@
   --color-text-inverse: #1f2023;
   --color-border: #ffffff1f;
   --color-border-strong: #85888f;
-  --color-focus: #8fb0de;
-  --color-accent: #8fa9d3;
+  --color-focus: #e8e9eb;
+  --color-accent: #dcdee2;
   --color-on-accent: #18191b;
   --color-danger: #a5352c;
   --color-danger-text: #ff9a90;
@@ -168,7 +168,7 @@
   --color-rail: #1c1d20;
   --color-on-rail: #f2f3f4;
   --color-on-rail-muted: #a5a7ad;
-  --color-link: #a9c1e8;
+  --color-link: #e8e9eb;
   --color-selected: #36383d;
   --color-selected-raised: #43454b;
   --color-selected-edge: #8b8e95;

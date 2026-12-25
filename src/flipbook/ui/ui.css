@@ -68,7 +68,7 @@
 }
 .fb-icon:not([aria-pressed='true']) { background-color: var(--fb-icon-fill); }
 
-.fb-link { color: var(--color-link); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+.fb-link { color: var(--color-link); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); text-underline-offset: 3px; }
 .fb-link:hover:not(:disabled) { text-decoration-color: currentColor; }
 
 .fb-kbd {

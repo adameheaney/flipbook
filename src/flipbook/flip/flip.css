@@ -356,7 +356,7 @@
   &[data-state='failed'] { background: var(--color-danger); color: var(--color-on-danger); }
   &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: 3px; }
 }
-.fb-pin-area { position: absolute; border-radius: 4px; box-shadow: 0 0 0 2px var(--color-focus); }
+.fb-pin-area { position: absolute; border-radius: 4px; box-shadow: 0 0 0 2px var(--color-focus), 0 0 0 4px var(--color-surface); }
 .fb-bubble {
   position: fixed;
   inset: auto;

@@ -38,7 +38,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | --- | --- |
 | Ctrl+K | Search everything |
 | Alt+1 to Alt+4 | Activity, Scenes, System, Direction |
-| / | Find a component |
+| / | Find a component, or a token on the Tokens page |
 | ? | See every key |
 | Esc | Close what is open |
 | Left and Right | Flip through the designs |

@@ -81,7 +81,7 @@
   font: var(--text-caption-weight) var(--text-caption-size) / 20px var(--font-family-sans);
 }
 
-.fb-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: var(--radius-round); background: var(--color-magenta-500); }
+.fb-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: var(--radius-round); background: color-mix(in srgb, var(--color-magenta-500) 80%, var(--color-text)); }
 
 .fb-tip-host { display: inline-grid; }
 .fb-tip, .fb-menu { position: fixed; inset: auto; margin: 0; border: 0; }

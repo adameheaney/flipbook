@@ -120,7 +120,7 @@ const ink = (color) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 < 140 ? '#c9c9c9' : '#3a3a3a';
 };
-const rail = () => (nativeTheme.shouldUseDarkColors ? '#000000' : '#111111');
+const rail = () => (nativeTheme.shouldUseDarkColors ? '#1c1d20' : '#e7e8eb');
 const paper = () => (nativeTheme.shouldUseDarkColors ? '#141414' : '#ffffff');
 
 function editMenu(contents, { isEditable, selectionText, editFlags, misspelledWord, dictionarySuggestions }) {

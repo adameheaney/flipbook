@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Spec } from '../../types';
 import { spoken } from '../shell/places';
-import { Button, Chip, Field, Segments, Switch } from '../ui';
+import { Button, Chip, Field, Menu, Segments, Switch } from '../ui';
 import { heldStates, isPlayed, optionsOf, playWith, withOption, withState, type Option } from './play';
 import { useReacts } from './reacts';
 import type { Playing } from './usePlay';
@@ -24,14 +24,12 @@ function Control({ option, set }: { option: Option; set: (value: unknown) => voi
   if (kind === 'choice') {
     const tight = choices.length <= FEW && choices.map(said).join('').length <= SHORT;
     return (
-      <div className="fb-opt" data-wide={!tight || undefined} title={about || undefined}>
+      <div className="fb-opt" title={about || undefined}>
         <span>{label}</span>
         {tight ? (
           <Segments label={label} value={String(value)} onChange={(id) => set(choices.find((c) => String(c) === id))} options={choices.map((c) => ({ id: String(c), label: said(c) }))} />
         ) : (
-          <div className="fb-chips" role="group" aria-label={label}>
-            {choices.map((c) => <Chip key={String(c)} on={c === value} onClick={() => set(c)}>{said(c)}</Chip>)}
-          </div>
+          <Menu end label={label} text={said(value)} items={choices.map((c) => ({ id: String(c), label: said(c), checked: c === value, run: () => set(c) }))} />
         )}
       </div>
     );

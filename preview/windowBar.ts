@@ -11,7 +11,7 @@ export function makeRoom(): Room {
   document.documentElement.dataset.bar = '';
   const color = document.createElement('meta');
   color.name = 'theme-color';
-  color.content = '#111111';
+  color.content = matchMedia('(prefers-color-scheme: dark)').matches ? '#1c1d20' : '#e7e8eb';
   document.head.append(color);
   const bar = document.createElement('header');
   bar.className = 'view-bar';

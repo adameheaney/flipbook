@@ -6,7 +6,7 @@
   & b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-card-title-weight) var(--text-card-title-size) / 1.2 var(--font-family-heading); }
   & small { display: block; font-size: var(--text-caption-size); line-height: var(--text-caption-line); opacity: var(--state-quiet-opacity); }
   &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: calc(-1 * var(--focus-ring-width)); }
-  &[aria-current] { background: var(--color-accent); color: var(--color-on-accent); }
+  &[aria-current] { background: var(--color-selected); }
   &[aria-current]:focus-visible { outline-offset: var(--focus-ring-offset); }
 }
 .fb-job { display: block; padding: var(--inset-sm); }

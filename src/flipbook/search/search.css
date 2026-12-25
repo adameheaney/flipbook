@@ -39,5 +39,5 @@
   & > svg { flex: none; width: var(--control-icon-md); height: var(--control-icon-md); }
   & > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line) var(--font-family-heading); }
   & > small { flex: 1 1 0; min-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font-size: var(--text-caption-size); opacity: var(--state-quiet-opacity); }
-  &[aria-selected='true'] { background: var(--color-accent); color: var(--color-on-accent); }
+  &[aria-selected='true'] { background: var(--color-selected); }
 }

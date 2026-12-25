@@ -26,7 +26,7 @@ function pages(): Entry[] {
     page('activity', '', 'Activity'),
     page('scenes', '', 'Scenes'),
     ...(['system', 'direction', 'help', 'settings'] as Room[]).flatMap((room) => tabsOf(room).map((tab) => page(room, tab, named[tab] ?? PAGE_NAMES[tab]))),
-    { id: 'page:ideas', group: 'Pages', label: 'Explore ideas', note: ROOM_NAMES.direction, href: addressOf(placeOf('direction', { tab: 'mood', item: 'explore' })), more: 'looks libraries apps patterns styles' },
+    { id: 'page:ideas', group: 'Pages', label: 'Explore ideas', note: ROOM_NAMES.direction, href: addressOf(placeOf('direction', { tab: 'mood', item: 'explore' })), more: 'looks libraries apps patterns styles sites gradients shaders illustrations icons skills mcp' },
     { id: 'page:explore', group: 'Pages', label: 'Explore rules', note: ROOM_NAMES.direction, href: addressOf(placeOf('direction', { tab: 'rules', item: 'explore' })), more: 'recommended accessibility catalog' },
   ];
 }

@@ -1,39 +1,49 @@
 import { useState } from 'react';
 import { useDoing } from '../item/useDoing';
-import { Check, Plus } from '../icons';
+import { Check, ClipboardPaste, ExternalLink, Plus } from '../icons';
 import { placeOf } from '../shell/address';
 import { useTools } from '../shell/context';
 import { Trouble, TryAgain } from '../shell/States';
 import { go } from '../shell/useAddress';
 import type { Entry } from '../../directionCatalog';
 import { Button, Chip, IconButton } from '../ui';
+import { FoundDialog } from './FoundDialog';
 import { Explore } from './Heads';
 import { IdeaDialog } from './IdeaDialog';
 import { IdeaForm, type IdeaAsk } from './IdeaForm';
 import { Card, IdeaPicture } from './Pictures';
 import { IDEA_TABS, TYPE_OF, allIdeas, groupsOf, ideasShown, type IdeaTab } from './ideas';
+import { SiteDialog } from './SiteDialog';
+import { SITES_TAB, siteGroups, sitesShown, type Found } from './sites';
 import { useBoard } from './useBoard';
 import { useDraft } from './useDraft';
 import { useKept } from './useKept';
 import { CardsWait } from './Waits';
+
+type Tab = IdeaTab | typeof SITES_TAB;
+const TABS: { id: Tab; label: string }[] = [...IDEA_TABS, { id: SITES_TAB, label: 'Sites' }];
 
 export function ExploreIdeas() {
   const { ideas: store, api } = useTools();
   const { data, error } = useKept(store);
   const board = useBoard();
   const own = useDoing(store.load);
-  const [tab, setTab] = useState<IdeaTab>('flavors');
+  const [tab, setTab] = useState<Tab>('flavors');
   const [group, setGroup] = useState('');
   const [find, setFind] = useState('');
   const [open, setOpen] = useState('');
+  const [site, setSite] = useState('');
   const { draft: form, set: setForm } = useDraft<IdeaAsk>('idea');
+  const { draft: found, set: setFound, bring: bringFound } = useDraft<Found>('found');
   const { toasts } = useTools();
   if (!data && error) return <Trouble title="The ideas didn’t load" line="Your board is fine." said={error}><TryAgain then={store.load} /></Trouble>;
-  const room = { from: 'Your board', back: () => go(placeOf('direction', { tab: 'mood' })), title: 'Explore ideas', line: 'Nothing here is on your board until you add it.', find: { label: 'Find an idea', value: find, set: setFind }, tab, onTab: (id: IdeaTab) => { setTab(id); setGroup(''); }, tabs: IDEA_TABS };
+  const room = { from: 'Your board', back: () => go(placeOf('direction', { tab: 'mood' })), title: 'Explore ideas', line: tab === SITES_TAB && !find.trim() ? 'Good places to look outside Flipbook. Your agent knows this list too.' : 'Nothing here is on your board until you add it.', find: { label: 'Find an idea', value: find, set: setFind }, tab, onTab: (id: Tab) => { setTab(id); setGroup(''); }, tabs: TABS };
   if (!data) return <Explore {...room}><CardsWait label="Reading the ideas" /></Explore>;
-  const groups = groupsOf(data, tab);
+  const groups = tab === SITES_TAB ? siteGroups(data) : groupsOf(data, tab);
   const at = groups.some((g) => g.id === group) ? group : '';
-  const shown = ideasShown(data, tab, at, find);
+  const shown = tab === SITES_TAB && !find.trim() ? [] : ideasShown(data, tab === SITES_TAB ? 'flavors' : tab, at, find);
+  const sites = tab === SITES_TAB || find.trim() ? sitesShown(data, at, find) : [];
+  const looking = data.sites.list.find((s) => s.id === site);
   const entry = allIdeas(data).find((e) => e.id === open);
   const remove = (e: Entry) =>
     own.doing(e.id, async () => {
@@ -43,9 +53,9 @@ export function ExploreIdeas() {
       own.back(`Deleted ${e.name}`, own.undoStep(step), undefined, true);
     });
   return (
-    <Explore {...room} more={<Button icon={Plus} onClick={() => setForm({ type: TYPE_OF[tab], entry: null })}>One of your own</Button>}>
+    <Explore {...room} more={tab === SITES_TAB ? <Button icon={ClipboardPaste} onClick={() => setFound({ what: '', found: '' })}>Use something you found</Button> : <Button icon={Plus} onClick={() => setForm({ type: TYPE_OF[tab], entry: null })}>One of your own</Button>}>
       {!find.trim() && <div className="fb-groups">{[{ id: '', label: 'All' }, ...groups].map((g) => <Chip key={g.id} on={g.id === at} onClick={() => setGroup(g.id)}>{g.label}</Chip>)}</div>}
-      {!shown.length && <p className="fb-explore-none">No idea has those words.</p>}
+      {!shown.length && !sites.length && <p className="fb-explore-none">Nothing here has those words.</p>}
       <div className="fb-idea-grid" key={find.trim() ? 'found' : tab}>
         {shown.map((e) => {
           const on = board.has(e.id);
@@ -55,7 +65,24 @@ export function ExploreIdeas() {
             </Card>
           );
         })}
+        {sites.map((s) => (
+          <Card key={`site/${s.id}`} name={s.name} line={s.line} kind="site" onOpen={() => setSite(s.id)} picture={() => <b>{s.name[0]}</b>}>
+            <a className="fb-site-out" href={s.link} target="_blank" rel="noreferrer noopener" aria-label={`Open ${s.name} in your browser`}><ExternalLink aria-hidden />Open</a>
+          </Card>
+        ))}
       </div>
+      {looking && <SiteDialog site={looking} close={() => setSite('')} />}
+      {found && (
+        <FoundDialog
+          found={found}
+          put={setFound}
+          done={() => setFound(null)}
+          close={() => {
+            setFound(null);
+            if (found.what.trim() || found.found.trim()) toasts.show({ text: 'Not copied', action: { label: 'Undo', run: () => { bringFound(found); go(placeOf('direction', { tab: 'mood', item: 'explore' })); } } });
+          }}
+        />
+      )}
       {entry && !form && <IdeaDialog key={entry.id} entry={entry} catalog={data} on={board.has(entry.id)} busy={board.waits(entry.id)} toggle={() => board.toggle(entry)} close={() => setOpen('')} edit={entry.own ? () => setForm({ type: entry.type, entry }) : undefined} remove={entry.own ? () => void remove(entry) : undefined} />}
       {form && (
         <IdeaForm

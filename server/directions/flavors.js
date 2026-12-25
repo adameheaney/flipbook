@@ -5,6 +5,7 @@ import { FLAVORS, FLAVOR_GROUPS } from './flavorData.js';
 import { LIBRARIES, LIBRARY_KINDS } from './libraryData.js';
 import { REFERENCES, REFERENCE_GROUPS } from './referenceData.js';
 import { PATTERNS, PATTERN_USES } from './patternData.js';
+import { SITES, SITE_NEEDS } from './siteData.js';
 import { isDecisionRound, letterOf } from '../rounds/decisions.js';
 import { PROJECT } from '../packagePaths.js';
 
@@ -129,6 +130,7 @@ export const flavorCatalog = () => ({
   libraries: { kinds: LIBRARY_KINDS, list: builtInPictured().library, own: readOwn('library') },
   references: { groups: REFERENCE_GROUPS, list: builtInPictured().reference, own: readOwn('reference') },
   patterns: { uses: PATTERN_USES, list: BUILT_IN.pattern, own: readOwn('pattern') },
+  sites: { needs: SITE_NEEDS, list: SITES },
   max: MAX_FLAVORS,
 });
 

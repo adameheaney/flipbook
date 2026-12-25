@@ -6,7 +6,7 @@ export const TABS: Record<Room, string[]> = {
   scenes: [],
   system: ['components', 'shells', 'tokens'],
   direction: ['product', 'brief', 'rules', 'mood'],
-  help: ['how', 'told', 'fix', 'words', 'keys'],
+  help: ['how', 'together', 'told', 'fix', 'words', 'keys'],
   settings: ['agent', 'app', 'space'],
 };
 export const ROOM_NAMES: Record<Room, string> = { activity: 'Activity', scenes: 'Scenes', system: 'System', direction: 'Direction', help: 'Help', settings: 'Settings' };

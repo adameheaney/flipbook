@@ -25,6 +25,8 @@ export function ruleAsk(rule: Pick<Standard, 'title' | 'rule'>, notes: RuleNote[
   return `Use Flipbook: ${notes.length === 1 ? 'an approved design breaks' : 'some approved designs break'} my rule “${rule.title}”: ${rule.rule}\n${lines(list)}\nStart a round of ${notes.length === 1 ? 'it' : 'each'} from the approved design that follows the rule and changes nothing else.`;
 }
 
+export const commitAsk = 'Commit my .flipbook folder and push it, so someone else can open this design system in their own Flipbook. Commit only that folder, and leave out what its .gitignore leaves out. If this project has no Git repository or nowhere to push to, ask me first.';
+
 export const boardAsk = (problems: string[], broken: boolean): string =>
   `Use Flipbook: ${broken ? 'my mood board can’t be read' : 'some of my mood board can’t be read'}. Fix board.json without losing a pin, and ask me about anything you can’t tell.\n${lines(problems)}`;
 

@@ -62,5 +62,6 @@ export { default as ThumbsUp } from 'lucide-react/icons/thumbs-up';
 export { default as Trash2 } from 'lucide-react/icons/trash-2';
 export { default as TriangleAlert } from 'lucide-react/icons/triangle-alert';
 export { default as Undo2 } from 'lucide-react/icons/undo-2';
+export { default as Users } from 'lucide-react/icons/users';
 export { default as WholeWord } from 'lucide-react/icons/whole-word';
 export { default as X } from 'lucide-react/icons/x';

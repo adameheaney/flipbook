@@ -186,6 +186,7 @@
   font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans);
   white-space: nowrap;
 
+  & > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & svg { width: 16px; height: 16px; }
 }
 .fb-menu {

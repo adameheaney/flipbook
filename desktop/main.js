@@ -134,8 +134,8 @@ function editMenu(contents, { isEditable, selectionText, editFlags, misspelledWo
 }
 
 const barLook = (behind = paper()) => ({ titleBarStyle: 'hidden', titleBarOverlay: MAC ? { height: BAR } : { color: '#00000000', symbolColor: ink(behind), height: BAR } });
-const followColor = (win) => {
-  if (!MAC) win.webContents.on('did-change-theme-color', (_e, color) => color && win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink(color), height: BAR }));
+const followColor = (win, contents = win.webContents) => {
+  if (!MAC) contents.on('did-change-theme-color', (_e, color) => color && !win.isDestroyed() && win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink(color), height: BAR }));
 };
 const drawsBar = (url) => url.startsWith(`${ORIGIN}/view/`) || new URL(url).pathname === '/';
 
@@ -202,7 +202,7 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const areas = [home, ...screen.getAllDisplays().filter((d) => d.id !== home.id)].map((d) => d.workArea);
   const { maximized, ...bounds } = windowPlace(keptPlace(), areas);
   const win = new BrowserWindow({ ...bounds, show: false, title: 'Flipbook', icon: ICON, backgroundColor: rail(), ...barLook(rail()), webPreferences: SAFE });
-  const cover = coverWindow(win, ORIGIN, SAFE);
+  const cover = coverWindow(win, ORIGIN, SAFE, followColor);
   followColor(win);
   mainWindow = win;
   void cover.drawn.then(() => {

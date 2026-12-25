@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="theme-color" content="" />
     <title>Flipbook</title>
     <style>
       html { --rail: #e7e8eb; --booky: #1f2023; height: 100%; overflow: hidden; }
@@ -40,6 +41,7 @@
       const kept = localStorage.getItem('flipbook.theme') ?? localStorage.getItem('studio.mode');
       const dark = kept === 'dark' || (kept !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim();
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const [cover, across, down, flippy, white, pink, left, right] = ['cover', 'across', 'down', 'flippy', 'white', 'pink', 'left', 'right'].map((id) => document.getElementById(id));
       const TRADE = 1050;

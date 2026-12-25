@@ -29,7 +29,7 @@ function Control({ option, set }: { option: Option; set: (value: unknown) => voi
         {tight ? (
           <Segments label={label} value={String(value)} onChange={(id) => set(choices.find((c) => String(c) === id))} options={choices.map((c) => ({ id: String(c), label: said(c) }))} />
         ) : (
-          <Menu end label={label} text={said(value)} items={choices.map((c) => ({ id: String(c), label: said(c), checked: c === value, run: () => set(c) }))} />
+          <Menu end label={label} text={value === undefined ? 'As it comes' : said(value)} items={choices.map((c) => ({ id: String(c), label: said(c), checked: c === value, run: () => set(c) }))} />
         )}
       </div>
     );

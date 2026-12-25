@@ -397,7 +397,7 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
         ? 'The person edited this spec after the code was written: make the code match it.'
         : 'Keep what works; change what the request asks for.'
     }\n${warningLines(files, S.readChecks(kind, name), kind, name)}`;
-    add(picks?.length === 1 ? `${head}Its files (${filesWord(files)}, spec.json) are in ${S.KIND_DIR[kind]}/${name}/ in the workspace. Each variant's folder starts with the picked design below, not this one.` : `${head}Its files (${filesWord(files)}, spec.json) are already in each variant's folder: read them there and change what the request asks for with plain edits, never a script.`);
+    add(picks?.length === 1 ? `${head}Its files (${filesWord(files)}, spec.json) are in ${S.KIND_DIR[kind]}/${name}/ in the workspace. Each variant's folder starts with the picked design below, not this one.` : `${head}Its files (${filesWord(files)}, spec.json) are already in each variant's folder: read them there and edit what the request changes.`);
   } else if (current?.hasCode && !current.spec.specDirty) {
     add(approvedRowNames(current.spec, name));
   } else if (current && (!current.hasCode || current.spec.specDirty) && (current.spec.states?.length > 1 || current.spec.transitions?.length || current.spec.examples?.length)) {

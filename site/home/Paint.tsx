@@ -4,7 +4,7 @@ import { parts } from './parts';
 type Look = { ramp: [string, string, string, string]; seed: number; across: number; calm?: number; heat?: number };
 
 const NOTE = true;
-const HERO: Look = { ramp: ['#0b1426', '#24507c', '#e0289e', '#f7e6c4'], seed: 7.4, across: 12, calm: 1, heat: 0.13 };
+const HERO: Look = { ramp: ['#0b1426', '#24507c', '#f754bc', '#f7e6c4'], seed: 7.4, across: 12, calm: 1, heat: 0.13 };
 
 const VERTEX = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }';
 const FRAGMENT = `

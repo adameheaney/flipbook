@@ -8,8 +8,8 @@ const TAG_HIGH = 18;
 const HELD = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick'] as const;
 const CROSSHAIR = 'html, html *, html *::before, html *::after { cursor: crosshair !important; }';
 const LOOK = `
-  .box { position: absolute; box-sizing: border-box; border: 2px solid #1f6feb; border-radius: 3px; box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff; }
-  .tag { position: absolute; box-sizing: border-box; block-size: ${TAG_HIGH}px; max-inline-size: 100%; padding: 0 6px; border-radius: 3px; background: #1f6feb; box-shadow: 0 0 0 1.5px #fff; color: #fff; font: 600 11px/${TAG_HIGH}px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box { position: absolute; box-sizing: border-box; border: 2px solid #1f2023; border-radius: 3px; box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff; }
+  .tag { position: absolute; box-sizing: border-box; block-size: ${TAG_HIGH}px; max-inline-size: 100%; padding: 0 6px; border-radius: 3px; background: #1f2023; box-shadow: 0 0 0 1.5px #fff; color: #fff; font: 600 11px/${TAG_HIGH}px system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
 
 const viewOf = (win: Window) => ({ w: win.innerWidth, h: win.innerHeight });

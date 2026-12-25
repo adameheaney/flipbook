@@ -14,13 +14,14 @@ import { SAVED, createSaved } from './saved.js';
 import { createSource, createTrust } from './signed.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
-import { zoomAfter } from './zoom.js';
+import { ACTUAL_FACTOR, zoomAfter, zoomBy } from './zoom.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ICON = path.join(HERE, 'icon.png');
 const TRIAL = Boolean(process.env.FLIPBOOK_TRIAL) && fs.existsSync(path.join(HERE, 'trial'));
 const NO_BODY = new Set([101, 204, 205, 304]);
 const SAFE = { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, devTools: !app.isPackaged };
+const SEEN = { ...SAFE, zoomFactor: ACTUAL_FACTOR };
 const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
 const STOP_MS = 3000;
@@ -160,7 +161,7 @@ app.on('web-contents-created', (_event, contents) => {
   });
   contents.setWindowOpenHandler(({ url }) => {
     if (contents.session !== session.defaultSession || !justPressed(contents)) return { action: 'deny' };
-    if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1280, height: 900, icon: ICON, backgroundColor: paper(), ...(drawsBar(url) ? barLook() : {}), webPreferences: SAFE } };
+    if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1280, height: 900, icon: ICON, backgroundColor: paper(), ...(drawsBar(url) ? barLook() : {}), webPreferences: SEEN } };
     outside(url);
     return { action: 'deny' };
   });
@@ -201,8 +202,8 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const home = screen.getPrimaryDisplay();
   const areas = [home, ...screen.getAllDisplays().filter((d) => d.id !== home.id)].map((d) => d.workArea);
   const { maximized, ...bounds } = windowPlace(keptPlace(), areas);
-  const win = new BrowserWindow({ ...bounds, show: false, title: 'Flipbook', icon: ICON, backgroundColor: rail(), ...barLook(rail()), webPreferences: SAFE });
-  const cover = coverWindow(win, ORIGIN, SAFE, followColor);
+  const win = new BrowserWindow({ ...bounds, show: false, title: 'Flipbook', icon: ICON, backgroundColor: rail(), ...barLook(rail()), webPreferences: SEEN });
+  const cover = coverWindow(win, ORIGIN, SEEN, followColor);
   followColor(win);
   mainWindow = win;
   void cover.drawn.then(() => {
@@ -248,7 +249,7 @@ function showMain() {
 }
 
 function menu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ choose: menuAnswers.choose, reveal: () => void revealWorkspace(), mac: MAC, dev: !app.isPackaged })));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ choose: menuAnswers.choose, reveal: () => void revealWorkspace(), zoom: (win, steps) => win?.webContents.setZoomLevel(zoomBy(win.webContents.getZoomLevel(), steps)), mac: MAC, dev: !app.isPackaged })));
   app.on('browser-window-created', (_event, win) => !MAC && win.setMenuBarVisibility(false));
 }
 

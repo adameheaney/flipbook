@@ -113,7 +113,7 @@ export function PartPage({ artifact, spec, example, tryWith, played, epoch, ...s
               <h2>{title}</h2>
               <div>
                 {list.map((e) => (list.some(isAdvised) ? (
-                  <article key={e.id} className="fb-use">
+                  <article key={e.id} className="fb-use" data-on={e.id === at.id || undefined}>
                     <button type="button" className="fb-tile" aria-label={e.label} aria-describedby={isAdvised(e) ? `fb-advice-${e.id}` : undefined} aria-pressed={e.id === at.id} onClick={() => tryHere(e.id)}>
                       <Thumb {...shown} kind="component" example={e.id} paper={single} />
                     </button>

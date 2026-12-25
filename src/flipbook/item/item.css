@@ -158,7 +158,8 @@
   grid-template-columns: 180px minmax(0, 1fr);
   align-items: center;
   gap: 22px;
-  padding-block: 10px;
+  padding: 12px;
+  border-radius: 18px;
 
   & > .fb-tile { --fb-tile-tall: 88px; }
   & > .fb-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
@@ -167,8 +168,9 @@
   & dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; }
   & dt { color: var(--color-text-muted); }
   & dd { margin: 0; overflow-wrap: anywhere; }
+  &[data-on] { background: var(--color-surface); }
 }
-@media (hover: hover) { .fb-use:hover h3 { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; } }
+@media (hover: hover) { .fb-use:not([data-on]):hover { background: color-mix(in srgb, var(--color-surface) 50%, transparent); } }
 .fb-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
 .fb-part[data-small] .fb-states { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .fb-states article { min-height: 120px; }

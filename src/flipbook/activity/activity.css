@@ -46,7 +46,7 @@
   & [data-at='done'] i { background: var(--color-surface-sunken); color: var(--color-text-muted); box-shadow: none; }
   & [data-at='now'] { background: var(--color-surface-sunken); }
   & [data-at='now'] i { background: var(--color-accent); color: var(--color-on-accent); box-shadow: none; }
-  & :is([data-at='done'], [data-at='next']) b { color: var(--color-text-muted); }
+  & [data-at='done'] b { color: var(--color-text-muted); }
 }
 @media (hover: hover) {
   .fb-first-steps a:hover { background: var(--color-surface-sunken); }

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { FRAME_ALLOW, FRAME_SANDBOX, frameUrl } from '../designs/address';
 import { mountDesign, nextFrameName, type Design } from '../designs/client';
 import type { Theme } from '../types';
-import { cropFrame, fillFrame, frameOn, frameThumb, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, type Framing } from './frameFit';
+import { cropFrame, fillFrame, frameLook, frameOn, frameThumb, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, type Framing } from './frameFit';
 import type { LoadFailure } from './loadProblem';
 import { useShellHidden } from '../shellView';
 import { forceKey, overrideKey as keyOfOverride, type Force } from './previewLayers';
@@ -175,7 +175,7 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
   const frameStyle: CSSProperties = {
     ...(placed.width ? { inlineSize: placed.width } : null),
     ...(placed.height ? { blockSize: placed.height } : null),
-    ...(placed.scale < 1 || placed.x || placed.y ? { transform: `translate(${placed.x}px, ${placed.y}px) scale(${placed.scale})`, transformOrigin: '0 0' } : null),
+    ...frameLook(placed, passive, window.devicePixelRatio),
     ...(passive ? { pointerEvents: 'none' } : null),
   };
   const windowStyle: CSSProperties | undefined = crop ? { insetBlockStart: crop.window.y, insetInlineStart: crop.window.x, inlineSize: crop.window.w, blockSize: crop.window.h, ...(crop.cut ? { clipPath: crop.cut, zIndex: 3 } : null) } : undefined;

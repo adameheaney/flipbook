@@ -152,6 +152,7 @@ describe('what a place shows', () => {
     trail.note({ ...item, round: 'open' });
     assert.equal(trail.hrefOf('system', dataOf([art('Button')], [open])), addressOf({ ...item, round: 'open' }));
     assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, approved: 'a', approvedAt: 5 }])), addressOf(item));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, id: 'newer' }, open])), addressOf(item));
     trail.note({ ...item, version: '2' });
     assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf(item));
   });

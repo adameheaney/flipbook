@@ -1,5 +1,5 @@
 import type { Artifact, Kind, Project, Run } from '../../types';
-import { isOpenTokenRound, openRound, runsByItem } from '../../status.ts';
+import { isDesign, isOpenTokenRound, itemKey, openRound, runsByItem } from '../../status.ts';
 import { approvedName, cardsOf, isDone, pickOf, questionsOf } from '../flip/cards.ts';
 import { ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
 
@@ -102,10 +102,16 @@ export function titleOf(shown: Shown): string {
   return (!kindOfPlace(place) && PAGE_NAMES[place.tab]) || ROOM_NAMES[place.room];
 }
 
+function isOver(run: Run, runs: Run[]): boolean {
+  if (isDone(run)) return true;
+  if (run.kind === 'tokens') return isDesign(run) && !isOpenTokenRound(run, runs);
+  const list = runsByItem(runs).get(itemKey(run.kind, run.name)) ?? [];
+  return list.slice(0, list.indexOf(run)).some(isDesign);
+}
 export function resting(p: Place, runs: Run[]): Place {
   if (p.room === 'activity') return isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p;
-  if (!p.round && !p.version) return p;
-  return { ...p, version: '', round: openRounds(runs).some((r) => r.id === p.round) ? p.round : '' };
+  const run = runs.find((r) => r.id === p.round);
+  return { ...p, version: '', round: run && !isOver(run, runs) ? run.id : '' };
 }
 
 export function createTrail() {

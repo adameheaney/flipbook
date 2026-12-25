@@ -62,6 +62,7 @@ Tokens rounds do not carry it.
 Flipbook is for quick mockups, so the linter looks only for what keeps a design from drawing or draws it broken, plus your own rules. `flipbook_write_variant` lints the CSS and TSX on the server (`server/checks/lint.js`) and returns the findings with the write, so your agent sees them even with no tab open. It looks for:
 
 - an icon lucide-react does not have (`unknown-icon`), a component that is not approved in the workspace (`unknown-component`), a name an approved component does not export (`unknown-part`) and a package that is not installed (`missing-package`), which stop the design rendering,
+- a value an approved component's prop does not offer, written out in the code, such as `<Banner tone="danger">` when its `tone` is info, success, warning or critical (`unknown-choice`, read from the `props` in the component's `spec.json`),
 - an import of anything but a package, an approved component, `@tokens` or the item's own files in its folder (`./`) (`disallowed-import`, such as `../Other/Other` or `node:fs`; an import of types only is erased and allowed),
 - Sass-only nesting such as `&__part` (`sass-nesting`), which matches nothing,
 - a dashed line that breaks apart (`broken-stroke`),

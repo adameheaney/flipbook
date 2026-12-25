@@ -74,6 +74,7 @@ export function MoodPage({ onList }: { onList?: () => void }) {
     <DocHead title="Mood board" line="What this product should feel like. Your agent looks here before every round." onList={onList}>
       <Button icon={Plus} disabled={!data} onClick={() => setGiven({})}>Add your own</Button>
       <Button look="main" icon={Compass} onClick={explore}>Explore ideas</Button>
+      <p className="fb-mood-holds">Looks, libraries, apps, motion and sites</p>
     </DocHead>
   );
   if (!data && !error) return <div className="fb-mood">{head}<CardsWait label="Reading your board" wall /></div>;
@@ -93,6 +94,7 @@ export function MoodPage({ onList }: { onList?: () => void }) {
         <Blank kind="mood" title="Nothing on the board yet" line="Put up what this product should feel like. Your agent looks here before every round. You can drop or paste a picture or a link.">
           <Button look="main" icon={Compass} onClick={explore}>Explore ideas</Button>
           <Button icon={Plus} onClick={() => setGiven({})}>Add your own</Button>
+          <p className="fb-mood-holds">Explore ideas has ready-made looks, component libraries, design systems and well-known apps, ways of moving, and sites worth a look.</p>
           {problems}
         </Blank>
         {dialog}

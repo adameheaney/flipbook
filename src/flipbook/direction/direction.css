@@ -47,6 +47,10 @@
   &:hover:not(:disabled) { color: var(--color-text); }
   &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); border-radius: var(--control-radius-inner); }
 }
+.fb-doc-empty { display: grid; justify-items: start; align-content: start; gap: var(--gap-related); }
+.fb-doc-aside { color: var(--color-text-muted); font-size: var(--text-caption-size); }
+.fb-doc h2[data-opens] { cursor: text; }
+.fb-doc h2[data-opens]:hover + .fb-doc-empty > .fb-ask { color: var(--color-text); }
 
 .fb-doc [data-editing] { align-items: start; }
 .fb-doc [data-editing] > div { display: grid; gap: var(--gap-related); min-width: 0; }
@@ -92,6 +96,8 @@
 .fb-mood { padding: 24px 32px 48px; }
 .fb-mood[data-over] { box-shadow: inset 0 0 0 4px var(--color-accent); }
 .fb-mood > .fb-doc-head { margin-block-end: 28px; }
+.fb-doc-do > .fb-mood-holds { flex-basis: 100%; margin: 0; color: var(--color-text-muted); font-size: var(--text-caption-size); }
+.fb-mood > .fb-doc-head .fb-mood-holds { flex: none; width: 0; min-width: 100%; text-align: end; }
 .fb-mood:has(> .fb-first) { padding: 0; }
 .fb-mood-problems { margin-block-end: var(--gap-group); color: var(--color-warning-text); }
 .fb-mood-lost { margin-block-end: var(--gap-group); color: var(--color-text-muted); }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { parts } from './parts';
 
 type Look = { ramp: [string, string, string, string]; seed: number; across: number; calm?: number; heat?: number };
 
@@ -10,6 +11,8 @@ const FRAGMENT = `
 precision highp float;
 uniform vec2 size;
 uniform vec2 tiles;
+uniform vec4 room;
+uniform vec3 across, down;
 uniform vec3 ramp[4];
 uniform float seed, time, gap, calm, heat, note, grain;
 
@@ -41,14 +44,29 @@ vec3 tone(float t) {
   c = mix(c, ramp[2], smoothstep(0.34, 0.66, t));
   return mix(c, ramp[3], smoothstep(0.66, 0.92, t));
 }
+float band(float i, vec3 many) {
+  return step(many.x, i) + step(many.x + many.y, i) + step(many.x + many.y + many.z, i);
+}
+bool whole(float i, vec3 many) {
+  return band(i, many) == band(i + 1.0, many);
+}
+vec3 line(float p, float from, float to, float end, vec3 many) {
+  if (p < from) return vec3(0.0, from / many.x, 0.0);
+  if (p < to) return vec3(from, (to - from) / many.y, many.x);
+  return vec3(to, (end - to) / many.z, many.x + many.y);
+}
 void main() {
   vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-  vec2 cell = size / tiles;
-  vec2 at = px / cell;
+  vec3 col = line(px.x, room.x, room.z, size.x, across);
+  vec3 row = line(px.y, room.y, room.w, size.y, down);
+  vec2 cell = vec2(col.y, row.y);
+  vec2 origin = vec2(col.x, row.x);
+  vec2 first = vec2(col.z, row.z);
+  vec2 at = first + (px - origin) / cell;
   vec2 pair = floor(at / 2.0) * 2.0;
   float side = 2.0;
   vec2 corner = pair;
-  if (hash(pair + seed * 3.1) > 0.2) {
+  if (!whole(pair.x, across) || !whole(pair.y, down) || hash(pair + seed * 3.1) > 0.2) {
     corner = floor(at);
     side = 1.0;
     if (hash(corner + seed * 5.7 + 40.0) < 0.34) {
@@ -57,13 +75,21 @@ void main() {
     }
   }
   vec2 box = cell * side;
-  vec2 mid = (corner + side * 0.5) * cell;
+  vec2 mid = origin + (corner - first + side * 0.5) * cell;
+  bool inside = all(greaterThanEqual(px, room.xy)) && all(lessThan(px, room.zw));
+  if (inside) {
+    corner = first;
+    box = room.zw - room.xy;
+    mid = (room.xy + room.zw) * 0.5;
+    cell = size / tiles;
+  }
   vec2 half_ = box * 0.5 - gap * 0.5;
   float turn = min(min(cell.x, cell.y) * 0.13, min(half_.x, half_.y) * 0.45);
+  float fold = inside ? min(cell.x, cell.y) * 0.31 : min(half_.x, half_.y) * 0.62;
   vec2 from = px - mid;
   vec2 q = abs(from) - half_ + turn;
   float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - turn;
-  if (note > 0.5) edge = max(edge, (from.x - from.y - (half_.x + half_.y) + min(half_.x, half_.y) * 0.62) * 0.7071);
+  if (note > 0.5) edge = max(edge, (from.x - from.y - (half_.x + half_.y) + fold) * 0.7071);
 
   vec2 flat_ = px / size.y * 1.35 + seed * 11.0;
   if (note > 0.5) flat_ += (hash(corner + seed) - 0.5) * 0.16;
@@ -71,13 +97,13 @@ void main() {
   vec2 far = (px / size - vec2(0.5, 0.47)) / vec2(size.x > size.y ? 0.36 : 0.62, size.x > size.y ? 0.25 : 0.2);
   t = mix(t, min(t, 0.2) * 0.8, calm * exp(-pow(dot(far, far), 1.5) * 0.55));
   vec3 color = tone(t);
-  color *= mix(0.8, 1.0, smoothstep(0.0, min(half_.x, half_.y) * 0.32, -edge));
+  color *= mix(0.8, 1.0, smoothstep(0.0, min(min(half_.x, half_.y), min(cell.x, cell.y)) * 0.32, -edge));
   color += (hash(gl_FragCoord.xy + 0.5) - 0.5) * grain;
   vec3 seam = ramp[0] * 0.35;
   gl_FragColor = vec4(mix(color, seam, smoothstep(-0.75, 0.75, edge)), 1.0);
 }`;
 
-const NAMES = ['size', 'tiles', 'ramp', 'seed', 'time', 'gap', 'calm', 'heat', 'note', 'grain'] as const;
+const NAMES = ['size', 'tiles', 'room', 'across', 'down', 'ramp', 'seed', 'time', 'gap', 'calm', 'heat', 'note', 'grain'] as const;
 type Press = { sheet: HTMLCanvasElement; gl: WebGLRenderingContext; at: Record<(typeof NAMES)[number], WebGLUniformLocation | null> };
 let press: Press | null = null;
 
@@ -108,7 +134,9 @@ function start(page: Document): Press | null {
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number) {
+type Words = [number, number, number, number];
+
+function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number, words: Words) {
   const on = start(onto.ownerDocument);
   if (!on) return;
   const { sheet, gl, at } = on;
@@ -118,7 +146,14 @@ function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number)
   gl.viewport(0, 0, w, h);
   const cols = even(w > h ? look.across : 4);
   gl.uniform2f(at.size, w, h);
-  gl.uniform2f(at.tiles, cols, even((cols * h) / w));
+  const rows = even((cols * h) / w);
+  const [left, top, right, bottom] = words.map((n) => n * scale);
+  const x = parts(left - w * 0.035, right + w * 0.035, w, cols);
+  const y = parts(top - Math.max(20 * scale, w * 0.024), bottom + Math.max(20 * scale, w * 0.024), h, rows);
+  gl.uniform2f(at.tiles, cols, rows);
+  gl.uniform4f(at.room, x.from, y.from, x.to, y.to);
+  gl.uniform3fv(at.across, x.many);
+  gl.uniform3fv(at.down, y.many);
   gl.uniform3fv(at.ramp, look.ramp.flatMap(rgb));
   gl.uniform1f(at.seed, look.seed);
   gl.uniform1f(at.time, time);
@@ -143,20 +178,28 @@ export function Paint() {
     let last = 0;
     let seen = false;
     let scale = 1;
+    let words: Words = [0, 0, 0, 0];
+    const [title, under] = el.parentElement!.querySelectorAll<HTMLElement>('h1, h1 + p');
     const fit = () => {
       const [w, h] = [el.clientWidth, el.clientHeight];
       if (!w || !h) return;
       scale = Math.min(1.5, view.devicePixelRatio || 1);
+      words = [
+        Math.min(title.offsetLeft, under.offsetLeft),
+        title.offsetTop,
+        Math.max(title.offsetLeft + title.offsetWidth, under.offsetLeft + under.offsetWidth),
+        under.offsetTop + under.offsetHeight,
+      ];
       el.width = Math.round(w * scale);
       el.height = Math.round(h * scale);
-      print(el, look, scale, time);
+      print(el, look, scale, time, words);
     };
     const tick = (now: number) => {
       frame = view.requestAnimationFrame(tick);
       if (now - last < 32) return;
       time += Math.min(0.1, (now - last) / 1000) * 0.12;
       last = now;
-      print(el, look, scale, time);
+      print(el, look, scale, time, words);
     };
     const run = () => {
       view.cancelAnimationFrame(frame);
@@ -167,7 +210,7 @@ export function Paint() {
       seen = entry.isIntersecting;
       run();
     });
-    sizes.observe(el);
+    [el, title, under].forEach((box) => sizes.observe(box));
     sight.observe(el);
     quiet.addEventListener('change', run);
     return () => {

@@ -1,6 +1,7 @@
 import './setup.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { parts } from '../site/home/parts.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
@@ -141,4 +142,9 @@ test('the site is not published while a link does not answer', async () => {
   assert.deepEqual(await unreachable({ ...ready, out: false }, answers(ready.links.windows)), []);
   const asked = `${ready.repo}/releases/download/v1.2.0/Flipbook-Setup.exe`;
   assert.deepEqual(await unreachable(ready, answers(asked)), [`${asked} answered 404`]);
+});
+
+test('the pattern on Home leaves one space for the words and fills the rest with whole squares', () => {
+  assert.deepEqual(parts(340, 1580, 1920, 12), { from: 340, to: 1580, many: [2, 8, 2] });
+  assert.deepEqual(parts(10, 380, 390, 4), { from: 0, to: 390, many: [0, 4, 0] });
 });

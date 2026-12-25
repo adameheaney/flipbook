@@ -214,7 +214,7 @@ export const TOOLS = [
   {
     name: 'flipbook_open',
     title: 'Open in Flipbook',
-    description: "Show an item, a round or a screen in the person's Flipbook.",
+    description: "Show an item (kind and name), a round (runId) or a screen in the person's Flipbook.",
     inputSchema: { type: 'object', properties: { kind: KIND, name: NAME, runId: RUN, screen: str('home, tokens or rules', { enum: SCREENS }) } },
     run: open,
   },

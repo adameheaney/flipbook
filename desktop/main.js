@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, Menu, dialog, nativeImage, nativeTheme, net, protocol, screen, session, shell, utilityProcess } from 'electron';
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
+import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
 import { comparePages, shootPage } from './shoot.js';
@@ -115,7 +116,7 @@ function serveIn(where) {
 
 const ours = (url) => url.startsWith(`${ORIGIN}/`);
 const outside = (url) => {
-  if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+  if (opensOutside(url)) shell.openExternal(url).catch((err) => console.error(`Nothing opened ${url}: ${err.message}`));
 };
 const ink = (color) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));

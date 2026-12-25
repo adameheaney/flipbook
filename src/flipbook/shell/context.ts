@@ -1,6 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { inDesktop } from './desktop';
-import type { Toasts } from '../ui';
+import type { ToastAsk, Toasts } from '../ui';
+import type { AgentAppStore } from './agentApps';
 import type { LookStore } from '../flip/look';
 import type { Tunes } from '../item/tunes';
 import type { Env, LiveStore } from './live';
@@ -23,7 +24,7 @@ import type { Undoing } from './undoing';
 import type { ThemeStore } from './theme';
 import type { SyncStore } from '../sync/syncing';
 
-export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; theme: ThemeStore; start: StartStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; doors: Doors; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
+export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; theme: ThemeStore; start: StartStore; agentApp: AgentAppStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; doors: Doors; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
 export const ToolsContext = createContext<Tools | null>(null);
 
 export function useTools(): Tools {
@@ -66,10 +67,10 @@ export function openPopover(label: string) {
 
 export function useCopy() {
   const { toasts } = useTools();
-  return (text: string, told = 'Copied. Paste it in your agent’s chat') =>
+  return (text: string, told = 'Copied. Paste it in your agent’s chat', action?: ToastAsk['action']) =>
     navigator.clipboard.writeText(text).then(
       () => {
-        toasts.show({ text: told, detail: text });
+        toasts.show({ text: told, detail: text, action });
         return true;
       },
       () => {

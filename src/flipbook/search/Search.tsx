@@ -1,13 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Bell, Compass, Copy, Frame, History, Laptop, ListChecks, Monitor, Moon, Plus, Redo2, RefreshCw, Search as Glass, Send, Smartphone, Sun, SwatchBook, Tablet, Undo2 } from '../icons';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import type { Shown } from '../shell/places';
 import { inWords, type HistoryNow } from '../shell/undoing';
 import { goToToken } from '../tokens/landing';
 import { Kbd, Modal, moveTo, type Icon } from '../ui';
 import { featuresOf, type Feature } from './features';
 import { askHit, askText, atRest, countSaid, entriesOf, find, type Entry, type Group, type Hit } from './find';
+import { useToAgent } from '../shell/ForAgent';
 
 const ICONS: Record<Group, Icon> = { 'Waiting for you': Bell, Designs: Frame, Pages: Compass, Rounds: History, Tokens: SwatchBook, Rules: ListChecks, Do: Moon, 'Your agent': Copy };
 const FEATURES: Record<string, Icon> = { 'new-scene': Plus, 'new-component': Plus, 'new-rule': Plus, share: Send, versions: History, phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor, dark: Moon, light: Sun };
@@ -16,7 +17,7 @@ export function Search({ shown, onFeature, onClose }: { shown: Shown | null; onF
   const { undoing, theme, sync } = useTools();
   const { project, runs, workspace } = useLive();
   const hasApp = Boolean(workspace && !workspace.current.isDefault);
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -59,7 +60,7 @@ export function Search({ shown, onFeature, onClose }: { shown: Shown | null; onF
 
   const choose = (hit: Hit) => {
     onClose();
-    if (hit.id === 'ask') return void copy(askText(asked));
+    if (hit.id === 'ask') return void toAgent(askText(asked));
     if (hit.token) return goToToken(hit.token);
     if (hit.href) return void (window.location.hash = hit.href);
     const feature = features.find((f) => f.id === hit.id);

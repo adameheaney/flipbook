@@ -7,6 +7,7 @@ import { ArrowRight, Copy, FolderOpen, RefreshCw, Trash2, X } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { useSpaces } from '../setup/useSetup';
 import { addressOf, placeOf } from '../shell/address';
+import { AGENT_APPS, JUST_COPY, appOf } from '../shell/agentApps';
 import { useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
 import { TryAgain } from '../shell/States';
@@ -89,6 +90,18 @@ function AgentJobs() {
   );
 }
 
+function AgentAppSetting() {
+  const { agentApp } = useTools();
+  const choice = useSyncExternalStore(agentApp.subscribe, agentApp.get);
+  const app = appOf(choice);
+  const items = [...AGENT_APPS, { id: JUST_COPY, name: 'Just copy it' }].map(({ id, name }) => ({ id, label: name, checked: id === choice, run: () => agentApp.set(id) }));
+  return (
+    <Setting title="Open in" line={app ? `Asking for something copies your words and opens ${app.name}. You paste them there.` : 'The app you talk to your agent in. Asking for something copies your words and opens it.'}>
+      <Menu label="Open in" text={app?.name ?? (choice ? 'Just copy it' : 'Choose an app')} ticks items={items} />
+    </Setting>
+  );
+}
+
 function AgentPage({ onList }: PageProps) {
   const { api } = useTools();
   const guide = useAnswer<DesignGuide>('design-guide', 'product');
@@ -108,6 +121,7 @@ function AgentPage({ onList }: PageProps) {
     <>
       <DocHead title="Your agent" line="It designs, Flipbook shows. Flipbook never runs a model of its own." onList={onList} />
       <div className="fb-setting-agents"><Agents /></div>
+      <AgentAppSetting />
       <AgentJobs />
       <Asked title="Design guide" line={GUIDE} now={guide}>
         {(g) => {

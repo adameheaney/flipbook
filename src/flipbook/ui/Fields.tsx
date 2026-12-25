@@ -19,7 +19,7 @@ export type FieldProps = Native & {
 export function Field({ label, value, onChange, help, error, rows, onEnter, onKeyDown, ref, ...rest }: FieldProps) {
   const id = useId();
   const said = error || help;
-  const shared = { autoComplete: 'off', ...rest, id, value, 'aria-invalid': error ? true : undefined, 'aria-describedby': said ? `${id}-said` : undefined };
+  const shared = { autoComplete: 'off', ...rest, id, value, 'aria-invalid': error ? true : rest['aria-invalid'], 'aria-describedby': said ? `${id}-said` : rest['aria-describedby'] };
   const keys = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented || !onEnter || e.key !== 'Enter' || e.nativeEvent.isComposing) return;

@@ -1,13 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAgents } from '../agents/Agents';
 import { lastHeard } from '../agents/connect';
-import { Copy } from '../icons';
 import { isDescribed } from '../setup/product';
 import { useProduct } from '../setup/useProduct';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { Sheets, Trouble } from '../shell/States';
 import { Button, Chip, Field, TextLink } from '../ui';
 import { ASKED, askPhase, askedHere, stillAsked, type Asked } from './asked';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 type Asks = { title: string; line: string; ideas: string[]; say: (idea: string) => string };
 const three = (x: string) => `${x}. Give me three directions.`;
@@ -29,7 +29,7 @@ const APP_ASKS: Asks = { title: 'What should we design first?', line: 'Your agen
 export type FirstKind = 'activity' | 'scenes' | 'components' | 'shells';
 
 export function FirstAsk({ kind, linked }: { kind: FirstKind; linked?: boolean }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { drafts, live, toasts } = useTools();
   const { runs, project } = useLive();
   const product = useProduct(false);
@@ -47,7 +47,7 @@ export function FirstAsk({ kind, linked }: { kind: FirstKind; linked?: boolean }
   );
   const { title, line, ideas, say } = linked ? APP_ASKS : FIRST_ASKS[kind];
   const ask = async () => {
-    if (!(await copy(`Use Flipbook: ${text.trim()}`))) return;
+    if (!(await toAgent(`Use Flipbook: ${text.trim()}`))) return;
     drafts.set(ASKED, { kind, text, at: Date.now(), waited: 0 });
     if (about && product.words.trim() && !(await product.save())) toasts.show({ text: 'Copied, but the line about your app wasn’t saved. Add it in Direction', bad: true });
   };
@@ -86,7 +86,7 @@ export function FirstAsk({ kind, linked }: { kind: FirstKind; linked?: boolean }
             {ideas.map((x) => <Chip key={x} on={text === say(x)} onClick={() => setText(say(x))}>{x}</Chip>)}
           </div>
           {about && <Field label="What your app is and who it’s for (optional)" value={product.words} error={product.error} onChange={(words) => product.set({ words })} />}
-          <Button look="main" icon={Copy} disabled={!text.trim()} onClick={() => void ask()}>Copy for your agent</Button>
+          <ForAgent look="main" disabled={!text.trim()} onClick={() => void ask()} />
         </section>
       </div>
     </div>

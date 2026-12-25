@@ -21,6 +21,7 @@ import type { Link } from '../agents/connect';
 import { LINKING, LINK_TIME, OWN_CODE, linkedLine } from './look';
 import type { Product } from './useProduct';
 import { useSpaces } from './useSetup';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export function Hello({ onNew, onApp }: { onNew: () => void; onApp: () => void }) {
   return (
@@ -226,14 +227,14 @@ export function FolderStep({ making, next }: { making: boolean; next: () => void
 type AskProps = { title: string; line: string; ask: string; lands: string; connected: boolean; onCopy: () => void; onConnect: () => void };
 
 export function AskStep({ title, line, ask, lands, connected, onCopy, onConnect }: AskProps) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   return (
     <section className="fb-setup-page" data-step="ask" data-ground="panel">
       <h1>{title}</h1>
       <p>{line}</p>
       <div className="fb-line" data-words="">
         <p>{ask}</p>
-        <Button look="main" icon={Copy} onClick={() => { onCopy(); void copy(ask); }}>Copy for your agent</Button>
+        <ForAgent look="main" onClick={() => { onCopy(); void toAgent(ask); }} />
       </div>
       <p className="fb-hear" role="status">
         <i />

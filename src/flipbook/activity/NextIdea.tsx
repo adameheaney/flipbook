@@ -1,20 +1,20 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useKept } from '../direction/useKept';
-import { Copy } from '../icons';
 import { useNewAsk, type NewNoun } from '../item/New';
 import { go } from '../shell/useAddress';
 import { parsePlace } from '../shell/address';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { Button, Dialog, TextLink } from '../ui';
 import { hidden } from './NextSteps';
 import { ideaAfter, ideaAt, nextIdeas } from './nextIdeas';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 let last = '';
 
 export function NextIdea({ make }: { make: (noun: NewNoun) => void }) {
   const { project, runs, workspace } = useLive();
   const { board } = useTools();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const root = workspace?.current.root ?? '';
   const isHidden = useSyncExternalStore(hidden.subscribe, () => hidden.has(root));
   const pins = useKept(board);
@@ -28,7 +28,6 @@ export function NextIdea({ make }: { make: (noun: NewNoun) => void }) {
   if (!idea) return null;
   const act = () => {
     if (idea.make) return make(idea.make);
-    if (idea.ask) return void copy(idea.ask);
     go(parsePlace(idea.href!).place);
   };
   return (
@@ -37,7 +36,7 @@ export function NextIdea({ make }: { make: (noun: NewNoun) => void }) {
         <h1>{idea.title}</h1>
         <p>{idea.line}</p>
       </div>
-      <Button look="main" icon={idea.ask ? Copy : undefined} onClick={act}>{idea.does}</Button>
+      {idea.ask ? <ForAgent look="main" onClick={() => void toAgent(idea.ask!)} /> : <Button look="main" onClick={act}>{idea.does}</Button>}
       {ideas.length > 1 && <TextLink onClick={() => setAt(ideaAfter(ideas, idea.id).id)}>Show another idea</TextLink>}
     </>
   );

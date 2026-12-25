@@ -7,7 +7,7 @@ import { spoken } from '../shell/places.ts';
 import { partsOf, type Known, type PartId } from './missing.ts';
 import { recentDesigns, secondLooks, whyLook } from './rounds.ts';
 
-export type Idea = { id: string; title: string; line: string; does: string; href?: string; ask?: string; make?: 'scene' | 'component'; anytime?: boolean };
+export type Idea = { id: string; title: string; line: string; does?: string; href?: string; ask?: string; make?: 'scene' | 'component'; anytime?: boolean };
 type Asked = { project: Known & Pick<Project, 'product'>; runs: Run[]; board: Pick<Board, 'pins' | 'broken'> | null; hidden: boolean; sample?: boolean };
 
 const GAPS: Record<PartId, Omit<Idea, 'id' | 'href'>> = {
@@ -41,10 +41,10 @@ export function nextIdeas({ project, runs, board, hidden, sample = false }: Aske
     ...lookAgain(secondLooks(artifacts, runs)),
     ...gaps.map(({ id, href }) => ({ id, ...GAPS[id], ...(GAPS[id].make ? {} : { href }) })),
     ...product,
-    ...(unbuilt ? [{ id: `build/${unbuilt.kind}/${unbuilt.name}`, title: `Build ${spoken(unbuilt.name)} in your app`, line: 'You approved it, and your app doesn’t have it yet.', does: 'Copy for your agent', ask: buildAsk(unbuilt.kind, unbuilt.name) }] : []),
+    ...(unbuilt ? [{ id: `build/${unbuilt.kind}/${unbuilt.name}`, title: `Build ${spoken(unbuilt.name)} in your app`, line: 'You approved it, and your app doesn’t have it yet.', ask: buildAsk(unbuilt.kind, unbuilt.name) }] : []),
     ...(asked('scene') ? [] : [{ id: 'next-scene', title: drawn('page') ? 'Design your next page' : GAPS.scene.title, line: 'Say what it’s for, and your agent draws a few to choose from.', does: 'Say what you need', make: 'scene' as const, anytime: true }]),
     ...(asked('component') ? [] : [{ id: 'next-component', title: drawn('component') ? 'Design another component' : GAPS.component.title, line: 'A small piece your scenes share, with every state.', does: 'Say what you need', make: 'component' as const, anytime: true }]),
-    ...(scene ? [{ id: 'fresh', title: `Try a new look for ${spoken(scene.name)}`, line: 'Three new takes, beside the one you have now.', does: 'Copy for your agent', ask: directionsAsk('page', scene.name, true), anytime: true }] : []),
+    ...(scene ? [{ id: 'fresh', title: `Try a new look for ${spoken(scene.name)}`, line: 'Three new takes, beside the one you have now.', ask: directionsAsk('page', scene.name, true), anytime: true }] : []),
     ...(asked('ideas') || board?.broken ? [] : [{ id: 'more-ideas', title: 'Find something new you like', line: 'Add it to your mood board, and your next designs can use it.', does: 'Explore ideas', href: addressOf(placeOf('direction', { tab: 'mood', item: 'explore' })), anytime: true }]),
   ];
 }

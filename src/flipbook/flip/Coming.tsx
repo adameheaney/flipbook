@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Run } from '../../types';
-import { Copy } from '../icons';
 import { carryOnAsk } from '../shell/asks';
-import { useCopy } from '../shell/context';
-import { Button, Switch } from '../ui';
+import { Switch } from '../ui';
 import { landed, type Card } from './cards';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export function useComing(cards: Card[], show: (id: string) => void) {
   const [on, set] = useState(false);
@@ -20,7 +19,7 @@ export function useComing(cards: Card[], show: (id: string) => void) {
 }
 
 export function Coming({ coming, quiet, run, cards }: { coming: ReturnType<typeof useComing>; quiet: boolean; run: Run; cards: Card[] }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { on, set, left } = coming;
   if (!left) return null;
   return (
@@ -29,7 +28,7 @@ export function Coming({ coming, quiet, run, cards }: { coming: ReturnType<typeo
       <p>{quiet ? `${left} not finished. Check its chat, it may be waiting for you.` : `${left} more on the way.`}</p>
       {quiet && (
         <div className="fb-side-do">
-          <Button icon={Copy} onClick={() => void copy(carryOnAsk(run, cards))}>Copy for your agent</Button>
+          <ForAgent onClick={() => void toAgent(carryOnAsk(run, cards))} />
         </div>
       )}
       <div className="fb-side-switch">

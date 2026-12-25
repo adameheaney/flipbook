@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { linker, type Differ, type Link } from '../agents/connect';
 import { useAgents } from '../agents/Agents';
-import { Check, Copy, LoaderCircle, RefreshCw } from '../icons';
+import { Check, LoaderCircle, RefreshCw } from '../icons';
 import type { Linked } from '../item/linked';
 import { said, useDoing } from '../item/useDoing';
 import { LINKING, LINK_TIME, OWN_CODE } from '../setup/look';
@@ -11,6 +11,7 @@ import { LINKED_ASK } from '../shell/asks';
 import { useCopy, useLive, useTools } from '../shell/context';
 import { Button, Dialog, IconButton, TextLink } from '../ui';
 import { ASK_TO_SYNC, addedLine, endTitle, isColor, keyOf, quickLines, sameNameLine, syncView } from './syncing';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const Spinning = ({ className = '' }: { className?: string }) => <LoaderCircle className={`${className} fb-spin`} aria-hidden />;
 
@@ -102,6 +103,7 @@ function Open() {
   const { api, live, sync, agents: known } = useTools();
   const { load } = known;
   const copy = useCopy();
+  const toAgent = useToAgent();
   const { data: agents, error: lost } = useAgents();
   const { seen } = sync.get();
   const [app, setApp] = useState<Linked | null>(null);
@@ -163,7 +165,10 @@ function Open() {
   };
   const ask = agent
     ? <Button look="main" icon={RefreshCw} busy={busy === 'start'} onClick={() => void start()}>{`Sync with ${agent.name}`}</Button>
-    : <Button look="main" icon={Copy} onClick={copyIt}>Copy for your agent</Button>;
+    : <ForAgent look="main" onClick={() => {
+      void toAgent(ASK_TO_SYNC);
+      close();
+    }} />;
   const shell = (title: string, children: ReactNode, actions: ReactNode) => (
     <Dialog open title={title} onClose={close} actions={actions}>
       <div className="fb-sync">{children}</div>

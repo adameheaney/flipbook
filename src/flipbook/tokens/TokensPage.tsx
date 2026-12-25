@@ -3,12 +3,12 @@ import type { RefObject } from 'react';
 import { tokenIndex } from '../../tokenRowView';
 import type { Kind } from '../../types';
 import { roleOf } from '../../../server/tokenRoles.js';
-import { Copy, Plus, RotateCcw } from '../icons';
+import { Plus, RotateCcw } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { useStory } from '../item/useStory';
 import { VersionDetails } from '../item/VersionDetails';
 import type { Place } from '../shell/address';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { Trouble } from '../shell/States';
 import { Button, TextLink } from '../ui';
 import { Side } from '../flip/Side';
@@ -22,6 +22,7 @@ import { TokenHistory, useTokensAt } from './Past';
 import { TokenPanel } from './TokenPanel';
 import { TokensLost } from './TokensLost';
 import { useEdits } from './useEdits';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 type PageProps = { place: Place; sheet: string; onList?: () => void };
 
@@ -197,7 +198,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
 
 function Problems({ open }: { open: (path: string) => void }) {
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const list = project!.tokens.problems ?? [];
   if (!list.length) return null;
   const paths = new Set(project!.tokens.flat.map((t) => t.path));
@@ -210,7 +211,7 @@ function Problems({ open }: { open: (path: string) => void }) {
         </p>
       ))}
       {list.length > PROBLEMS && <p>And {list.length - PROBLEMS} more.</p>}
-      <Button icon={Copy} onClick={() => copy(`Use Flipbook: fix these in my tokens, and tell me before you change how anything looks.\n${list.map((p) => `- ${p.text}`).join('\n')}`)}>Copy for your agent</Button>
+      <ForAgent onClick={() => toAgent(`Use Flipbook: fix these in my tokens, and tell me before you change how anything looks.\n${list.map((p) => `- ${p.text}`).join('\n')}`)} />
     </div>
   );
 }

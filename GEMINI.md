@@ -84,6 +84,7 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
   on a round of questions may run one of them once (`server/agents/combine.js`), with writes only in the one variant of the
   new round it opens. Each run is on the agent's own sign-in, with the agent and model chosen in Settings, and without web access.
   Claude Code gets no shell; Codex works through its shell, inside its own sandbox. A sync never changes the person's own designs, token values, brief or rules. A new job for an agent is a new exception to agree on.
+  Designing is talked through in the person's own agent app: **Open in** copies the request and opens that app, and sends nothing.
 - **The brief stays slim.** Do not paste lists (tokens, roles, components) into what the agent is told each round. Put
   what it needs in a file it already reads (`tokens.css`, `docs/file-formats.md`) and point it there.
 - **Plain files are the truth.** No database, no hidden state; Flipbook follows the files when anything else changes

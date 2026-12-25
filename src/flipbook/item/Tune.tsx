@@ -1,25 +1,28 @@
 import type { Kind } from '../../types';
 import { knobValue } from '../../tuning';
 import { controlAsk } from '../shell/asks';
-import { useCopy, useTools } from '../shell/context';
+import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Chip, Slider, TextLink } from '../ui';
 import { Fold } from './Fold';
 import type { Tuning } from './tunes';
 import { useDoing } from './useDoing';
+import { agentLabel } from '../shell/agentApps';
+import { useAgentApp, useToAgent } from '../shell/ForAgent';
 
 const unitOf = (unit = '') => (/^[a-z]{3,}$/i.test(unit) ? ` ${unit}` : unit);
 
 export function Tune({ tuning, kind, name, note, again }: { tuning: Tuning; kind: Kind; name: string; note: string; again: () => Promise<void> }) {
   const { api, live, tunes, toasts } = useTools();
-  const copy = useCopy();
+  const toAgent = useToAgent();
+  const app = useAgentApp();
   const { busy, doing, back, undoStep } = useDoing(again);
   const { key, knobs, values, changed, keeps } = tuning;
   if (!knobs.length) return null;
   const keep = () =>
     doing('keep', async () => {
       const { step, tuned } = await api.post<{ step?: string; tuned: string[] }>('knobs', { kind, name, knobs: values });
-      if (!tuned.length) return toasts.show({ text: 'This tuning can’t be kept: the design’s styles don’t set it. Ask your agent to fix the control.', bad: true, action: { label: 'Copy for your agent', run: () => copy(controlAsk(kind, name, knobs.filter((k) => values[k.id] !== undefined && values[k.id] !== k.default).map((k) => k.label || k.id))) } });
+      if (!tuned.length) return toasts.show({ text: 'This tuning can’t be kept: the design’s styles don’t set it. Ask your agent to fix the control.', bad: true, action: { label: agentLabel(app), run: () => toAgent(controlAsk(kind, name, knobs.filter((k) => values[k.id] !== undefined && values[k.id] !== k.default).map((k) => k.label || k.id))) } });
       await live.retry();
       tunes.drop(key, values);
       back(`${spoken(name)} keeps your tuning`, undoStep(step));

@@ -8,9 +8,9 @@ import { worstOf } from '../../../server/contrastPairs.js';
 import { roleOf, rolesIn } from '../../../server/tokenRoles.js';
 import { examplesOf, nowCard } from '../flip/cards';
 import { Thumb } from '../flip/Design';
-import { Copy, Pencil, Trash2, Undo2 } from '../icons';
+import { Pencil, Trash2, Undo2 } from '../icons';
 import { addressOf, itemPlace } from '../shell/address';
-import { useCopy, useLive } from '../shell/context';
+import { useLive } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Dialog, Field, Segments, Slider, TextLink } from '../ui';
 import { fixFor, matchAccent, readyColors, type Match } from './colors';
@@ -20,6 +20,7 @@ import { FollowToken, RenameToken } from './Dialogs';
 import { designsWith, draftOf, followed, followersOf, isAsBefore, isOwn, keepingDark, ownValue, putBack, removeToken, setValue, wrongWith, type Draft, type Mode } from './edits';
 import { painted, supports } from './paint';
 import type { Edits } from './useEdits';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const MOST = 5;
 
@@ -288,15 +289,15 @@ function Hits({ hits, vars, mode }: { hits: Artifact[]; vars?: Record<string, st
 }
 
 function AskRename({ path, direct, onClose }: { path: string; direct: string[]; onClose: () => void }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   return (
     <Dialog open title={`Your agent can rename ${niceName(path)}`} onClose={onClose} actions={
       <>
         <Button onClick={onClose}>Not now</Button>
-        <Button look="main" icon={Copy} onClick={() => {
+        <ForAgent look="main" onClick={() => {
           onClose();
-          void copy(`Use Flipbook: rename my token ${path}, and change every design that uses it (${direct.join(', ')}) so nothing looks different. Ask me what to call it.`);
-        }}>Copy for your agent</Button>
+          void toAgent(`Use Flipbook: rename my token ${path}, and change every design that uses it (${direct.join(', ')}) so nothing looks different. Ask me what to call it.`);
+        }} />
       </>
     }>
       <p>{direct.length === 1 ? `${direct[0]} asks` : `${direct.length} designs ask`} for it by this name, so their code has to change too.</p>

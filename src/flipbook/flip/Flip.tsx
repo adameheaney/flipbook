@@ -5,7 +5,7 @@ import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import type { Artifact, Kind, Run, Spec } from '../../types';
 import { viewPath } from '../../viewAddress';
-import { ArrowRight, Blend, Check, Copy, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
+import { ArrowRight, Blend, Check, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
 import { ItemDetails } from '../item/ItemDetails';
 import { ItemHistory } from '../item/ItemHistory';
@@ -22,7 +22,7 @@ import type { Version } from '../../versions';
 import { useStory, type Story } from '../item/useStory';
 import { placeOf, placeOfRound, type Place } from '../shell/address';
 import { directionsAsk } from '../shell/asks';
-import { useCopy, useDoor, useLive, useShortcuts, useTools } from '../shell/context';
+import { useDoor, useLive, useShortcuts, useTools } from '../shell/context';
 import { PageHead } from '../shell/Page';
 import { roundName, spoken, waitingRounds } from '../shell/places';
 import { MainWait, Trouble, Sheets } from '../shell/States';
@@ -52,7 +52,8 @@ import { approvedDesign, canComment, type Comment } from './pins';
 import { Pile, Room, ViewMenu } from './Stage';
 import { Strip } from './Strip';
 import { useAside, useRoundActions, useSpecs } from './useRound';
-import { YourNote } from './YourNote';
+import { Change } from './Change';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const TRUST = 'studio.trustNotice';
 const trusted = () => {
@@ -143,7 +144,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const { runs, project } = useLive();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
   const tuned = useSyncExternalStore(tunes.subscribe, tunes.get);
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const part = kind === 'component';
   const gone = Boolean(stored?.dismissed);
   const run = useMemo(() => (stored?.dismissed ? standIn(stored) : stored), [stored]);
@@ -360,7 +361,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
-          {open && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <YourNote key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={questions.length ? undefined : act.copyNotes} />}
+          {open && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <Change key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={questions.length ? undefined : act.copyNotes} />}
           {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
           {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
         </About>,
@@ -399,7 +400,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       />
       {!card ? (
         <Trouble quiet art={<Sheets />} title={run ? 'Your agent is getting ready' : 'Nothing drawn yet'} line={run ? 'The first design shows up here by itself.' : 'Ask your agent for a design of it, and it lands here.'}>
-          {!run && <Button look="main" icon={Copy} onClick={() => void copy(directionsAsk(kind, name, false))}>Copy for your agent</Button>}
+          {!run && <ForAgent look="main" onClick={() => void toAgent(directionsAsk(kind, name, false))} />}
         </Trouble>
       ) : board ? (
         <Board key={epoch} {...shown} cards={cards} at={at} paper={single} example={example} examples={examples} questions={questions} question={question} spot={spotOn} chosen={chosen} best={(id) => isAgentsPick(run, id)} aim={aim} varsOf={(c) => tuning(c).vars}
@@ -490,7 +491,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       return (
         <>
           <Button onClick={(e) => pick(at, e)}>Clear pick</Button>
-          {all && (combines ? <Button look="main" icon={Blend} busy={act.busy === 'combine'} onClick={combine}>Combine my picks</Button> : <Button look="main" icon={Copy} onClick={act.copyPicks}>Copy for your agent</Button>)}
+          {all && (combines ? <Button look="main" icon={Blend} busy={act.busy === 'combine'} onClick={combine}>Combine my picks</Button> : <ForAgent look="main" onClick={act.copyPicks} />)}
         </>
       );
     }

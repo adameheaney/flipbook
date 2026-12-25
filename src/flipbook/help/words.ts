@@ -2,7 +2,7 @@ import { addressOf, placeOf } from '../shell/address.ts';
 
 export type Step = { who: 'You' | 'Your agent' | 'Flipbook' | 'They' | 'Both of you'; title: string; text: string };
 export const STEPS: Step[] = [
-  { who: 'You', title: 'You ask your agent', text: 'In its own chat, such as Claude Code or Codex. Flipbook can’t start a conversation there, so its copy buttons give you words to paste.' },
+  { who: 'You', title: 'You ask your agent', text: 'In its own chat, such as Claude Code or Codex. Flipbook can’t start a conversation there, so its buttons copy your words, and can open your agent’s app for you to paste them.' },
   { who: 'Your agent', title: 'It reads', text: 'What Flipbook is, what your workspace has, and which design you have open or picked.' },
   { who: 'Your agent', title: 'It starts a round', text: 'The round shows up in Activity, and your agent gets the brief: your request, your direction, your tokens and the components it can build with.' },
   { who: 'Your agent', title: 'It draws the options', text: 'One to four for a design, or a few for each question it asks you. Each shows up here as soon as it is drawn.' },

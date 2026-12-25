@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Check, Copy, ListChecks, MessageSquareText, Minus, TriangleAlert } from '../icons';
-import { useCopy } from '../shell/context';
-import { Button, Popover, TextLink } from '../ui';
+import { Check, ListChecks, MessageSquareText, Minus, TriangleAlert } from '../icons';
+import { Popover, TextLink } from '../ui';
 import type { Found } from './cards';
 import { problems, type RuleOn } from './found';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 type MenuProps = { count: number; title: string; rules?: boolean; children: (close: () => void) => ReactNode };
 
@@ -85,7 +85,7 @@ function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
 }
 
 export function FoundList({ found, rules = [], old, ask, labelOf, see }: FoundProps) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   if (!found.length && !rules.length) return null;
   return (
     <>
@@ -98,7 +98,7 @@ export function FoundList({ found, rules = [], old, ask, labelOf, see }: FoundPr
       {rules.length > 0 && <RuleList rules={rules} labelOf={labelOf} see={see} />}
       {ask && (
         <div className="fb-side-do">
-          <Button icon={Copy} onClick={() => void copy(ask.text)}>{ask.label}</Button>
+          <ForAgent onClick={() => void toAgent(ask.text)}>{ask.label}</ForAgent>
         </div>
       )}
     </>

@@ -1,14 +1,12 @@
-import { Copy } from '../icons';
-import { useCopy } from '../shell/context';
-import { Button } from '../ui';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export function AskRound({ line, ask }: { line: string; ask: string }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   return (
     <>
       <p className="fb-side-none">{line}</p>
       <div className="fb-side-do">
-        <Button icon={Copy} onClick={() => void copy(ask)}>Copy for your agent</Button>
+        <ForAgent onClick={() => void toAgent(ask)} />
       </div>
     </>
   );

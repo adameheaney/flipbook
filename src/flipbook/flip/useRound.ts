@@ -4,7 +4,7 @@ import { copyRequest } from '../../decisions';
 import { buildPrompt } from '../../askAgent';
 import type { Artifact, KnobValues, Run, Spec, Variant } from '../../types';
 import { placeOf, placeOfRound, type Place } from '../shell/address';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import type { Past } from '../item/useStory';
 import { useDoing, type Undo } from '../item/useDoing';
 import { spoken, waitingRounds } from '../shell/places';
@@ -12,6 +12,7 @@ import { go } from '../shell/useAddress';
 import { undoSaid } from '../shell/undoing';
 import { NOTE_MOST, noteOf, notesRequest, picksIn } from './picks';
 import { NOW, pickOf, putAside, type Card } from './cards';
+import { useToAgent } from '../shell/ForAgent';
 
 export function useAside(run: Run | undefined, past: Past | null): Variant[] {
   const { runs } = useLive();
@@ -56,7 +57,7 @@ type Gone = { round?: boolean; removed?: string | null; step?: string };
 export function useRoundActions(run: Run | undefined, number: number, again: () => Promise<void>) {
   const { api, live, toasts, tunes, drafts, cheer } = useTools();
   const { busy, doing, back, undoStep } = useDoing(again);
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const [choosing, setChoosing] = useState<Record<string, string>>({});
   const now = useRef('');
   now.current = run?.id ?? '';
@@ -155,7 +156,7 @@ export function useRoundActions(run: Run | undefined, number: number, again: () 
       },
       copyNotes: () => {
         const now = asIs();
-        void copy(buildPrompt({ request: notesRequest(now, number), open: openOf(now), picks: picksIn(now), named: true }), 'Copied. Paste it in your agent’s chat, and it draws the next round');
+        void toAgent(buildPrompt({ request: notesRequest(now, number), open: openOf(now), picks: picksIn(now), named: true }), ', and it draws the next round');
       },
       combine: (begun: (into: string) => void) => doing('combine', async () => {
         begun((await api.post<{ into: string }>('combine', { runId: run!.id })).into);
@@ -168,7 +169,7 @@ export function useRoundActions(run: Run | undefined, number: number, again: () 
       copyPicks: () => {
         const now = asIs();
         const picks = picksIn(now);
-        void copy(buildPrompt({ request: copyRequest(now, run!.name, number), open: openOf(now), picks: picks.some((p) => p.note) ? picks : [], named: true }), 'Copied. Paste it in your agent’s chat, and it builds your picks');
+        void toAgent(buildPrompt({ request: copyRequest(now, run!.name, number), open: openOf(now), picks: picks.some((p) => p.note) ? picks : [], named: true }), ', and it builds your picks');
       },
     }),
     [run, number, busy, choosing, noting, api, live, tunes, drafts, cheer, again],

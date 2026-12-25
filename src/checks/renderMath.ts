@@ -107,6 +107,8 @@ export function samplePoints(box: Rect): [number, number][] {
   ];
 }
 
+export const isCutOff = (x: number, y: number, clips: Rect[]): boolean => clips.some((c) => x < c.left || x > c.right || y < c.top || y > c.bottom);
+
 export function isCovered(hits: ('self' | 'other' | 'none')[]): boolean {
   return hits[0] === 'other' && hits.filter((h) => h === 'other').length >= 2;
 }

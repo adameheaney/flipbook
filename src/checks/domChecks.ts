@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isSqueezed, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -65,6 +65,12 @@ export type Spill = { px: number; part: string };
 
 export const spillText = (cell: string, { px, part }: Spill, tail: string) => `${cell} runs ${px}px past ${tail} (it starts at ${part})`;
 
+const clipsOf = (el: Element, stage: Element, win: Window): Rect[] => {
+  const out: Rect[] = [];
+  for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') out.push(rectOf(n));
+  return out;
+};
+
 const OUT_OF_FLOW = /^(?:absolute|fixed)$/;
 
 function openLayer(el: Element, stage: Element, win: Window): Element | null {
@@ -92,8 +98,7 @@ export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
       if (box.right <= frame.right + 1.5 && box.left >= frame.left - 1.5) continue;
       const cs = win.getComputedStyle(el);
       if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'none') continue;
-      const clips: Rect[] = [];
-      for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
+      const clips = clipsOf(el, stage, win);
       const past = spills(frame, box, clips);
       const layer = past ? openLayer(el, stage, win) : null;
       const px = layer ? layerSpill(rectOf(layer), box, win.innerWidth) : past;
@@ -114,8 +119,9 @@ export function overlapIn(doc: Document, win: Window): string[] {
     for (const el of Array.from(stage.querySelectorAll<HTMLElement>(CONTROLS))) {
       if (el.closest(DISABLED) || !visible(el, win) || win.getComputedStyle(el).pointerEvents === 'none') continue;
       let cover: Element | null = null;
+      const clips = clipsOf(el, stage, win);
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
-        if (x < 0 || y < 0 || x >= width || y >= height) return 'none' as const;
+        if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, clips)) return 'none' as const;
         const hit = doc.elementsFromPoint(x, y).find((n) => (n.closest('.pv-stage') || stage) === stage);
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');

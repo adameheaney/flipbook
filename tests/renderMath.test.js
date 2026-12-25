@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerSpill, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerSpill, samplePoints, isCovered, isCutOff, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -103,6 +103,13 @@ describe('overlap', () => {
     assert.equal(isCovered(['other', 'self', 'self']), false);
     assert.equal(isCovered(['self', 'other', 'other']), false);
     assert.equal(isCovered(['none', 'none', 'none']), false);
+  });
+  test('a control scrolled out of the box that holds it is out of sight, not covered', () => {
+    const list = { left: 10, top: 100, right: 210, bottom: 300 };
+    assert.equal(isCutOff(100, 80, [list]), true);
+    assert.equal(isCutOff(100, 200, [list]), false);
+    assert.equal(isCutOff(100, 200, [list, { left: 0, top: 0, right: 50, bottom: 400 }]), true);
+    assert.equal(isCutOff(100, 80, []), false);
   });
 });
 

@@ -217,7 +217,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const source = run && combinedInto(runs, run.id);
   const awaited = useRef('');
   useEffect(() => {
-    if (combining && !combining.drawn) {
+    if (combining && !combining.done?.length) {
       awaited.current = combining.into;
       return;
     }
@@ -242,7 +242,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const why = run && talk.notes.known ? whyCopied(run, Boolean(talk.notes.agent)) : '';
   const ending = Boolean(question) && card?.state === 'ready' && act.picked(question.n) === at && !nextUnpicked(questions, act.picked);
   const combines = run && talk.notes.agent && canCombine(run);
-  const strips = asking || broke?.ask ? '' : combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : (why || combines) && !ending ? '\u00a0' : why === 'layout' ? 'One of your picks is a layout, so your agent designs it in full from its own chat.' : why === 'agent' ? <>Flipbook can combine these for you with Claude Code or Codex. <TextLink onClick={() => go(placeOf('settings', { tab: 'agent' }))}>Connect one</TextLink></> : combines ? `${talk.notes.agent!.name} makes one design of your picks, in a new round.` : '';
+  const strips = asking ? '' : broke?.ask ? (broke.ask === at && details ? '' : `Your change to ${broke.ask.toUpperCase()} wasn’t drawn. ${broke.said}`) : combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : (why || combines) && !ending ? '\u00a0' : why === 'layout' ? 'One of your picks is a layout, so your agent designs it in full from its own chat.' : why === 'agent' ? <>Flipbook can combine these for you with Claude Code or Codex. <TextLink onClick={() => go(placeOf('settings', { tab: 'agent' }))}>Connect one</TextLink></> : combines ? `${talk.notes.agent!.name} makes one design of your picks, in a new round.` : '';
   const chosen = (c: Card) => c.id !== NOW && (questions.length ? questions.some((q) => act.picked(q.n) === c.id) : run?.approved === c.id);
   const best = agentsPick(run, question);
 
@@ -371,7 +371,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
           {open && !asking && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <Ask key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} way={way} failed={broke?.ask === at ? broke.said : ''} />}
-          {open && asking && <Asking working={asking.now} asked={noteOf(asking.from, asking.now.ask!)} here={asking.from.id !== run!.id} stopping={act.busy === 'stop'} stop={() => act.stopCombine(asking.from.id)} />}
+          {open && asking && <Asking working={asking.now} asked={noteOf(asking.from, asking.now.ask!)} fresh={act.busy === 'ask'} here={asking.from.id !== run!.id} stopping={act.busy === 'stop'} stop={() => act.stopCombine(asking.from.id)} />}
           {open && !asking && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
           {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
         </About>,

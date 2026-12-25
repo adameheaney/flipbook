@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Combine } from '../../types';
 import { ArrowUp, Copy, LoaderCircle, X } from '../icons';
 import { addressOf, placeOf } from '../shell/address';
@@ -52,11 +52,11 @@ export function Ask({ tag, note, unsaved, save, way, failed }: AskProps) {
     setText(note);
   }, [note]);
   const [count, setCount] = useState(1);
-  const send = async () => {
+  const says = useId();
+  const send = () => {
     const said = latest.current.text.trim();
-    if (way.by !== 'agent' || way.busy || !said) return void flush();
-    clearTimeout(timer.current);
-    way.ask(said, count);
+    void flush();
+    if (way.by === 'agent' && !way.busy && said) way.ask(said, count);
   };
   const title = way.by === 'picks' ? `Change something in ${tag}` : `Ask for a change to ${tag}`;
   const none = !text.trim();
@@ -66,7 +66,7 @@ export function Ask({ tag, note, unsaved, save, way, failed }: AskProps) {
     <section className="fb-ask" onBlur={() => void flush()}>
       <h3>{title}</h3>
       <div className="fb-ask-box">
-        <Field label={title} rows={3} maxLength={NOTE_MOST} placeholder="Make the header calmer" value={text} onEnter={() => void send()} onChange={(next) => {
+        <Field label={title} rows={3} maxLength={NOTE_MOST} placeholder="Make the header calmer" value={text} aria-invalid={wrong ? true : undefined} aria-describedby={wrong || help ? says : undefined} onEnter={send} onChange={(next) => {
           latest.current.text = next;
           setText(next);
           clearTimeout(timer.current);
@@ -78,7 +78,7 @@ export function Ask({ tag, note, unsaved, save, way, failed }: AskProps) {
               <>
                 <Menu label="How many to draw" text={inWords(count)} ticks items={COUNTS.map((n) => ({ id: String(n), label: inWords(n), checked: n === count, run: () => setCount(n) }))} />
                 <WhichAgent />
-                <Button look="main" icon={ArrowUp} busy={way.busy} disabled={none} onClick={() => void send()}>Ask</Button>
+                <Button look="main" icon={ArrowUp} busy={way.busy} disabled={none} onClick={send}>Ask</Button>
               </>
             ) : (
               <Button icon={Copy} disabled={none} onClick={way.copy}>Copy for your agent</Button>
@@ -86,7 +86,7 @@ export function Ask({ tag, note, unsaved, save, way, failed }: AskProps) {
           </div>
         )}
       </div>
-      {wrong ? <p data-bad role="alert">{wrong}</p> : help && <p>{help}</p>}
+      {wrong ? <p id={says} data-bad role="alert">{wrong}</p> : help && <p id={says}>{help}</p>}
     </section>
   );
 }
@@ -100,11 +100,15 @@ function WhichAgent() {
   return <Menu label="Who draws it" text={jobs.agents.find((a) => a.id === jobs.now)?.name ?? ''} ticks items={jobs.agents.map((a) => ({ id: a.id, label: a.name, checked: a.id === jobs.now, run: () => choose(a.id) }))} />;
 }
 
-export function Asking({ working, asked, here, stopping, stop }: { working: Working; asked: string; here: boolean; stopping: boolean; stop: () => void }) {
-  const { agent, drawn = 0, of = 1 } = working;
+export function Asking({ working, asked, fresh, here, stopping, stop }: { working: Working; asked: string; fresh: boolean; here: boolean; stopping: boolean; stop: () => void }) {
+  const { agent, tried = 0, of = 1 } = working;
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (fresh) head.current?.focus();
+  }, []);
   return (
     <section className="fb-asking" aria-live="polite">
-      <h3><LoaderCircle className="fb-spin" aria-hidden />{agent} is drawing {of > 1 ? `option ${drawn + 1} of ${of}` : 'your change'}</h3>
+      <h3 ref={head} tabIndex={-1}><LoaderCircle className="fb-spin" aria-hidden />{agent} is drawing {of > 1 ? `option ${Math.min(tried + 1, of)} of ${of}` : 'your change'}</h3>
       {asked && <q>{asked}</q>}
       {!here && <p>It opens here when it is ready.</p>}
       <div className="fb-side-do">

@@ -151,7 +151,7 @@ ${ASK_RULES}`;
 const BRIEF_MOST = 4000;
 
 const ASK_RULES = `Do what they asked, and keep what they did not mention. Edit files in your folder only. When the change touches examples, states, props or knobs, update spec.json and the demo file too. Remove code nothing uses anymore. Colors, type, spacing and motion come from the tokens: use var() with a name from tokens.css, never a raw value. Keep it working in light and dark. What is imported from "@ds/..." or "@app/..." is shared with other designs, so never change it. Nobody can answer a question.
-End with a name of one to three plain words for this version, a colon, then one or two plain sentences, under 40 words, for a person who does not read code: what is different now. Such as "Calm header: The bar is gone, and the count of late orders sits beside the title." No file names, no code, no em dashes. If you cannot do it or the request is not clear, change nothing, start with the word CANNOT and say why.`;
+End with a name of one to three plain words for this version, a colon, then one or two plain sentences, under 40 words, for a person who does not read code: what is different now. Such as "Calm header: The bar is gone, and the count of late orders sits beside the title." Say only what looks or works differently: nothing about files, specs, props, or what you did or did not check, since Flipbook checks it. No code, no em dashes. If you cannot do it or the request is not clear, change nothing, start with the word CANNOT and say why.`;
 
 const fixAsked = (problem) => `Your design cannot be drawn:
 ${problem}
@@ -199,8 +199,8 @@ function forgetAsk(runId, variant, asked) {
 
 function launch(run, made, { given, agent, ask }, how) {
   const all = made.variants.map((v) => v.id);
-  const marks = all.map((v) => S.markChanging(made.id, v));
-  const job = { from: run.id, runId: made.id, root: S.getRoot(), given, agent, how, all, drawn: [], stop: () => {}, ...(ask ? { ask } : {}) };
+  const marks = [...all.map((v) => S.markChanging(made.id, v)), ...(ask ? [S.markChanging(run.id, ask)] : [])];
+  const job = { from: run.id, runId: made.id, root: S.getRoot(), given, agent, how, all, drawn: [], tried: 0, stop: () => {}, ...(ask ? { ask } : {}) };
   working.set(run.id, job);
   note(run.id, state(job));
   job.over = work(job).finally(() => {
@@ -211,7 +211,7 @@ function launch(run, made, { given, agent, ask }, how) {
   return { ok: true, into: made.id };
 }
 
-const state = (job) => ({ state: 'working', into: job.runId, agent: job.agent?.name ?? 'Flipbook', pid: process.pid, at: Date.now(), ...(job.ask ? { ask: job.ask, drawn: job.drawn.length, of: job.all.length } : {}) });
+const state = (job) => ({ state: 'working', into: job.runId, agent: job.agent?.name ?? 'Flipbook', pid: process.pid, at: Date.now(), ...(job.ask ? { ask: job.ask, done: [...job.drawn], tried: job.tried, of: job.all.length } : {}) });
 const failure = (said, ask) => ({ state: 'failed', said: oneLine(said), ...(ask ? { ask } : {}) });
 
 async function work(job) {
@@ -227,13 +227,12 @@ async function work(job) {
       wrong = e.message;
     }
     if (job.stopped || !here()) break;
-    if (!wrong) {
-      job.drawn.push(variant);
-      if (job.ask && job.drawn.length < job.all.length) quietly(() => note(job.from, state(job), job.runId));
-      continue;
-    }
-    why ||= wrong;
-    if (job.all.length > 1) quietly(() => failVariant(job.runId, variant, oneLine(wrong)));
+    job.tried += 1;
+    if (wrong) {
+      why ||= wrong;
+      if (job.all.length > 1) quietly(() => failVariant(job.runId, variant, oneLine(wrong)));
+    } else job.drawn.push(variant);
+    if (job.ask) quietly(() => note(job.from, state(job), job.runId));
   }
   if (!here()) return;
   quietly(() => {
@@ -241,7 +240,7 @@ async function work(job) {
       if (!job.keep) drop(job.runId);
       return note(job.from, job.stopped ? null : failure(why, job.ask), job.runId);
     }
-    if (job.stopped && !job.keep) removeUnfinished(job.runId);
+    if (job.stopped && !job.keep) keepOnly(job.runId, job.drawn);
     note(job.from, null, job.runId);
     job.how.done?.();
   });
@@ -254,8 +253,7 @@ function quietly(act) {
   }
 }
 
-const unfinished = (run) => run.variants.filter((v) => v.status === 'generating').map((v) => v.id);
-const removeUnfinished = (runId) => removeVariants(runId, unfinished(S.getStoredRun(runId)));
+const keepOnly = (runId, ids) => removeVariants(runId, S.getStoredRun(runId).variants.map((v) => v.id).filter((id) => !ids.includes(id)));
 
 async function drawOne(job, here) {
   const { how } = job;
@@ -288,20 +286,20 @@ function halt(job, keep = false) {
 }
 
 function settle(run) {
-  if (clear(run.combine.into)) return note(run.id, null);
+  if (clear(run.combine)) return note(run.id, null);
   note(run.id, failure('It was cut off before your agent was done.', run.combine.ask));
 }
 
-function clear(runId) {
+function clear({ into, done = [] }) {
   try {
-    const run = S.getStoredRun(runId);
-    if (run.variants.some((v) => v.status === 'ready') && unfinished(run).length) {
-      removeUnfinished(runId);
+    const ready = S.getStoredRun(into).variants.filter((v) => v.status === 'ready' && done.includes(v.id)).map((v) => v.id);
+    if (ready.length) {
+      keepOnly(into, ready);
       return true;
     }
   } catch {
   }
-  drop(runId);
+  drop(into);
   return false;
 }
 
@@ -312,15 +310,16 @@ export async function stopCombine({ runId }) {
     halt(job);
     await job.over;
   } else if (isWorking(run)) {
-    clear(run.combine.into);
+    clear(run.combine);
     note(run.id, null);
   }
   return { ok: true };
 }
 
-export async function stopCombineInto(runId) {
+export async function stopCombineInto(runId, variant = '') {
   const job = [...working.values()].find((j) => j.runId === runId);
   if (!job) return;
+  if (variant && job.all.length > 1) refuseWhileCombining(runId);
   halt(job, true);
   await job.over;
 }

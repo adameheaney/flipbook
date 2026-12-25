@@ -264,7 +264,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/dismiss/restore':
       return restoreDismissed(body.runId, body.variant ? String(body.variant) : '');
     case 'POST /api/rounds/delete':
-      await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
+      await Promise.all([stopCombineInto(body.runId, body.variant), stopCommentsOn(body.runId, body.variant)]);
       return deleteForGood(body.runId, body.variant ? String(body.variant) : '');
     case 'POST /api/round-choice':
       return S.chooseOption(body.runId, body.decision, body.variant == null ? '' : String(body.variant));
@@ -309,7 +309,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/history/redo':
       return H.redo();
     case 'POST /api/dismiss':
-      await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
+      await Promise.all([stopCombineInto(body.runId, body.variant), stopCommentsOn(body.runId, body.variant)]);
       return body.variant ? dismissVariant(body.runId, String(body.variant)) : dismissRun(body.runId);
     case 'GET /api/flavors':
       return F.flavorCatalog();

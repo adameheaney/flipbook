@@ -38,7 +38,7 @@ export function noteOption(runId, variant, note) {
   const yourNotes = said ? { ...rest, [id]: said } : rest;
   if (Object.keys(yourNotes).length) run.yourNotes = yourNotes;
   else delete run.yourNotes;
-  if (run.combine?.state === 'failed' && run.combine.ask) delete run.combine;
+  if (run.combine?.state === 'failed' && run.combine.ask === id) delete run.combine;
   saveRun(run);
   return { ok: true, yourNotes };
 }

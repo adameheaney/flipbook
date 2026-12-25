@@ -89,7 +89,7 @@ export function shownAt(p: Place, data: Data): Shown {
 
 export const PAGE_NAMES: Record<string, string> = {
   product: 'Product', brief: 'Design brief', rules: 'Rules', mood: 'Mood board',
-  how: 'How a round works', told: 'What your agent is told', fix: 'When something’s wrong', words: 'Words', keys: 'Keys',
+  how: 'How a round works', together: 'Working with someone', told: 'What your agent is told', fix: 'When something’s wrong', words: 'Words', keys: 'Keys',
   agent: 'Your agent', app: 'App', space: 'Workspace', tokens: 'Tokens',
 };
 

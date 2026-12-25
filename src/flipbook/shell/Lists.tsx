@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { BookOpen, Frame, Image, Keyboard, LayoutGrid, ListChecks, MessageSquareText, NotebookPen, Settings, TriangleAlert, WholeWord } from '../icons';
+import { BookOpen, Frame, Image, Keyboard, LayoutGrid, ListChecks, MessageSquareText, NotebookPen, Settings, TriangleAlert, Users, WholeWord } from '../icons';
 import { librarySections } from '../../libraryList';
 import type { Artifact, Kind } from '../../types';
 import { Activity } from '../activity/Activity';
@@ -103,7 +103,7 @@ function System(props: ListProps & { wall: Wall }) {
 
 const PAGES: Record<'direction' | 'help' | 'settings', [string, string, Icon][]> = {
   direction: [['product', 'What it is and who for', BookOpen], ['brief', 'How it should look and feel', NotebookPen], ['rules', 'What your agent always follows', ListChecks], ['mood', 'What it should feel like', Image]],
-  help: [['how', 'From asking to approving', BookOpen], ['told', 'And where to change it', MessageSquareText], ['fix', 'What to try first', TriangleAlert], ['words', 'Round, option, scene', WholeWord], ['keys', 'Get around faster', Keyboard]],
+  help: [['how', 'From asking to approving', BookOpen], ['together', 'Share your design system', Users], ['told', 'And where to change it', MessageSquareText], ['fix', 'What to try first', TriangleAlert], ['words', 'Round, option, scene', WholeWord], ['keys', 'Get around faster', Keyboard]],
   settings: [['agent', 'Connection and guide', MessageSquareText], ['app', 'Theme, start and checks', Settings], ['space', 'Folder and storage', Frame]],
 };
 

@@ -4,6 +4,7 @@ import { TABS, addressOf, fromToday, parsePlace, placeOf, placeOfRound, placeOfT
 import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
 import { DOWN_AFTER, GATHER, createLive } from '../src/flipbook/shell/live.ts';
 import { comboOf, createShortcuts } from '../src/flipbook/shell/shortcuts.ts';
+import { comesUpItself } from '../src/flipbook/shell/started.ts';
 import { createTheme } from '../src/flipbook/shell/theme.ts';
 import { createTeller } from '../src/flipbook/shell/teller.ts';
 
@@ -421,4 +422,39 @@ test('the agent hears which option is on screen, also on the page of its item', 
   t.tell({ screen: 'home' });
   due();
   assert.deepEqual(sent, [{ kind: 'page', name: 'HomeFeed', round: ID, variant: 'b' }, { kind: 'page', name: 'HomeFeed', round: 'other' }, { screen: 'home' }]);
+});
+
+describe('a round your agent starts', () => {
+  const art = (name, kind = 'page') => ({ name, kind, spec: {} });
+  const run = (id, name, status, more = {}) => ({ id, kind: 'page', name, brief: '', createdAt: '', variants: [{ id: 'a', status }], ...more });
+  const dataOf = (artifacts, runs) => ({ project: { artifacts }, runs });
+  const home = placeOf('scenes', { item: 'Home' });
+  const started = placeOf('scenes', { item: 'Home', round: 'r2' });
+  const quiet = dataOf([art('Feed'), art('Home')], []);
+
+  test('is already there when its address is open', () => {
+    assert.equal(comesUpItself(started, started, null), true);
+    assert.equal(comesUpItself(home, started, null), false);
+  });
+
+  test('needs Open on the page of its item, which shows it only once an option is ready', () => {
+    assert.equal(comesUpItself(home, started, quiet), false);
+    assert.equal(comesUpItself({ ...home, version: '2' }, started, quiet), false);
+  });
+
+  test('needs Open from any other page', () => {
+    assert.equal(comesUpItself(placeOf('scenes', { item: 'Feed' }), started, quiet), false);
+    assert.equal(comesUpItself(placeOf('scenes'), started, quiet), false, 'the first scene is Feed');
+    assert.equal(comesUpItself(placeOf('system', { item: 'Home' }), started, quiet), false);
+    assert.equal(comesUpItself(placeOf('direction'), started, quiet), false);
+    assert.equal(comesUpItself(placeOf('system', { tab: 'tokens' }), placeOf('system', { tab: 'tokens', round: 'r2' }), quiet), false);
+  });
+
+  test('comes up by itself in Activity when nothing waits there', () => {
+    const tokens = placeOf('system', { tab: 'tokens', round: 'r2' });
+    assert.equal(comesUpItself(placeOf('activity'), started, quiet), true);
+    assert.equal(comesUpItself(placeOf('activity'), tokens, quiet), true);
+    assert.equal(comesUpItself(placeOf('activity'), started, dataOf(quiet.project.artifacts, [run('r1', 'Feed', 'ready')])), false);
+    assert.equal(comesUpItself(placeOf('activity', { round: 'r1' }), started, dataOf(quiet.project.artifacts, [run('r1', 'Feed', 'generating')])), false);
+  });
 });

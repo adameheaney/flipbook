@@ -12,12 +12,13 @@ import type { Feature } from '../search/features';
 import { Search } from '../search/Search';
 import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar } from './States';
 import { SyncDialog, useSyncNews } from '../sync/Sync';
+import { comesUpItself } from './started';
 import { TitleBar } from './TitleBar';
 import { go, useAddress, useHash } from './useAddress';
 
 const ROOMS: Room[] = ['activity', 'scenes', 'system', 'direction'];
 
-function useAgentNews(looks: boolean) {
+function useAgentNews(full: boolean, looks: boolean) {
   const { live, toasts } = useTools();
   useEffect(
     () =>
@@ -26,12 +27,15 @@ function useAgentNews(looks: boolean) {
         if (to) go(to);
         const begun = started as { name?: unknown; screen?: unknown } | undefined;
         const at = placeOfTarget(begun);
-        if (!at || window.location.hash.includes(at.round || '\n')) return;
-        if (looks && begun?.screen === 'tokens') return;
+        if (!at) return;
+        const { project, runs } = live.get();
+        const { place } = parsePlace(window.location.hash);
+        if (full ? looks && begun?.screen === 'tokens' : place.round === at.round) return;
+        const itself = !full && comesUpItself(place, at, project && { project, runs });
         const name = begun?.screen === 'tokens' ? 'Tokens' : spoken(String(begun?.name));
-        toasts.show({ text: `${name}: your agent started a round`, action: { label: 'Open', run: () => go(at) } });
+        toasts.show({ text: `${name}: your agent started a round`, ...(itself ? {} : { action: { label: 'Open', run: () => go(at) } }) });
       }),
-    [live, toasts, looks],
+    [live, toasts, full, looks],
   );
 }
 
@@ -214,7 +218,7 @@ function Body() {
   const { path } = useBegin();
   const { place } = parsePlace(hash);
   const full = useFull(workspace) && phase === 'ready' && place.room === 'activity' && !place.round;
-  useAgentNews(full && path === 'new');
+  useAgentNews(full, path === 'new');
   useEffect(() => {
     if (phase !== 'opening') document.documentElement.dataset.opened = '';
   }, [phase]);

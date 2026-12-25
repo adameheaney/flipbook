@@ -69,7 +69,7 @@ export function useCopy() {
   return (text: string, told = 'Copied. Paste it in your agent’s chat') =>
     navigator.clipboard.writeText(text).then(
       () => {
-        toasts.show({ text: told });
+        toasts.show({ text: told, detail: text });
         return true;
       },
       () => {

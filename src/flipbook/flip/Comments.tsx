@@ -27,6 +27,8 @@ type Notes = {
   known: boolean;
   on: boolean;
   setOn: (on: boolean) => void;
+  from: RefObject<HTMLElement | null>;
+  keyed: boolean;
   draft: Draft | null;
   setDraft: (draft: Draft | null) => void;
   open: { id: string; paper: Paper; byItself?: boolean } | null;
@@ -43,7 +45,16 @@ type NotesFor = { round: string; can: boolean; design: Design | null; follow?: F
 export function useNotes({ round, can, design, follow, begun }: NotesFor) {
   const { api } = useTools();
   const { data, load } = useAnswer<CommentsNow>(`comments?run=${encodeURIComponent(round)}`, 'runs');
-  const [on, setOn] = useState(false);
+  const [on, setPicking] = useState(false);
+  const [keyed, setKeyed] = useState(false);
+  const from = useRef<HTMLElement | null>(null);
+  const setOn = (next: boolean) => {
+    if (next) {
+      from.current = document.activeElement as HTMLElement | null;
+      setKeyed(Boolean(from.current?.matches(':focus-visible')));
+    }
+    setPicking(next);
+  };
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState<Notes['open']>(null);
   const sent = useRef(new Map<string, Paper>());
@@ -86,7 +97,7 @@ export function useNotes({ round, can, design, follow, begun }: NotesFor) {
   useEffect(() => {
     if (!can) setOn(false);
   }, [can]);
-  const notes: Notes = { round, design, comments, agent: data?.agent ?? null, known: Boolean(data), on: on && can, setOn, draft, setDraft, open, setOpen, add, act };
+  const notes: Notes = { round, design, comments, agent: data?.agent ?? null, known: Boolean(data), on: on && can, setOn, from, keyed, draft, setDraft, open, setOpen, add, act };
   return {
     notes,
     count: (id: string) => countOn(comments, id),
@@ -137,6 +148,13 @@ function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box
       notes.setOn(false);
     });
   }, [on, waiting, failed, card.id, paper, drawn]);
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!on) entered.current = false;
+    if (!on || waiting || failed || entered.current || document.activeElement?.tagName === 'IFRAME') return;
+    entered.current = true;
+    frameOf()?.focus({ preventScroll: true });
+  }, [on, waiting, failed]);
   useEffect(() => {
     if (waiting || failed || !spots.length) return;
     return designIn(frameOf())?.track(spots, setSeen);
@@ -163,9 +181,9 @@ function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box
 
   return (
     <div className="fb-pins" data-on={on || undefined}>
-      {on && <Leave run={() => notes.setOn(false)} />}
+      {on && <Leave run={() => { notes.setOn(false); notes.from.current?.focus({ preventScroll: true }); }} />}
       {open?.byItself && open.paper === paper && <span className="fb-pins-heard" role="status">{mine.find((c) => c.id === open.id)?.messages.at(-1)?.text}</span>}
-      {on && <p className="fb-pins-say" role="status">Click what you want changed</p>}
+      {on && <p className="fb-pins-say" role="status">{notes.keyed ? 'Arrow keys move, Enter picks what you want changed' : 'Click what you want changed'}</p>}
       {pins.map((pin) => {
         const comment = mine.find((c) => c.id === pin.key);
         if (pin.key !== DRAFT && !comment) return null;
@@ -190,7 +208,7 @@ function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box
               <Face state={comment?.state} />
             </button>
             {shown && (
-              <Bubble left={opensLeft(pin, room)} quiet={comment ? open?.byItself : false} anchor={anchor} label={comment ? 'Comment' : 'New comment'} close={() => (comment ? notes.setOpen(null) : notes.setDraft(null))}>
+              <Bubble left={opensLeft(pin, room)} quiet={comment ? open?.byItself : false} anchor={anchor} label={comment ? 'Comment' : 'New comment'} from={notes.from} close={() => (comment ? notes.setOpen(null) : notes.setDraft(null))}>
                 {comment ? <Thread key={comment.id} notes={notes} comment={comment} /> : drafted && <NewOne notes={notes} draft={drafted} name={name} tag={card.tag} />}
               </Bubble>
             )}
@@ -207,7 +225,7 @@ function Face({ state }: { state?: Comment['state'] }) {
   return <MessageSquareText aria-hidden />;
 }
 
-function Bubble({ left, quiet, anchor, label, close, children }: { left: boolean; quiet?: boolean; anchor: string; label: string; close: () => void; children: ReactNode }) {
+function Bubble({ left, quiet, anchor, label, from, close, children }: { from: RefObject<HTMLElement | null>; left: boolean; quiet?: boolean; anchor: string; label: string; close: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -215,7 +233,7 @@ function Bubble({ left, quiet, anchor, label, close, children }: { left: boolean
     if (!quiet) (el.querySelector<HTMLElement>('textarea') ?? el).focus({ preventScroll: true });
     const pin = el.parentElement?.querySelector<HTMLElement>('.fb-pin');
     return () => {
-      if (el.contains(document.activeElement)) requestAnimationFrame(() => pin?.isConnected && pin.focus({ preventScroll: true }));
+      if (el.contains(document.activeElement)) requestAnimationFrame(() => (pin?.isConnected ? pin : from.current)?.focus({ preventScroll: true }));
     };
   }, []);
   return (

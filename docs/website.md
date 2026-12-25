@@ -35,7 +35,7 @@ The colors come from `src/flipbook/tokens.generated.css` and the version from `p
 
 The pages were designed in Flipbook, and their designs are not in this repository: `site/` is the only copy of the code here. The Flipbook symbol is read from `.flipbook/components/FlipbookSymbol/`, so a newly approved symbol reaches the site by itself.
 
-The opening animation on Home plays once per browser tab, and never for someone who asked their computer for less motion. If the scripts do not load, its cover goes away by itself after five seconds; with scripts turned off it never shows.
+The opening animation plays when the site is opened or refreshed, on whichever page that is. It does not play when moving between its pages, or going back and forward, and never for someone who asked their computer for less motion. If the scripts do not load, its cover goes away by itself after five seconds; with scripts turned off it never shows.
 
 `tests/site.test.js` checks that every link goes somewhere real, that every page has a title, a description and one main heading, that the documentation lists all its pages, and that the publishing build refuses unfinished details.
 

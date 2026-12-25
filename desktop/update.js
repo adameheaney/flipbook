@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
 export const UPDATE = '/update';
-const REPO = 'adameheaney/flipbook';
-export const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
-const FILES = `https://github.com/${REPO}/releases/download/`;
-const NEWS = 'https://useflipbook.app/changelog/';
-const AGAIN_MS = 6 * 60 * 60 * 1000;
-const RETRY_MS = 30 * 60 * 1000;
+const FILES = 'https://github.com/adameheaney/flipbook/releases/download/';
+export const INSTALLERS = ['Flipbook-Setup.exe', 'Flipbook-Mac-Apple-silicon.dmg', 'Flipbook-Mac-Intel.dmg', 'Flipbook-Linux.deb'];
 
 const parts = (version) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version ?? '')?.slice(1).map(Number);
 
@@ -16,34 +18,96 @@ export function isNewer(there, here) {
 }
 
 export function installerFor(platform = process.platform, arch = process.arch, translated = false) {
-  if (platform === 'win32') return 'Flipbook-Setup.exe';
-  if (platform === 'darwin') return arch === 'arm64' || translated ? 'Flipbook-Mac-Apple-silicon.dmg' : 'Flipbook-Mac-Intel.dmg';
-  return platform === 'linux' ? 'Flipbook-Linux.deb' : '';
+  if (platform === 'win32') return INSTALLERS[0];
+  if (platform === 'darwin') return arch === 'arm64' || translated ? INSTALLERS[1] : INSTALLERS[2];
+  return platform === 'linux' ? INSTALLERS[3] : '';
 }
 
-export function updateIn(release, { version, installer }) {
-  const url = release?.assets?.find((file) => file.name === installer)?.browser_download_url;
-  if (!isNewer(release?.tag_name, version) || !url?.startsWith(FILES)) return null;
-  const newer = release.tag_name.replace(/^v/, '');
-  return { version: newer, url, news: `${NEWS}#v${newer}` };
+export function updateIn(data, { version, installer }) {
+  const file = data?.files?.[installer];
+  if (!isNewer(data?.version, version) || !/^[0-9a-f]{64}$/.test(file?.sha256 ?? '') || !Number.isSafeInteger(file.size) || file.size < 1) return null;
+  const newer = parts(data.version).join('.');
+  return { version: newer, notes: data.notes ?? null, file: { url: `${FILES}v${newer}/${installer}`, name: `Flipbook-${newer}${path.extname(installer)}`, sha256: file.sha256, size: file.size } };
 }
 
-export function createUpdates({ version, installer, ask, now = Date.now }) {
-  let found = null;
-  let next = 0;
-  let asking = null;
-  const look = async () => {
+const WRONG = 'The file is not the one Flipbook’s maker signed, so it was deleted. Nothing was installed.';
+
+async function* checked(chunks, { sha256, size }) {
+  const hash = createHash('sha256');
+  let got = 0;
+  for await (const chunk of chunks) {
+    got += chunk.length;
+    if (got > size) throw new Error(WRONG);
+    hash.update(chunk);
+    yield chunk;
+  }
+  if (got !== size || hash.digest('hex') !== sha256) throw new Error(WRONG);
+}
+
+export async function download(file, to, get) {
+  const part = `${to}.part`;
+  let closed = null;
+  try {
+    const res = await get(file.url).catch(() => null);
+    if (!res?.ok || !res.body) throw new Error('The download didn’t start. Check your connection and try again.');
+    const out = fs.createWriteStream(part);
+    closed = new Promise((done) => out.once('close', done));
+    await pipeline(Readable.fromWeb(res.body), (chunks) => checked(chunks, file), out);
+    fs.renameSync(part, to);
+  } catch (err) {
+    await closed;
+    fs.rmSync(part, { force: true });
+    throw err.message === WRONG || err.message.startsWith('The download') ? err : new Error('The download stopped before it was done. Try again.');
+  }
+}
+
+async function stillRight(file, at) {
+  try {
+    for await (const _chunk of checked(fs.createReadStream(at), file));
+    return true;
+  } catch {
+    fs.rmSync(at, { force: true });
+    return false;
+  }
+}
+
+export function createUpdates({ version, installer, source, folder, own = false, get, run }) {
+  let ready = null;
+  let loading = null;
+  const clear = () => {
     try {
-      const res = await ask(LATEST);
-      if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-      found = updateIn(await res.json(), { version, installer });
-      next = now() + AGAIN_MS;
-    } catch {
-      next = now() + RETRY_MS;
+      if (own) fs.rmSync(folder, { recursive: true, force: true });
+    } catch (err) {
+      console.error(`Flipbook could not delete an old installer: ${err.message}`);
     }
   };
-  return async () => {
-    if (now() >= next) await (asking ??= look().finally(() => (asking = null)));
-    return found;
+  const find = async () => updateIn(await source(), { version, installer });
+  const load = async () => {
+    const update = await find();
+    if (!update) throw new Error('There is no newer version any more.');
+    if (ready?.version === update.version) return;
+    clear();
+    fs.mkdirSync(folder, { recursive: true });
+    const at = path.join(folder, update.file.name);
+    await download(update.file, at, get);
+    ready = { version: update.version, file: update.file, at };
+  };
+  clear();
+  return {
+    async look() {
+      const update = await find();
+      return update && { version: update.version, notes: update.notes, size: update.file.size };
+    },
+    download: () => (loading ??= load().finally(() => (loading = null))),
+    async open() {
+      const mine = ready;
+      if (!mine) throw new Error('Download it first.');
+      if (!(await stillRight(mine.file, mine.at))) {
+        ready = null;
+        throw new Error('The installer changed after it was downloaded, so it was deleted. Download it again.');
+      }
+      const problem = await run(mine.at);
+      if (problem) throw new Error(problem);
+    },
   };
 }

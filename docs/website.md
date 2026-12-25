@@ -45,4 +45,4 @@ Start **Publish the website** by hand on the Actions tab (`.github/workflows/sit
 
 After publishing the first release ([Make a release](releases.md#make-a-release)), put the sizes GitHub prints for each installer in `site/release.ts`, set `OUT` to `true` and publish the site again.
 
-**The address.** `useflipbook.app` is registered at GoDaddy and set as the custom domain in the repository's settings, under **Pages**, which also makes its certificate. Its DNS has GitHub's four `A` and four `AAAA` records for `@`, and a `CNAME` from `www` to `adameheaney.github.io`. A `.app` address opens over HTTPS only, so without the certificate nobody can open the site. The app's **What's new** link in `desktop/update.js` names the address too.
+**The address.** `useflipbook.app` is registered at GoDaddy and set as the custom domain in the repository's settings, under **Pages**, which also makes its certificate. Its DNS has GitHub's four `A` and four `AAAA` records for `@`, and a `CNAME` from `www` to `adameheaney.github.io`. A `.app` address opens over HTTPS only, so without the certificate nobody can open the site.

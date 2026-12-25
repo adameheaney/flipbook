@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, ArrowRight, Download, Menu } from '../icons';
+import { ArrowLeft, ArrowRight, Menu, X } from '../icons';
 import { placeOf } from './address';
 import { useLive, useShortcuts, useTools } from './context';
 import { hexOf, inDesktop } from './desktop';
 import { isTyping } from './shortcuts';
 import { go } from './useAddress';
-import { useUpdate } from './useUpdate';
+import type { News } from './news';
+import { UpdateButton } from './UpdateButton';
+import { useFound } from './useFound';
+import type { Update } from './update';
 
 type History = EventTarget & { canGoBack: boolean; canGoForward: boolean; back: () => { finished: Promise<unknown> }; forward: () => { finished: Promise<unknown> } };
 const trail = () => (window as unknown as { navigation: History }).navigation;
@@ -78,16 +81,28 @@ function MenuButton({ plain }: { plain: boolean }) {
   );
 }
 
-function UpdateButton() {
-  const { toasts } = useTools();
-  const update = useUpdate();
-  if (!update) return null;
+function NewsLine() {
+  const { news } = useTools();
+  const { closed } = useSyncExternalStore(news.subscribe, news.get);
+  const found = useFound<News>('news');
+  if (!found || closed.includes(found.id)) return null;
   return (
-    <a href={update.url} target="_blank" rel="noreferrer" title={`Download Flipbook ${update.version} in your browser`} onClick={() => toasts.show({ text: 'Downloading in your browser. When it’s done, close Flipbook and open the file.', stays: true, action: { label: 'What’s new', run: () => window.open(update.news, '_blank', 'noreferrer') } })}>
-      <Download aria-hidden />
-      Update to {update.version}
-    </a>
+    <aside aria-label="News from Flipbook">
+      <p title={found.text}>{found.text}</p>
+      {found.link && <a href={found.link.url} target="_blank" rel="noreferrer" title={found.link.url}>{found.link.label}</a>}
+      <button type="button" title="Close" aria-label="Close this news" onClick={() => news.close(found.id)}>
+        <X aria-hidden />
+      </button>
+    </aside>
   );
+}
+
+function Notice() {
+  const { news } = useTools();
+  const { on } = useSyncExternalStore(news.subscribe, news.get);
+  const update = useFound<Update>('update');
+  if (update) return <UpdateButton update={update} />;
+  return on && update === null ? <NewsLine /> : null;
 }
 
 function Bar({ plain }: { plain: boolean }) {
@@ -122,7 +137,7 @@ function Bar({ plain }: { plain: boolean }) {
         </>
       )}
       <span>{plain ? 'Flipbook' : workspace?.current.name}</span>
-      {!plain && <UpdateButton />}
+      {!plain && <Notice />}
     </header>
   );
 }

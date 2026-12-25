@@ -1,6 +1,6 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. It says when a newer version is out, but does not install it itself ([Updates](#updates)). Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. It says when a newer version is out and downloads it when you ask, but you run the installer ([Updates](#updates)). Back to the [README](../README.md).
 
 ## Get it
 
@@ -30,7 +30,7 @@ npm run pack                     # writes the app to a folder in desktop/dist/, 
 | A Mac with Intel | `Flipbook-Mac-Intel.dmg` |
 | Linux, 64-bit Intel or AMD | `Flipbook-Linux.deb`, for Ubuntu, Debian and systems based on them |
 
-GitHub makes all four (`.github/workflows/installers.yml`): when a pull request changes `desktop/` or that file, when someone starts it by hand, and for a tag such as `v0.1.0`. Each one is installed there, opened by an agent's connector and asked for a picture of a design (`desktop/trial/installed.mjs`). For a tag it also puts them in a draft release, titled as a beta, with what changed and how to install it ([Versions and releases](releases.md)), which nobody else sees until someone publishes it. A tag that is moved replaces its draft; a published release is never replaced. Do not mark a release as a pre-release on GitHub: the download links skip those.
+GitHub makes all four (`.github/workflows/installers.yml`): when a pull request changes `desktop/` or that file, when someone starts it by hand, and for a tag such as `v0.1.0`. Each one is installed there, opened by an agent's connector and asked for a picture of a design (`desktop/trial/installed.mjs`). For a tag it also records which commit they were built from, as a GitHub attestation, and puts them in a draft release, titled as a beta, with what changed and how to install it ([Versions and releases](releases.md)), which nobody else sees until someone publishes it. A tag that is moved replaces its draft; a published release is never replaced. Do not mark a release as a pre-release on GitHub: the download links skip those.
 
 ### Windows
 
@@ -57,12 +57,23 @@ On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
 
 ## Updates
 
-The installed app asks GitHub for Flipbook's latest release when it opens, once setup is done, and about every six hours while it stays open. When that release is newer and has an installer for this computer, **Update to** with its version appears at the right of the title bar. Pressing it downloads that installer in your browser. A message says so and stays until you close it. Its **What's new** opens the website's changelog at that version. Close Flipbook, then open the file: the sections above say what happens next. Flipbook never downloads or installs anything itself.
+The installed app looks for a newer version when it opens, once setup is done, and about every six hours while it stays open. When there is one for this computer, **Update to** with its version appears at the right of the title bar. It opens what is new in that version, with **Download**. When the download is done and checked, **Open the installer** opens it. The sections above say what happens next. Flipbook never downloads or installs anything until you press the button.
 
-- **What it sends:** a plain request to `api.github.com`, as opening the releases page would, with the version of Flipbook in it. Nothing about you, your app or your designs.
+- **Only signed versions count.** The app reads `release.json` on the repository's `signed` branch, in the folder named after its own two keys, and believes it only when one of Flipbook's two keys signed it (`desktop/keys.js`). It holds the version, what is new, and the size and SHA-256 fingerprint of each installer. A file with another fingerprint is deleted, and the fingerprint is checked again just before the installer opens. So someone who gets into the repository can hold back an update, but cannot make the app offer another file ([Signing](releases.md#signing)).
+- **Older files are refused.** Each signed file has a number that only goes up. The app keeps the last one it took as `signed-release.json` in Electron's folder for the app's own data, checks it again when it opens, and never goes back.
+- **Where the installer goes:** a folder of the app's own, emptied when Flipbook starts. On Linux it goes to your Downloads, because some software installers cannot read an app's own folder. Your system may not show its usual warning for it, because Flipbook downloaded it and not a browser.
+- **What it sends:** a plain request to `raw.githubusercontent.com`, and to `github.com` for the installer, with the version of Flipbook in it. Nothing about you, your app or your designs.
 - **Without a connection** nothing new is shown, and it tries again about half an hour later.
-- **Drafts and pre-releases do not count**, and neither does the app run from a checkout.
+- **The app run from a checkout** does not look.
 - **A copy you packed yourself** with `npm run pack` shows the button too, but the installer puts another copy beside it. Pull and pack again instead.
+
+## News
+
+Now and then the title bar shows one line from Flipbook's maker, at most with one link, in the place of **Update to**. An update comes first. The cross closes it for good, and it goes by itself on its end date. None shows during setup.
+
+- **It is signed too,** as `news.json` beside `release.json`, with the same keys and rules. It is shown as plain text, and a link opens in your browser and can only be an `https://` address.
+- **Everyone gets the same file.** Nothing says who you are, and Flipbook counts neither who saw it nor who opened the link.
+- **To turn it off:** **News from Flipbook** in **Settings**, **App**. Every Flipbook window then stops asking for the file. That choice and what you closed are kept in the app's window storage, on this computer.
 
 ## Its config folder
 
@@ -97,7 +108,7 @@ There is no port, so no other device can reach Flipbook, and no page in your bro
 
 Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 12 to 16 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`).
 
-The app itself goes online only to ask GitHub whether a newer version is out ([Updates](#updates)) and, where the system has no spelling checker of its own, as on Linux, to download a spelling dictionary. Neither sends anything about you or your designs.
+The app itself goes online only to ask GitHub whether a newer version is out ([Updates](#updates)), to download it when you ask, to look for [news](#news) unless you turned it off, and, where the system has no spelling checker of its own, as on Linux, to download a spelling dictionary. None of these sends anything about you or your designs.
 
 ## What the package leaves out
 
@@ -114,7 +125,10 @@ desktop/differ.js               Finds where two of those pictures differ.
 desktop/opening.js, start.html  What covers the window while Flipbook starts: a view of its own, so the app loading under it
                                 never makes it stutter. It goes when the page sets `data-opened`, after 4 seconds at most.
 desktop/appMenu.js              What Menu holds. The page asks for it at /menu, and is told what was chosen when it closes.
-desktop/update.js               Whether a newer release is out. The page asks for it at /update.
+desktop/signed.js               Opens a signed file, refuses an older one, and asks GitHub for the next.
+desktop/keys.js                 The public halves of the two keys. npm run sign -- keys writes them.
+desktop/update.js               Whether a newer version is out, and downloading and checking its installer. The page asks at /update.
+desktop/news.js                 What news may hold. The page asks for it at /news.
 desktop/windowPlace.js          Where the window opens.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.

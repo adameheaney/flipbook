@@ -35,6 +35,7 @@
     "site:build": "node scripts/build-site.mjs",
     "site:preview": "vite preview site --configLoader native",
     "release": "node scripts/release.mjs",
+    "sign": "node scripts/sign.mjs",
     "tokens": "node scripts/app-tokens.mjs"
   },
   "dependencies": {

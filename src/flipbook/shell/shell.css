@@ -36,9 +36,25 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
     &:disabled { opacity: var(--state-disabled-opacity); cursor: default; }
   }
   & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px var(--gap-tight); }
-  & > a {
-    -webkit-app-region: no-drag;
+  & > aside {
+    display: flex;
+    align-items: center;
+    gap: var(--control-gap);
+    min-width: 0;
+    margin-inline-start: auto;
+
+    & > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; padding-block: 4px; }
+    & > :is(a, button) { -webkit-app-region: no-drag; flex: none; color: var(--color-on-rail); border-radius: var(--control-radius-inner); }
+    & > a { padding: 4px 2px; text-underline-offset: 3px; }
+    & > button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+    & > button:hover { color: var(--color-on-rail); }
+    & svg { width: 14px; height: 14px; }
+    & > :focus-visible { outline: var(--focus-ring-width) solid var(--color-on-rail); }
+  }
+  & > button.fb-bar-update {
+    font: inherit;
     flex: none;
+    width: auto;
     display: flex;
     align-items: center;
     gap: var(--control-gap);
@@ -48,10 +64,10 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
     border-radius: var(--control-radius-inner);
     background: var(--color-on-rail);
     color: var(--color-rail);
-    text-decoration: none;
     white-space: nowrap;
 
     & svg { width: 14px; height: 14px; }
+    &:is(:hover:enabled, [aria-expanded='true']) { color: var(--color-rail); }
     &:hover { background: color-mix(in srgb, var(--color-on-rail) 88%, var(--color-rail)); }
     &:focus-visible { outline: var(--focus-ring-width) solid var(--color-on-rail); outline-offset: 2px; }
   }
@@ -273,3 +289,13 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
   .fb-rail > :is(a, button) { width: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { :is(.fb-shell, .fb-shell *) { animation: none !important; transition: none !important; } }
+.fb-update-notes {
+  display: grid;
+  gap: var(--gap-related);
+  max-height: 46vh;
+  overflow-y: auto;
+
+  & :is(h3, p, ul) { margin: 0; }
+  & h3 { font-size: inherit; }
+  & ul { padding-inline-start: 1.2em; }
+}

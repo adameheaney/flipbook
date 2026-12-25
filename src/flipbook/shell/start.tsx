@@ -29,6 +29,7 @@ import { createDrafts } from './drafts';
 import { createKept } from './kept';
 import { createLive, type Env } from './live';
 import { createStart, landing } from './opening';
+import { createNews } from './news';
 import { parsePlace } from './address';
 import { go } from './useAddress';
 import { Shell } from './Shell';
@@ -88,6 +89,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     quiet: createQuiet(() => env.get('runs/quiet')),
     api: { get: env.get, post: env.post, put: env.put },
     start,
+    news: createNews(localStorage),
     theme: createTheme(document.documentElement, localStorage, matchMedia('(prefers-color-scheme: dark)')),
   };
   new MutationObserver(tools.theme.putBack).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -96,6 +98,8 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
   tellKeys();
   const press = (e: KeyboardEvent) => void tools.shortcuts.press(e);
   window.addEventListener('keydown', press);
+  const elsewhere = (e: StorageEvent) => tools.news.reread(e.key);
+  window.addEventListener('storage', elsewhere);
   let noted = '';
   const note = () => {
     const { phase, workspace, project, runs } = live.get();
@@ -127,6 +131,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
   root.render(<Shell tools={tools} />);
   return () => {
     window.removeEventListener('keydown', press);
+    window.removeEventListener('storage', elsewhere);
     window.removeEventListener('hashchange', note);
     offNote();
     offRuns();

@@ -8,6 +8,10 @@ workspace/
 # rest of this app's own design system, and its own .gitignore leaves out the drafts in runs/.
 /design-system/
 
+# News being written, before npm run sign posts it, and signing keys, which never belong here
+/news.json
+*.key.json
+
 # Logs and local environment
 npm-debug.log*
 *.log

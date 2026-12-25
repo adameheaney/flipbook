@@ -8,6 +8,9 @@ import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '
 import { START, coverWindow, startPage } from './opening.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
 import { comparePages, shootPage } from './shoot.js';
+import { KEYS } from './keys.js';
+import { NEWS, newsIn } from './news.js';
+import { createSource, createTrust } from './signed.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
 import { zoomAfter } from './zoom.js';
@@ -24,6 +27,7 @@ const PRESS_MS = 5000;
 const LOOK_MS = 4000;
 const STUCK_LOOKS = 3;
 const ASK_MS = 15000;
+const DOWNLOAD_MS = 60 * 60 * 1000;
 const BAR = 36;
 const MAC = process.platform === 'darwin';
 
@@ -38,8 +42,37 @@ const quits = process.argv.includes(TO_QUIT);
 const first = app.requestSingleInstanceLock({ quits: quits && process.execPath });
 if (!first || quits) app.exit(0);
 
-const updates = createUpdates({ version: app.getVersion(), installer: installerFor(process.platform, process.arch, app.runningUnderARM64Translation), ask: (url) => net.fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(ASK_MS) }) });
-const tellUpdate = async () => Response.json({ update: app.isPackaged && !TRIAL ? await updates() : null });
+const online = app.isPackaged && !TRIAL;
+const get = (ms) => (url) => net.fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(ms) });
+const keptIn = (name) => {
+  const file = path.join(app.getPath('userData'), name);
+  return { read: () => fs.readFileSync(file, 'utf8'), write: (text) => fs.writeFileSync(file, text) };
+};
+const trust = createTrust(KEYS);
+const signed = (kind) => createSource({ kind, trust, ask: get(ASK_MS), kept: keptIn(`signed-${kind}.json`) });
+const release = signed('release');
+const news = signed('news');
+const updates = createUpdates({
+  version: app.getVersion(),
+  installer: installerFor(process.platform, process.arch, app.runningUnderARM64Translation),
+  source: release,
+  own: first && !quits && process.platform !== 'linux',
+  folder: process.platform === 'linux' ? app.getPath('downloads') : path.join(app.getPath('userData'), 'updates'),
+  get: get(DOWNLOAD_MS),
+  run: (file) => shell.openPath(file),
+});
+
+async function answerUpdate({ method }, { searchParams }) {
+  if (method === 'GET') return Response.json({ update: online ? await updates.look() : null });
+  if (method !== 'POST' || !online) return new Response('Not found.', { status: 404 });
+  try {
+    await (searchParams.has('open') ? updates.open() : updates.download());
+    return Response.json({ platform: process.platform });
+  } catch (err) {
+    return Response.json({ error: err.message }, { status: 500 });
+  }
+}
+const answerNews = async () => Response.json({ news: online ? newsIn(await news()) : null });
 
 function answer(request) {
   const url = new URL(request.url);
@@ -52,7 +85,8 @@ function answer(request) {
   }
   if (!designs && url.pathname === START) return startPage(HERE);
   if (!designs && url.pathname === MENU) return request.method === 'POST' ? showMenu(url.searchParams) : new Response('Not found.', { status: 404 });
-  if (!designs && url.pathname === UPDATE) return tellUpdate();
+  if (!designs && url.pathname === UPDATE) return answerUpdate(request, url);
+  if (!designs && url.pathname === NEWS) return answerNews();
   return new Promise((resolve, reject) => {
     const { origin: _origin, ...kept } = Object.fromEntries(request.headers);
     const headers = { ...kept, host: designs ? 'localhost' : '127.0.0.1', 'sec-fetch-site': 'same-origin' };

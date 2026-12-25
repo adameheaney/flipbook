@@ -128,8 +128,8 @@
   --k-well: color-mix(in srgb, var(--color-text) 15%, var(--color-surface));
   --k-text: var(--color-text);
   --k-muted: var(--color-text-muted);
-  --k-primary: var(--color-accent);
-  --k-on-primary: var(--color-on-accent);
+  --k-primary: var(--color-border-strong);
+  --k-on-primary: var(--color-surface);
   --k-line-2: color-mix(in srgb, var(--color-text) 28%, var(--color-surface));
   --k-r-ctl: 0;
   --k-r-tile: 0;

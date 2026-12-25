@@ -354,7 +354,7 @@
 
   & svg { width: 15px; height: 15px; }
   &[data-state='failed'] { background: var(--color-danger); color: var(--color-on-danger); }
-  &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: 3px; }
+  &:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus), 0 0 0 6px var(--color-surface); }
 }
 .fb-pin-area { position: absolute; border-radius: 4px; box-shadow: 0 0 0 2px var(--color-focus), 0 0 0 4px var(--color-surface); }
 .fb-bubble {
@@ -387,4 +387,4 @@
 .fb-bubble-do { display: flex; justify-content: flex-end; gap: var(--control-gap); }
 .fb-bubble-also { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-gap); }
 .fb-bubble-bad { color: var(--color-danger-text); font-size: var(--text-caption-size); }
-.fb-card > .fb-card-count { inset: 6px 6px auto auto; min-width: 20px; height: 20px; padding-inline: 6px; background: var(--color-accent); color: var(--color-on-accent); }
+.fb-card > .fb-card-count { inset: 6px 6px auto auto; min-width: 20px; height: 20px; padding-inline: 6px; }

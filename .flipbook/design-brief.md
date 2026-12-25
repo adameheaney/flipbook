@@ -36,7 +36,7 @@ Bold and warm where it speaks, plain and clear where it works. Headings have rea
 
 The app is soft grays, slightly cool, with no pure black areas. It stays calm over hours, in light and in dark. Hierarchy comes from size, space and weight.
 
-Graphite, a soft near-black that turns pale gray in dark mode, means one thing: you can click this, or it is on. It fills the main button, switches that are on, checked boxes and the used part of a slider. Links are underlined and the focus ring is the color of text, so the app itself has no color but the note's. What is only selected, such as a tab, a row or a picture, gets a soft gray, a raised look or a gray ring, never graphite.
+Graphite, a soft near-black that turns pale gray in dark mode, means one thing: you can click this, or it is on. It fills the main button, switches that are on, checked boxes and the used part of a slider. Links are underlined and the focus ring is the color of text. The app itself has no color but the note's, the gold of the agent's pick, and status. What is only selected, such as a tab, a row or a picture, gets a soft gray, a raised look or a gray ring; only the small letter of the selected option turns dark.
 
 Magenta belongs to the note. It appears in the logo and in small marks, and never fills a button, a panel or a large area. Most screens show only a touch of it. Success, warning and error keep their own colors, used just as sparingly.
 

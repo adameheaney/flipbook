@@ -51,6 +51,13 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | - and =, 0 | Zoom, and fit everything, with designs side by side |
 | Ctrl+Enter, Esc | Save or cancel what you are writing in Direction. Ctrl+Enter also asks for the change you wrote on a round |
 
+### With the keyboard, a screen reader or high contrast
+
+- When a button goes away with what it did, such as **Approve** or **Dismiss**, or a search result opens another page, the keyboard moves on to the page you are on.
+- Flipping to another design by key says which one shows. The room's list and the page are named regions.
+- In a high contrast (forced colors) theme, controls get outlines and what is selected gets the theme's highlight color. Color swatches keep their own colors.
+- In a very low window, such as at 400% zoom, a round scrolls as one page.
+
 ## Setup
 
 Setup fills the window the first time Flipbook starts, and when you choose **Start something new**. It also shows in Activity while a workspace has no tokens and no designs. You can leave it and come back.

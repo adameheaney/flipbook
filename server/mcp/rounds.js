@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as S from '../store.js';
 import { atomically } from '../history/history.js';
 import { handOver } from '../app/guide.js';
-import { startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
+import { appStart, startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
 import { refuseDismissed } from '../rounds/dropped.js';
 import { recommendAsk, wantsRecommend } from '../rounds/recommend.js';
 import { promptParts, tokenRequestText } from '../rounds/context.js';
@@ -17,7 +17,6 @@ import { currentFindings } from '../checks/lint.js';
 import { reviewAnswer } from './housekeeping.js';
 import { cleanFlavors, findDirection, variantCount, allDirections, MAX_FLAVORS } from '../directions/flavors.js';
 import { cleanDecisions, decisionsSummary, isDecisionRound, approveRefusal } from '../rounds/decisions.js';
-import { alreadyReplaced, replacedFrom } from '../app/redesigns.js';
 import { ANSWER_LIMIT, sizeOf, fitParts, joinParts } from './answerSize.js';
 import { entryLine, tokenManual, manual } from './guide.js';
 import { inApp } from '../host.js';
@@ -137,20 +136,8 @@ export async function startRound(args) {
   if (hidden) return fail(hidden);
   const refining = picks.length > 0 || Boolean(args.fromCurrent);
   const count = asked ? asked.decisions.reduce((n, d) => n + d.options.length, 0) : Math.max(1, Math.min(4, Number(args.count) || Math.max(variantCount(flavors, allDirections()), refining || isWide(kind) ? 1 : DEFAULT_NEW_VARIANTS)));
-  const linked = fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
-  if (linked && !linked.access) args = { ...args, replaces: args.replaces || `${linked.file}#${linked.export}`, fromCurrent: false };
-  if (linked && S.repoRoot() && !fs.existsSync(path.join(S.repoRoot(), linked.file))) return fail(`${name} shows the app's ${linked.file}, which the app no longer has. When it moved, flipbook_library with action "add" and no ids follows it. Otherwise put the last design back with flipbook_restore_version, then start this round again.`);
-  let replaces = null;
-  if (args.replaces) {
-    if (!S.repoRoot()) return fail('No app is connected, so there is no component to replace. Leave replaces out.');
-    if (kind !== 'component' && !linked) return fail('replaces is for a component of the connected app. A scene draws the app\'s page by importing its parts from "@app/...".');
-    replaces = replacedFrom(args.replaces, name, { app: S.repoRoot(), root: S.getRoot() });
-    if (replaces.error) return fail(replaces.error);
-    const taken = alreadyReplaced(replaces, name, S.getRoot());
-    if (taken) return fail(taken);
-    const scene = kind !== 'page' && S.listArtifacts().find((a) => a.kind === 'page' && a.spec.link?.file === replaces.file && a.spec.link.export === replaces.export);
-    if (scene) return fail(`${replaces.file} (${replaces.export}) is what the scene ${scene.name} shows. To redesign it, start the round on that scene.`);
-  }
+  const { replaces, fromCurrent, error } = appStart(kind, name, args);
+  if (error) return fail(error);
   let created = false;
   if (!fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json'))) {
     await atomically(() => S.createArtifact(kind, name, String(args.description || '').slice(0, 400)));
@@ -164,7 +151,7 @@ export async function startRound(args) {
     count,
     picks,
     instruction: String(args.instruction || ''),
-    fromCurrent: Boolean(args.fromCurrent),
+    fromCurrent,
     flavors,
     created,
     ...(asked ? { decisions: args.decisions } : {}),

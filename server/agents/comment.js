@@ -5,7 +5,7 @@ import * as S from '../store.js';
 import { configDir } from '../brand.js';
 import { nounOf, isItemKind } from '../kinds.js';
 import { onWorkspaceChange } from '../workspace.js';
-import { compileWritten, finishAgentVariant } from '../rounds/generate.js';
+import { compileWritten, dropCopy, finishAgentVariant, startCopy } from '../rounds/generate.js';
 import { BREAKS, currentFindings } from '../checks/lint.js';
 import { agentEvents } from '../mcp/agentState.js';
 import { EDITORS, agentEnv, eachMessage, oneLine } from './headless.js';
@@ -129,7 +129,7 @@ function whoAnswers(given) {
 }
 
 export function listComments(runId, given = {}) {
-  if (!runId) return { comments: [], agent: null };
+  if (!runId) return { comments: [], agent: whoAnswers(given) };
   const id = S.checkRunId(String(runId || ''));
   let run;
   try {
@@ -145,32 +145,66 @@ export function listComments(runId, given = {}) {
 const lastAsk = (comment) => comment.messages.findLast((m) => m.by === 'you');
 const said = (by, text) => ({ by, text, at: Date.now() });
 
-export function addComment({ runId, variant, spot, view, text }, given = {}) {
-  const { run, variant: v } = openVariant(runId, variant);
+function askedFor(text) {
   const asked = words(text, TEXT_MOST + 1);
   if (!asked) throw new S.HttpError(400, 'Say what to change.');
   if (asked.length > TEXT_MOST) throw new S.HttpError(400, `A comment is at most ${TEXT_MOST} characters.`);
-  const all = S.readComments(run.id);
-  if (all.length >= MOST) throw new S.HttpError(409, `This round has ${MOST} comments. Resolve some first.`);
+  return asked;
+}
+
+function needAgent(given) {
   const agent = agentFor('comments', given);
   if (!agent) throw new S.HttpError(409, 'No connected agent can take comments. Connect Claude Code or Codex in Settings.');
   commentable(agent.id, given);
-  const comment = {
-    id: randomUUID().slice(0, 8),
-    run: run.id,
-    variant: v,
-    spot: { ...Object.fromEntries(Object.entries(SPOT).map(([key, most]) => [key, words(spot?.[key], most)])), shell: spot?.shell === true },
-    view: { example: words(view?.example, 80), theme: view?.theme === 'dark' ? 'dark' : 'light', width: Number.isFinite(view?.width) ? Math.max(0, Math.round(view.width)) : 0 },
-    state: 'waiting',
-    pid: process.pid,
-    messages: [said('you', asked)],
-  };
+}
+
+const newComment = (runId, variant, spot, view, asked) => ({
+  id: randomUUID().slice(0, 8),
+  run: runId,
+  variant,
+  spot: { ...Object.fromEntries(Object.entries(SPOT).map(([key, most]) => [key, words(spot?.[key], most)])), shell: spot?.shell === true },
+  view: { example: words(view?.example, 80), theme: view?.theme === 'dark' ? 'dark' : 'light', width: Number.isFinite(view?.width) ? Math.max(0, Math.round(view.width)) : 0 },
+  state: 'waiting',
+  pid: process.pid,
+  messages: [said('you', asked)],
+});
+
+export function addComment({ runId, variant, kind, name, spot, view, text }, given = {}) {
+  if (!runId) return commentOnApproved({ kind, name, spot, view, text }, given);
+  const { run, variant: v } = openVariant(runId, variant);
+  const asked = askedFor(text);
+  const all = S.readComments(run.id);
+  if (all.length >= MOST) throw new S.HttpError(409, `This round has ${MOST} comments. Resolve some first.`);
+  needAgent(given);
+  const comment = newComment(run.id, v, spot, view, asked);
   S.saveComments(run.id, [...all, comment]);
   return line(comment, given);
 }
 
-function line(comment, given) {
-  const job = { id: comment.id, runId: comment.run, variant: comment.variant, root: S.getRoot(), given, stop: () => {}, free: S.markChanging(comment.run, comment.variant) };
+function commentOnApproved({ kind, name, spot, view, text }, given) {
+  if (!isItemKind(kind)) throw new S.HttpError(400, 'Comments are for components, scenes and app shells.');
+  const { spec, hasCode } = S.getArtifact(kind, S.checkName(name));
+  if (spec.status !== 'approved') throw new S.HttpError(409, `${name} is not approved yet. Comment on an option in its round instead.`);
+  if (!hasCode) throw new S.HttpError(409, `${name} has no code to change.`);
+  const asked = askedFor(text);
+  needAgent(given);
+  const newest = S.listRuns(kind, name).find((r) => r.variants.some((v) => ['ready', 'generating', 'error'].includes(v.status)));
+  const waiting = !newest || newest.approved ? [] : newest.variants.filter((v) => !v.dropped && !v.dismissed).map((v) => v.status);
+  if (waiting.includes('generating')) throw new S.HttpError(409, 'Your agent is still drawing a round of this design. Wait for it, or dismiss it in Activity first.');
+  if (waiting.includes('ready')) throw new S.HttpError(409, 'A round of this design is waiting for you. Comment on an option there, or decide it first.');
+  const run = startCopy({ kind, name, brief: asked, notes: 'Your change: Starts from the approved design, and changes only what your comments ask for.' });
+  const comment = newComment(run.id, run.variants[0].id, spot, view, asked);
+  try {
+    S.saveComments(run.id, [comment]);
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
+  return line(comment, given, { copied: true });
+}
+
+function line(comment, given, { copied = false } = {}) {
+  const job = { copied, id: comment.id, runId: comment.run, variant: comment.variant, root: S.getRoot(), given, stop: () => {}, free: S.markChanging(comment.run, comment.variant) };
   job.over = new Promise((resolve) => (job.end = resolve));
   queue.push(job);
   tell();
@@ -343,6 +377,9 @@ async function work(job) {
     settle(job.runId, job.id, state, text, state === 'done' ? null : before, { ...more, variant: job.variant });
   };
   try {
+    if (job.copied) await compileWritten(job.runId, job.variant).catch(() => null);
+    if (!here()) return;
+    if (job.stopped) return end('stopped');
     const { run } = openVariant(job.runId, job.variant);
     job.dir = S.variantDir(run.id, job.variant);
     before = S.readFolderWhole(job.dir);

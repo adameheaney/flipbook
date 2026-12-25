@@ -269,7 +269,7 @@
 @container fb-room (max-width: 400px) {
   .fb-stage { --page-padding: var(--inset-sm); }
   .fb-fold { padding-inline: 2px; }
-  .fb-act { grid-column: 1 / -1; justify-content: center; }
+  .fb-act { grid-column: 1 / -1; flex-wrap: wrap; justify-content: center; }
   .fb-where { grid-column: 1 / -1; justify-self: center; }
 }
 @media (prefers-reduced-motion: reduce) {

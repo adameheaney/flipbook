@@ -349,7 +349,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
     if (c.state === 'drawing') return <Button disabled>Not ready yet</Button>;
     return (
       <>
-        <Button look="danger" icon={X} aria-disabled={working || undefined} busy={act.busy === 'dismiss'} onClick={() => act.dismiss(c, nextLeft(cards, at), (id) => flip.current(id))}>Dismiss</Button>
+        <Button look="danger" icon={X} aria-disabled={working || undefined} busy={act.busy === 'dismiss'} onClick={() => act.dismiss(c, nextLeft(cards, at), (id) => flip.current(id))}>Dismiss {c.tag}</Button>
         {c.state === 'ready' && <Button look="approve" icon={Check} aria-disabled={working || undefined} busy={busy === 'approve'} onClick={() => approve(c)}>Approve {c.tag}</Button>}
       </>
     );

@@ -28,9 +28,9 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 - **Updates.** In the desktop app, **Update to** and a version at the top right means a newer Flipbook is out. Press it to see what is new and download the installer. Flipbook checks it, then **Open the installer** opens it ([Updates](desktop-app.md#updates)).
 - **News.** Now and then one line from Flipbook's maker shows in that same place. The cross closes it for good, and [Settings](#settings) turns news off ([News](desktop-app.md#news)).
 - **Undo and redo.** Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) take back and repeat the changes you make in Flipbook. Most changes also show a message with **Undo**. The cross on a message closes it. Your agent's changes are not on this list: ask it to take them back. See [Undo and Redo](workspaces.md#undo-and-redo).
-- **Comments are the exception.** A [comment on an element](#comments-on-an-element) in a round starts your agent by itself, for that one change.
-- **Copy buttons.** Flipbook cannot write in your agent's chat, so buttons such as **Copy for your agent** copy a request for you to paste there.
-- **Your agent sees what you have open.** Flipbook tells it which design you are looking at, what you picked and noted, and what you tuned. It can also open a page for you. When it starts a round, a message says so, with **Open**.
+- **Comments are the exception.** A [comment on an element](#comments-on-an-element) starts your agent by itself, for that one change.
+- **Copy buttons.** Flipbook cannot write in your agent's chat, so buttons such as **Copy for your agent** copy a request for you to paste there. The message that follows shows what was copied, and **See all** opens the whole text when it is long.
+- **Your agent sees what you have open.** Flipbook tells it which design you are looking at, what you picked and noted, and what you tuned. It can also open a page for you. When it starts a round, a message says so, with **Open** unless Activity is already showing it. Messages show at the top, clear of a round's options and buttons.
 
 ### Keys
 
@@ -44,7 +44,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | Left and Right | Flip through the designs |
 | A to F | Go straight to that option |
 | X | Flip between a design and what you have now, or between your app and its design |
-| M | Comment on an element of the option in view |
+| M | Comment on an element of the design in view |
 | 1 to 9 | Try another example, or go to a question |
 | [ and ] | The round before or after |
 | - and =, 0 | Zoom, and fit everything, with designs side by side |
@@ -71,13 +71,14 @@ A linked app's components are drawn from its own files, and nothing is copied. S
 
 ## Activity
 
-The list has up to six parts:
+The list has up to seven parts:
 
 - **First steps.** After you link an app, and until you approve your first design: **Link your app**, **Ask for a design** and **Approve one**, each checked off as it happens.
 - **Waiting for you.** Rounds being drawn, then rounds with something to look at, each with a line such as "3 directions to choose from" or "2 questions to settle". A round whose agent has not been heard from for three minutes says it went quiet.
 - **Worth another look.** Approved designs that may look different now, because a token, their app shell or your app's own code changed. The check on a row marks that design as fine, and **All N look fine** marks them all. **Copy for your agent** asks it to look at each one again, and to fix those that no longer look right.
 - **Hard to read.** The text colors in your saved tokens that are too faint on their background. Click one to fix it. It is gone when everything reads well.
 - **Your design system.** Once you have a look or a design, what your design system still needs, with a count such as "3 of 6": **Look**, **Ideas you like**, **Design brief**, **Rules**, **First components** and **First scene**. Each opens its page and is checked off once there is something in it, and the first one left is highlighted. It waits until **First steps** is done, and goes away when all six are there. **Hide this** hides it for this workspace in this browser.
+- **This is a sample store.** Only in the sample workspace, above **Your design system**: **Start something new** gives your own product its own workspace. **Hide this** hides both.
 - **Earlier.** The last seven rounds you approved. One that had a single design opens the design's own page, and its [history](#history) still has the round. One with several designs opens the round, and so does one whose design was replaced since or has a new round waiting.
 
 Activity opens the first round waiting for you. With nothing waiting it says **All caught up**, or how many designs are worth another look, and shows the designs you approved last; click one to open the design. A round you already approved opens only when you click it. With no designs yet, it asks **What should we design first?**: write what you need or start from a suggestion, then **Copy for your agent**. In a linked app it asks this in place of **All caught up** until you approve your first design, with suggestions for an app that already has screens. While `product.md` says nothing about the product, it also has an optional line for what your app is and who it’s for, saved there when you copy. Scenes, Components and App shells ask the same way while they are empty, and point you to choosing a look first if you have no tokens either.
@@ -88,7 +89,7 @@ A round is one request to your agent, with the options it drew for it. The bar a
 
 - **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu (the button that says the size and theme, such as **Laptop, light**), puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. For a component, the canvas has a row per example.
 - **Approve** makes that option the design. The first time, Flipbook tells you once what generated code can do. Approving is what puts code into your design system, and the design before it stays as a version.
-- **Dismiss** puts one option aside, and **Bring back** returns it. **Dismiss round**, in the **...** menu, puts the whole round aside. **Keep this one**, on **Now**, dismisses the round and keeps what you have.
+- **Dismiss**, with the option's letter, puts that one aside, and **Bring back** returns it. **Dismiss round**, in the **...** menu, puts the whole round aside. **Keep this one**, on **Now**, dismisses the round and keeps what you have.
 - **Your note**, in the side panel, says what to keep and what to change in an option. It saves as you write, and your agent reads it with your next request. **Copy request** asks for the next round from your notes.
 - **A comment** asks for a small change right now, on one element: see [Comments on an element](#comments-on-an-element). A note waits for the next round.
 - **Your agent's pick.** A gold thumbs up beside an option's letter marks the one your agent would pick: in the bar at the bottom, in the view of **All** and in the history. With that option in view, the panel says why. A round of questions has one for each question. The mark goes once you approve an option.
@@ -123,8 +124,9 @@ Both lists work like Scenes, with **Waiting for you** in place of **In play**. C
 
 ### Comments on an element
 
-**Comment on an element**, the speech bubble at the top (or M), lets you ask for a small change to one thing in an option. Point at the option to see each element outlined, click one, write what should change and press Enter. Shift and Enter starts a new line. It is there for an option of a component, a scene or an app shell that is ready and shown one at a time: not on **Now**, not side by side, and not in a tokens round.
+**Comment on an element**, the speech bubble at the top (or M), lets you ask for a small change to one thing in a design. Point at the design to see each element outlined, click one, write what should change and press Enter. Shift and Enter starts a new line. It is there for a component, a scene or an app shell, on an option of an open round and on the approved design's own page: not on **Now** in a round, not side by side, and not in a tokens round.
 
+- **On an approved design**, it starts a round with one option, a copy of the design, and makes the change there. The approved design stays as it is until you approve the option. The round stays until you approve or dismiss it, even when you stop the change. While your agent is still drawing a round of that design, or one waits for you, it asks you to settle that one first. A round that arrives while you are writing waits until you close the comment.
 - **It runs your agent once**, in the background: Claude Code or Codex, on your own sign-in and counting toward its usage. A pin on the element shows that it is working. You can keep looking around, and **Stop** ends it.
 - **At the end it says what it did**, in a sentence or two on the pin's card, and the option redraws. The card opens beside the pin, to the left when the side panel is in the way.
 - **Reply** there to adjust it. The agent goes on from what it did.
@@ -174,6 +176,8 @@ The side panel has what applies to the design in view, with the controls first:
 - **Save as a picture** saves the option and example on screen as a PNG, at the size you chose. A component on **Fit** is drawn in a page 1,180 wide. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so.
 
 What you changed under **Options** or **Hold it in a state** is in neither.
+
+Someone who has Flipbook does not need a file: commit your `.flipbook` folder, and they open the same design system from their copy of the repository. Rounds you have not approved stay on your computer. [What to commit](workspaces.md) has the list.
 
 **Build it in your app**, in the same dialog, is for when the design should become real. For an approved design, **Copy for your agent** copies a request to build it in your app's own code, with your app's own components and tokens, and to record it in Flipbook as built. Recording needs a workspace that is connected to your app. For an option you have not approved, it says to approve a design first.
 

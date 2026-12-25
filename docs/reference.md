@@ -240,8 +240,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         messages are read.
     models.js           GET /api/agents/jobs, and PUT { job, agent, model }: which agent and model for comments and for a
                         sync.
-    comment.js          GET /api/comments?run=, POST /api/comments { runId, variant, spot, view, text }, and /reply,
-                        /stop, /back and /resolve { runId, id }: comments on an element.
+    comment.js          GET /api/comments?run=, POST /api/comments { runId, variant, spot, view, text }, or { kind,
+                        name, spot, view, text } for an approved design, which opens a round with a copy of it. And
+                        /reply, /stop, /back and /resolve { runId, id }: comments on an element.
     link.js             POST /api/agents/link { id }, /link/stop and /link/tokens { tokens }: the one link that can
                         run, what the agent may do and is asked, and which step it is on. GET /api/agents has it as
                         link. In a workspace already in use it is a sync (app/merge.js).

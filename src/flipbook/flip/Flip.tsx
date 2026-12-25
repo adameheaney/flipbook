@@ -35,7 +35,7 @@ import { NOW, agentsPick, askFor, cardsOf, examplesOf, firstCard, inQuestion, is
 import type { Aim } from './Canvas';
 import { Compare } from './Compare';
 import { Coming, useComing } from './Coming';
-import { NotesOn, useNotes } from './Comments';
+import { NotesOn, useNotes, type Followed } from './Comments';
 import { useFailure } from './Cover';
 import { Earlier } from './Earlier';
 import { fixAsk, foundOn, oldLine, problems, type ItemChecks } from './found';
@@ -46,6 +46,7 @@ import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
 import { NewerNotice } from './NewerNotice';
 import { newerRound, restingRound } from './newer';
+import { approvedDesign, canComment, type Comment } from './pins';
 import { Pile, Room, ViewMenu } from './Stage';
 import { Strip } from './Strip';
 import { useAside, useRoundActions, useSpecs } from './useRound';
@@ -62,7 +63,7 @@ const trusted = () => {
 const PICK_REST = 260;
 const NO_TUNES = {};
 
-type Landing = { run: string; variant: string } | null;
+type Landing = { run: string; variant: string; comment?: Followed } | null;
 let carried: Landing = null;
 type FlipProps = { place: Place; run?: Run; artifact?: Artifact; onList?: () => void };
 
@@ -75,18 +76,34 @@ export function Flip({ place, run, artifact, onList }: FlipProps) {
   const [landing, setLanding] = useState<Landing>(() => carried);
   const [at, setAt] = useState('');
   const [details, setDetails] = useState<HTMLElement | null>(null);
-  const { look: looks } = useTools();
+  const [writing, setWriting] = useState(false);
+  const { live, look: looks, toasts } = useTools();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
+  const carry = (to: NonNullable<Landing>) => {
+    carried = to;
+    setLanding(to);
+  };
   const land = (r: Run, variant: string) => {
-    carried = { run: r.id, variant };
-    setLanding(carried);
+    carry({ run: r.id, variant });
     go(roundPlace(place, r));
+  };
+  const begun = async ({ id, run: round = '', variant }: Comment, paper: Followed['paper'], from: string) => {
+    const here = () => window.location.hash === from;
+    const to = { run: round, variant, comment: { id, paper } };
+    if (here()) carry(to);
+    await live.retry();
+    const started = live.get().runs.find((r) => r.id === round);
+    if (started && here()) {
+      carry(to);
+      go(roundPlace(place, started));
+    }
+    toasts.show({ text: 'Round started from your approved design, which stays as it is' });
   };
   const gone = place.round && !run ? putAwayRounds(story.past?.rounds ?? [], { kind, name: of.name }, runs).find((r) => r.id === place.round) : undefined;
   const lost = !place.version && Boolean(place.round) && !run && !gone;
   const pinned = Boolean(place.version || place.round);
   const held = useRef('');
-  const resting = pinned ? undefined : restingRound(runs, { kind, name: of.name }, held.current);
+  const resting = pinned || writing ? undefined : restingRound(runs, { kind, name: of.name }, held.current);
   useEffect(() => {
     held.current = resting?.id ?? '';
   }, [resting?.id]);
@@ -107,7 +124,7 @@ export function Flip({ place, run, artifact, onList }: FlipProps) {
           <Button onClick={() => go({ ...place, round: '' })}>Open {spoken(of.name)}</Button>
         </Trouble>
       ) : (
-        <Round key={shown?.id ?? 'now'} {...base} run={shown} landing={landing} landed={() => {
+        <Round key={shown?.id ?? 'now'} {...base} run={shown} landing={landing} begun={begun} writing={setWriting} landed={() => {
           carried = null;
           setLanding(null);
         }} />
@@ -118,7 +135,7 @@ export function Flip({ place, run, artifact, onList }: FlipProps) {
 
 export type StageProps = { place: Place; artifact?: Artifact; kind: Kind; name: string; tokens: string; story: Story; onList?: () => void; details: HTMLElement | null; showing: (at: string) => void; past: (text: string) => ReactNode };
 
-function Round({ place, run: stored, artifact, kind, name, tokens, story, onList, details, showing, past: history, landing, landed }: StageProps & { run?: Run; landing: Landing; landed: () => void }) {
+function Round({ place, run: stored, artifact, kind, name, tokens, story, onList, details, showing, past: history, landing, landed, begun, writing }: StageProps & { run?: Run; landing: Landing; landed: () => void; writing: (on: boolean) => void; begun: Parameters<typeof useNotes>[0]['begun'] }) {
   const { api, live, look: looks, teller, tunes, quiet: silence } = useTools();
   const quiet = useSyncExternalStore(silence.subscribe, silence.get).includes(stored?.id ?? '');
   const { runs, project } = useLive();
@@ -169,9 +186,15 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const done = isDone(run);
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
   const found = foundOn(card, checks);
-  const talk = useNotes(run?.id ?? '', open);
-  const commenting = open && !board && card?.state === 'ready' && at !== NOW && !card.away;
   const failed = useFailure(card?.dir ?? '');
+  const design = approvedDesign(run, artifact);
+  const talk = useNotes({ round: run?.id ?? '', can: open || Boolean(design), design, follow: wants ? landing?.comment : undefined, begun });
+  const drafting = Boolean(design && talk.notes.draft);
+  useEffect(() => {
+    writing(drafting);
+    return () => writing(false);
+  }, [drafting]);
+  const commenting = canComment({ card, open, board, design, failed: Boolean(failed) });
   const drawn = card?.state === 'ready' && !failed;
   const versions = story.versions?.versions;
   const current = versions?.find((v) => v.live);
@@ -352,7 +375,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           open={(id) => point(id)}
         />
       ) : part && !run ? (
-        <PartPage artifact={artifact!} spec={artifact!.spec} card={card} name={name} tokens={tokens} vars={tuning(card).vars} example={example} tryWith={playing.tryWith} played={playing.drawn(artifact!.spec)} epoch={epoch} />
+        <NotesOn notes={talk.notes}><PartPage artifact={artifact!} spec={artifact!.spec} card={card} name={name} tokens={tokens} vars={tuning(card).vars} example={example} tryWith={playing.tryWith} played={playing.drawn(artifact!.spec)} epoch={epoch} /></NotesOn>
       ) : (
         <div className="fb-solo">
           <NotesOn notes={talk.notes}><Pile {...shown} cards={strip} at={at} example={example} epoch={epoch} part={question?.part} spotOn={spotOn} others={(id) => othersReady(strip, id)} ask={(c) => askFor(run, c, name, quiet)} varsOf={(c) => tuning(c).vars} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} /></NotesOn>
@@ -391,7 +414,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     return <>{bin(c)}<Button icon={RotateCcw} busy={act.busy === 'restore'} onClick={() => act.restore(c)}>Bring back</Button></>;
   }
   function drop(c: Card) {
-    return <Button look="danger" icon={X} busy={act.busy === 'dismiss'} onClick={() => act.dismiss(c, nextLeft(strip, at), (id) => flip.current(id))}>Dismiss</Button>;
+    return <Button look="danger" icon={X} busy={act.busy === 'dismiss'} onClick={() => act.dismiss(c, nextLeft(strip, at), (id) => flip.current(id))}>Dismiss {c.tag}</Button>;
   }
   function goneActions() {
     return (

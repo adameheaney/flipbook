@@ -1047,6 +1047,32 @@ describe('health, size and what reaches the agent', () => {
     assert.deepEqual(out.olderOpenRounds, [`${ids[0]} component Open0 (1 ready)`]);
     assert.match(TOOLS.find((t) => t.name === 'flipbook_overview').description, /not on the current design/);
   });
+
+  test('a round a later one replaced is not told as open, as in the app', async () => {
+    resetRoot();
+    const { openRound, openTokenRounds, runsByItem } = await import('../src/status.ts');
+    const made = (n, name, more = {}) => S.saveStoredRun({ id: `202001010000${String(n).padStart(2, '0')}-open`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:${String(n).padStart(2, '0')}.000Z`, variants: [{ id: 'a', status: 'ready' }], ...more });
+    const idOf = (n) => `202001010000${String(n).padStart(2, '0')}-open`;
+    const pick = (n) => ({ picks: [{ runId: idOf(n), variant: 'a', note: '' }] });
+    made(1, 'Replaced');
+    made(2, 'Replaced', { ...pick(1), approved: 'a' });
+    made(3, 'Refined');
+    made(4, 'Refined', pick(3));
+    made(5, 'Stopped');
+    made(6, 'Stopped', { variants: [{ id: 'a', status: 'stopped' }] });
+    made(7, 'Tokens', { kind: 'tokens' });
+    made(8, 'Tokens', { kind: 'tokens', ...pick(7) });
+    made(9, 'Tokens', { kind: 'tokens' });
+    const all = S.listAllRuns();
+    const open = S.openRounds().map((r) => r.id);
+    assert.deepEqual(open, [9, 8, 5, 4].map(idOf));
+    const inApp = [...openTokenRounds(all), ...[...runsByItem(all).values()].filter((list) => list[0].kind !== 'tokens').map(openRound).filter(Boolean)];
+    assert.deepEqual(inApp.map((r) => r.id).sort(), [...open].sort());
+    for (let i = 10; i < 16; i++) made(i, `Later${i}`);
+    const out = jsonOf(await call('flipbook_overview'));
+    assert.deepEqual(out.olderOpenRounds, [`${idOf(5)} component Stopped (1 ready)`, `${idOf(4)} component Refined (1 ready)`]);
+    assert.deepEqual(out.openTokenRounds.map((r) => r.id), [9, 8].map(idOf));
+  });
 });
 
 describe('answer sizes', () => {

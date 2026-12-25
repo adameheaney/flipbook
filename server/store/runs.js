@@ -169,6 +169,21 @@ export function listAllRuns() {
   return shownRuns().map((e) => liveRun(e.run));
 }
 
+const BEGUN = new Set(['ready', 'generating', 'error']);
+
+export function openRounds(runs = listAllRuns()) {
+  const usedLater = new Set(runs.flatMap((r) => (r.kind === 'tokens' ? (r.picks || []).filter((p) => p.runId !== r.id).map((p) => p.runId) : [])));
+  const settled = new Set();
+  return runs.filter((r) => {
+    if (!r.variants.some((v) => BEGUN.has(v.status))) return false;
+    if (r.kind === 'tokens') return !r.approved && !usedLater.has(r.id);
+    const item = `${r.kind}/${r.name}`;
+    if (settled.has(item)) return false;
+    settled.add(item);
+    return !r.approved;
+  });
+}
+
 export function listStoredRuns() {
   return scanRuns().map((e) => e.run);
 }

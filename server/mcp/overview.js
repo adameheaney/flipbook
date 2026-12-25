@@ -93,8 +93,9 @@ export function overview() {
   const all = S.listAllRuns().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runs = all.slice(0, RECENT_ROUNDS);
   const recent = new Set(runs.map((r) => r.id));
-  const openTokens = all.filter((r) => r.kind === 'tokens' && !r.approved && !recent.has(r.id));
-  const olderOpen = all.filter((r) => r.kind !== 'tokens' && !r.approved && !recent.has(r.id) && r.variants.some((v) => v.status === 'ready'));
+  const older = S.openRounds(all).filter((r) => !recent.has(r.id));
+  const openTokens = older.filter((r) => r.kind === 'tokens');
+  const olderOpen = older.filter((r) => r.kind !== 'tokens' && r.variants.some((v) => v.status === 'ready'));
   const origin = flipbookOrigin();
   const none = inApp() ? 'no window open' : 'not open in a browser';
   const at = inApp() ? '' : ` (${origin})`;

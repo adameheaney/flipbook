@@ -150,9 +150,9 @@
   --color-on-rail: #f2f3f4;
   --color-on-rail-muted: #a5a7ad;
   --color-link: #e8e9eb;
-  --color-selected: #36383d;
-  --color-selected-raised: #43454b;
+  --color-selected: #3b3d43;
+  --color-selected-raised: #5c5f67;
   --color-selected-edge: #8b8e95;
-  --color-rail-selected: #36383d;
+  --color-rail-selected: #45474d;
   --shadow-popover: 0 1px 2px #00000066, 0 18px 40px -18px #000000cc;
 }

@@ -139,3 +139,11 @@ export function usersOf(artifact: Pick<Artifact, 'kind' | 'name' | 'hasCode'>, a
     return shell?.name === name && (shell.chosen || artifact.hasCode);
   });
 }
+
+const FEW = 3;
+const SHORT = 22;
+const ROW = 28;
+export function fitsInRow(label: string, choices: string[]): boolean {
+  const long = choices.join('').length;
+  return choices.length <= FEW && long <= SHORT && label.length + long <= ROW;
+}

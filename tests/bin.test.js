@@ -11,7 +11,7 @@ import { SHARED } from '../server/compile/compiler.js';
 
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(FLIPBOOK_DIR, 'package.json'), 'utf8'));
 const ENTRIES = ['bin/flipbook.mjs', 'scripts/start.mjs', 'server/handlers.js'];
-const READ_AT_RUNTIME = ['scripts/flipbook-mcp.mjs', 'docs/file-formats.md', 'src/lucideCore.ts', 'server/starter/standards.json', 'dist/index.html', 'dist/preview/view.html'];
+const READ_AT_RUNTIME = ['scripts/flipbook-mcp.mjs', 'docs/file-formats.md', 'src/lucideCore.ts', 'server/starter/standards.json', 'dist/index.html', 'dist/preview/view.html', 'dist/share-viewer.js'];
 const slash = (p) => p.replace(/\\/g, '/');
 const packageOf = (spec) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 const covered = (rel) => MANIFEST.files.some((f) => (f.endsWith('/') ? rel.startsWith(f) : rel === f));

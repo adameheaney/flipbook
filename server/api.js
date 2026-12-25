@@ -39,6 +39,8 @@ import { linkJob, linkedOver, startLink, stopLink } from './agents/link.js';
 import { addComment, listComments, putBack, replyTo, resolveComment, stopAllComments, stopComment, stopCommentsOn } from './agents/comment.js';
 import { agentFor, agentJobs, chooseAgent } from './agents/models.js';
 import { takeFromApp } from './app/merge.js';
+import { shareDesigns } from './share/share.js';
+import { sharePicture } from './share/picture.js';
 
 const safely = (fn, fallback) => {
   try {
@@ -234,6 +236,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       const { url, css, styles, problems, framed } = await compiled(q.entry);
       return { url, css, styles, problems, ...(framed ? { framed } : {}) };
     }
+    case 'POST /api/share':
+      return shareDesigns(body);
+    case 'POST /api/share/picture':
+      return sharePicture(body);
     case 'GET /api/files': {
       const dir = dirFromQuery(q);
       const spec = S.readJson(path.join(dir, 'spec.json'), null);

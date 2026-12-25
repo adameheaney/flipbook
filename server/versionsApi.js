@@ -15,6 +15,8 @@ export const KEEPS_VERSIONS = new Set([
   'POST /api/agent/selection',
   'POST /api/agent/checker',
   'POST /api/checks',
+  'POST /api/share',
+  'POST /api/share/picture',
   'PUT /api/background-checks',
   'POST /api/workspace/forget',
   'PUT /api/flavors',

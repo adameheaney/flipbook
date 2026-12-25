@@ -17,6 +17,7 @@ import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type Load
 import { COMPILED_EVENT, DesignProblem, filesOfEvent, needsReload } from './compiledDesign';
 import { causeOf, forgetCompiled, importDesign, loadSource, mergeStyles, signsOf, type LoadedStyle } from './designLoader';
 import { designRoom } from './designRoom';
+import { packedNow } from './packed';
 import { keepInside } from './keepInside';
 import type { Mounted, MountHost, MountOptions } from './mountOptions';
 import { spotlightIn } from './spotlight';
@@ -338,9 +339,10 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   if (opts.thumb) doc.documentElement.dataset.thumb = '';
   doc.documentElement.dataset.mode = opts.mode;
   if (isWide(kindOfDirPath(opts.dir) || '')) doc.documentElement.dataset.kind = 'page';
-  const tokens = doc.createElement('link');
-  tokens.rel = 'stylesheet';
-  tokens.href = `/api/tokens.css?v=${encodeURIComponent(tokensVersion(opts.version))}`;
+  const packed = packedNow();
+  const tokens = doc.createElement(packed ? 'style' : 'link');
+  if (packed) tokens.textContent = packed.tokens;
+  else Object.assign(tokens, { rel: 'stylesheet', href: `/api/tokens.css?v=${encodeURIComponent(tokensVersion(opts.version))}` });
   const harness = doc.createElement('style');
   harness.textContent = previewCss;
   const tuned = doc.createElement('style');
@@ -382,7 +384,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     host.wait(false);
   };
   let tokensReady = false;
-  const tokensIn = new Promise<void>((done) => {
+  const tokensIn = packed ? Promise.resolve() : new Promise<void>((done) => {
     for (const end of ['load', 'error']) tokens.addEventListener(end, () => done(), { once: true });
   });
   void tokensIn.then(() => (tokensReady = true));

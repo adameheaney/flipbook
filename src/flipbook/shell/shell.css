@@ -1,5 +1,5 @@
 body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
-.fb-shell { --fb-list-width: 304px; --fb-rail-width: calc(var(--rail-item-width) + var(--inset-md)); height: 100dvh; display: flex; flex-direction: column; }
+.fb-shell { --fb-list-width: 304px; --fb-rail-width: calc(var(--rail-item-width) + var(--inset-md)); height: 100dvh; overflow: clip; display: flex; flex-direction: column; }
 .fb-shell :is(h1, h2, h3, p, dl, dd) { margin: 0; }
 .fb-shell :is(h1, h2) { font-family: var(--font-family-heading); letter-spacing: -0.02em; }
 

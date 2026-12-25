@@ -396,7 +396,10 @@ async function run() {
   watchDesigns();
   serveIn(session.defaultSession);
   serveIn(session.fromPartition(HIDDEN));
-  session.defaultSession.on('will-download', (_event, item) => saved.follow(item));
+  session.defaultSession.on('will-download', (_event, item) => {
+    item.setSaveDialogOptions({ title: 'Save' });
+    saved.follow(item);
+  });
   session.fromPartition(HIDDEN).on('will-download', (event) => event.preventDefault());
   menu();
   if (!TRIAL) {

@@ -145,6 +145,17 @@ describe('what a place shows', () => {
     assert.equal(trail.hrefOf('activity', dataOf([], [{ ...runs[0], id: 'done' }])), '#/activity/done');
   });
 
+  test('a room comes back to the item, not to a round or version that is over', () => {
+    const open = { ...runs[0], id: 'open' };
+    const item = placeOf('system', { item: 'Button' });
+    const trail = createTrail();
+    trail.note({ ...item, round: 'open' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [open])), addressOf({ ...item, round: 'open' }));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, approved: 'a', approvedAt: 5 }])), addressOf(item));
+    trail.note({ ...item, version: '2' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf(item));
+  });
+
   test('a workspace has initials', () => {
     assert.deepEqual(['The Margin', 'Sample workspace', 'studio', 'x', 'The House of Cards', '', 'été-café'].map(initialsOf), ['TM', 'SW', 'ST', 'X', 'HC', '?', 'ÉC']);
   });

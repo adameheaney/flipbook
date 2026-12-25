@@ -102,7 +102,11 @@ export function titleOf(shown: Shown): string {
   return (!kindOfPlace(place) && PAGE_NAMES[place.tab]) || ROOM_NAMES[place.room];
 }
 
-export const resting = (p: Place, runs: Run[]): Place => (p.room === 'activity' && isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p);
+export function resting(p: Place, runs: Run[]): Place {
+  if (p.room === 'activity') return isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p;
+  if (!p.round && !p.version) return p;
+  return { ...p, version: '', round: openRounds(runs).some((r) => r.id === p.round) ? p.round : '' };
+}
 
 export function createTrail() {
   const last = new Map<Room, Place>();

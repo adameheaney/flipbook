@@ -2,12 +2,12 @@ import { Tiles } from '../item/Tiles';
 import { useLive } from '../shell/context';
 import { PageHead } from '../shell/Page';
 import { Note } from '../ui';
-import { recentDesigns, secondLooks } from './rounds';
+import { NextIdea } from './NextIdea';
+import { recentDesigns } from './rounds';
 
 export function CaughtUp({ onList }: { onList?: () => void }) {
   const { project, runs } = useLive();
   const { artifacts } = project!;
-  const looks = secondLooks(artifacts, runs).length;
   const recent = recentDesigns(artifacts, runs);
   return (
     <div className="fb-calm">
@@ -15,8 +15,8 @@ export function CaughtUp({ onList }: { onList?: () => void }) {
       <div>
         <section>
           <Note size={92} />
-          <h1>{looks ? 'No new designs' : 'All caught up'}</h1>
-          <p>{looks ? `${looks === 1 ? 'One approved design is' : `${looks} approved designs are`} worth another look, in the list.` : 'New work from your agent lands here.'}</p>
+          <small>Nothing is waiting for you. A good next step:</small>
+          <NextIdea />
         </section>
         {recent.length > 0 && (
           <section>

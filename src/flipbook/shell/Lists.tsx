@@ -18,8 +18,6 @@ import { go } from './useAddress';
 import { isBroken } from '../flip/failures';
 export type Wall = { on: boolean; set: (on: boolean) => void };
 type ListProps = { shown: Shown; data: Data };
-const NEW_SCENE = 'A settings page, where people change their name and password. Give me three directions.';
-const NEW_COMPONENT = 'A date picker for choosing a delivery day. Give me two directions.';
 
 const NONE = { page: 'Whole pages of your product will be listed here.', component: 'The pieces your scenes are built from.', shell: 'The frames your scenes sit in.' };
 
@@ -55,7 +53,7 @@ function Scenes(props: ListProps & { wall: Wall }) {
       <Head title="Scenes">
         <div className="fb-list-do">
           {total(props.data, 'page') > 0 && <ShowAll wall={props.wall} />}
-          <New noun="scene" example={NEW_SCENE} />
+          <New noun="scene" />
         </div>
       </Head>
       <Designs {...props} kind="page" />
@@ -83,7 +81,7 @@ function System(props: ListProps & { wall: Wall }) {
         <div className="fb-list-do">
           {kind && total(props.data, kind) > 0 && <ShowAll wall={props.wall} />}
           <SyncButton />
-          {kind === 'component' && <New noun="component" example={NEW_COMPONENT} />}
+          {kind === 'component' && <New noun="component" />}
         </div>
         <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }]} />
         {searchable && <SearchField label="Find a component" value={find} onChange={setFind} />}

@@ -110,7 +110,7 @@ export function PartPage({ artifact, spec, example, tryWith, played, epoch, ...s
         <div className="fb-examples">
           {groups.map(([title, list]) => (
             <section key={title} data-advised={list.some(isAdvised) || undefined} style={{ flexGrow: list.length }}>
-              <h3>{title}</h3>
+              <h2>{title}</h2>
               <div>
                 {list.map((e) => (list.some(isAdvised) ? (
                   <article key={e.id} className="fb-use" data-on={e.id === at.id || undefined}>
@@ -118,7 +118,7 @@ export function PartPage({ artifact, spec, example, tryWith, played, epoch, ...s
                       <Thumb {...shown} kind="component" example={e.id} paper={single} />
                     </button>
                     <div>
-                      <h4>{e.label}</h4>
+                      <h3>{e.label}</h3>
                       <Advice example={e} id={`fb-advice-${e.id}`} />
                     </div>
                   </article>

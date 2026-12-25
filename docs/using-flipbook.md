@@ -81,7 +81,7 @@ The list has up to seven parts:
 - **This is a sample store.** Only in the sample workspace, above **Your design system**: **Start something new** gives your own product its own workspace. **Hide this** hides both.
 - **Earlier.** The last seven rounds you approved. One that had a single design opens the design's own page, and its [history](#history) still has the round. One with several designs opens the round, and so does one whose design was replaced since or has a new round waiting.
 
-Activity opens the first round waiting for you. With nothing waiting it says **All caught up**, or how many designs are worth another look, and shows the designs you approved last; click one to open the design. A round you already approved opens only when you click it. With no designs yet, it asks **What should we design first?**: write what you need or start from a suggestion, then **Copy for your agent**. In a linked app it asks this in place of **All caught up** until you approve your first design, with suggestions for an app that already has screens. While `product.md` says nothing about the product, it also has an optional line for what your app is and who it’s for, saved there when you copy. Scenes, Components and App shells ask the same way while they are empty, and point you to choosing a look first if you have no tokens either.
+Activity opens the first round waiting for you. With nothing waiting it suggests **a good next step**, with a button that starts it, and shows the designs you approved last; click one to open the design. A design worth another look comes first, then what **Your design system** still needs and an empty [Product](#direction) page (not once you chose **Hide this**), then an approved design your app doesn’t have yet. After those come ideas for any time: your next page, another component, a new look for a scene you have, or something new for your mood board. **Show another idea** goes through them all, and with nothing pressing you get a different one each time you come back. A round you already approved opens only when you click it. With no designs yet, it asks **What should we design first?**: write what you need or start from a suggestion, then **Copy for your agent**. In a linked app it asks this in place of the next step until you approve your first design, with suggestions for an app that already has screens. While `product.md` says nothing about the product, it also has an optional line for what your app is and who it’s for, saved there when you copy. Scenes, Components and App shells ask the same way while they are empty, and point you to choosing a look first if you have no tokens either.
 
 ## A round
 
@@ -159,8 +159,8 @@ The side panel has what applies to the design in view, with the controls first:
 - What it is, in a few lines. **More** shows the rest of a long text.
 - **Examples** switches a scene or an app shell between its examples and states.
 - **Hold it in a state** and **Options** play with a component: hold it hovered, focused or with the mouse down, change its text or turn a part on. Only the states its styles react to are offered, and one that a single option sets is under Options. **Reset** puts it back, and on the approved design **Save as example** keeps what you made.
-- **Tune** has the sliders and choices your agent gave the design. **Keep it like this** saves your tuning to the approved design. If the design's styles don't use the control, the message has **Copy for your agent** to get it fixed. On an option, approving saves it.
-- **This example** edits or deletes the example in view.
+- **Tune** has the sliders and choices your agent gave the design. On a component it is folded until you open it, and Flipbook remembers which you chose. While you have tuned something, it says **Changed**. **Keep it like this** saves your tuning to the approved design. If the design's styles don't use the control, the message has **Copy for your agent** to get it fixed. On an option, approving saves it.
+- **This example**, folded in the same way, edits or deletes the example in view.
 - **Worth another look** says what changed under the design. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
 - **Your note**, on an option that is waiting for you, comes after the controls.
 
@@ -223,7 +223,7 @@ Tokens are your named values. There are five sheets: **Color**, **Type**, **Shap
 
 **Find a token** (or /) looks through all five sheets, by name, by what a token is for and by value. Clicking a token of another sheet opens that sheet at it.
 
-On **Color**, each group shows its colors **In use** beside the list, in light and dark. The token you are changing has a ring in the list, and is marked **Editing** where it shows in the pictures.
+On **Color**, each group shows its colors **In use** beside the list, in light or dark, whichever you are changing. The token you are changing has a ring in the list and in the picture.
 
 Click a token to change it in the side panel:
 

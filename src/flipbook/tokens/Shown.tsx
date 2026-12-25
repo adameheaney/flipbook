@@ -8,7 +8,6 @@ type HalfProps = { get: Get; at: string };
 const Part = ({ of, at, style, children }: { of: string[]; at: string; style?: CSSProperties; children?: ReactNode }) => (
   <div className="fb-shown-part" data-on={of.includes(at) || undefined} style={style}>
     {children}
-    {of.includes(at) && <em>Editing</em>}
   </div>
 );
 
@@ -94,21 +93,15 @@ const Status = ({ get, at }: HalfProps) => (
 
 const DRAWN = { surfaces: Surfaces, 'text-colors': Texts, lines: Lines, accent: Accent, status: Status };
 
-export function Shown({ group, at, modes, get }: { group: string; at: string; modes: Theme[]; get: (name: string, mode: Theme) => string }) {
+export function Shown({ group, at, mode, get }: { group: string; at: string; mode: Theme; get: (name: string, mode: Theme) => string }) {
   if (!SHOWN.has(group)) return null;
   const Half = DRAWN[group as keyof typeof DRAWN];
+  const read: Get = (name, or = '') => get(name, mode) || or;
   return (
-    <figure className="fb-shown" data-group={group} aria-hidden="true">
-      <figcaption>In use</figcaption>
-      <div>
-        {modes.map((mode) => {
-          const read: Get = (name, or = '') => get(name, mode) || or;
-          return (
-            <div key={mode} className="fb-shown-half" style={{ '--fb-mark': read('text', 'var(--color-text)'), '--fb-mark-ink': read('bg', 'var(--color-surface)'), background: read('bg', 'var(--color-surface)'), color: read('text', 'var(--color-text)') } as CSSProperties}>
-              <Half get={read} at={at} />
-            </div>
-          );
-        })}
+    <figure className="fb-shown" aria-hidden="true">
+      <figcaption>{`In use, in ${mode}`}</figcaption>
+      <div style={{ '--fb-mark': read('text', 'var(--color-text)'), background: read('bg', 'var(--color-surface)'), color: read('text', 'var(--color-text)') } as CSSProperties}>
+        <Half get={read} at={at} />
       </div>
     </figure>
   );

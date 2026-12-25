@@ -144,7 +144,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
         <TokenFonts href={version ? `/api/versions/tokens.css?id=${encodeURIComponent(version.id)}` : `/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
         <div className="fb-tokens-main" data-ground="panel">
           {drawn ? (
-            <Board ref={board} sheet={sheet} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : open} onList={onList}
+            <Board ref={board} sheet={sheet} mode={mode} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : open} onList={onList}
               past={history}
               tools={
                 <div className="fb-tools">

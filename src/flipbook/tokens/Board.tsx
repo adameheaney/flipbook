@@ -12,9 +12,9 @@ import { Face } from './Face';
 import { painted, sayValue } from './paint';
 import { Shown } from './Shown';
 
-type BoardProps = { ref?: Ref<HTMLDivElement>; sheet: string; flat: Token[]; at: string; all: boolean; setAll: (on: boolean) => void; pick?: (path: string) => void; onList?: () => void; past?: ReactNode; tools?: ReactNode; news?: ReactNode };
+type BoardProps = { ref?: Ref<HTMLDivElement>; sheet: string; mode: Theme; flat: Token[]; at: string; all: boolean; setAll: (on: boolean) => void; pick?: (path: string) => void; onList?: () => void; past?: ReactNode; tools?: ReactNode; news?: ReactNode };
 
-export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, tools, news }: BoardProps) {
+export function Board({ ref, sheet, mode, flat, at, all, setAll, pick, onList, past, tools, news }: BoardProps) {
   const { id, title } = sheetInfo(sheet);
   const [words, setWords] = useState('');
   const finding = Boolean(words.trim());
@@ -33,7 +33,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
   useEffect(() => {
     if (finding && at && !groups.some((g) => g.rows.some((r) => r.path === at))) setWords('');
   }, [at]);
-  const modes = useMemo(() => modesOf(flat), [flat]);
+  const seen = modesOf(flat).includes(mode) ? mode : 'light';
   const roles = useMemo<Map<string, Token>>(() => rolesIn(flat), [flat]);
   const colorOf = (name: string, mode: Theme) => {
     const token = roles.get(`color.${name}`);
@@ -133,7 +133,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
                 </div>
               ))}
             </div>
-            {!finding && !isBare(g) && <Shown group={g.id} at={at ? nameOf(at).replace(/^color-/, '') : ''} modes={modes} get={colorOf} />}
+            {!finding && !isBare(g) && <Shown group={g.id} at={at ? nameOf(at).replace(/^color-/, '') : ''} mode={seen} get={colorOf} />}
           </section>
         ))}
       <p className="fb-sr" role="status">{finding && `${groups.reduce((n, g) => n + g.rows.length, 0)} found`}</p>

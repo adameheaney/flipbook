@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { newsIn } from '../desktop/news.js';
 import { SIGNED, createSource, createTrust, folderOf, openSigned } from '../desktop/signed.js';
 import { INSTALLERS } from '../desktop/update.js';
-import { checkNews, filesOf, lockKey, makeKey, nextNumber, openedWith, plain, readKeys, retiredIn, seal, unlockKey } from '../scripts/signing.mjs';
+import { approvalOf, checkNews, filesOf, lockKey, makeKey, nextNumber, openedWith, passphraseFileOf, plain, readKeys, retiredIn, seal, unlockKey } from '../scripts/signing.mjs';
 import { needKeys } from '../scripts/release.mjs';
 import { createNews } from '../src/flipbook/shell/news.ts';
 
@@ -103,6 +103,17 @@ test('news is checked before it is signed', () => {
   assert.throws(() => checkNews({ ...draft, until: '2026-01-01' }, now), /still to come/);
   assert.throws(() => checkNews({ ...draft, until: '2029-01-01' }, now), /more than a year/);
   assert.throws(() => checkNews({ ...draft, link: { label: 'See it', url: 'http://example.com' } }, now), /https/);
+});
+
+test('the passphrase file is the one beside the key', () => {
+  assert.equal(passphraseFileOf('C:\\keys\\main.key.json'), 'C:\\keys\\main.passphrase.txt');
+  assert.equal(passphraseFileOf('/usb/flipbook-backup.key.json'), '/usb/flipbook-backup.passphrase.txt');
+});
+
+test('a yes counts only for exactly what was shown', () => {
+  const shown = { release: { version: '0.2.0', commit: 'a' } };
+  assert.equal(approvalOf(shown), approvalOf(structuredClone(shown)));
+  assert.notEqual(approvalOf(shown), approvalOf({ release: { version: '0.2.0', commit: 'b' } }));
 });
 
 test('a key file opens only with its passphrase', () => {

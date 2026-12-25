@@ -9,7 +9,7 @@ import { KEYS } from '../desktop/keys.js';
 import { folderOf } from '../desktop/signed.js';
 import { INSTALLERS } from '../desktop/update.js';
 import { VERSIONS } from '../site/changelog/versions.ts';
-import { checkNews, filesOf, lockKey, makeKey, nextNumber, openedWith, plain, readKeys, retiredIn, seal, unlockKey } from './signing.mjs';
+import { approvalOf, checkNews, filesOf, lockKey, makeKey, nextNumber, openedWith, passphraseFileOf, plain, readKeys, retiredIn, seal, unlockKey } from './signing.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'adameheaney/flipbook';
@@ -25,6 +25,7 @@ npm run sign -- news [file]         Sign and post the news in news.json
 npm run sign -- news --clear        Take the news down
 npm run sign -- retire              Stop trusting the main key, with the backup key
 
+--yes <code> signs what the same command just showed, when it runs outside a terminal.
 --backup <file> signs with the backup key. After that, apps never trust the main key again.
 --keys <version> signs for the copies that have that version's keys, after new keys were made. It needs --backup.`;
 
@@ -32,6 +33,7 @@ const run = (program, args, options = {}) => execFileSync(program, args, { cwd: 
 const git = (...args) => run('git', args);
 const gh = (...args) => run('gh', args);
 const say = (...lines) => console.log(lines.join('\n'));
+const inTerminal = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
 const stop = (why) => {
   throw new Error(why);
 };
@@ -127,7 +129,17 @@ function published(keys) {
   return { keys, folder, parent, others: entries.filter((line) => !mine(line)), files };
 }
 
-async function signer(there, backup) {
+async function passphraseOf(by, file) {
+  const beside = passphraseFileOf(file);
+  if (fs.existsSync(beside)) {
+    if (inTerminal() && (await ask('\nType yes to sign this: ')) !== 'yes') stop('Stopped. Nothing was signed.');
+    return fs.readFileSync(beside, 'utf8').trim();
+  }
+  if (!inTerminal()) stop(`${beside} is not there, so the passphrase has to be typed in a terminal.`);
+  return askHidden(`\nPassphrase for the ${by} key, or Ctrl+C to stop: `);
+}
+
+async function signer(there, wanted, { backup, yes }) {
   const file = backup || MAIN;
   if (!backup && (kept()[there.folder]?.retired || retiredIn(there.files, there.keys))) stop('The main key is retired, so apps would ignore this. Sign with --backup <file>.');
   if (!fs.existsSync(file)) stop(`${file} is not there.${backup ? '' : ' Sign on the computer that has the main key.'}`);
@@ -136,7 +148,9 @@ async function signer(there, backup) {
   if (by !== (backup ? 'backup' : 'main')) stop(`${file} is not the ${backup ? 'backup' : 'main'} key.`);
   if (publicKey !== there.keys[by]) stop(`${file} is not the ${by} key of the copies this is for.`);
   if (backup) say('', 'This is the backup key. Once an app sees it, that app never trusts the main key again.');
-  return unlockKey(text, await askHidden(`\nPassphrase for the ${by} key, or Ctrl+C to stop: `));
+  const code = approvalOf(wanted);
+  if (!inTerminal() && yes !== code) stop(`${yes ? 'This is not what that code was for. ' : ''}Nothing was signed. When Flipbook’s maker has said yes to exactly this, run it again with --yes ${code}`);
+  return unlockKey(text, await passphraseOf(by, file));
 }
 
 function publish(there, changed, message) {
@@ -170,7 +184,7 @@ function knownCommit(commit) {
   }
 }
 
-async function release(version, backup, keys) {
+async function release(version, how, keys) {
   const notes = VERSIONS.find((v) => v.id === version) ?? stop(`site/changelog/versions.ts has no entry for ${version ?? 'that version'}.`);
   const tag = `v${version}`;
   const commit = git('rev-parse', 'HEAD');
@@ -190,9 +204,9 @@ async function release(version, backup, keys) {
     }
     say('', `Flipbook ${version}, from commit ${commit}`, '', known ? 'Changes since the last one you signed:' : 'The latest changes in it:', plainLines(git('log', '--no-color', '--first-parent', '--format=%h  %an  %s', ...(known ? [`${before}..${commit}`] : ['-15', commit]))));
     say('', 'People will see:', `  ${plain(notes.about)}`, ...notes.groups.flatMap((g) => [`  ${plain(g.title)}`, ...g.items.map((x) => `  - ${plain(x)}`)]), '', ...INSTALLERS.map((name) => `${files[name].sha256}  ${name}`));
-    const key = await signer(there, backup);
     const { about, groups } = notes;
-    const ready = sealed(there, { release: { version, commit, notes: { about, groups }, files } }, key);
+    const wanted = { release: { version, commit, notes: { about, groups }, files } };
+    const ready = sealed(there, wanted, await signer(there, wanted, how));
     const same = (now) => JSON.stringify(Object.entries(listed(now)).sort()) === JSON.stringify(Object.entries(files).sort());
     const now = releaseNow(tag);
     if (!same(now)) stop('The files of the release changed while you were reading. Nothing was published. Find out why before you try again.');
@@ -208,20 +222,23 @@ async function release(version, backup, keys) {
 
 const plainLines = (text) => text.split('\n').map((line) => `  ${plain(line)}`).join('\n');
 
-async function news(file, clear, backup, keys) {
+async function news(file, clear, how, keys) {
   const data = { news: clear ? null : checkNews(JSON.parse(fs.readFileSync(path.resolve(file || path.join(ROOT, 'news.json')), 'utf8'))) };
   const there = published(keys);
   if (clear) say('This takes the news down.');
   else say('People will see:', '', `  ${data.news.text}${data.news.link ? `  [${data.news.link.label}]` : ''}`, '', `Link: ${data.news.link?.url ?? 'none'}`, `Until: ${new Date(data.news.until).toUTCString()}`);
-  publish(there, sealed(there, { news: data }, await signer(there, backup)), clear ? 'Take the news down' : 'Post news');
+  const wanted = { news: data };
+  publish(there, sealed(there, wanted, await signer(there, wanted, how)), clear ? 'Take the news down' : 'Post news');
   say('', 'Done. Open apps see it within about six hours.');
 }
 
-async function retire(backup, keys) {
+async function retire({ backup, yes }, keys) {
+  if (!backup && !inTerminal()) stop('Say where the backup key is: --backup <file>.');
   const file = backup || path.resolve(await ask('The backup key’s file: '));
   const there = published(keys);
   say('This takes down the news and the update on offer, and stops apps trusting the main key. It cannot be undone.');
-  publish(there, sealed(there, { release: null, news: { news: null } }, await signer(there, file)), 'Retire the main key');
+  const wanted = { release: null, news: { news: null } };
+  publish(there, sealed(there, wanted, await signer(there, wanted, { backup: file, yes })), 'Retire the main key');
   say('', 'Done. Sign with --backup from now on, and give the next version two new keys.');
 }
 
@@ -233,17 +250,17 @@ async function main(args) {
   const file = option('--backup');
   const backup = file && path.resolve(file);
   const older = option('--keys');
+  const how = { backup, yes: option('--yes') };
   const clear = args.includes('--clear');
   const [what, more] = args.filter((x) => x !== '--clear');
   if (!['keys', 'release', 'news', 'retire'].includes(what)) return say(HELP);
-  if (!process.stdin.isTTY || !process.stdout.isTTY) stop('Run this yourself, in a terminal. It asks for a passphrase only you know.');
-  if (what === 'keys') return keys();
+  if (what === 'keys') return inTerminal() ? keys() : stop('Run this in a terminal. It asks for new passphrases.');
   if (!KEYS.main || !KEYS.backup) stop('Make the keys first: npm run sign -- keys');
   if (older && !backup && what !== 'retire') stop('Older keys sign only with their backup key: add --backup <file>.');
   const keysFor = older ? readKeys(git('show', `refs/tags/v${older.replace(/^v/, '')}:desktop/keys.js`)) : KEYS;
-  if (what === 'release') return release(more, backup, keysFor);
-  if (what === 'news') return news(more, clear, backup, keysFor);
-  return retire(backup, keysFor);
+  if (what === 'release') return release(more, how, keysFor);
+  if (what === 'news') return news(more, clear, how, keysFor);
+  return retire(how, keysFor);
 }
 
 main(process.argv.slice(2)).catch((err) => {

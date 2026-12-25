@@ -92,11 +92,6 @@ export function spills(frame: Rect, box: Rect, clips: Rect[]): number {
   return clips.some((c) => pastFrame(frame, c) === 0) ? 0 : past;
 }
 
-export function layerSpill(layer: Rect, box: Rect, viewportWidth: number): number {
-  const reach = Math.max(box.right - layer.left, layer.right - box.left);
-  return pastFrame({ ...layer, left: 0, right: viewportWidth }, { ...box, left: 0, right: reach });
-}
-
 export function samplePoints(box: Rect): [number, number][] {
   const y = (box.top + box.bottom) / 2;
   const w = box.right - box.left;

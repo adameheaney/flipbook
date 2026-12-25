@@ -61,9 +61,10 @@
   & pre:focus-visible { outline: var(--focus-ring-width) solid var(--color-paper); outline-offset: var(--focus-ring-offset); }
   & textarea { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; pointer-events: none; }
   & .site-btn { min-block-size: 3.25rem; padding-inline: 1.5rem; background: var(--color-ink); color: var(--color-paper); font-size: 1.0625rem; }
-  & .site-btn:hover { background: #3a3a3a; }
+  & .site-btn:enabled:hover, & a.site-btn:hover { background: #3a3a3a; }
+  & .site-btn:disabled { cursor: default; }
   & article + article .site-btn { margin-block-start: auto; background: var(--color-paper); color: var(--color-ink); }
-  & article + article .site-btn:hover { background: #ece9e2; }
+  & article + article .site-btn:enabled:hover { background: #ece9e2; }
 }
 .site-steps {
   padding-block: clamp(4rem, 8cqi, 8rem) 0;

@@ -1,5 +1,6 @@
 import { DEVICES } from '../devices';
 import { openPacked } from '../preview/packed';
+import { frameLook } from '../preview/frameFit';
 import { mountPreview, type Mounted } from '../preview/previewHost';
 import { screensOf } from '../viewScreens';
 import { FIT, placeIn, shownState, stepIn, stepOf, type ShareFile } from './shareFile';
@@ -56,7 +57,8 @@ function place() {
   if (!frame) return;
   const room = { w: stage.clientWidth, h: stage.clientHeight };
   const { w, h, scale } = placeIn(room, matchMedia('(max-width: 640px)').matches ? FIT : width);
-  Object.assign(frame.style, { inlineSize: `${w}px`, blockSize: `${h}px`, insetInlineStart: `${Math.max(0, (room.w - w * scale) / 2)}px`, transform: scale === 1 ? '' : `scale(${scale})` });
+  const { zoom = 1, inlineSize = w } = frameLook({ width: w, height: h, scale, x: 0, y: 0 }, false, devicePixelRatio);
+  Object.assign(frame.style, { zoom: String(zoom), inlineSize: `${inlineSize}px`, blockSize: `${h}px`, insetInlineStart: `${Math.max(0, (room.w - w * scale) / 2)}px` });
 }
 
 function listStates() {
@@ -86,11 +88,11 @@ function draw() {
   mine.addEventListener('load', () => {
     if (frame !== mine) return;
     const win = mine.contentWindow!;
-    win.addEventListener('keydown', step);
     mounted = mountPreview(
       { win, doc: win.document, distance: () => 0, wait: () => {} },
       { dir: design.dir, name: design.name, mode: 'single', state: states.value || shown, theme, vars: design.vars, version: String(++draws), fill: true, framed: Boolean(width), restart: design.wide, reset: true, onSize: () => {} },
     );
+    win.addEventListener('keydown', step);
   }, { once: true });
   stage.append(mine);
   place();

@@ -13,7 +13,7 @@ button[aria-pressed='true'] { background: var(--on); font-weight: 650; }
 select { max-inline-size: 220px; border-color: var(--line); background: var(--bar); }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 main { position: relative; overflow: hidden; }
-iframe { position: absolute; inset-block-start: 0; border: 0; background: #ffffff; transform-origin: 0 0; }
+iframe { position: absolute; inset-block-start: 0; border: 0; background: #ffffff; }
 :root[data-theme='dark'] iframe { background: #131314; }
 noscript { padding: 48px 24px; font-size: 16px; }
 @media (max-width: 640px) {

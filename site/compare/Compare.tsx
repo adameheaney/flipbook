@@ -34,7 +34,7 @@ export function Compare() {
         <h2>What Flipbook can’t do</h2>
         <ul>
           <li><b>Draw by hand.</b> There are no drawing tools. You ask, compare and comment.</li>
-          <li><b>Work as a team.</b> It’s for one person on one computer, with no sharing yet.</li>
+          <li><b>Work as a team.</b> It’s for one person on one computer. You can send a design as a file, but not work on it together.</li>
           <li><b>Run your app.</b> It doesn’t build, host or publish anything.</li>
           <li><b>Link components that aren’t React.</b> For other apps, your agent makes stand-ins.</li>
         </ul>

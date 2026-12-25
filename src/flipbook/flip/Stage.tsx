@@ -80,9 +80,10 @@ type ToolsProps = {
   comment?: { on: boolean; set: (on: boolean) => void };
   reload: () => void;
   href?: string;
+  share?: ReactNode;
 };
 
-export function LookTools({ kind, board = false, one = board, setBoard, spot, setSpot, comment, reload, href }: ToolsProps) {
+export function LookTools({ kind, board = false, one = board, setBoard, spot, setSpot, comment, reload, href, share }: ToolsProps) {
   const { look: looks } = useTools();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
   useReloadKey(reload);
@@ -102,6 +103,7 @@ export function LookTools({ kind, board = false, one = board, setBoard, spot, se
         reload();
       }} />
       {href !== undefined && <IconButton label={openApart()} icon={ExternalLink} disabled={!href} onClick={() => window.open(href, '_blank', 'noopener')} />}
+      {share}
     </div>
   );
 }

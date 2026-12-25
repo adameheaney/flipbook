@@ -41,6 +41,7 @@ import { fixAsk, foundOn, oldLine, type ItemChecks } from './found';
 import { FoundButton, FoundList } from './FoundList';
 import type { Paper } from './look';
 import { RoundMenu } from './RoundMenu';
+import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
 import { NewerNotice } from './NewerNotice';
 import { newerRound, restingRound } from './newer';
@@ -303,7 +304,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         <LookTools kind={kind} board={board} setBoard={several ? (on) => {
           setAim(null);
           setWide(on);
-        } : undefined} spot={spotOn} setSpot={parts ? setSpot : undefined} comment={commenting ? { on: talk.notes.on, set: talk.notes.setOn } : undefined} href={href} reload={() => {
+        } : undefined} spot={spotOn} setSpot={parts ? setSpot : undefined} comment={commenting ? { on: talk.notes.on, set: talk.notes.setOn } : undefined} href={href} share={!gone && <Share sharing={{ kind, name, title: spoken(name), runId: run?.id ?? '', cards, at, state: example, theme: single, width, varsOf: (c) => tuning(c).vars }} />} reload={() => {
           setAim(null);
           setEpoch(epoch + 1);
         }} />

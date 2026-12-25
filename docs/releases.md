@@ -27,7 +27,7 @@ Once, in `site/changelog/versions.ts`, newest first. The website's Changelog sho
 3. Merge that into `main`, then push the tag on the merged commit: `git tag v0.2.0 origin/main`, then `git push origin v0.2.0`.
 4. GitHub builds and tries all four installers, then drafts the release ([The installers](desktop-app.md#the-installers)). If one fails for no reason of ours, run the failed job again.
 5. Install one from the draft, read the notes, and publish it. That puts it on the download links, and the update button appears within about six hours.
-6. Put the new installer sizes in `site/release.ts` if they changed, then [publish the website](website.md#publish-it), so **What's new** in the app finds the new version there.
+6. Put the new installer sizes in `site/release.ts` if they changed (for the first release, also set `OUT` to `true`), then [publish the website](website.md#publish-it), so **What's new** in the app finds the new version there.
 
 Until step 5 nobody else sees anything. To change a draft, merge the change, move the tag to it and push it again with `git push --force origin v0.2.0`: the draft is replaced. A published release is not.
 

@@ -2,7 +2,7 @@ export const UPDATE = '/update';
 const REPO = 'adameheaney/flipbook';
 export const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
 const FILES = `https://github.com/${REPO}/releases/download/`;
-const NEWS = 'https://adameheaney.github.io/flipbook/changelog/';
+const NEWS = 'https://useflipbook.app/changelog/';
 const AGAIN_MS = 6 * 60 * 60 * 1000;
 const RETRY_MS = 30 * 60 * 1000;
 

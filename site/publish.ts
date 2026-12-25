@@ -1,8 +1,8 @@
 import about from '../package.json' with { type: 'json' };
-import { LICENSE, LINKS, PROMPT, REPO, SITE, SIZES, SPACE, type Installer, type System } from './release.ts';
+import { LICENSE, LINKS, OUT, PROMPT, REPO, SITE, SIZES, SPACE, type Installer, type System } from './release.ts';
 
-export type Release = { prompt: string; links: Record<Installer, string>; sizes: Record<System, string>; space: string; repo: string; license: string; site: string; version: string };
-export const RELEASE: Release = { prompt: PROMPT, links: LINKS, sizes: SIZES, space: SPACE, repo: REPO, license: LICENSE, site: SITE, version: about.version };
+export type Release = { out: boolean; prompt: string; links: Record<Installer, string>; sizes: Record<System, string>; space: string; repo: string; license: string; site: string; version: string };
+export const RELEASE: Release = { out: OUT, prompt: PROMPT, links: LINKS, sizes: SIZES, space: SPACE, repo: REPO, license: LICENSE, site: SITE, version: about.version };
 
 const blank = (text: string) => !text.trim() || /\[[^\]]*\](?!\()/.test(text);
 const measured = (text: string) => /^\D*\d[\d.,]* ?[MG]B\b/.test(text);
@@ -20,8 +20,8 @@ export function unfinished({ prompt, links, sizes, space, site, version }: Relea
   return left;
 }
 
-export async function unreachable({ links, repo, license, version }: Release, ask: typeof fetch = fetch): Promise<string[]> {
-  const tried = await Promise.all([repo, license, `${repo}/releases/download/v${version}/Flipbook-Setup.exe`, ...Object.values(links)].map(async (url) => {
+export async function unreachable({ out, links, repo, license, version }: Release, ask: typeof fetch = fetch): Promise<string[]> {
+  const tried = await Promise.all([repo, license, ...(out ? [`${repo}/releases/download/v${version}/Flipbook-Setup.exe`, ...Object.values(links)] : [])].map(async (url) => {
     try {
       const { ok, status } = await ask(url, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
       return ok ? '' : `${url} answered ${status}`;

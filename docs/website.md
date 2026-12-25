@@ -2,15 +2,15 @@
 
 Flipbook's own website is in `site/`: Home, Compare, Pricing, Download, six pages of documentation, a changelog and a page for an address that does not exist. It is built with Vite and React and saved as finished HTML, so a page can be read before its scripts arrive, and any host for plain files can serve it. It is not part of the app or of the package. Back to the [README](../README.md).
 
-It is not published yet. The address, the repository link, the downloads and the prompt for agents are set in `site/release.ts`. The prompt sends an agent to [its own steps](install-with-an-agent.md), so those can change without publishing the site again.
+It is at https://useflipbook.app. `OUT` in `site/release.ts` says whether a version can be downloaded: while it is `false`, the site says the downloads are coming soon and links to none. The address, the repository link, the downloads and the prompt for agents are set in `site/release.ts`. The prompt sends an agent to [its own steps](install-with-an-agent.md), so those can change without publishing the site again.
 
 ## Work on it
 
 | Script | What it does |
 | --- | --- |
-| `npm run site:dev` | The site at http://127.0.0.1:5210/flipbook/, reloading as you edit |
+| `npm run site:dev` | The site at http://127.0.0.1:5210/, reloading as you edit |
 | `npm run site:build` | Builds it into `site/dist/` (gitignored): `scripts/build-site.mjs` builds the pages, then fills each with its HTML |
-| `npm run site:preview` | That build at http://127.0.0.1:5211/flipbook/ |
+| `npm run site:preview` | That build at http://127.0.0.1:5211/ |
 
 Look at a change on the built site too. There the browser takes over HTML that was drawn on your computer, so a page must first draw the same thing for everyone. What depends on the visitor, such as which system they use, is set after the first draw.
 
@@ -18,7 +18,7 @@ Look at a change on the built site too. There the browser takes over HTML that w
 
 | Path | Holds |
 | --- | --- |
-| `site/release.ts` | Every launch detail: the site's address, the repository and license links, the prompt for agents, the download links and sizes |
+| `site/release.ts` | Every launch detail: the site's address, whether a version is out, the repository and license links, the prompt for agents, the download links and sizes |
 | `site/pages.ts` | Each page's address, title and description, and the tags in its head |
 | `site/publish.ts` | What is still missing before the site can be published |
 | `site/shared/` | What pages share: the header, footer and buttons (`Page.tsx`, `shared.css`), the logos of other products, Flippy and the example app |
@@ -41,8 +41,8 @@ The opening animation on Home plays once per browser tab, and never for someone 
 
 ## Publish it
 
-1. Publish a release with all four installers ([The installers](desktop-app.md#the-installers)): follow [Make a release](releases.md#make-a-release) and publish the draft it makes. The download links answer only after that. Put the sizes GitHub prints for each installer in `site/release.ts`, and update [The desktop app](desktop-app.md), [Known limitations](limitations.md) and the README, which say there is no download yet.
-2. Publish from this repository. GitHub Pages serves a site under the name of the repository that publishes it, which is why `SITE` ends in `/flipbook/`.
-3. Fill in `site/release.ts`. If the site gets its own address, change `SITE`, keeping the `/` at the end: the paths in every page follow it.
-4. Run `npm run site:build -- --publish`. It stops and lists what is missing while there is a placeholder, while a download names another version than `package.json`, or while the repository, the license, a download or the release of this version does not answer.
-5. In the repository's settings, set GitHub Pages to publish from GitHub Actions. Then start **Publish the website** by hand on the Actions tab (`.github/workflows/site.yml`). Nothing else starts it. It also stops when GitHub Pages would serve the site at another address than `SITE`.
+Start **Publish the website** by hand on the Actions tab (`.github/workflows/site.yml`). Nothing else starts it, so a change to `site/` is live only after that. It runs `npm run site:build -- --publish`, which stops and lists what is missing while there is a placeholder, while a download names another version than `package.json`, while GitHub Pages would serve the site at another address than `SITE`, or while the repository, the license or, with `OUT` on, a download or the release of this version does not answer.
+
+After publishing the first release ([Make a release](releases.md#make-a-release)), put the sizes GitHub prints for each installer in `site/release.ts`, set `OUT` to `true` and publish the site again.
+
+**The address.** `useflipbook.app` is registered at GoDaddy and set as the custom domain in the repository's settings, under **Pages**, which also makes its certificate. Its DNS has GitHub's four `A` and four `AAAA` records for `@`, and a `CNAME` from `www` to `adameheaney.github.io`. A `.app` address opens over HTTPS only, so without the certificate nobody can open the site. The app's **What's new** link in `desktop/update.js` names the address too.

@@ -15,7 +15,7 @@ Flipbook is a desktop app for designing UI. It runs on this computer only, needs
 | Mac with Intel | https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Mac-Intel.dmg |
 | Ubuntu, Debian and systems based on them, 64-bit Intel or AMD | https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Linux.deb |
 
-There is no installer for other systems. If a link answers 404, no version has been released yet: say so, and stop.
+There is no installer for other systems. If a link answers 404, no version has been released yet: say so, and stop. Offer the other way, and wait for a yes: [running Flipbook from its code](install.md#run-it-from-the-code), in the browser. It needs Git and Node.js 22.12 or newer, stops when its terminal closes, and is connected by an address instead of the command in step 3.
 
 ## 2. Install it
 

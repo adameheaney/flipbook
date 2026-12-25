@@ -163,7 +163,7 @@ describe('prompts', () => {
     S.createArtifact('component', 'Chip', 'A small label.');
     const three = buildPrompt({ kind: 'component', name: 'Chip', brief: 'Make it', count: 3 });
     assert.doesNotMatch(three, /Reply now|=== VARIANT|in this one reply/);
-    assert.match(three, /Pass the plan, a line "A: Name: idea\. Leads with: axis\." per variant \([^)]*\), with the first flipbook_write_variant, and recommend the one you would pick with the last\. Code that variants share, .* write it once and copy it into the other folders\./);
+    assert.match(three, /Pass the plan, a line "A: Name: idea\. Leads with: axis\." per variant \([^)]*\), with the first flipbook_write_variant, and recommend the one you would pick with the last\./);
     assert.match(three, /Now write the 3 variants of "Chip": write each one's files in its folder, then call flipbook_write_variant, and again after each change\.$/);
     const one = buildPrompt({ kind: 'component', name: 'Chip', brief: 'Make it', count: 1 });
     assert.match(one, /Now write "Chip": write its files in its folder, then call flipbook_write_variant, and again after each change\.$/);

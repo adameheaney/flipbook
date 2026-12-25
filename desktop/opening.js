@@ -21,9 +21,10 @@ const OPENED = `new Promise((done) => {
 
 const within = (promise, ms) => Promise.race([promise.catch(() => null), new Promise((done) => setTimeout(done, ms, null))]);
 
-export function coverWindow(win, origin, webPreferences) {
+export function coverWindow(win, origin, webPreferences, follow) {
   const view = new WebContentsView({ webPreferences });
   const { webContents } = view;
+  follow(win, webContents);
   const fill = () => {
     const [width, height] = win.getContentSize();
     view.setBounds({ x: 0, y: 0, width, height });

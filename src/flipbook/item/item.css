@@ -159,7 +159,7 @@
 .fb-opts { display: grid; gap: 6px; }
 .fb-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
 .fb-opt > span:first-child { flex: none; max-width: 60%; }
-.fb-opt > .fb-menu-btn { min-width: 0; overflow: hidden; }
+.fb-opt > .fb-menu-btn { min-width: 0; }
 .fb-opt .fb-seg button { padding-inline: 9px; }
 .fb-opts .fb-field { gap: var(--gap-tight); }
 .fb-opts .fb-field label { font: inherit; }

@@ -28,7 +28,8 @@
       .view-picture { box-sizing: border-box; display: grid; place-items: center; block-size: 100dvh; padding: 24px; }
       html[data-bar] .view-picture { block-size: 100%; }
       .view-picture img { display: block; min-inline-size: 0; min-block-size: 0; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
-      .view-bar { display: flex; align-items: center; block-size: env(titlebar-area-height, 36px); padding-inline: calc(env(titlebar-area-x, 0px) + 16px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); background: light-dark(#e7e8eb, #1c1d20); color: light-dark(#575a61, #a5a7ad); color-scheme: light dark; font: 500 0.8125rem/1 'Figtree Variable', Figtree, system-ui, sans-serif; user-select: none; -webkit-app-region: drag; }
+      .view-bar { display: flex; align-items: center; block-size: env(titlebar-area-height, 36px); padding-inline: calc(env(titlebar-area-x, 0px) + 16px) calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); background: #e7e8eb; color: #575a61; font: 500 0.8125rem/1 'Figtree Variable', Figtree, system-ui, sans-serif; user-select: none; -webkit-app-region: drag; }
+      .view-bar[data-theme='dark'] { background: #1c1d20; color: #a5a7ad; }
       .view-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: 4px; }
       .view-problem { max-inline-size: 40rem; margin: 15vh auto 0; padding: 0 24px; font: 15px/1.5 system-ui, sans-serif; }
       .view-problem h1 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }

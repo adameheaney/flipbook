@@ -18,8 +18,8 @@ import { go } from './useAddress';
 import { isBroken } from '../flip/failures';
 export type Wall = { on: boolean; set: (on: boolean) => void };
 type ListProps = { shown: Shown; data: Data };
-const NEW_SCENE = 'Design a new scene in Flipbook: the library, where readers find the posts they saved. Give me three directions.';
-const NEW_COMPONENT = 'Design a new component in Flipbook: a date picker for scheduling a post. Give me two directions.';
+const NEW_SCENE = 'A settings page, where people change their name and password. Give me three directions.';
+const NEW_COMPONENT = 'A date picker for choosing a delivery day. Give me two directions.';
 
 const NONE = { page: 'Whole pages of your product will be listed here.', component: 'The pieces your scenes are built from.', shell: 'The frames your scenes sit in.' };
 

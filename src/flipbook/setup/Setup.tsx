@@ -204,7 +204,7 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
             {forward()}
           </>
         ) : (
-          full && <TextLink onClick={later}>{workspace!.current.isDefault ? 'Look around a sample blog first' : `Back to ${workspace!.current.name}`}</TextLink>
+          full && <TextLink onClick={later}>{workspace!.current.isDefault ? 'Look around a sample store first' : `Back to ${workspace!.current.name}`}</TextLink>
         )}
       </footer>
     </div>

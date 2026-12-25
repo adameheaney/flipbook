@@ -15,6 +15,7 @@ import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
 import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
 import { canShoot } from '../host.js';
+import * as V from '../versions.js';
 
 export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
 
@@ -222,11 +223,24 @@ export const TOOLS = [
 
 export const toolsNow = () => (canShoot() ? [...TOOLS, SCREENSHOT_TOOL] : TOOLS);
 
+const KEEPS_VERSIONS = new Set(['flipbook_open', 'flipbook_open_workspace', 'flipbook_write_variant']);
+
+const quietly = (sync) => {
+  try {
+    sync();
+  } catch {
+  }
+};
+
 export async function callTool(name, args, { session = null, job = null } = {}) {
   const tool = toolsNow().find((t) => t.name === name);
+  const changes = Boolean(tool) && !tool.annotations?.readOnlyHint && !KEEPS_VERSIONS.has(name);
+  if (changes) quietly(V.syncAll);
   try {
     return await tool.run(args && typeof args === 'object' ? args : {}, { session, job });
   } catch (e) {
     return fail(String(e?.message || e));
+  } finally {
+    if (changes) quietly(V.syncAgent);
   }
 }

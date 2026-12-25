@@ -142,6 +142,9 @@ export const appRequest = {
   end: () => void (appRequests = Math.max(0, appRequests - 1)),
 };
 
+let byAgent = false;
+const edit = () => ({ type: 'edit', ...(byAgent ? { by: 'agent' } : {}) });
+
 function provenance(kind, name, changes, records) {
   const mine = records.filter((d) => namesItem(d, kind, name));
   const by = mine.at(-1);
@@ -162,18 +165,18 @@ function provenance(kind, name, changes, records) {
       if (by.kept) break;
       return { label: 'Drawn from the app’s own code', source: { type: 'linked' }, note: 'The design was built into the app, so Flipbook shows the app’s file from here on.' };
     case 'tuned':
-      return { label: `Tuned ${(by.tuned || []).join(', ')}`, source: { type: 'edit' } };
+      return { label: `Tuned ${(by.tuned || []).join(', ')}`, source: edit() };
     case 'tokens-changed':
     case 'standards-changed':
     case 'product-changed':
-      return { label: what, source: { type: 'edit' } };
+      return { label: what, source: edit() };
     case 'undo':
     case 'redo':
       return { label: `After ${by.action}: ${clip(by.what || 'a change', 60)}`, source: { type: 'undo' } };
     default:
   }
   const codeChanged = changes.some((c) => c.startsWith('Styles changed') || c.startsWith('Structure'));
-  if (appRequests > 0) return { label: described ? what : 'Edited in Flipbook', source: { type: 'edit' } };
+  if (byAgent || appRequests > 0) return { label: described ? what : byAgent ? 'Edited by your agent' : 'Edited in Flipbook', source: edit() };
   return {
     label: described && !codeChanged ? what : 'Edited outside Flipbook',
     source: { type: 'external' },
@@ -356,7 +359,7 @@ function syncNow(kind, name) {
   const changes = headFiles ? changesBetween(kind, name, headFiles, files) : [];
   const meta = provenance(kind, name, changes, decisionsAfter(settled.get(syncKey(kind, name)), since));
   const newest = head && head.n === nextNumber(index) - 1;
-  if (head && newest && head.source?.type === 'edit' && meta.source.type === 'edit' && !head.title && !head.star && Date.now() - Date.parse(head.at) < COALESCE_MS) {
+  if (head && newest && head.source?.type === 'edit' && meta.source.type === 'edit' && !head.source.by && !meta.source.by && !head.title && !head.star && Date.now() - Date.parse(head.at) < COALESCE_MS) {
     const parentFiles = head.parent && byId(index, head.parent) ? filesOf(byId(index, head.parent)) : null;
     head.files = store(files);
     head.kept = bookkeeping(kind, name);
@@ -390,5 +393,14 @@ export function syncAll() {
       } catch {
       }
     }
+  }
+}
+
+export function syncAgent() {
+  byAgent = true;
+  try {
+    syncAll();
+  } finally {
+    byAgent = false;
   }
 }

@@ -27,7 +27,7 @@ function Spaces() {
   const items: MenuItem[] = [
     { id: 'now', label: current.name, sub: current.path ? shortPath(current.path) : 'The sample', face: initialsOf(current.name), checked: true, run: () => {} },
     ...others.map((x) => ({ id: x.path!, label: x.name, sub: x.exists === false ? 'Its folder isn’t there' : shortPath(x.path!), face: initialsOf(x.name), checked: false, disabled: x.exists === false, run: () => open(x.path, x.name) })),
-    ...(current.path === null ? [] : [{ id: 'sample', label: 'Sample workspace', sub: 'A small blog to look around in', face: initialsOf('Sample workspace'), checked: false, run: () => open(null, 'the sample') }]),
+    ...(current.path === null ? [] : [{ id: 'sample', label: 'Sample workspace', sub: 'A small store to look around in', face: initialsOf('Sample workspace'), checked: false, run: () => open(null, 'the sample') }]),
     { id: 'new', label: 'Start something new', icon: Plus, run: () => void spaces.startNew().then(() => go(placeOf('activity'))) },
     { id: 'more', label: 'Open another folder', icon: FolderOpen, run: () => setBrowsing(true) },
   ];

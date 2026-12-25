@@ -85,7 +85,7 @@ export const DESIGN_KEYS: KeyLine[] = [
   [['A', 'F'], 'Go straight to one, from A to F'],
   [['X'], 'Flip between a design and what you have now'],
   [['1', '9'], 'Try it with another example, or go to a question'],
-  [['M'], 'Comment on an element of the option you see'],
+  [['M'], 'Comment on an element of the design you see'],
   [['[', ']'], 'The round before or after'],
   [['-', '='], 'Zoom, with all of them side by side'],
   [['0'], 'Fit everything'],

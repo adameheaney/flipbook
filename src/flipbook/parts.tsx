@@ -12,6 +12,7 @@ import { BookOpen, Check, Compass, ExternalLink, Laptop, ListChecks, Moon, Plus,
 
 const toasts = createToasts();
 const nothing = () => {};
+const LONG = `Use Flipbook: fix these in my design, and tell me before you change how anything looks.\n\n${Array.from({ length: 24 }, (_, i) => `- Line ${i + 1}: the text on the card is hard to read on its background.`).join('\n')}`;
 
 const Part = ({ name, about, children }: { name: string; about: string; children: ReactNode }) => (
   <section>
@@ -141,6 +142,8 @@ function Parts() {
       <Part name="Message" about="Says what just happened. It waits while you point at it.">
         <Line>
           <Button onClick={() => toasts.show({ text: 'Copied. Paste it in your agent’s chat' })}>Plain</Button>
+          <Button onClick={() => toasts.show({ text: 'Address copied', detail: 'http://127.0.0.1:5199/mcp' })}>With what was copied</Button>
+          <Button onClick={() => toasts.show({ text: 'Copied. Paste it in your agent’s chat', detail: LONG })}>Copied, a long one</Button>
           <Button onClick={() => toasts.show({ text: 'Dismissed', action: { label: 'Undo', run: nothing } })}>With Undo</Button>
           <Button onClick={() => toasts.show({ text: 'Couldn’t save that. Nothing changed.', bad: true, action: { label: 'Try again', run: nothing } })}>Went wrong</Button>
         </Line>

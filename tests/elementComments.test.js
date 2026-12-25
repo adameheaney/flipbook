@@ -10,7 +10,13 @@ import { canPass } from '../server/agents/run.js';
 import { addComment, commentRequest, listComments, putBack, replyTo, resolveComment, stopAllComments, stopComment, stopCommentsOn } from '../server/agents/comment.js';
 import { agentJobs, chooseAgent, codexModels, forgetModels } from '../server/agents/models.js';
 import { renameArtifact } from '../server/artifacts.js';
+import { removeRound } from '../server/rounds/dropped.js';
+import { finishAgentVariant, startRun } from '../server/rounds/generate.js';
 import { openWorkspace } from '../server/workspace.js';
+import { addToLibrary } from '../server/app/library.js';
+import { createCompiler } from '../server/compile/compiler.js';
+import { clearScanCache } from '../server/scan/scan.js';
+import { splitNotes } from '../src/variantNotes.ts';
 
 const HERE = 'http://127.0.0.1:5199/mcp';
 const home = path.join(TMP, 'home');
@@ -342,5 +348,195 @@ describe('which agent and model', () => {
     const request = commentRequest(S.getRun(RUN), { variant: 'a', spot: { ...SPOT, shell: true }, view: { theme: 'dark', width: 390, example: '' }, messages: [{ by: 'you', text: 'Hi' }] }, { dir: '/d', root: '/r' });
     assert.match(request, /app shell drawn around/);
     assert.match(request, /in dark, 390 wide/);
+  });
+});
+
+describe('a comment on an approved design', () => {
+  const approve = (more = {}) => {
+    put('components/Chip/Chip.tsx', `import './Chip.css';\n${CARD.replace('Card', 'Chip')}`);
+    put('components/Chip/Chip.demo.tsx', DEMO.replaceAll('Card', 'Chip'));
+    put('components/Chip/Chip.css', CSS);
+    put('components/Chip/spec.json', { name: 'Chip', kind: 'component', status: 'approved', description: 'A chip', props: [], examples: [], states: [{ id: 'default', label: 'Default', via: {} }], transitions: [], ...more });
+  };
+  const ask = (more = {}) => addComment({ kind: 'component', name: 'Chip', spot: SPOT, view: { example: 'default', theme: 'light', width: 0 }, text: 'Say Add to cart', ...more }, place()).comment;
+  const now = (run) => listComments(run, place()).comments[0];
+  const runsNow = () => fs.readdirSync(path.join(ROOT, 'runs')).filter((f) => !f.startsWith('.')).sort();
+  const change = (run, from = 'Buy now', to = 'Add to cart') => {
+    const file = `runs/${run}/a/Chip.tsx`;
+    put(file, read(file).replace(from, to));
+  };
+
+  test('opens a round with a copy, and only the copy changes', async () => {
+    approve();
+    const was = S.readFolderWhole(S.artifactDir('component', 'Chip'));
+    const { run, variant } = ask();
+    assert.equal(variant, 'a');
+    await settle();
+    const round = S.getRun(run);
+    assert.deepEqual([round.kind, round.name, round.brief, round.fromCurrent, round.variants.length], ['component', 'Chip', 'Say Add to cart', true, 1]);
+    assert.equal(round.variants[0].status, 'ready');
+    assert.equal(read(`runs/${run}/a/Chip.tsx`), was['Chip.tsx']);
+    assert.equal(ran.length, 1);
+    assert.deepEqual(flag(ran[0].args, '--allowedTools').split(',').slice(3), [`Edit(runs/${run}/a/**)`, `Write(runs/${run}/a/**)`]);
+    change(run);
+    await claude(0, 'It says Add to cart.');
+    assert.equal(now(run).state, 'done');
+    assert.deepEqual(S.readFolderWhole(S.artifactDir('component', 'Chip')), was);
+    const { notes } = S.getRun(run).variants[0];
+    assert.equal(splitNotes(notes, 'A').title, 'Your change');
+    putBack({ runId: run, id: now(run).id });
+    assert.equal(read(`runs/${run}/a/Chip.tsx`), was['Chip.tsx']);
+    resolveComment({ runId: run, id: now(run).id });
+    assert.deepEqual(listComments(run).comments, []);
+    S.approveVariant(run, 'a');
+    assert.equal(S.getArtifact('component', 'Chip').spec.approvedFrom.run, run);
+  });
+
+  test('is refused while another round of the design is being drawn or waits', () => {
+    approve();
+    const { id } = startRun({ kind: 'component', name: 'Chip', brief: 'Two more', count: 1, fromCurrent: true });
+    const before = runsNow();
+    assert.throws(() => ask(), /still drawing a round/);
+    finishAgentVariant(id, 'a', { notes: 'One: a chip' });
+    assert.throws(() => ask(), /waiting for you/);
+    assert.deepEqual(runsNow(), before);
+  });
+
+  test('stopping keeps the copy, it can be tried again, and a later comment opens another round once that one is decided', async () => {
+    approve();
+    const { run, id } = ask();
+    stopComment({ runId: run, id });
+    await settle();
+    assert.equal(now(run).state, 'stopped');
+    assert.match(read(`runs/${run}/a/Chip.tsx`), /Buy now/);
+    const before = ran.length;
+    replyTo({ runId: run, id, text: '' }, place());
+    await settle();
+    assert.equal(ran.length, before + 1);
+    change(run);
+    await claude(before, 'Done.');
+    assert.equal(now(run).state, 'done');
+    assert.throws(() => ask(), /waiting for you/);
+    S.approveVariant(run, 'a');
+    assert.notEqual(ask().run, run);
+  });
+
+  test('a refusal leaves no round behind', () => {
+    approve();
+    const had = runsNow();
+    const refused = (more, status) => {
+      assert.throws(() => ask(more), { status }, JSON.stringify(more));
+      assert.deepEqual(runsNow(), had);
+    };
+    refused({ text: ' ' }, 400);
+    refused({ text: 'x'.repeat(2001) }, 400);
+    refused({ kind: 'tokens' }, 400);
+    refused({ kind: 'constructor' }, 400);
+    refused({ name: '../Chip' }, 400);
+    refused({ name: 'Nobody' }, 404);
+    refused({ name: 'Card' }, 409);
+    fs.rmSync(path.join(ROOT, 'components/Chip/Chip.demo.tsx'));
+    refused({}, 409);
+    approve();
+    fs.rmSync(path.join(ROOT, 'components/Chip/Chip.tsx'));
+    refused({}, 409);
+    approve();
+    connect('claude-code', false);
+    refused({}, 409);
+    assert.equal(ran.length, 0);
+  });
+
+  test('with no round yet, it says who would answer', () => {
+    assert.deepEqual(listComments('', place()), { comments: [], agent: { id: 'claude-code', name: 'Claude Code' } });
+    connect('claude-code', false);
+    assert.equal(listComments('', place()).agent, null);
+  });
+
+  describe('that shows the app', () => {
+    const APP = path.join(TMP, 'comment-app');
+    const inApp = (rel, text) => {
+      const file = path.join(APP, rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
+    };
+    const spec = (kind, name) => S.getArtifact(kind, name).spec;
+    const draws = async ({ run }, name) => {
+      const compiler = createCompiler({ root: S.getRoot(), app: APP, base: '/ws' });
+      const { problems } = await compiler.compile(`runs/${run}/a/${name}.demo.tsx`);
+      compiler.close();
+      assert.deepEqual(problems, [], name);
+    };
+    const seeded = ({ run }) => S.readFolderWhole(S.variantDir(run, 'a'));
+
+    beforeEach(async () => {
+      fs.rmSync(APP, { recursive: true, force: true });
+      inApp('package.json', '{ "name": "shop", "dependencies": { "react": "19" } }');
+      inApp('src/main.jsx', "import { createRoot } from 'react-dom/client';\nimport App from './App';\ncreateRoot(document.body).render(<App />);\n");
+      inApp('src/App.jsx', "import { AppShell } from './frame/AppShell';\nimport { Orders } from './pages/Orders';\nexport default function App() { return <AppShell><Orders /></AppShell>; }\n");
+      inApp('src/pages/Orders.jsx', "import { Button } from '../kit/Button';\nimport Kit from '../kit/all';\nimport { Panel } from '../kit/Panel';\nexport function Orders() { return <main><Button tone=\"loud\">Pay now</Button><Kit.Note text=\"Hi\" /><Panel><Panel.Head>Due</Panel.Head></Panel></main>; }\n");
+      inApp('src/kit/Button.jsx', 'export function Button({ tone, children }) { return <button className={tone}>{children}</button>; }\n');
+      inApp('src/kit/all.jsx', 'const Note = ({ text }) => <p>{text}</p>;\nconst kit = { Note };\nexport default kit;\n');
+      inApp('src/kit/Panel.jsx', 'const Root = ({ children }) => <section>{children}</section>;\nconst Head = ({ children }) => <h2>{children}</h2>;\nexport const Panel = Object.assign(Root, { Head });\n');
+      inApp('src/frame/AppShell.jsx', 'export function AppShell({ children }) { return <div><nav>Shop</nav><main>{children}</main></div>; }\n');
+      inApp('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => children;\n');
+      S.setWorkspace(APP);
+      S.init();
+      clearScanCache();
+      const { added } = await addToLibrary({ ids: ['Button', 'Note', 'Panel', 'AppShell'] });
+      assert.deepEqual(added.sort(), ['AppShell', 'Button', 'Note', 'Panel']);
+    });
+
+    test('a component and the app shell get the app’s code with their own demo and examples', async () => {
+      for (const [kind, name, own] of [['component', 'Button', /<button className/], ['shell', 'AppShell', /<nav>Shop/]]) {
+        const demo = S.readText(path.join(S.artifactDir(kind, name), `${name}.demo.tsx`));
+        const shown = spec(kind, name);
+        const made = ask({ kind, name });
+        await settle();
+        const files = seeded(made);
+        await draws(made, name);
+        assert.match(files[`${name}.tsx`], own);
+        assert.equal(files[`${name}.demo.tsx`], demo);
+        const copy = JSON.parse(files['spec.json']);
+        assert.deepEqual([copy.link, copy.examples], [undefined, shown.examples]);
+        assert.equal(S.getRun(made.run).variants[0].status, 'ready');
+        assert.equal(S.getRun(made.run).replaces.file, shown.link.file);
+        assert.deepEqual(spec(kind, name), shown);
+        await claude(ran.length - 1, 'Nothing changed.');
+      }
+    });
+
+    test('a scene keeps its demo and gets the app’s view', async () => {
+      const dir = S.artifactDir('page', 'Refunds');
+      inApp('src/refunds/RefundsView.jsx', 'export const RefundsView = ({ rows }) => <main>{rows.length} built</main>;\n');
+      const demo = "import { Refunds } from './Refunds';\nexport default function Demo() { return <Refunds rows={[1]} />; }\n";
+      fs.mkdirSync(dir, { recursive: true });
+      S.writeText(path.join(dir, 'Refunds.tsx'), 'export { RefundsView as Refunds } from "@app/src/refunds/RefundsView";\n');
+      S.writeText(path.join(dir, 'Refunds.demo.tsx'), demo);
+      S.saveSpec('page', 'Refunds', { status: 'approved', props: [], examples: [], states: [], transitions: [], link: { file: 'src/refunds/RefundsView.jsx', export: 'RefundsView' } });
+      const made = ask({ kind: 'page', name: 'Refunds' });
+      await settle();
+      await draws(made, 'Refunds');
+      assert.match(seeded(made)['Refunds.tsx'], /built<\/main>[^]*RefundsView as Refunds/);
+      assert.equal(seeded(made)['Refunds.demo.tsx'], demo);
+      assert.match(S.readText(path.join(dir, 'Refunds.tsx')), /@app\//);
+    });
+
+    test('one inside another export keeps showing it, and what cannot be copied is refused', async () => {
+      const made = ask({ name: 'Note' });
+      await settle();
+      await draws(made, 'Note');
+      assert.match(seeded(made)['Note.tsx'], /Source\.Note/);
+      const panel = ask({ name: 'Panel' });
+      await draws(panel, 'Panel');
+      stopComment({ runId: panel.run, id: panel.id });
+      await settle();
+      removeRound(panel.run);
+      const had = S.listStoredRuns().length;
+      S.writeText(path.join(S.artifactDir('component', 'Panel'), 'Panel.demo.tsx'), "import { Panel, PanelHead } from './Panel';\nexport default () => <Panel><PanelHead>Due</PanelHead></Panel>;\n");
+      assert.throws(() => ask({ name: 'Panel' }), { status: 409, message: /several parts/ });
+      fs.rmSync(path.join(APP, 'src/kit/Button.jsx'));
+      assert.throws(() => ask({ name: 'Button' }), { status: 409, message: /no longer has/ });
+      assert.equal(S.listStoredRuns().length, had);
+    });
   });
 });

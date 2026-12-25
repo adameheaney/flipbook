@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseSync } from 'oxc-parser';
 import * as S from '../store.js';
 import { cleanFlavors, recordFlavors, flavorsOfPicks, variantCount, allDirections } from '../directions/flavors.js';
 import { readFolder } from './context.js';
-import { lintFiles, RENDER_RULES, BREAKS, listApproved } from '../checks/lint.js';
+import { lintFiles, RENDER_RULES, BREAKS, exportsOf, listApproved } from '../checks/lint.js';
 import { usedComponents } from '../checks/uses.js';
 import { startTokenRound } from './tokenRound.js';
 import { pickDir, VERSION_PICK } from '../versions.js';
@@ -19,7 +20,7 @@ import { onWorkspaceFile } from '../watch.js';
 import { onWorkspaceChange } from '../workspace.js';
 import { INSTALL_STAMPS } from '../compile/packages.js';
 import { appHash } from '../app/files.js';
-import { appSeedFiles } from '../app/redesigns.js';
+import { alreadyReplaced, appSeedFiles, replacedFrom } from '../app/redesigns.js';
 import { cleanDecisions, optionIds, isDecisionRound } from './decisions.js';
 
 function tunedFor(run) {
@@ -92,7 +93,12 @@ export function startRun({ kind, name, brief, count, picks, instruction, fromCur
   };
   if (!run.auto) run.planned = n;
   S.saveRun(run);
-  prepareFolders(run);
+  try {
+    prepareFolders(run);
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
   S.logDecision({ action: picks?.length ? 'refined' : 'explored', kind, name, run: id, brief: run.brief, picks: run.picks, instruction: run.instruction });
   return run;
 }
@@ -210,6 +216,76 @@ export function compareRound(runId) {
 
 const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, ...spec }) => spec;
 
+function filesOfLinked(run) {
+  const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir(run.kind, run.name));
+  return { ...kept, ...appSeedFiles(run.replaces, run.name, { app: S.repoRoot(), root: S.getRoot() }) };
+}
+
+export function appStart(kind, name, asked) {
+  const linked = fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
+  const app = S.repoRoot();
+  const wanted = linked && !linked.access ? asked.replaces || `${linked.file}#${linked.export}` : asked.replaces;
+  const fromCurrent = linked && !linked.access ? false : Boolean(asked.fromCurrent);
+  if (linked && app && !fs.existsSync(path.join(app, linked.file))) return { linked, error: `${name} shows the app's ${linked.file}, which the app no longer has. When it moved, flipbook_library with action "add" and no ids follows it. Otherwise put the last design back with flipbook_restore_version, then start this round again.` };
+  if (!wanted) return { linked, replaces: null, fromCurrent };
+  if (!app) return { linked, error: 'No app is connected, so there is no component to replace. Leave replaces out.' };
+  if (kind !== 'component' && !linked) return { linked, error: 'replaces is for a component of the connected app. A scene draws the app\'s page by importing its parts from "@app/...".' };
+  const replaces = replacedFrom(wanted, name, { app, root: S.getRoot() });
+  if (replaces.error) return { linked, error: replaces.error };
+  const taken = alreadyReplaced(replaces, name, S.getRoot());
+  if (taken) return { linked, error: taken };
+  const scene = kind !== 'page' && S.listArtifacts().find((a) => a.kind === 'page' && a.spec.link?.file === replaces.file && a.spec.link.export === replaces.export);
+  if (scene) return { linked, error: `${replaces.file} (${replaces.export}) is what the scene ${scene.name} shows. To redesign it, start the round on that scene.` };
+  return { linked, replaces, fromCurrent };
+}
+
+function lostParts(name, files, shown) {
+  const linked = exportsOf(shown);
+  const copied = exportsOf(files[`${name}.tsx`]);
+  if (!linked || !copied) return false;
+  const { module } = parseSync('Demo.tsx', files[`${name}.demo.tsx`] ?? '');
+  const used = module.staticImports.filter((i) => i.moduleRequest.value === `./${name}`).flatMap((i) => i.entries).filter((e) => !e.isType).map((e) => e.importName.name);
+  return used.some((part) => linked.values.has(part) && !copied.values.has(part));
+}
+
+function copyOf(kind, name) {
+  const { linked, replaces, error } = appStart(kind, name, { fromCurrent: true });
+  const refuse = (why) => {
+    throw new S.HttpError(409, `${why} Ask your agent in its own chat to redesign ${name} instead.`);
+  };
+  if (linked && !S.repoRoot()) throw new S.HttpError(409, `${name} shows a file of your app, and no app is connected. Connect the app, then try again.`);
+  if (linked && !fs.existsSync(path.join(S.repoRoot(), linked.file))) throw new S.HttpError(409, `${name} shows the app's ${linked.file}, which the app no longer has.`);
+  if (error) refuse(`${name} shows the app's ${linked.file}, which Flipbook cannot copy.`);
+  const run = { kind, name, fromCurrent: true, ...(replaces ? { replaces } : {}) };
+  const base = baseFor(run);
+  if (!base) refuse(`Flipbook could not copy the files of ${name}.`);
+  if (replaces && lostParts(name, base.files, S.readCode(S.artifactDir(kind, name))[`${name}.tsx`])) refuse(`${name} is drawn from several parts of the app's ${linked.file}, which Flipbook cannot copy together.`);
+  try {
+    readFolder(base.files, JSON.stringify(base.spec), name);
+  } catch {
+    refuse(`The files of ${name} are not complete, so Flipbook cannot copy them.`);
+  }
+  return run;
+}
+
+export function startCopy({ kind, name, brief, notes }) {
+  const run = startRun({ ...copyOf(kind, name), brief, count: 1 });
+  try {
+    finishAgentVariant(run.id, run.variants[0].id, { notes });
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
+  return S.getRun(run.id);
+}
+
+export function dropCopy(runId) {
+  try {
+    removeRound(runId);
+  } catch {
+  }
+}
+
 function baseFor(run) {
   try {
     if (run.picks?.length === 1) {
@@ -220,18 +296,15 @@ function baseFor(run) {
     }
     if (run.replaces && !run.picks?.length && !run.fromCurrent) {
       const where = { app: S.repoRoot(), root: S.getRoot() };
-      const files = appSeedFiles(run.replaces, run.name, where);
       const now = run.kind === 'page' ? S.getArtifact('page', run.name) : null;
-      if (now?.spec.link) {
-        const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir('page', run.name));
-        return { files: { ...kept, ...files }, spec: designSpec(now.spec) };
-      }
-      return { files, spec: { description: '', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [] } };
+      if (now?.spec.link) return { files: filesOfLinked(run), spec: designSpec(now.spec) };
+      return { files: appSeedFiles(run.replaces, run.name, where), spec: { description: '', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [] } };
     }
     if (run.fromCurrent) {
       const art = S.getArtifact(run.kind, run.name);
       if (art.hasCode) {
-        return { files: S.readCode(S.artifactDir(run.kind, run.name)), spec: designSpec(art.spec) };
+        const showsApp = run.replaces && art.spec.link && !art.spec.link.access;
+        return { files: showsApp ? filesOfLinked(run) : S.readCode(S.artifactDir(run.kind, run.name)), spec: designSpec(art.spec) };
       }
     }
   } catch {

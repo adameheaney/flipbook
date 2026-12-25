@@ -93,7 +93,7 @@ This protection is only for the run Flipbook starts. **Copy the request instead*
 
 ### Comments on an element
 
-A [comment on an element](using-flipbook.md#comments-on-an-element) in a round, and each reply to it, starts Claude Code or Codex once (`server/agents/comment.js`).
+A [comment on an element](using-flipbook.md#comments-on-an-element) and each reply to it, starts Claude Code or Codex once (`server/agents/comment.js`). On an approved design, Flipbook first opens a round with one option, a copy of the design, and the comment works on that copy.
 
 - **What it is told.** The round's request, which option and element (its tag, classes, text and HTML), how you were looking at it (example, theme, width), and your words. A reply continues the same conversation, or a new one with what was said before when the agent no longer has it.
 - **What it may do.** Read the app's folder, and write only in that option's folder, `runs/<round>/<variant>/`. No web access, no MCP server, not even Flipbook. The rest is as for [linking](#linking-your-app-with-one-click): Claude Code has no command line and cannot read `.env` or key files; Codex works in its sandbox, with the looser reading described there. On Windows without its `elevated` sandbox, Codex can still take comments, but could then read `.env` and key files too.

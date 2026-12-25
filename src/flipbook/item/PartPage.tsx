@@ -5,6 +5,7 @@ import { designIn } from '../../designs/client';
 import type { Measured } from '../../designs/wire';
 import type { Artifact, Spec } from '../../types';
 import type { Card } from '../flip/cards';
+import { Pins } from '../flip/Comments';
 import { Thumb, useNear } from '../flip/Design';
 import { Cover, useDrawing, useFailure } from '../flip/Cover';
 import { papersOf } from '../flip/look';
@@ -46,6 +47,7 @@ function Bench({ card, name, tokens, vars, example, paper, width, epoch, played,
       <div inert={Boolean(failed)}>
         <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={`${tokens}-bench-${card.mark}`} theme={paper} vars={vars} override={played.override} force={played.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} />
       </div>
+      <Pins card={card} name={name} example={example} paper={paper} width={width} waiting={waiting} failed={Boolean(failed)} box={box} drawn={`${epoch}|${drawing.turn}|${small}|${width}`} />
     </div>
   );
 }

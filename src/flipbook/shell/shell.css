@@ -170,7 +170,8 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
 }
 .fb-left-row { display: flex; align-items: center; gap: var(--gap-related); padding: var(--gap-tight) var(--inset-sm); }
 
-.fb-main { min-width: 0; overflow: hidden; outline: 0; background: var(--color-bg); }
+.fb-main { anchor-name: --fb-main; min-width: 0; overflow: hidden; outline: 0; background: var(--color-bg); }
+:is(.fb-stop-bar, .fb-page-head, .fb-page-head ~ .fb-approved, .fb-page-head ~ .fb-newer) { anchor-name: --fb-head; }
 .fb-page-head {
   display: flex;
   align-items: center;

@@ -4,6 +4,7 @@ import { useKept } from '../direction/useKept';
 import { useLive, useTools } from '../shell/context';
 import { TextLink } from '../ui';
 import { StepList } from './FirstSteps';
+import { SampleNote } from './SampleNote';
 import { createHidden, nextSteps } from './missing.ts';
 
 const hidden = createHidden({
@@ -29,17 +30,20 @@ function Steps({ project, root }: { project: Project; root: string }) {
     requestAnimationFrame(() => document.activeElement === document.body && list?.querySelector<HTMLElement>('a')?.focus());
   };
   return (
-    <section>
-      <h3>
-        Your design system
-        {steps.count && <span>{steps.count}</span>}
-      </h3>
-      <div>
-        <StepList rows={steps.rows} />
-        <div className="fb-list-end">
-          <TextLink onClick={(e) => hide(e.currentTarget)}>Hide this</TextLink>
+    <>
+      <SampleNote />
+      <section>
+        <h3>
+          Your design system
+          {steps.count && <span>{steps.count}</span>}
+        </h3>
+        <div>
+          <StepList rows={steps.rows} />
+          <div className="fb-list-end">
+            <TextLink onClick={(e) => hide(e.currentTarget)}>Hide this</TextLink>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

@@ -53,13 +53,18 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
   const [seen, setSeen] = useState(() => landing.version);
   const board = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
+  const toRow = () => {
+    const row = board.current?.querySelector<HTMLElement>('[aria-pressed="true"][data-token]');
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  };
   const mode: Mode = look.paper === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
     const { token } = landing;
     Object.assign(landing, { token: '', version: '' });
     if (!token) return;
-    board.current?.querySelector('[aria-pressed="true"][class="fb-token"], .fb-ramp [aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
+    toRow();
   }, []);
 
   const known = flat.some((t) => t.path === picked) || Boolean(roleOf(picked));
@@ -103,7 +108,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
         if (sheetOf(path) !== sheet) return;
         landing.token = '';
         landed.current(path);
-        requestAnimationFrame(() => board.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' }));
+        requestAnimationFrame(toRow);
       }),
     [sheet],
   );
@@ -139,7 +144,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
         <TokenFonts href={version ? `/api/versions/tokens.css?id=${encodeURIComponent(version.id)}` : `/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
         <div className="fb-tokens-main" data-ground="panel">
           {drawn ? (
-            <Board ref={board} sheet={sheet} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : choose} onList={onList}
+            <Board ref={board} sheet={sheet} mode={mode} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : open} onList={onList}
               past={history}
               tools={
                 <div className="fb-tools">

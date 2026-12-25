@@ -8,9 +8,10 @@ import type { Card } from '../flip/cards';
 import { Pins } from '../flip/Comments';
 import { Thumb, useNear } from '../flip/Design';
 import { Cover, useDrawing, useFailure } from '../flip/Cover';
+import { calm } from '../flip/Deck';
 import { papersOf } from '../flip/look';
 import { useLive, useTools } from '../shell/context';
-import { ownStates, partExamples, usersOf, type PartExample, type Played } from './play';
+import { isAdvised, ownStates, partExamples, usersOf, type PartExample, type Played } from './play';
 import { setReacts } from './reacts';
 import { Tiles } from './Tiles';
 
@@ -62,10 +63,10 @@ function StateFace({ card, name, tokens, vars, id, label, paper }: Shown & { id:
   );
 }
 
-const Advice = ({ example }: { example: PartExample }) => {
+const Advice = ({ example, id }: { example: PartExample; id: string }) => {
   const said = ([['Use it for', example.when], ['Not for', example.notFor], ['Wording', example.wording]] as const).filter(([, text]) => text);
   return said.length > 0 && (
-    <dl className="fb-advice">
+    <dl id={id}>
       {said.map(([title, text]) => (
         <div key={title}>
           <dt>{title}</dt>
@@ -90,10 +91,16 @@ export function PartPage({ artifact, spec, example, tryWith, played, epoch, ...s
   const states = ownStates(spec);
   const users = usersOf(artifact, project!.artifacts);
   const single = look.paper === 'dark' ? 'dark' : 'light';
+  const bench = useRef<HTMLDivElement>(null);
+  const advised = examples.some(isAdvised);
+  const tryHere = (id: string) => {
+    tryWith(id);
+    bench.current?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+  };
   const groups = ([['Use cases', examples.filter((e) => !e.edge)], ['Edge cases', examples.filter((e) => e.edge)]] as const).filter(([, list]) => list.length);
   return (
-    <div className="fb-part" data-small={small || undefined} style={{ ...(papers.light && { '--fb-paper-light': papers.light }), ...(papers.dark && { '--fb-paper-dark': papers.dark }) } as CSSProperties}>
-      <div className="fb-bench">
+    <div className="fb-part" data-small={small || undefined} data-advised={advised || undefined} style={{ ...(papers.light && { '--fb-paper-light': papers.light }), ...(papers.dark && { '--fb-paper-dark': papers.dark }) } as CSSProperties}>
+      <div ref={bench} className="fb-bench">
         {papersOf(look.paper).map((paper) => <Bench key={paper} {...shown} example={at.id} paper={paper} width={look.part} epoch={epoch} played={played} small={small} onDrawn={(fits, color) => {
           setSmall(fits);
           if (color) setPapers((was) => (was[paper] === color ? was : { ...was, [paper]: color }));
@@ -102,21 +109,30 @@ export function PartPage({ artifact, spec, example, tryWith, played, epoch, ...s
       {!failed && (spec.examples?.length ?? 0) > 0 && (
         <div className="fb-examples">
           {groups.map(([title, list]) => (
-            <section key={title} style={{ flexGrow: list.length }}>
-              <h3>{title}</h3>
+            <section key={title} data-advised={list.some(isAdvised) || undefined} style={{ flexGrow: list.length }}>
+              <h2>{title}</h2>
               <div>
-                {list.map((e) => (
-                  <button key={e.id} type="button" className="fb-tile" aria-pressed={e.id === at.id} onClick={() => tryWith(e.id)}>
+                {list.map((e) => (list.some(isAdvised) ? (
+                  <article key={e.id} className="fb-use" data-on={e.id === at.id || undefined}>
+                    <button type="button" className="fb-tile" aria-label={e.label} aria-describedby={isAdvised(e) ? `fb-advice-${e.id}` : undefined} aria-pressed={e.id === at.id} onClick={() => tryHere(e.id)}>
+                      <Thumb {...shown} kind="component" example={e.id} paper={single} />
+                    </button>
+                    <div>
+                      <h3>{e.label}</h3>
+                      <Advice example={e} id={`fb-advice-${e.id}`} />
+                    </div>
+                  </article>
+                ) : (
+                  <button key={e.id} type="button" className="fb-tile" aria-pressed={e.id === at.id} onClick={() => tryHere(e.id)}>
                     <Thumb {...shown} kind="component" example={e.id} paper={single} />
                     <span><b>{e.label}</b></span>
                   </button>
-                ))}
+                )))}
               </div>
             </section>
           ))}
         </div>
       )}
-      {!failed && <Advice example={at} />}
       {!failed && states.length > 0 && (
         <section>
           <h2>Every state</h2>

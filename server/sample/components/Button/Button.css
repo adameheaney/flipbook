@@ -169,6 +169,8 @@
 }
 
 .ds-button-demo-frame {
+  display: flex;
+  justify-content: center;
   inline-size: calc(var(--space-12) * 7);
   max-inline-size: 100%;
   min-inline-size: 0;

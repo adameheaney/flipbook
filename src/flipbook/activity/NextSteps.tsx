@@ -7,7 +7,7 @@ import { StepList } from './FirstSteps';
 import { SampleNote } from './SampleNote';
 import { createHidden, nextSteps } from './missing.ts';
 
-const hidden = createHidden({
+export const hidden = createHidden({
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: (key) => localStorage.removeItem(key),
@@ -33,7 +33,7 @@ function Steps({ project, root }: { project: Project; root: string }) {
     <>
       <SampleNote />
       <section>
-        <h3>
+        <h3 data-lead>
           Your design system
           {steps.count && <span>{steps.count}</span>}
         </h3>

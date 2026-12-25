@@ -42,7 +42,7 @@ export function About({ title, card, run, question, best, children }: AboutProps
   const compared = now && Boolean(run);
   return (
     <>
-      <h2>{question ? question.question || question.name : card && !now ? card.name : title}</h2>
+      <h2 data-said={(!question && !run) || undefined}>{question ? question.question || question.name : card && !now ? card.name : title}</h2>
       {question && card && !now && <h3 className="fb-side-name">{`${card.tag}, ${card.name}`}</h3>}
       {(compared || card?.idea) && <More key={card?.id} lines={3}>{compared ? 'The approved design, to compare against.' : card!.idea}</More>}
       {best && card?.id === best.variant && <AgentsPick key={`why-${best.variant}`} why={best.why} />}

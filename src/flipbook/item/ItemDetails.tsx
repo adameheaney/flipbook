@@ -27,12 +27,12 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const [hidden, setHidden] = useShellHidden();
   const artifacts = project!.artifacts;
   const uses = (spec?.uses?.components ?? []).filter((name) => artifacts.some((a) => a.kind === 'component' && a.name === name));
-  if (!artifact) return <AboutIt noun="design" holds={uses.length ? ['Parts'] : []}><Uses names={uses} /></AboutIt>;
+  if (!artifact) return <AboutIt noun="design" filled={uses.length > 0}><Uses names={uses} /></AboutIt>;
   const { kind, name } = artifact;
   const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
   const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
   const within = kind === 'component' ? usersOf(artifact, artifacts).filter((a) => a.kind === 'component') : kind === 'shell' ? usersOf(artifact, artifacts) : [];
-  const holds = [now && artifact.inApp && 'Your app', rows.length > 0 && (now || shell) && 'App shell', uses.length > 0 && 'Parts', within.length > 0 && 'Where it’s used'].filter((x) => typeof x === 'string');
+  const filled = Boolean((now && artifact.inApp) || (rows.length && (now || shell)) || uses.length || within.length);
   const move = (row: ShellRow) =>
     doing('shell', async () => {
       const { step } = await api.put<{ step?: string }>('spec', { kind, name, spec: { shell: row.shell } });
@@ -57,7 +57,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
           </div>
         </section>
       )}
-      <AboutIt noun={NOUNS[kind]} holds={holds}>
+      <AboutIt noun={NOUNS[kind]} filled={filled}>
         {now && artifact.inApp && (
           <section>
             <h3>In your app</h3>
@@ -90,13 +90,12 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   );
 }
 
-function AboutIt({ noun, holds, children }: { noun: string; holds: string[]; children: ReactNode }) {
-  if (!holds.length) return null;
+function AboutIt({ noun, filled, children }: { noun: string; filled: boolean; children: ReactNode }) {
+  if (!filled) return null;
   return (
     <details className="fb-aside">
       <summary>
         <b>About this {noun}</b>
-        <small>{holds.join(', ')}</small>
       </summary>
       {children}
     </details>

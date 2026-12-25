@@ -1,0 +1,58 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useKept } from '../direction/useKept';
+import { Copy } from '../icons';
+import { useNewAsk, type NewNoun } from '../item/New';
+import { go } from '../shell/useAddress';
+import { parsePlace } from '../shell/address';
+import { useCopy, useLive, useTools } from '../shell/context';
+import { Button, Dialog, TextLink } from '../ui';
+import { hidden } from './NextSteps';
+import { ideaAfter, ideaAt, nextIdeas } from './nextIdeas';
+
+let last = '';
+
+export function NextIdea({ make }: { make: (noun: NewNoun) => void }) {
+  const { project, runs, workspace } = useLive();
+  const { board } = useTools();
+  const copy = useCopy();
+  const root = workspace?.current.root ?? '';
+  const isHidden = useSyncExternalStore(hidden.subscribe, () => hidden.has(root));
+  const pins = useKept(board);
+  const [before] = useState(() => last);
+  const [at, setAt] = useState('');
+  const ideas = pins.data || pins.error ? nextIdeas({ project: project!, runs, board: pins.data, hidden: isHidden, sample: workspace?.current.path === null }) : [];
+  const idea = ideas.length ? ideaAt(ideas, at, before) : null;
+  useEffect(() => {
+    if (idea) last = idea.id;
+  }, [idea?.id]);
+  if (!idea) return null;
+  const act = () => {
+    if (idea.make) return make(idea.make);
+    if (idea.ask) return void copy(idea.ask);
+    go(parsePlace(idea.href!).place);
+  };
+  return (
+    <>
+      <div className="fb-next-idea" aria-live="polite">
+        <h1>{idea.title}</h1>
+        <p>{idea.line}</p>
+      </div>
+      <Button look="main" icon={idea.ask ? Copy : undefined} onClick={act}>{idea.does}</Button>
+      {ideas.length > 1 && <TextLink onClick={() => setAt(ideaAfter(ideas, idea.id).id)}>Show another idea</TextLink>}
+    </>
+  );
+}
+
+export function NewDialog({ noun, onClose }: { noun: NewNoun; onClose: () => void }) {
+  const { field, button } = useNewAsk(noun);
+  return (
+    <Dialog open title={`New ${noun}`} onClose={onClose} actions={
+      <>
+        <Button onClick={onClose}>Cancel</Button>
+        {button(onClose)}
+      </>
+    }>
+      {field}
+    </Dialog>
+  );
+}

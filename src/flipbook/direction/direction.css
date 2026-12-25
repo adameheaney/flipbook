@@ -66,6 +66,7 @@
 .fb-rule-facts { display: grid; gap: var(--gap-tight); color: var(--color-text-muted); font-size: var(--text-caption-size); }
 .fb-words .fb-rule-broken { display: flex; gap: var(--control-gap); color: var(--color-warning-text); font-size: var(--text-body-size); font-weight: 500; }
 .fb-words > .fb-btn { justify-self: start; }
+.fb-rule-broken .fb-link { color: inherit; }
 .fb-rule-broken svg { flex: none; width: 16px; height: 16px; margin-block-start: 3px; }
 
 .fb-explore, .fb-mood { height: 100%; overflow-y: auto; scrollbar-width: thin; container-type: inline-size; }

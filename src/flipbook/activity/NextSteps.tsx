@@ -13,13 +13,13 @@ export const hidden = createHidden({
   removeItem: (key) => localStorage.removeItem(key),
 });
 
-export function NextSteps({ project }: { project: Project }) {
+export function NextSteps({ project, folded }: { project: Project; folded: boolean }) {
   const root = useLive().workspace?.current.root ?? '';
   const isHidden = useSyncExternalStore(hidden.subscribe, () => hidden.has(root));
-  return isHidden ? null : <Steps project={project} root={root} />;
+  return isHidden ? null : <Steps project={project} root={root} folded={folded} />;
 }
 
-function Steps({ project, root }: { project: Project; root: string }) {
+function Steps({ project, root, folded }: { project: Project; root: string; folded: boolean }) {
   const { board, toasts } = useTools();
   const steps = nextSteps(project, useKept(board).data);
   if (!steps) return null;
@@ -29,6 +29,30 @@ function Steps({ project, root }: { project: Project; root: string }) {
     toasts.show({ text: 'List hidden from Activity', action: { label: 'Undo', run: () => hidden.set(root, false) } });
     requestAnimationFrame(() => document.activeElement === document.body && list?.querySelector<HTMLElement>('a')?.focus());
   };
+  const list = (
+    <div>
+      <StepList rows={steps.rows} />
+      <div className="fb-list-end">
+        <TextLink onClick={(e) => hide(e.currentTarget)}>Hide this</TextLink>
+      </div>
+    </div>
+  );
+  if (folded) {
+    return (
+      <>
+        <section>
+          <details className="fb-aside">
+            <summary>
+              <b>Your design system</b>
+              <small>{steps.count}</small>
+            </summary>
+            {list}
+          </details>
+        </section>
+        <SampleNote />
+      </>
+    );
+  }
   return (
     <>
       <SampleNote />
@@ -37,12 +61,7 @@ function Steps({ project, root }: { project: Project; root: string }) {
           Your design system
           {steps.count && <span>{steps.count}</span>}
         </h3>
-        <div>
-          <StepList rows={steps.rows} />
-          <div className="fb-list-end">
-            <TextLink onClick={(e) => hide(e.currentTarget)}>Hide this</TextLink>
-          </div>
-        </div>
+        {list}
       </section>
     </>
   );

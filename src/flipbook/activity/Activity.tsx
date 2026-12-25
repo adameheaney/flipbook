@@ -44,7 +44,7 @@ export function Activity({ shown, data }: { shown: Shown; data: Data }) {
   const step = setupShown ? null : firstStep(project, runs);
   const steps = step && <FirstSteps rows={stepRows(step, project.artifacts, runs, Boolean(asked))} />;
   const hard = !setupShown && <HardToRead />;
-  const next = !setupShown && !steps && <NextSteps project={project} />;
+  const next = !setupShown && !steps && <NextSteps project={project} folded={Boolean(shown.run)} />;
   const first = !steps && asked && shown.empty && !(project.artifacts.length && settled.length) && <FirstRound />;
   useEffect(() => {
     if (landed) drafts.set(ASKED, null);

@@ -118,7 +118,7 @@
   --rail-item-height: 3.5rem;
   --control-radius-inner: 0.5rem;
   --radius-round: 999px;
-  --shadow-lifted: 0 1px 3px #1f20230d, 0 18px 32px -20px #1f20233d;
+  --shadow-lifted: 0 1px 3px #1f20230d, 0 18px 32px -20px #1f202329;
   --shadow-pressed: inset 0 1px 2px #1f20231f, inset 0 0 0 1px #1f202308;
   --motion-duration-wait: 1600ms;
   --state-hover-strong: 24%;

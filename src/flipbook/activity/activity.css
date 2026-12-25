@@ -28,6 +28,8 @@
 }
 .fb-list-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); padding: var(--gap-tight) var(--inset-sm); }
 .fb-list-end > p { flex-basis: 100%; margin: 0; color: var(--color-text-muted); }
+.fb-list .fb-aside { margin-block-start: 0; }
+.fb-list .fb-aside > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-tight); margin: var(--gap-tight) calc(-1 * var(--inset-sm)) 0; }
 
 .fb-first-steps {
   display: grid;

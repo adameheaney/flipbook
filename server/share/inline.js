@@ -5,18 +5,42 @@ import { dataUrlOf } from '../compile/css.js';
 import { fontFile } from '../fonts.js';
 
 export const MOST_FILE_BYTES = 20 * 1024 * 1024;
-const ADDRESS = /(?<=["'`(\s,])\/(?!\/)[^\s"'`()<>\\,?#]+\.(?:svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm)(?:\?[^\s"'`()<>\\,#]*)?(#[^\s"'`()<>\\,]*)?(?=["'`)\s,])/gi;
+const FILE = String.raw`\.(?:svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm)`;
+const QUOTED = new RegExp(String.raw`(\(\s*)?(["'\`])(\/(?!\/)(?:(?!\2)[^\\\n<>]|\\.){1,600}?${FILE})(\?(?:(?!\2)[^\\\n#])*)?(#(?:(?!\2)[^\\\n])*)?\2`, 'gi');
+const BARE = new RegExp(String.raw`(?<=["'\`]|\(\s*|,\s*)\/(?!\/)[^\s"'\`()<>\\,?#]+${FILE}(?:\?[^\s"'\`()<>\\,#]*)?(#[^\s"'\`()<>\\,]*)?(?=\s*\)|\s+[\d.]+[wx]\b|["'\`])`, 'gi');
 const FACE = /@font-face\s*\{[^}]*\}/gi;
 const FONT_IMPORT = /@import\s+url\("(\/api\/fonts\/[^"]+)"\);\n?/g;
 const FONT_URL = /url\("(\/api\/fonts\/[^"]+)"\)/g;
 const CSS_URL = /url\(\s*(["']?)(?!data:|https?:|\/|#)([^"')]+)\1\s*\)/gi;
 
+function nameIn(at) {
+  const name = path.posix.basename(at);
+  try {
+    return decodeURI(name);
+  } catch {
+    return name;
+  }
+}
+
 export function inlineFiles(text, missing = new Set(), find = (at) => workspaceAsset(at) ?? appPublicFile(at)) {
-  return text.replace(ADDRESS, (whole, hash = '') => {
-    const at = whole.replace(/[?#].*$/, '');
+  const dataOf = (at) => {
     const file = find(at);
-    if (file && fs.statSync(file).size <= MOST_FILE_BYTES) return `${dataUrlOf(file)}${hash}`;
-    missing.add(path.posix.basename(at));
+    return file && fs.statSync(file).size <= MOST_FILE_BYTES ? dataUrlOf(file) : null;
+  };
+  const lose = (at) => void missing.add(nameIn(at));
+  return text.replace(QUOTED, (whole, inUrl = '', quote, address, _query, hash = '') => {
+    const at = address.replace(/\\(.)/g, '$1');
+    if (hash && !inUrl && /\.svg$/i.test(at)) return lose(at), whole;
+    const data = dataOf(at);
+    if (data) return `${inUrl}${quote}${data}${hash}${quote}`;
+    if (!/\s/.test(at)) lose(at);
+    return whole;
+  }).replace(BARE, (whole, hash = '') => {
+    const at = whole.replace(/[?#].*$/, '');
+    if (hash && /\.svg$/i.test(at)) return whole;
+    const data = dataOf(at);
+    if (data) return `${data}${hash}`;
+    lose(at);
     return whole;
   });
 }

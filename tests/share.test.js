@@ -1,4 +1,4 @@
-import { put, resetRoot, ROOT } from './setup.js';
+import { put, resetRoot, ROOT, TMP } from './setup.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -14,7 +14,9 @@ import { sharePicture } from '../server/share/picture.js';
 import { inlineFiles, lettersIn, neededFaces } from '../server/share/inline.js';
 import { createSaved } from '../desktop/saved.js';
 import { packedModules } from '../src/preview/packed.ts';
-import { placeIn, stepIn } from '../src/share/shareFile.ts';
+import { placeIn, shownState, stepIn, stepOf } from '../src/share/shareFile.ts';
+import { nowCard } from '../src/flipbook/flip/cards.ts';
+import { createCompiler } from '../server/compile/compiler.js';
 import { canShare, fileAsk, fileName, lostLine, pictureAsk } from '../src/flipbook/flip/sharing.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
@@ -38,6 +40,13 @@ before(() => {
 after(() => flipbook.close());
 
 const dataIn = (html) => JSON.parse(/<script type="application\/json" id="designs">(.*?)<\/script>/s.exec(html)[1]);
+const drawn = (file, at) => renderToStaticMarkup(React.createElement(packedModules(file.modules, { react: React, 'react/jsx-runtime': jsxRuntime })(file.entries[`/${at}.demo.tsx`].url).default));
+const put1 = (name, code, more = {}) => {
+  put(`components/${name}/${name}.tsx`, code);
+  put(`components/${name}/${name}.demo.tsx`, `import { ${name} } from './${name}';\nexport default () => <${name} />;\n`);
+  put(`components/${name}/spec.json`, { kind: 'component', name, ...more });
+  return { kind: 'component', name, tag: name };
+};
 const button = { kind: 'component', name: 'Button', tag: 'Now', label: 'What you have now' };
 
 test('a shared file holds the whole design and says nothing about this computer', async () => {
@@ -53,8 +62,7 @@ test('a shared file holds the whole design and says nothing about this computer'
   for (const at of [ROOT, ROOT.replaceAll('\\', '/'), path.basename(path.dirname(ROOT))]) assert.ok(!JSON.stringify(file).includes(at), at);
   const entry = file.entries['/components/Button/Button.demo.tsx'];
   assert.ok(entry.styles[0].text.includes(DATA));
-  const load = packedModules(file.modules, { react: React, 'react/jsx-runtime': jsxRuntime });
-  const markup = renderToStaticMarkup(React.createElement(load(entry.url).default));
+  const markup = drawn(file, 'components/Button/Button');
   assert.ok(markup.includes(`src="${DATA}"`));
   assert.match(markup, /Go &lt;\/script&gt;/);
 });
@@ -86,6 +94,10 @@ test('addresses in code, styles and picture sets become data, and other text is 
   const find = (at) => (at === '/a.png' ? file : null);
   assert.equal(inlineFiles('"/a.png" url(/a.png) "/a.png 1x, /a.png?v=2 2x" "/b.png" "https://x.y/a.png" "//x.y/a.png"', missing, find), `"${DATA}" url(${DATA}) "${DATA} 1x, ${DATA} 2x" "/b.png" "https://x.y/a.png" "//x.y/a.png"`);
   assert.deepEqual([...missing], ['b.png']);
+  missing.clear();
+  const text = '"Drop it at /a.png, then go" "/workspace/members" "/i.svg#home"';
+  assert.equal(inlineFiles(text, missing, find), text);
+  assert.deepEqual([...missing], ['i.svg']);
 });
 
 test('only the font files whose letters are used go in', () => {
@@ -139,25 +151,97 @@ test('sharing a round sends every finished option, and opens on the one on scree
 test('a file gets a name every system takes', () => {
   assert.equal(fileName('Orders: list/2', 'html'), 'Orders list 2.html');
   assert.equal(fileName('...', 'png'), 'Design.png');
-  assert.equal(lostLine([]), '');
-  assert.equal(lostLine(['a.png']), 'Saved, but a.png is not in it');
-  assert.equal(lostLine(['a', 'b', 'c', 'd']), 'Saved, but 4 files are not in it: a, b, c and more');
+  assert.equal(lostLine({ missing: [], left: [] }), '');
+  assert.equal(lostLine({ missing: ['a.png'], left: ['B'] }), 'Saved, but B cannot be drawn, and a.png is not in it');
+  assert.equal(lostLine({ missing: ['a', 'b', 'c', 'd'], left: [] }), 'Saved, but 4 files are not in it: a, b, c and more');
 });
 
-test('the desktop app says when a file is saved, and shows only that one', async () => {
+test('the desktop app answers each save by itself, and shows only its own file', async () => {
   const shown = [];
-  const saved = createSaved((file) => shown.push(file));
-  const item = (at) => Object.assign(new EventEmitter(), { getSavePath: () => at });
-  const heard = async (state, at) => {
-    const answer = saved.answer('GET');
-    const one = item(at);
-    saved.follow(one);
-    one.emit('done', {}, state);
-    return (await (await answer).json()).saved;
+  const saved = createSaved((file) => shown.push(file), 20);
+  const start = (of, at) => {
+    const item = Object.assign(new EventEmitter(), { getSavePath: () => at, getURL: () => of });
+    saved.follow(item);
+    return (state) => item.emit('done', {}, state);
   };
-  assert.deepEqual(await (await saved.answer('POST')).json(), { shown: false });
-  assert.equal(await heard('completed', 'C:/a.html'), true);
-  assert.equal(await heard('cancelled', ''), false);
-  await saved.answer('POST');
+  const how = async (answer) => (await (await answer).json()).saved;
+  const [first, second] = [saved.answer('GET', 'blob:1'), saved.answer('GET', 'blob:2')];
+  const [endFirst, endSecond] = [start('blob:1', 'C:/a.html'), start('blob:2', 'C:/b.html')];
+  start('https://x.y/other.zip', 'C:/other.zip')('completed');
+  endSecond('cancelled');
+  assert.equal(await how(second), 'cancelled');
+  endFirst('completed');
+  assert.equal(await how(first), 'completed');
+  await saved.answer('POST', 'blob:2');
+  await saved.answer('POST', 'blob:1');
   assert.deepEqual(shown, ['C:/a.html']);
+  assert.equal(await how(saved.answer('GET', 'blob:never')), 'interrupted');
+  assert.equal((await saved.answer('POST', 'C:/a.html')).status, 404);
+});
+
+test('what the agent wrote for you stays out of the file', async () => {
+  const spec = { description: PRIVATE, examples: [{ id: 'long', label: 'Long', props: { n: 1 }, when: PRIVATE, note: PRIVATE }], states: [{ id: 'default', label: 'Default', note: PRIVATE }], advice: PRIVATE };
+  put1('Told', 'export const Told = () => <i>told</i>;\n', spec);
+  const now = nowCard({ hasCode: true, spec, dir: 'components/Told' });
+  const { html } = await shareDesigns(fileAsk({ kind: 'component', name: 'Told', title: 'Told', runId: '', cards: [now], at: 'now', state: 'long', theme: 'light', width: 0, varsOf: () => ({}) }, 'one'));
+  assert.ok(!html.includes(PRIVATE));
+  assert.deepEqual(dataIn(html).sources['components/Told'].spec.examples, [{ id: 'long', label: 'Long', props: { n: 1 }, via: {} }]);
+});
+
+test('parts that import each other, load late or ask for their address work in the file', async () => {
+  put('components/CycA/CycA.tsx', "import CycB from '@ds/CycB/CycB';\nexport default function CycA({ deep = 0 }) { return deep ? <b>A</b> : <CycB />; }\n");
+  put('components/CycB/CycB.tsx', "import CycA from '@ds/CycA/CycA';\nexport default function CycB() { return <i><CycA deep={1} /></i>; }\n");
+  const file = dataIn((await shareDesigns({ designs: [put1('Late', "import CycA from '@ds/CycA/CycA';\nexport const later = () => import('@ds/Button/Button');\nexport const at = import.meta.url;\nexport const Late = () => <CycA />;\nObject.assign(Late, { later, at });\n"), button] })).html);
+  assert.equal(drawn(file, 'components/Late/Late'), '<i><b>A</b></i>');
+  const code = Object.values(file.modules).join('\n');
+  assert.ok(!/\bimport\(|__c\//.test(code));
+  assert.match(code, /design\.invalid/);
+});
+
+test('an option that cannot be drawn is left out and named', async () => {
+  const waits = put1('Waits', 'await Promise.resolve();\nexport const Waits = () => <i />;\n');
+  const { html, left } = await shareDesigns({ at: 1, designs: [{ ...waits, tag: 'A' }, { ...button, tag: 'B' }] });
+  assert.deepEqual(left, ['A']);
+  assert.deepEqual([dataIn(html).at, dataIn(html).designs.map((d) => d.tag)], [0, ['B']]);
+  await assert.rejects(shareDesigns({ designs: [waits] }), { status: 409, message: /Waits cannot be drawn.*while it loads/ });
+});
+
+test('a picture with an unusual name goes in', async () => {
+  fs.copyFileSync(path.join(ROOT, 'components/Button/logo.png'), path.join(ROOT, "components/Button/it's (1), new.png"));
+  const { html, missing } = await shareDesigns({ designs: [put1('Pic', 'import a from "../Button/it\'s (1), new.png";\nexport const Pic = () => <img src={a} />;\n')] });
+  assert.deepEqual(missing, []);
+  assert.equal(drawn(dataIn(html), 'components/Pic/Pic'), `<img src="${DATA}"/>`);
+});
+
+test('a design with parts of the app holds only the settings it reads, and no folder names', async () => {
+  const app = path.join(TMP, 'someone', 'myapp');
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(app, rel)), { recursive: true });
+    fs.writeFileSync(path.join(app, rel), text);
+  };
+  write('package.json', '{"name":"myapp"}');
+  write('.env', 'VITE_USED=yes-used\nVITE_KEY="secret-key"\nVITE_API=https://staging.internal\n');
+  write('src/Card.tsx', "import './card.css';\nexport const Card = () => <p>{import.meta.env.MODE}{import.meta.env.VITE_USED}{import.meta.env.VITE_UNSET}</p>;\n");
+  write('src/card.css', 'p { color: red; }');
+  put('app/preview.tsx', 'export default function Preview({ children }) { return children; }\n');
+  const compiler = createCompiler({ root: ROOT, app });
+  try {
+    const { html } = await shareDesigns({ designs: [put1('Linked', "import { Card } from '@app/src/Card';\nexport const Linked = () => <Card />;\n")] }, { compiler, app });
+    assert.match(html, /yes-used/);
+    for (const hidden of ['secret-key', 'staging.internal', 'someone', 'myapp']) assert.ok(!html.includes(hidden), hidden);
+    assert.ok(dataIn(html).entries['/components/Linked/Linked.demo.tsx'].framed);
+  } finally {
+    fs.rmSync(path.join(ROOT, 'app'), { recursive: true });
+    await compiler.close?.();
+  }
+});
+
+test('the arrow keys move between options, but not away from what uses them', () => {
+  const key = (name, more = {}) => ({ key: name, target: { closest: () => null }, ...more });
+  assert.equal(stepOf(key('ArrowRight')), 1);
+  assert.equal(stepOf(key('ArrowLeft')), -1);
+  assert.equal(stepOf(key('ArrowRight', { target: { closest: () => ({}) } })), 0);
+  assert.equal(stepOf(key('ArrowRight', { defaultPrevented: true })), 0);
+  assert.equal(shownState(['a', 'b'], 'b'), 'b');
+  assert.equal(shownState(['a', 'b'], 'gone'), 'a');
 });

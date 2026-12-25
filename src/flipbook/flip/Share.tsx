@@ -8,13 +8,15 @@ import { fileAsk, fileName, lostLine, pictureAsk, shareable, type Scope, type Sh
 
 const again = async () => {};
 
-async function save(blob: Blob, name: string): Promise<boolean> {
+async function save(blob: Blob, name: string): Promise<string> {
   const url = URL.createObjectURL(blob);
-  const desktop = inDesktop();
-  const saved = desktop ? fetch('/saved').then((r) => r.json()) : null;
+  const at = `/saved?of=${encodeURIComponent(url)}`;
+  const saved = inDesktop() ? fetch(at).then((r) => r.json() as Promise<{ saved: string }>) : null;
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
   try {
-    return desktop ? Boolean((await saved)?.saved) : true;
+    const how = saved ? (await saved).saved : 'completed';
+    if (how !== 'completed' && how !== 'cancelled') throw new Error('The file could not be saved. Check that there is room for it, then try again.');
+    return how === 'completed' ? at : '';
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
@@ -42,15 +44,15 @@ export function Share({ sharing }: { sharing: Sharing }) {
   const card = ready.find((c) => c.id === at);
   const several = ready.length > 1;
   const desktop = inDesktop();
-  const told = (text: string, saved: boolean) => {
+  const told = (text: string, saved: string) => {
     if (!saved) return;
     setOpen(false);
-    toasts.show({ text, ...(desktop ? { action: { label: 'Show in folder', run: () => fetch('/saved', { method: 'POST' }) } } : {}) });
+    toasts.show({ text, ...(desktop ? { action: { label: 'Show in folder', run: () => fetch(saved, { method: 'POST' }) } } : {}) });
   };
   const asFile = () =>
     void doing('file', async () => {
-      const { html, missing } = await api.post<{ html: string; missing: string[] }>('share', fileAsk(sharing, several ? scope : 'one'));
-      told(lostLine(missing) || 'Saved. Send the file to anyone', await save(new Blob([html], { type: 'text/html' }), fileName(title, 'html')));
+      const { html, ...lost } = await api.post<{ html: string; missing: string[]; left: string[] }>('share', fileAsk(sharing, several ? scope : 'one'));
+      told(lostLine(lost) || 'Saved. Send the file to anyone', await save(new Blob([html], { type: 'text/html' }), fileName(title, 'html')));
     });
   const asPicture = () =>
     void doing('picture', async () => {
@@ -68,8 +70,8 @@ export function Share({ sharing }: { sharing: Sharing }) {
       }>
         {several && card && <Segments label="What to share" value={scope} onChange={setScope} options={[{ id: 'all', label: `All ${ready.length} options` }, { id: 'one', label: card.tag === 'Now' ? 'Only what you have now' : `Only ${card.tag}` }]} />}
         <p>The file opens in any browser, with nothing to install, and the design works as it does here. Send it however you like.</p>
-        <p>It holds the design’s code, and the code of any of your app’s components in it. Share it only with people who may see that.</p>
-        {desktop ? <p>A picture shows only what you see now. It is best for a chat or a phone.</p> : <p>The desktop app can also save a picture.</p>}
+        <p>It holds the design’s code. If it uses your app’s components, it also holds their code, the sample data and the .env settings they read. Share it only with people who may see that.</p>
+        {desktop ? <p>A picture shows one example of this design. It is best for a chat or a phone.</p> : <p>The desktop app can also save a picture.</p>}
       </Dialog>
     </>
   );

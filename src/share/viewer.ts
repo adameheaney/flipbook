@@ -2,7 +2,7 @@ import { DEVICES } from '../devices';
 import { openPacked } from '../preview/packed';
 import { mountPreview, type Mounted } from '../preview/previewHost';
 import { screensOf } from '../viewScreens';
-import { FIT, placeIn, stepIn, type ShareFile } from './shareFile';
+import { FIT, placeIn, shownState, stepIn, stepOf, type ShareFile } from './shareFile';
 import css from './viewer.css?inline';
 
 const file = JSON.parse(document.getElementById('designs')!.textContent!) as ShareFile;
@@ -61,10 +61,11 @@ function place() {
 
 function listStates() {
   const screens = screensOf(file.sources[file.designs[at].dir].spec as Parameters<typeof screensOf>[0]);
-  if (!screens.some((s) => s.id === state)) state = screens[0].id;
-  const rowsOf = (label: string) => screens.filter((s) => s.group === label).map((s) => new Option(s.label, s.id, false, s.id === state));
+  const shown = shownState(screens.map((s) => s.id), state);
+  const rowsOf = (label: string) => screens.filter((s) => s.group === label).map((s) => new Option(s.label, s.id, false, s.id === shown));
   states.replaceChildren(...[...new Set(screens.map((s) => s.group))].flatMap((label) => (label ? [make('optgroup', { label }, ...rowsOf(label))] : rowsOf(label))));
   states.hidden = screens.length < 2;
+  return shown;
 }
 
 function draw() {
@@ -73,21 +74,26 @@ function draw() {
   themes.forEach((el, i) => press(el, (i === 1) === (theme === 'dark')));
   options.forEach((el, i) => press(el, i === at));
   sizes.value = String(width);
-  about.textContent = [design.label, design.idea].filter(Boolean).join('. ');
-  about.title = design.idea;
-  listStates();
+  about.textContent = design.label;
+  const shown = listStates();
   mounted?.destroy();
+  mounted = null;
   frame?.remove();
-  frame = make('iframe', { title: design.label || file.title });
+  const mine = make('iframe', { title: design.label || file.title, srcdoc: '<!doctype html>' });
+  frame = mine;
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   frame.allow = 'clipboard-write';
-  stage.append(frame);
+  mine.addEventListener('load', () => {
+    if (frame !== mine) return;
+    const win = mine.contentWindow!;
+    win.addEventListener('keydown', step);
+    mounted = mountPreview(
+      { win, doc: win.document, distance: () => 0, wait: () => {} },
+      { dir: design.dir, name: design.name, mode: 'single', state: states.value || shown, theme, vars: design.vars, version: String(++draws), fill: true, framed: Boolean(width), restart: design.wide, reset: true, onSize: () => {} },
+    );
+  }, { once: true });
+  stage.append(mine);
   place();
-  const win = frame.contentWindow!;
-  mounted = mountPreview(
-    { win, doc: win.document, distance: () => 0, wait: () => {} },
-    { dir: design.dir, name: design.name, mode: 'single', state, theme, vars: design.vars, version: String(++draws), fill: true, framed: Boolean(width), restart: design.wide, reset: true, onSize: () => {} },
-  );
 }
 
 function show(i: number) {
@@ -95,10 +101,11 @@ function show(i: number) {
   draw();
 }
 
+function step(e: KeyboardEvent) {
+  const by = options.length > 1 ? stepOf(e) : 0;
+  if (by) show(stepIn(at, by, options.length));
+}
+
 window.addEventListener('resize', place);
-window.addEventListener('keydown', (e) => {
-  if (options.length < 2 || e.target instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'ArrowRight') show(stepIn(at, 1, options.length));
-  if (e.key === 'ArrowLeft') show(stepIn(at, -1, options.length));
-});
+window.addEventListener('keydown', step);
 draw();

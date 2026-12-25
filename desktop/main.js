@@ -55,7 +55,7 @@ function answer(request) {
   if (!designs && url.pathname === START) return startPage(HERE);
   if (!designs && url.pathname === MENU) return request.method === 'POST' ? showMenu(url.searchParams) : new Response('Not found.', { status: 404 });
   if (!designs && url.pathname === UPDATE) return tellUpdate();
-  if (!designs && url.pathname === SAVED) return saved.answer(request.method);
+  if (!designs && url.pathname === SAVED) return saved.answer(request.method, url.searchParams.get('of'));
   return new Promise((resolve, reject) => {
     const { origin: _origin, ...kept } = Object.fromEntries(request.headers);
     const headers = { ...kept, host: designs ? 'localhost' : '127.0.0.1', 'sec-fetch-site': 'same-origin' };

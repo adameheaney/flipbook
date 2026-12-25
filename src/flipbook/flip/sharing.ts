@@ -8,7 +8,7 @@ export const canShare = (card: Card | undefined) => card?.state === 'ready' && c
 export const shareable = (cards: Card[]) => cards.filter(canShare);
 
 export const designOf = (card: Card, { kind, name, runId, varsOf }: Pick<Sharing, 'kind' | 'name' | 'runId' | 'varsOf'>) => ({
-  kind, name, ...(card.id === NOW ? {} : { runId, variant: card.id }), tag: card.tag, label: card.name, idea: card.idea, vars: varsOf(card),
+  kind, name, ...(card.id === NOW ? {} : { runId, variant: card.id }), tag: card.tag, label: card.id === NOW ? '' : card.name, vars: varsOf(card),
 });
 
 export function fileAsk(sharing: Sharing, scope: Scope) {
@@ -24,8 +24,12 @@ export function pictureAsk(sharing: Sharing) {
 
 export const fileName = (title: string, ending: string) => `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80) || 'Design'}.${ending}`;
 
-export function lostLine(missing: string[]): string {
-  if (!missing.length) return '';
-  const names = missing.slice(0, 3).join(', ');
-  return `Saved, but ${missing.length === 1 ? `${names} is` : `${missing.length} files are`} not in it${missing.length === 1 ? '' : `: ${names}${missing.length > 3 ? ' and more' : ''}`}`;
+const some = (names: string[]) => `${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''}`;
+
+export function lostLine({ missing, left }: { missing: string[]; left: string[] }): string {
+  const lines = [
+    ...(left.length ? [`${some(left)} cannot be drawn`] : []),
+    ...(missing.length === 1 ? [`${missing[0]} is not in it`] : missing.length ? [`${missing.length} files are not in it: ${some(missing)}`] : []),
+  ];
+  return lines.length ? `Saved, but ${lines.join(', and ')}` : '';
 }

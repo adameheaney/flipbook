@@ -164,15 +164,18 @@ The **Details** tab of the side panel has what applies to the design in view:
 
 **Share**, at the top of a design or a round, saves it for someone who does not have Flipbook. Nothing is uploaded: you send the file yourself.
 
-- **Save as a file** makes one HTML file that opens in any browser. The design works in it as it does in Flipbook, with every example and state, the size, light and dark, and the design as you tuned it. A round can go in whole, so the other person flips through the options with the buttons or the arrow keys, or you choose only the option you are looking at. It opens on what you had on screen. What you changed under **Options** or **Hold it in a state** is not in it.
-- **Save as a picture** saves what you see now as a PNG. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so.
+- **Save as a file** makes one HTML file that opens in any browser. The design works in it as it does in Flipbook, with every example and state, the size, light and dark, and the design as you tuned it. A round can go in whole, so the other person flips through the options with the buttons or the arrow keys, or you choose only the option you are looking at. It opens on the option and example you had on screen. An option that cannot be drawn is left out, and the message after saving says so. The arrow keys leave alone what uses them itself, such as a text field.
+- **Save as a picture** saves the option and example on screen as a PNG, at the size you chose. A component on **Fit** is drawn in a page 1,180 wide. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so.
+
+What you changed under **Options** or **Hold it in a state** is in neither.
 
 In the desktop app you choose where the file goes, and **Show in folder** opens that place. A browser puts it with your downloads.
 
-**What the other person gets.** The file holds the design's code, squeezed together, and the code of any of your app's components in it, so share it only with people who may see that. It leaves out your notes, rules, brief, comments, other designs and the places of your files. Some things need care:
+**What the other person gets.** The file holds the design's code, squeezed together, with its examples and the names of the options. When it uses your app's components, it also holds their code, the sample data in `app/answers` and `app/preview.tsx`, and those `VITE_` settings from the app's `.env` that this code reads. Share it only with people who may see that. It leaves out descriptions, notes, rules, the brief, comments, other designs, other settings and the places of your files. Some things need care:
 
 - A picture or font the design loads from the web still comes from there, so it needs a connection.
-- A picture whose address the code puts together while it runs, or one over 20 MB, is not in the file. When an address written out in full leads nowhere, the message after saving names the picture.
+- A picture whose address the code puts together while it runs, or one over 20 MB, is not in the file, and neither is an icon taken from an SVG file by its name (`icons.svg#home`). When an address is written out in full, the message after saving names what is missing.
+- A design that waits for something while its code loads (a top-level `await`) cannot be shared.
 - The preview in a mail or chat app on a phone may show only a line asking to open the file in a browser. A picture is better there.
 
 Earlier versions, comparisons, dismissed options and rounds of tokens have no **Share**.

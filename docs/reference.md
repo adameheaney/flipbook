@@ -352,6 +352,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         by group. selection.js puts what the person picked and tuned in words.
   share/                Saving a design to send (POST /api/share, POST /api/share/picture). share.js packs the compiled designs,
                         their styles, tokens and examples into one HTML page, inline.js puts pictures and fonts in as data,
+                        env.js takes out the app's settings that the code does not read,
                         viewer.js builds the page's code from src/share/ (from the code), or reads dist/share-viewer.js, which
                         `npm run build` makes with the same function, and picture.js asks the desktop app for a picture.
   compile/              Compiling designs.

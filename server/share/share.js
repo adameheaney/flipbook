@@ -4,13 +4,16 @@ import { minify } from 'rolldown/utils';
 import * as S from '../store.js';
 import { isWide } from '../kinds.js';
 import { moduleBase } from '../workspace.js';
-import { activeCompiler, COMPILED_PREFIX } from '../compile/compiler.js';
+import { appEnv } from '../app/files.js';
+import { activeCompiler } from '../compile/compiler.js';
 import { clampWidth, KNOB_PREFIX, packVars } from '../viewAddress.js';
 import { syncCompiledTokens } from '../watch.js';
 import { inlineFiles, inlineFonts, lettersIn, neededFaces } from './inline.js';
+import { onlyUsedEnv } from './env.js';
 import { viewerCode } from './viewer.js';
 
 const MOST_DESIGNS = 40;
+const STYLE_NAME = /flipbook-style:[^"'`]+/g;
 const POLICY = [
   "default-src 'none'",
   "script-src 'unsafe-inline' 'unsafe-eval'",
@@ -26,17 +29,19 @@ const POLICY = [
 const text = (value, most) => String(value ?? '').trim().slice(0, most);
 const escaped = (value) => value.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-async function asScript(code) {
+async function bundled(sources, inputs) {
+  if (!Object.keys(inputs).length) return {};
   const bundle = await rolldown({
-    input: 'design',
+    input: inputs,
     logLevel: 'silent',
+    platform: 'browser',
     treeshake: false,
-    external: (id) => id !== 'design',
-    plugins: [{ name: 'flipbook-share', resolveId: (id) => (id === 'design' ? id : { id, external: true }), load: (id) => (id === 'design' ? { code, moduleType: 'js' } : null) }],
+    transform: { define: { 'import.meta.url': '"https://design.invalid/"' } },
+    plugins: [{ name: 'flipbook-share', resolveId: (id) => (Object.hasOwn(sources, id) ? id : { id, external: true }), load: (id) => (Object.hasOwn(sources, id) ? { code: sources[id], moduleType: 'js' } : null) }],
   });
   try {
-    const { output } = await bundle.generate({ format: 'cjs', exports: 'named', minify: true });
-    return { code: output[0].code, uses: [...output[0].imports, ...output[0].dynamicImports].filter((id) => id.startsWith(COMPILED_PREFIX)) };
+    const { output } = await bundle.generate({ format: 'cjs', exports: 'named', minify: true, entryFileNames: '[name].js', chunkFileNames: 'part-[hash].js' });
+    return Object.fromEntries(output.map((chunk) => [`./${chunk.fileName}`, chunk.code]));
   } finally {
     await bundle.close();
   }
@@ -58,55 +63,92 @@ function chosen(ask) {
     const cut = pair.indexOf(':');
     return [`${KNOB_PREFIX}${pair.slice(0, cut)}`, pair.slice(cut + 1)];
   }));
-  return { at, dir, name, tag: text(ask.tag, 20) || 'Design', label: text(ask.label, 200), idea: text(ask.idea, 600), wide: isWide(kind), vars };
+  return { at, dir, name, tag: text(ask.tag, 20) || 'Design', label: text(ask.label, 200), wide: isWide(kind), vars };
 }
 
-const specFor = ({ kind, states, examples }) => ({ kind, states, examples });
+const named = ({ id, label }) => ({ id, label });
+const listOf = (value) => (Array.isArray(value) ? value.filter((one) => one && typeof one === 'object') : []);
+const specFor = ({ kind, states, examples }) => ({
+  kind,
+  states: listOf(states).map((s) => ({ ...named(s), via: { pseudo: s.via?.pseudo, focus: s.via?.focus, props: s.via?.props, shell: s.via?.shell } })),
+  examples: listOf(examples).map((e) => ({ ...named(e), props: e.props, via: { shell: e.via?.shell } })),
+});
 
-async function packed(designs, compiler) {
+const IMPORTED = /(["'`])(\/__c\/[^"'`\\\s]+\.js)\1/g;
+const CHANGED = 'A design changed while it was being packed. Try again.';
+const reasonOf = (err) => (/top-level await|INVALID_TLA/i.test(String(err?.message)) ? 'it waits for something while it loads, which a file cannot do.' : 'its code could not be packed.');
+
+async function packed(designs, compiler, app) {
+  const env = app ? appEnv(app) : {};
   const sources = {};
-  const entries = {};
-  const modules = {};
-  const names = new Map();
-  const nameOf = (url) => {
-    if (!names.has(url)) names.set(url, `${COMPILED_PREFIX}m${names.size + 1}.js`);
-    return names.get(url);
+  const styles = new Map();
+  const styleName = (url) => {
+    if (!styles.has(url)) styles.set(url, `style-${styles.size + 1}`);
+    return styles.get(url);
   };
   const read = async (url) => {
     const hit = await compiler.serve(url);
-    if (!hit) throw new S.HttpError(409, 'A design changed while it was being packed. Try again.');
-    return hit.body;
+    if (!hit) throw new S.HttpError(409, CHANGED);
+    return String(hit.body);
   };
-  const addModule = async (url, framed) => {
-    const to = nameOf(url);
-    if (Object.hasOwn(modules, to)) return;
-    modules[to] = '';
-    if (framed) return void (modules[to] = await minified(await read(url)));
-    const { code, uses } = await asScript(await read(url));
-    modules[to] = uses.reduce((out, used) => out.replaceAll(used, nameOf(used)), code);
-    for (const used of uses) await addModule(used, false);
+  const addSource = async (url) => {
+    if (Object.hasOwn(sources, url)) return;
+    sources[url] = '';
+    sources[url] = onlyUsedEnv(await read(url), env);
+    for (const [, , used] of sources[url].matchAll(IMPORTED)) await addSource(used);
   };
-  const addEntry = async (dir, name) => {
-    const entry = `${dir}/${name}.demo.tsx`;
-    if (entries[`/${entry}`]) return;
-    const { url, styles, problems, framed } = await compiler.compile(entry);
-    if (!url) throw new S.HttpError(409, `${name} cannot be drawn, so it cannot be shared: ${problems[0]?.message ?? 'it did not compile.'}`);
-    await addModule(url, Boolean(framed));
-    entries[`/${entry}`] = { url: nameOf(url), framed: Boolean(framed), styles: await Promise.all(styles.map(async (s) => ({ id: nameOf(s.url), text: await read(s.url) }))) };
+  const drawn = new Map();
+  const drawEntry = async (dir, name) => {
+    const entry = `/${dir}/${name}.demo.tsx`;
+    if (drawn.has(entry)) return entry;
+    const { url, styles: css, problems, framed } = await compiler.compile(entry.slice(1));
+    if (!url) throw new Error(problems[0]?.message ?? 'it did not compile.');
+    const made = { key: `design-${drawn.size + 1}`, url, framed: Boolean(framed), css };
+    if (framed) made.code = await minified(onlyUsedEnv(await read(url), env).replace(STYLE_NAME, 'flipbook-style:'));
+    else {
+      await addSource(url);
+      try {
+        await bundled(sources, { [made.key]: url });
+      } catch (err) {
+        throw new Error(reasonOf(err));
+      }
+    }
+    drawn.set(entry, made);
+    return entry;
   };
-  for (const { at, dir, name } of designs) {
-    const spec = S.readJson(path.join(at, 'spec.json'), null) ?? {};
+  const specs = {};
+  const kept = [];
+  const left = [];
+  for (const design of designs) {
+    const spec = S.readJson(path.join(design.at, 'spec.json'), null) ?? {};
     const shell = S.previewShell(spec);
-    sources[dir] = { spec: specFor(spec), shell };
-    await addEntry(dir, name);
-    if (shell) await addEntry(`shells/${shell.name}`, shell.name);
+    try {
+      const entries = [await drawEntry(design.dir, design.name), ...(shell ? [await drawEntry(`shells/${shell.name}`, shell.name)] : [])];
+      specs[design.dir] = { spec: specFor(spec), shell };
+      kept.push({ design, entries });
+    } catch (err) {
+      if (err instanceof S.HttpError) throw err;
+      left.push({ tag: design.tag, name: design.name, why: err.message });
+    }
   }
-  return { sources, entries, modules };
+  if (!kept.length) throw new S.HttpError(409, `${left[0].name} cannot be drawn, so it cannot be shared: ${left[0].why}`);
+  const used = [...new Set(kept.flatMap((k) => k.entries))].map((entry) => [entry, drawn.get(entry)]);
+  const modules = await bundled(sources, Object.fromEntries(used.filter(([, made]) => !made.framed).map(([, made]) => [made.key, made.url])));
+  const entries = {};
+  for (const [entry, made] of used) {
+    const url = `./${made.key}.js`;
+    if (made.framed) modules[url] = made.code;
+    entries[entry] = { url, framed: made.framed, styles: await Promise.all(made.css.map(async (s) => ({ id: styleName(s.url), text: await read(s.url) }))) };
+  }
+  return { designs: kept.map((k) => k.design), left: left.map((l) => l.tag), pack: { sources: specs, entries, modules } };
 }
 
 function selfContained(pack, missing) {
   const base = moduleBase();
-  const plain = (part) => inlineFiles(part, missing).replaceAll(`${base}/`, '');
+  const plain = (part) => {
+    const out = inlineFiles(part, missing);
+    return base.startsWith('/@fs/') ? out.replaceAll(`${base}/`, '') : out;
+  };
   const letters = lettersIn([JSON.stringify(pack.sources), ...Object.values(pack.modules)]);
   syncCompiledTokens();
   const tokens = inlineFonts(S.readText(path.join(S.getRoot(), 'tokens.css')) ?? '', { fonts: S.getTokens().fonts, repo: S.repoRoot() }, letters);
@@ -138,15 +180,15 @@ export function pageOf(file, viewer) {
 `;
 }
 
-export async function shareDesigns(body, { compiler = activeCompiler() } = {}) {
+export async function shareDesigns(body, { compiler = activeCompiler(), app = S.repoRoot() } = {}) {
   const asked = Array.isArray(body.designs) ? body.designs : [];
   if (!asked.length || asked.length > MOST_DESIGNS) throw new S.HttpError(400, `Choose 1 to ${MOST_DESIGNS} designs to share.`);
   if (!compiler) throw new S.HttpError(503, 'Flipbook is not ready yet.');
-  const designs = asked.map(chosen);
+  const wanted = asked.map(chosen);
   const missing = new Set();
-  const [pack, viewer] = await Promise.all([packed(designs, compiler), viewerCode()]);
+  const [{ pack, designs, left }, viewer] = await Promise.all([packed(wanted, compiler, app), viewerCode()]);
   const title = text(body.title, 120) || designs[0].name;
-  const at = Math.min(designs.length - 1, Math.max(0, Math.round(Number(body.at)) || 0));
-  const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at, state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, ...selfContained(pack, missing) };
-  return { html: pageOf(file, viewer), missing: [...missing] };
+  const opens = wanted[Math.min(wanted.length - 1, Math.max(0, Math.round(Number(body.at)) || 0))];
+  const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at: Math.max(0, designs.indexOf(opens)), state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, ...selfContained(pack, missing) };
+  return { html: pageOf(file, viewer), missing: [...missing], left };
 }

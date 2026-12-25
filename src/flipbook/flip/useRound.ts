@@ -154,8 +154,9 @@ export function useRoundActions(run: Run | undefined, number: number, again: () 
           return e instanceof TypeError ? 'Flipbook didn’t answer.' : (e as Error).message;
         }
       },
-      copyNotes: () => {
-        const now = asIs();
+      copyNotes: (id: string, text: string) => {
+        const kept = asIs();
+        const now: Run = { ...kept, yourNotes: { ...kept.yourNotes, [id]: text.slice(0, NOTE_MOST) } };
         void toAgent(buildPrompt({ request: notesRequest(now, number), open: openOf(now), picks: picksIn(now), named: true }), ', and it draws the next round');
       },
       combine: (begun: (into: string) => void) => doing('combine', async () => {

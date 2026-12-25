@@ -216,7 +216,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
       <TokenFonts href={`/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
       {details && createPortal(
         <About run={run} card={card} variant={variant} best={best}>
-          {open && card?.state === 'ready' && at !== NOW && !card.away && <Change key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={act.copyNotes} />}
+          {open && card?.state === 'ready' && at !== NOW && !card.away && <Change key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={(text) => act.copyNotes(at, text)} />}
           {open && <Coming coming={coming} quiet={quiet} run={run} cards={cards} />}
         </About>,
         details,

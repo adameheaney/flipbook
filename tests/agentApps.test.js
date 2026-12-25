@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { opensOutside } from '../desktop/appLinks.js';
+import { askHit } from '../src/flipbook/search/find.ts';
 import { AGENT_APPS, JUST_COPY, agentLabel, appOf, copiedLine, createAgentApp } from '../src/flipbook/shell/agentApps.ts';
 
 const kept = (start = null) => {
@@ -50,3 +51,8 @@ test('the desktop app opens each of those apps by its bare link, and no other li
 });
 
 test('the desktop app is packed with the list of links', () => assert.match(fs.readFileSync('desktop/pack.mjs', 'utf8'), /desktop\/appLinks\.js/));
+
+test('Search says which app asking opens', () => {
+  assert.equal(askHit('a card').hits[0].note, 'Copies it, ready to paste in its chat');
+  assert.equal(askHit('a card', 'ChatGPT').hits[0].note, 'Copies it and opens ChatGPT');
+});

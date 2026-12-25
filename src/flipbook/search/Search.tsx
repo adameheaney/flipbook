@@ -8,7 +8,7 @@ import { goToToken } from '../tokens/landing';
 import { Kbd, Modal, moveTo, type Icon } from '../ui';
 import { featuresOf, type Feature } from './features';
 import { askHit, askText, atRest, countSaid, entriesOf, find, type Entry, type Group, type Hit } from './find';
-import { useToAgent } from '../shell/ForAgent';
+import { useAgentApp, useToAgent } from '../shell/ForAgent';
 
 const ICONS: Record<Group, Icon> = { 'Waiting for you': Bell, Designs: Frame, Pages: Compass, Rounds: History, Tokens: SwatchBook, Rules: ListChecks, Do: Moon, 'Your agent': Copy };
 const FEATURES: Record<string, Icon> = { 'new-scene': Plus, 'new-component': Plus, 'new-rule': Plus, share: Send, versions: History, phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor, dark: Moon, light: Sun };
@@ -18,6 +18,7 @@ export function Search({ shown, onFeature, onClose }: { shown: Shown | null; onF
   const { project, runs, workspace } = useLive();
   const hasApp = Boolean(workspace && !workspace.current.isDefault);
   const toAgent = useToAgent();
+  const app = useAgentApp();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -50,8 +51,8 @@ export function Search({ shown, onFeature, onClose }: { shown: Shown | null; onF
   const asked = query.trim();
   const sections = useMemo(() => {
     const doing = acts.map((a) => a.entry);
-    return asked ? [...find([...entries, ...doing, ...features], asked), askHit(asked)] : atRest(entries, doing);
-  }, [entries, acts, features, asked]);
+    return asked ? [...find([...entries, ...doing, ...features], asked), askHit(asked, app?.name)] : atRest(entries, doing);
+  }, [entries, acts, features, asked, app]);
   const hits = sections.flatMap((s) => s.hits);
   const on = Math.min(at, hits.length - 1);
   useEffect(() => {

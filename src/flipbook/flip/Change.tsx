@@ -5,7 +5,7 @@ import { Field } from '../ui';
 import { NOTE_MOST } from './picks';
 
 const REST = 700;
-type ChangeProps = { tag: string; note: string; unsaved: string | null; save: (note: string) => Promise<string>; send?: () => void };
+type ChangeProps = { tag: string; note: string; unsaved: string | null; save: (note: string) => Promise<string>; send?: (text: string) => void };
 
 export function Change({ tag, note, unsaved, save, send }: ChangeProps) {
   const { toasts } = useTools();
@@ -44,8 +44,9 @@ export function Change({ tag, note, unsaved, save, send }: ChangeProps) {
   const title = send ? `Ask for a change to ${tag}` : `Change something in ${tag}`;
   const none = !text.trim();
   const go = () => {
+    const said = latest.current.text.trim();
     void flush();
-    if (!none) send?.();
+    if (said) send?.(said);
   };
   return (
     <section className="fb-change" onBlur={() => void flush()}>

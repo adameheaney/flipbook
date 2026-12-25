@@ -7,7 +7,7 @@ export const STEPS: Step[] = [
   { who: 'Your agent', title: 'It starts a round', text: 'The round shows up in Activity, and your agent gets the brief: your request, your direction, your tokens and the components it can build with.' },
   { who: 'Your agent', title: 'It draws the options', text: 'One to four for a design, or a few for each question it asks you. Each shows up here as soon as it is drawn.' },
   { who: 'Flipbook', title: 'Flipbook checks them', text: 'It reads the code, then draws every example and state in the background to find what overflows, overlaps or gets cut off. Your agent hears what it found, and fixes it. What is left shows beside the design.' },
-  { who: 'You', title: 'You flip and pick', text: 'Flip through the options and approve one, dismiss them, or leave a note on one and ask for another round. In a round of questions you pick one for each, and it builds from your picks.' },
+  { who: 'You', title: 'You flip and pick', text: 'Flip through the options and approve one, dismiss them, or say what to change in one and ask for another round. In a round of questions you pick one for each, and it builds from your picks.' },
   { who: 'Flipbook', title: 'Flipbook keeps it', text: 'What you approve becomes the design, and the one before stays as an earlier version. Ctrl+Z takes it back, and you can go back to an earlier version any time.' },
 ];
 
@@ -100,7 +100,7 @@ export const DESIGN_KEYS: KeyLine[] = [
   [['/'], 'Find a token, on the Tokens page'],
 ];
 export const WRITE_KEYS: KeyLine[] = [
-  [['Ctrl', 'Enter'], 'Save what you are writing'],
+  [['Ctrl', 'Enter'], 'Save what you are writing, or ask for the change'],
   [['Esc'], 'Cancel it'],
 ];
 

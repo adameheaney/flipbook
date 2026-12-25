@@ -31,6 +31,12 @@
     Var inStart
 
     Function nameFolder
+      StrCpy $R1 $R0 2 1
+      StrCpy $R2 $R0 2
+      ${If} $R1 == ":\"
+      ${OrIf} $R2 == "\\"
+        System::Call 'kernel32::GetFullPathNameW(w R0, i ${NSIS_MAX_STRLEN}, w .R0, p 0)'
+      ${EndIf}
       ${Do}
         StrCpy $R1 $R0 1 -1
         ${If} $R1 != "\"
@@ -56,6 +62,10 @@
       ${EndIf}
       ${If} ${FileExists} "$R0\${APP_EXECUTABLE_FILENAME}"
       ${AndIf} ${FileExists} "$R0\resources\app.asar"
+        Return
+      ${EndIf}
+      ${If} $R0 == $perUserInstallationFolder
+      ${AndIf} ${FileExists} "$R0\${UNINSTALL_FILENAME}"
         Return
       ${EndIf}
       ${DirState} "$R0" $R2
@@ -148,6 +158,11 @@
   !macroend
 
   !macro customInit
+    ${If} $installMode == "all"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Flipbook installs for one person only. Run its installer without /allusers." /SD IDOK
+      SetErrorLevel 2
+      Quit
+    ${EndIf}
     StrCpy $onDesktop 1
     StrCpy $inStart 1
     ${If} $perUserInstallationFolder != ""
@@ -160,11 +175,13 @@
     ${EndIf}
     ${If} ${Silent}
       StrCpy $R0 $INSTDIR
+      Call nameFolder
       Call checkFolder
       ${If} $R1 != ""
         SetErrorLevel 2
         Quit
       ${EndIf}
+      StrCpy $INSTDIR $R0
     ${EndIf}
   !macroend
 

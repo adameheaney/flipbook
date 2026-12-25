@@ -7,6 +7,7 @@ import '../../src/flipbook/tokens.generated.css';
 import { to, type PageId } from '../pages';
 import { LICENSE, OUT, PROMPT, REPO } from '../release';
 import { Flippy, type FlippyHandle } from './Flippy';
+import { Intro } from './Intro';
 import { Notes } from './Notes';
 import './shared.css';
 
@@ -17,7 +18,7 @@ const GitHub = () => (
 const here = (id: PageId, now: PageId) => (id === now ? ('page' as const) : id === 'docs' && now.startsWith('docs') ? ('true' as const) : undefined);
 const go = (id: PageId, now: PageId) => ({ href: to(id), 'data-to': id, 'aria-current': here(id, now) });
 
-const Top = ({ now, logo, arriving }: { now: PageId; logo?: Ref<FlippyHandle>; arriving?: boolean }) => (
+const Top = ({ now, logo, arriving }: { now: PageId; logo: Ref<FlippyHandle>; arriving: boolean }) => (
   <header className="site-top" data-part="header">
     <nav aria-label="Main">
       <a href={to('home')} className="site-logo" aria-label="Flipbook beta, home page" data-hidden={arriving || undefined}><Flippy ref={logo} awake={false} /><b>flipbook</b><small>Beta</small></a>
@@ -84,10 +85,17 @@ function Foot({ now }: { now: PageId }) {
   );
 }
 
-export const Page = ({ now, logo, arriving, children }: { now: PageId; logo?: Ref<FlippyHandle>; arriving?: boolean; children: ReactNode }) => (
-  <div className="site">
-    <Top now={now} logo={logo} arriving={arriving} />
-    <main>{children}</main>
-    <Foot now={now} />
-  </div>
-);
+export function Page({ now, children }: { now: PageId; children: ReactNode }) {
+  const [arriving, setArriving] = useState(true);
+  const logo = useRef<FlippyHandle>(null);
+  return (
+    <>
+      <div className="site">
+        <Top now={now} logo={logo} arriving={arriving} />
+        <main>{children}</main>
+        <Foot now={now} />
+      </div>
+      <Intro guide={logo} onDone={() => setArriving(false)} />
+    </>
+  );
+}

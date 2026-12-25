@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { FLIPBOOK_DIR } from './setup.js';
-import { BASE, PAGES, headOf } from '../site/pages.ts';
+import { BASE, EARLY, PAGES, headOf } from '../site/pages.ts';
 import { DOCS } from '../site/docs/content.ts';
 import { RELEASE, unfinished, unreachable } from '../site/publish.ts';
 
@@ -147,4 +147,22 @@ test('the site is not published while a link does not answer', async () => {
 test('the pattern on Home leaves one space for the words and fills the rest with whole squares', () => {
   assert.deepEqual(parts(340, 1580, 1920, 12), { from: 340, to: 1580, many: [2, 8, 2] });
   assert.deepEqual(parts(10, 380, 390, 4), { from: 0, to: 390, many: [0, 4, 0] });
+});
+
+test('the opening animation plays when the site is opened or refreshed, not when moving inside it', () => {
+  const plays = (type, referrer) => {
+    const root = { dataset: {} };
+    const dark = { matches: false, addEventListener() {} };
+    const entries = type ? [{ type }] : [];
+    new Function('document', 'location', 'performance', 'matchMedia', EARLY)({ documentElement: root, referrer }, { origin: 'https://example.test' }, { getEntriesByType: () => entries }, () => dark);
+    return !('arrived' in root.dataset);
+  };
+  assert.equal(plays('navigate', ''), true);
+  assert.equal(plays('navigate', 'https://search.test/'), true);
+  assert.equal(plays('navigate', 'https://example.test.other/'), true);
+  assert.equal(plays('reload', 'https://example.test/pricing/'), true);
+  assert.equal(plays('navigate', 'https://example.test/pricing/'), false);
+  assert.equal(plays('back_forward', ''), false);
+  assert.equal(plays('', 'https://example.test/'), false);
+  for (const id of Object.keys(PAGES)) assert.equal(drawn[id].split('class="site-intro-cover"').length, 2, id);
 });

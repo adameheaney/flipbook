@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Flippy, type FlippyHandle } from '../shared/Flippy';
+import { Flippy, type FlippyHandle } from './Flippy';
 import './Intro.css';
 
 export function Intro({ guide, onDone }: { guide: RefObject<FlippyHandle | null>; onDone: () => void }) {
@@ -16,11 +16,7 @@ export function Intro({ guide, onDone }: { guide: RefObject<FlippyHandle | null>
       setGone(true);
     };
     const run = async () => {
-      const seen = document.documentElement.hasAttribute('data-arrived');
-      try {
-        sessionStorage.setItem('flipbook-arrived', '');
-      } catch {}
-      if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+      if (document.documentElement.hasAttribute('data-arrived') || matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
       await mover.current!.animate([{ opacity: 0, transform: 'scale(0.86) translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' }).finished;
       await flippy.current!.trade();
       if (!live) return;

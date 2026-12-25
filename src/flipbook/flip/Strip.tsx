@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Decision, Kind } from '../../types';
 import { Check } from '../icons';
@@ -33,8 +33,21 @@ type StripProps = {
 
 export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, say, ...look }: StripProps) {
   const row = useRef<HTMLDivElement>(null);
+  const [flipped, setFlipped] = useState('');
+  const was = useRef(at);
   useEffect(() => {
-    row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (was.current === at) return;
+    was.current = at;
+    const card = cards.find((c) => c.id === at);
+    const pressed = row.current?.querySelector('[aria-pressed="true"]');
+    setFlipped(card && pressed !== document.activeElement ? `Showing ${spokenCard(card)}` : '');
+  }, [at, cards]);
+  useEffect(() => {
+    const box = row.current?.getBoundingClientRect();
+    const card = row.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect();
+    if (!box || !card) return;
+    if (card.left < box.left) row.current!.scrollLeft -= box.left - card.left + 10;
+    else if (card.right > box.right) row.current!.scrollLeft += card.right - box.right + 10;
   }, [at]);
   return (
     <footer className="fb-strip">
@@ -51,6 +64,7 @@ export function Strip({ cards, at, questions, question, picked, chosen, best, wh
       )}
       {title && <h3>{title}</h3>}
       <p className="fb-strip-say" role="status">{say}</p>
+      <span className="fb-toast-heard" role="status">{flipped}</span>
       <div className="fb-strip-row">
         <div className="fb-where">{where}</div>
         <div ref={row} className="fb-cards" role="group" aria-label={label}>

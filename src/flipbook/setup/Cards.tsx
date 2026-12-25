@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { calm } from '../flip/Deck';
 import { TUCK, tuck } from '../flip/tuck';
 
-const mayTake = (from: Element | null) => !from || from === document.body || Boolean(from.closest('.fb-setup') && !from.closest('.fb-look-frames'));
+const mayTake = (from: Element | null) => !from || from.matches('body, .fb-main') || Boolean(from.closest('.fb-setup') && !from.closest('.fb-look-frames'));
 
 export function Cards({ at, order, wide, named, children }: { at: string; order: string[]; wide: boolean; named: (id: string) => string; children: (id: string) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -11,6 +11,9 @@ export function Cards({ at, order, wide, named, children }: { at: string; order:
   const [trail, setTrail] = useState({ at, was: '' });
   if (trail.at !== at) setTrail({ at, was: trail.at });
   const was = trail.at === at ? trail.was : trail.at;
+  useLayoutEffect(() => {
+    if (at !== order[0] && document.activeElement === document.body) box.current!.querySelector<HTMLElement>('[data-on]')?.focus({ preventScroll: true });
+  }, []);
   useLayoutEffect(() => {
     const from = last.current;
     last.current = at;

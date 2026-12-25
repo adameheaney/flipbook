@@ -60,7 +60,7 @@ function Frame() {
   const [trail] = useState(createTrail);
   const [seeking, setSeeking] = useState(false);
   const [, setFinds] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const finding = useRef(false);
   const leaving = useRef(false);
@@ -104,6 +104,17 @@ function Frame() {
     if (!leaving.current || main.current?.inert) return;
     leaving.current = false;
     main.current?.focus();
+  });
+  const held = useRef<Element | null>(null);
+  useEffect(() => {
+    const note = (e: FocusEvent) => void (held.current = e.target as Element);
+    document.addEventListener('focusin', note);
+    return () => document.removeEventListener('focusin', note);
+  }, []);
+  useEffect(() => {
+    const lost = () => Boolean(held.current) && !held.current!.isConnected && document.activeElement === document.body;
+    if (!lost()) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => lost() && main.current?.focus({ preventScroll: true })));
   });
   useEffect(() => {
     document.title = [title, workspace?.current.name, 'Flipbook'].filter(Boolean).join(' · ');
@@ -166,12 +177,12 @@ function Frame() {
       {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
       <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined}>
         <Rail room={place.room} hrefOf={hrefOf} onSame={() => setDrawer(narrow && !drawer)} onSearch={() => setSeeking(true)} />
-        <div ref={list} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>
+        <section ref={list} aria-label={`${ROOM_NAMES[place.room]} list`} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>
           <Safe name="The list" at={address}>
             {ready ? <List shown={shown} data={data} wall={wall} /> : phase === 'opening' ? <ListWait title={ROOM_NAMES[place.room]} rows={listsPages(place.room)} small={place.room === 'system'} /> : <NoList room={place.room} line={phase === 'gone' ? 'Your designs show up again once the folder is found.' : 'Your designs show up here once they can be read.'} />}
           </Safe>
-        </div>
-        <main ref={main} tabIndex={-1} className="fb-main" inert={spread} data-ground="gray" onPointerDown={() => drawer && close()}>
+        </section>
+        <main ref={main} tabIndex={-1} aria-label={title} className="fb-main" inert={spread} data-ground="gray" onPointerDown={() => drawer && close()}>
           <Safe at={address} name={title}>
             {ready ? <Main key={`${place.room}/${place.tab}/${shown.place.item}`} shown={shown} onList={narrow ? () => setDrawer(true) : undefined} /> : phase === 'gone' ? <FolderGone key={workspace?.missing?.path ?? workspace?.current.path} /> : phase === 'lost' ? <Lost /> : listsPages(place.room) ? <DocWait /> : <MainWait />}
           </Safe>

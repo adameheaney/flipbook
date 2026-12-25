@@ -19,7 +19,7 @@ There is no installer for other systems. If a link answers 404, no version has b
 
 ## 2. Install it
 
-- **Windows:** in PowerShell, `Start-Process -Wait -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S'`. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only, asks nothing and needs no administrator. It adds Flipbook to the desktop and the Start menu. If Flipbook is there already, it closes and updates it, in the folder the person chose. If it ends with code 2, ask the person to run the installer and choose a folder.
+- **Windows:** in PowerShell, `(Start-Process -Wait -PassThru -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S').ExitCode`. It prints 0 when Flipbook is installed. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only, asks nothing and needs no administrator. It adds Flipbook to the desktop and the Start menu. If Flipbook is there already, it closes and updates it, in the folder the person chose. If it ends with code 2, ask the person to run the installer and choose a folder.
 - **Mac:** if Flipbook is there already, quit it and move `/Applications/Flipbook.app` to the Trash. Then open the disk image, copy the app with `ditto "/Volumes/Flipbook/Flipbook.app" /Applications/Flipbook.app`, and eject the image.
 - **Ubuntu or Debian:** `sudo apt install ./Flipbook-Linux.deb`. It needs the person's password, so ask them to run it in a terminal. Never ask them for the password.
 

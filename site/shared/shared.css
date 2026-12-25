@@ -36,8 +36,8 @@ body { margin: 0; }
   & :is(a, button) { appearance: none; display: inline-flex; align-items: center; gap: var(--control-gap); box-sizing: border-box; min-block-size: 2.375rem; padding: 0 0.75rem; border: 0; border-radius: 0.8125rem; background: var(--color-paper); color: var(--color-ink); font: var(--text-body-weight) var(--text-label-size) / 1 var(--font-family-sans); text-decoration: none; cursor: pointer; }
   & :is(a, button):hover { background: #efede8; }
   & button:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
-  & [data-main] { background: var(--color-accent); color: var(--color-on-accent); }
-  & [data-main]:hover { background: color-mix(in srgb, var(--color-on-accent) var(--state-hover-strong), var(--color-accent)); }
+  & [data-main] { background: #2b2d31; color: var(--color-paper); }
+  & [data-main]:hover { background: #3a3a3a; }
   & svg { inline-size: 1.125rem; block-size: 1.125rem; }
   & .site-flippy { inline-size: 1.75rem; block-size: 1.75rem; }
   & .site-flippy svg { inline-size: 100%; block-size: 100%; }

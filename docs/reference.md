@@ -163,6 +163,7 @@ package.json "files"    What `npm pack` puts in the package: bin/, dist/, server
 desktop/                The desktop app, in Electron: desktop-app.md lists its files.
 site/                   Flipbook's own website, with scripts/build-site.mjs: website.md says how it works.
 scripts/release.mjs     Sets a new version and writes the notes of a release: releases.md.
+scripts/sign.mjs        Makes the signing keys, and signs releases and news, with signing.mjs. Only for Flipbook's maker: releases.md.
 scripts/flipbook-mcp.mjs  A stdio bridge to /mcp, for MCP clients that only start programs (some versions of Codex connect this way).
 scripts/comments.mjs    `npm run comments:check`, `comments:baseline` and `comments:strip`: the comment ratchet (it skips tests/fixtures/ and server/sample/).
 server/                 The local API, run inside the Vite dev server (vite.config.js loads it through viteFlipbook.js; `npm run dev`

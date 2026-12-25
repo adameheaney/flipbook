@@ -8,6 +8,6 @@ Only the [latest version](https://github.com/adameheaney/flipbook/releases/lates
 
 ## What counts
 
-Flipbook runs code that your agent writes, and keeps it apart from Flipbook and from your files. A way around that is a security problem. So is a web page that can use or change Flipbook while it's open on your computer.
+Flipbook runs code that your agent writes, and keeps it apart from Flipbook and from your files. A way around that is a security problem. So is a web page that can use or change Flipbook while it's open on your computer, and a way to make the app show an update or news that Flipbook's maker didn't sign ([Signing](docs/releases.md#signing)).
 
 [How designs are kept apart](docs/limitations.md#how-designs-are-kept-apart) lists what a design can and can't do. What it says a design can still do is known, but tell us if it's worse than it says.

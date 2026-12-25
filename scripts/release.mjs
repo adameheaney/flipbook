@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KEYS } from '../desktop/keys.js';
 import { isNewer } from '../desktop/update.js';
 import { VERSIONS } from '../site/changelog/versions.ts';
 
@@ -17,6 +18,10 @@ export function notesFor(id, template, versions = VERSIONS) {
   if (!template.includes(SPOT)) throw new Error(`.github/release-notes.md has no ${SPOT} line.`);
   const changes = [`## What’s new in ${id}`, entry.about, ...entry.groups.flatMap((g) => [`### ${g.title}`, g.items.map((x) => `- ${x}`).join('\n')])].join('\n\n');
   return template.replace(SPOT, () => changes);
+}
+
+export function needKeys(keys = KEYS) {
+  if (!keys.main || !keys.backup || keys.main === keys.backup) throw new Error('desktop/keys.js has no keys, so this version could never be updated. Run npm run sign -- keys and commit it first.');
 }
 
 export function setVersion(id, { root = ROOT, versions = VERSIONS } = {}) {
@@ -39,6 +44,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [ask] = process.argv.slice(2);
   try {
     if (ask === '--notes') process.stdout.write(notesFor(read(ROOT, 'package.json').version, fs.readFileSync(path.join(ROOT, '.github/release-notes.md'), 'utf8')));
+    else if (ask === '--keys') needKeys();
     else console.log(`Flipbook is now ${ask}, was ${setVersion(ask)}. Merge this into main, then push the tag v${ask} on that commit. GitHub builds the installers and drafts the release.`);
   } catch (e) {
     console.error(e.message);

@@ -13,7 +13,7 @@ const ASKED: [string, ReactNode][] = [
   ['What does beta mean?', 'Flipbook is new, so expect rough edges, and things may change between versions. It has mostly been used on Windows. If something goes wrong, report it on GitHub.'],
   ['Why does my computer warn me?', 'Windows and Mac warn about apps from makers they don’t know, and Flipbook isn’t signed yet. The code is on GitHub if you want to read it before you open the app.'],
   ['Do I need an app already?', 'No. You can link one you have, or start something new.'],
-  ['How do I update it?', <>When a new version is out, a button at the top of Flipbook downloads it. Then close Flipbook and install the new version over the old one. Your designs stay. The <a href={to('changelog')}>changelog</a> lists what changed.</>],
+  ['How do I update it?', <>When a new version is out, a button at the top of Flipbook downloads it and checks that it’s the real one. Then you install it over the old one. Your designs stay. The <a href={to('changelog')}>changelog</a> lists what changed.</>],
   ['How do I remove it?', 'Disconnect your agent in Flipbook’s settings, then uninstall Flipbook like any other app. Your designs stay in your app’s folder until you delete them.'],
 ];
 

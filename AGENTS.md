@@ -94,8 +94,12 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
   Redo](docs/workspaces.md#undo-and-redo)).
 - **Local only.** The server binds `127.0.0.1`; the desktop app (`desktop/`) opens no port and uses a named pipe. Its
   pages get no Node access, and starting a chat in an agent never opens it: only using a tool does. `server/origin.js` refuses changes sent from another web page, and
-  `/mcp` also refuses a `Host` that is not this machine. The desktop app makes one call of its own: it asks GitHub for the
-  latest release (`desktop/update.js`), and sends nothing about the person or their work. (Electron may also download a spelling dictionary, as on Linux.) Do not add another without agreeing on it.
+  `/mcp` also refuses a `Host` that is not this machine. The desktop app itself asks GitHub for two
+  signed files, the latest release and news, and downloads an installer when the person asks. It sends nothing about the person or their work. (Electron may also download a spelling dictionary, as on Linux.) Do not add another call without agreeing on it.
+- **Updates and news are signed.** The app believes only what a key in `desktop/keys.js` signed, never GitHub itself, and opens an
+  installer only when its fingerprint matches ([Signing](docs/releases.md#signing)). Never weaken those checks. Only Adam signs, in his own
+  terminal: never run the signing step, ask for a passphrase or read a key file. News is rare, plain, says when something costs money, and
+  never reaches the canvas or what the agent reads.
 - **Designs never touch Flipbook.** A design's code runs only on the designs' address (`localhost`, or `flipbook://designs`
   in the desktop app), never in Flipbook's page. The two speak only through the messages in `src/designs/wire.ts`, read as
   plain text and numbers, and `server/designsHost.js` lists the few things that address may read. Never add to that list,

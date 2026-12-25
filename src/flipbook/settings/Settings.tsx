@@ -8,6 +8,7 @@ import { useDoing } from '../item/useDoing';
 import { useSpaces } from '../setup/useSetup';
 import { addressOf, placeOf } from '../shell/address';
 import { useLive, useTools } from '../shell/context';
+import { inDesktop } from '../shell/desktop';
 import { TryAgain } from '../shell/States';
 import { useAnswer } from '../shell/useAnswer';
 import { go } from '../shell/useAddress';
@@ -128,7 +129,8 @@ function AgentPage({ onList }: PageProps) {
 }
 
 function AppPage({ onList }: PageProps) {
-  const { api, theme, start } = useTools();
+  const { api, theme, start, news } = useTools();
+  const { on: wanted } = useSyncExternalStore(news.subscribe, news.get);
   const shade = useSyncExternalStore(theme.subscribe, theme.get);
   const opens = useSyncExternalStore(start.subscribe, start.get);
   const checks = useAnswer<BackgroundChecks>('background-checks');
@@ -161,6 +163,11 @@ function AppPage({ onList }: PageProps) {
           </Setting>
         )}
       </Asked>
+      {inDesktop() && (
+        <Setting title="News from Flipbook" line="Now and then, one line at the top from Flipbook’s maker. When this is off, Flipbook doesn’t look for any.">
+          <Switch label="News from Flipbook" on={wanted} onChange={news.turn} />
+        </Setting>
+      )}
       <Setting title="Keyboard shortcuts" line="Every key there is.">
         <Button icon={ArrowRight} onClick={() => go(placeOf('help', { tab: 'keys' }))}>See them</Button>
       </Setting>

@@ -11,6 +11,7 @@ import type { RuleCatalog } from '../../ruleCatalog';
 import type { AgentsNow } from '../agents/connect';
 import type { SetupStore } from '../setup/begin';
 import type { StartStore } from './opening';
+import type { NewsStore } from './news';
 import type { Drafts } from './drafts';
 import type { KeptStore } from './kept';
 import type { Shortcut, Shortcuts } from './shortcuts';
@@ -21,7 +22,7 @@ import type { Undoing } from './undoing';
 import type { ThemeStore } from './theme';
 import type { SyncStore } from '../sync/syncing';
 
-export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; theme: ThemeStore; start: StartStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
+export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; theme: ThemeStore; start: StartStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
 export const ToolsContext = createContext<Tools | null>(null);
 
 export function useTools(): Tools {

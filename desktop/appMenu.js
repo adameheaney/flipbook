@@ -3,7 +3,7 @@ const GONE_MS = 100;
 
 const line = { type: 'separator' };
 
-export function menuTemplate({ choose, reveal, mac = false, dev = false }) {
+export function menuTemplate({ choose, reveal, actual, mac = false, dev = false }) {
   const pick = (id, label, accelerator) => ({ id, label, click: () => choose(id), ...(accelerator && { accelerator, registerAccelerator: false }) });
   return [
     ...(mac ? [{ role: 'appMenu' }] : []),
@@ -11,7 +11,7 @@ export function menuTemplate({ choose, reveal, mac = false, dev = false }) {
     mac
       ? { role: 'editMenu' }
       : { label: 'Edit', submenu: [pick('undo', 'Undo', 'Ctrl+Z'), pick('redo', 'Redo', 'Ctrl+Shift+Z'), line, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, line, { role: 'selectAll' }] },
-    { label: 'View', submenu: [pick('back', 'Back', 'Alt+Left'), pick('forward', 'Forward', 'Alt+Right'), line, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, line, { role: 'togglefullscreen' }, ...(dev ? [{ role: 'toggleDevTools' }] : [])] },
+    { label: 'View', submenu: [pick('back', 'Back', 'Alt+Left'), pick('forward', 'Forward', 'Alt+Right'), line, { role: 'zoomIn' }, { role: 'zoomOut' }, { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: (_item, win) => actual(win) }, line, { role: 'togglefullscreen' }, ...(dev ? [{ role: 'toggleDevTools' }] : [])] },
     { label: 'Help', submenu: [pick('help', 'How a round works'), pick('keys', 'Keyboard shortcuts')] },
   ];
 }

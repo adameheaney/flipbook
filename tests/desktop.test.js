@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIRST, windowPlace } from '../desktop/windowPlace.js';
 import { allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '../desktop/appMenu.js';
-import { zoomAfter } from '../desktop/zoom.js';
+import { ACTUAL, ACTUAL_FACTOR, zoomAfter } from '../desktop/zoom.js';
 import { differ } from '../desktop/differ.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
 import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, withScreen } from '../desktop/place.js';
@@ -293,7 +293,9 @@ test('zoom keys work with and without Shift, and leave every other key alone', (
   const press = (key, more = {}) => ({ type: 'keyDown', key, control: true, meta: false, alt: false, ...more });
   for (const key of ['=', '+']) assert.equal(zoomAfter(0, press(key)), 0.5);
   for (const key of ['-', '_']) assert.equal(zoomAfter(0, press(key)), -0.5);
-  assert.equal(zoomAfter(3, press('0')), 0);
+  assert.equal(zoomAfter(3, press('0')), ACTUAL);
+  assert.ok(Math.abs(ACTUAL_FACTOR - 0.911) < 0.001);
+  for (let level = ACTUAL, i = 0; i < 12; i++, level = zoomAfter(level, press('='))) assert.notEqual(level, 0);
   assert.equal(zoomAfter(5, press('=')), 5);
   assert.equal(zoomAfter(-3, press('-')), -3);
   for (const other of [press('r'), press('=', { control: false }), press('=', { alt: true }), press('=', { type: 'keyUp' }), press('constructor')]) assert.equal(zoomAfter(0, other), null);
@@ -302,10 +304,10 @@ test('zoom keys work with and without Shift, and leave every other key alone', (
 
 test('the menu holds File, Edit, View and Help, and says which item was chosen', () => {
   const chosen = [];
-  const menus = menuTemplate({ choose: (id) => chosen.push(id), reveal: () => chosen.push('reveal') });
+  const menus = menuTemplate({ choose: (id) => chosen.push(id), reveal: () => chosen.push('reveal'), actual: () => chosen.push('actual') });
   assert.deepEqual(menus.map((m) => m.label), ['File', 'Edit', 'View', 'Help']);
   for (const item of menus.flatMap((m) => m.submenu)) item.click?.();
-  assert.deepEqual(chosen, ['reveal', 'settings', 'undo', 'redo', 'back', 'forward', 'help', 'keys']);
+  assert.deepEqual(chosen, ['reveal', 'settings', 'undo', 'redo', 'back', 'forward', 'actual', 'help', 'keys']);
   assert.ok(menus.flatMap((m) => m.submenu).every((item) => !item.accelerator || item.registerAccelerator === false));
   assert.equal(JSON.stringify(menus).includes('toggleDevTools'), false);
 });

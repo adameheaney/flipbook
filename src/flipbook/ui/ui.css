@@ -40,7 +40,7 @@
 }
 @media (hover: hover) {
   :is(.fb-btn, .fb-icon, .fb-seg button, .fb-chip, .fb-menu-btn, .fb-menu > button, .fb-row, .fb-switch):hover:not(:disabled, [aria-disabled='true']) { --fb-tint: color-mix(in srgb, var(--fb-ink) var(--fb-hover), transparent); }
-  :is(.fb-seg [aria-checked='true'], .fb-row[aria-current]):hover { --fb-tint: transparent !important; }
+  :is(.fb-seg [aria-checked='true'], .fb-chip[aria-pressed='true'], .fb-row[aria-current]):hover { --fb-tint: transparent !important; }
 }
 
 .fb-btn {

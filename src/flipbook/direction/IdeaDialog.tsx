@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { linkText, type Catalog, type Entry } from '../../directionCatalog';
-import { Check, Copy, ExternalLink, Pencil, Plus, RotateCcw, Trash2 } from '../icons';
-import { useCopy } from '../shell/context';
+import { Check, ExternalLink, Pencil, Plus, RotateCcw, Trash2 } from '../icons';
 import { Button, Dialog } from '../ui';
 import { linkOf, saidIn, traitsOf } from './ideas';
 import { IdeaPicture } from './Pictures';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export const OutLink = ({ href, children }: { href: string; children?: ReactNode }) => (
   <a className="fb-link fb-out" href={href} target="_blank" rel="noreferrer noopener">
@@ -48,7 +48,7 @@ export function AboutIdea({ entry, catalog }: { entry: Entry; catalog: Catalog }
 type Props = { entry: Entry; catalog: Catalog; on: boolean; busy: boolean; toggle: () => void; close: () => void; edit?: () => void; remove?: () => void };
 
 export function IdeaDialog({ entry, catalog, on, busy, toggle, close, edit, remove }: Props) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   return (
     <Dialog
       open
@@ -58,7 +58,7 @@ export function IdeaDialog({ entry, catalog, on, busy, toggle, close, edit, remo
         <>
           {remove && <Button look="danger" icon={Trash2} onClick={remove}>Delete</Button>}
           {edit && <Button icon={Pencil} onClick={edit}>Edit</Button>}
-          <Button icon={Copy} onClick={() => void copy(`Use Flipbook: use the ${entry.type} ${entry.name} (${entry.id}) in my next design round.`)}>Copy for your agent</Button>
+          <ForAgent onClick={() => void toAgent(`Use Flipbook: use the ${entry.type} ${entry.name} (${entry.id}) in my next design round.`)} />
           <Button look="main" icon={on ? Check : Plus} busy={busy} aria-pressed={on} onClick={toggle}>{on ? 'On your board' : 'Add to your board'}</Button>
         </>
       }

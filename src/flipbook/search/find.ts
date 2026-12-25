@@ -113,5 +113,5 @@ export function atRest(entries: Entry[], doing: Entry[]): Section[] {
 }
 
 export const countSaid = (n: number) => (n ? `${n} ${n === 1 ? 'result' : 'results'}` : 'No results');
-export const askHit = (query: string): Section => ({ title: 'Your agent', hits: [{ id: 'ask', group: 'Your agent', label: `Ask your agent: ${line(query)}`, note: 'Copies it, ready to paste in its chat' }] });
+export const askHit = (query: string, app = ''): Section => ({ title: 'Your agent', hits: [{ id: 'ask', group: 'Your agent', label: `Ask your agent: ${line(query)}`, note: app ? `Copies it and opens ${app}` : 'Copies it, ready to paste in its chat' }] });
 export const askText = (query: string) => `Use Flipbook: ${line(query)}`;

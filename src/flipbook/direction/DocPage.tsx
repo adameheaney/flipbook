@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { addSection, insertSection, removeSection, replaceSection, splitSections } from '../../productSections';
-import { Copy, Pencil, Plus, Trash2 } from '../icons';
+import { Pencil, Plus, Trash2 } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { addressOf, placeOf } from '../shell/address';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { go } from '../shell/useAddress';
 import { Button, Field, IconButton, TextLink } from '../ui';
 import { DOCS, bare, editing, leadsToTokens, partsOf, placeFor, titleIn, withTitle, type DocId, type Edit, type Part } from './parts';
@@ -15,6 +15,7 @@ import { DocHead } from './Heads';
 import { useDraft } from './useDraft';
 import { Words } from './Words';
 import { writeOver } from './writeOver';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const TokensLine = () => <p className="fb-doc-aside">The exact colors, type and corners are in <TextLink href={addressOf(placeOf('system', { tab: 'tokens' }))}>System, Tokens</TextLink>.</p>;
 const quoted = (heading: string) => heading.trim() || 'The opening text';
@@ -23,7 +24,7 @@ export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
   const tools = useTools();
   const { toasts } = tools;
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const doc = DOCS[id];
   const text = project![doc.field] || '';
   const parts = partsOf(text, id);
@@ -115,7 +116,7 @@ export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
     <article ref={page} className="fb-doc" data-ground="panel">
       <DocHead title={titleIn(text) || doc.title} line={`${doc.file}. Your agent reads this before every round.`} onList={onList}>
         {id === 'product' && <Earlier kind="product" />}
-        {parts.some((p) => p.index < 0) && <Button look="main" icon={Copy} onClick={() => void copy(interview)}>Have your agent interview you</Button>}
+        {parts.some((p) => p.index < 0) && <ForAgent look="main" onClick={() => void toAgent(interview)}>Have your agent interview you</ForAgent>}
       </DocHead>
       {parts.map((p, i) => {
         if (isOpen(p)) return editor(`${p.index}/${p.heading}`);

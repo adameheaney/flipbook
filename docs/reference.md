@@ -127,12 +127,13 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         agents and what connecting one is up to (connect.ts), and shell/Blank the page with a line drawing for a list with nothing in it.
                         sync/ is Sync with your app: syncing.ts which view it is on and its words, Sync.tsx the button and the window.
                         settings/ is the three Settings pages: lines.ts what they say about the guide, the checks and storage, and CleanUp
-                        the dialog that says what goes for good. shell/opening.ts keeps where the app starts, and where you left off, in the
+                        the dialog that says what goes for good. shell/agentApps.ts has the apps **Open in** can open and which one is chosen, ForAgent the button that
+                        copies a request and opens it. shell/opening.ts keeps where the app starts, and where you left off, in the
                         browser; an address kept for another workspace, or for a design that is gone or a round already approved in Activity, opens Activity, and one for a version or a round that is gone opens the design. help/ is the Help pages:
                         words.ts holds all their words, and "What your agent is told" shows Flipbook's own texts as `GET /api/help/agent` gives them.
                         search/ is Ctrl+K: find.ts what can be found and in what order, features.ts what can be done from it, Search the dialog. shell/doors.ts
                         lets it open a form or menu on another page. flip/picks.ts says which options the
-                        agent refines (picked ones, or ones with your note, kept in run.json as `yourNotes`), YourNote writes the note, and
+                        agent refines (picked ones, or ones you wrote about, kept in run.json as `yourNotes`), Change is the box for that, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
 src/ideas/              The pictures of flavors and patterns.

@@ -337,7 +337,23 @@
   & li > div { display: grid; justify-items: start; min-width: 0; }
 }
 .fb-pop .fb-found-old { color: var(--color-text-muted); font-size: var(--text-caption-size); }
-.fb-your-note .fb-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fb-change-box {
+  border-radius: var(--control-radius);
+  background: var(--fb-fill);
+  box-shadow: var(--shadow-pressed);
+
+  &:has(textarea:focus-visible) { outline: var(--focus-ring-width) solid var(--color-focus); }
+  & .fb-field textarea { background: none; box-shadow: none; outline: 0; font: var(--text-body-weight) var(--text-body-size) / var(--text-body-line) var(--font-family-sans); resize: none; field-sizing: content; min-height: 4.5lh; max-height: 12lh; }
+}
+.fb-change-do {
+  display: flex;
+  padding: 0 var(--gap-tight) var(--gap-tight);
+
+  & > .fb-btn { min-height: 32px; height: 32px; margin-inline-start: auto; }
+}
+.fb-change > p { margin: var(--gap-tight) 0 0; color: var(--color-text-muted); font-size: var(--text-caption-size); line-height: var(--text-caption-line); }
+.fb-change > p[data-bad] { color: var(--color-danger-text); }
+.fb-change .fb-field > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .fb-sheet > .fb-pins { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
 .fb-sheet[data-waiting] > div.fb-pins:not(.fb-cover), .fb-sheet[data-placing] > div.fb-pins:not(.fb-cover) { opacity: 1; }

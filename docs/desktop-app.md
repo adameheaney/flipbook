@@ -94,7 +94,7 @@ The entry starts a small program, `flipbook-connector.mjs`, with the app's own p
 - **Checks** run in a hidden window of the app, so no Edge or Chrome is needed and a covered or minimized window does not slow them. `FLIPBOOK_BROWSER` has no effect.
 - **Screenshots.** Agents get one more tool, `flipbook_screenshot`, which draws a design in a hidden window and returns pictures of it. A page taller than 4,200px comes in several calls. A design's own page has no web address an agent's browser could open. With `compare` it draws a linked item and the design it was built from, and marks what differs, 1,400px at a time.
 - **Sharing.** **Share** can also save a picture, asks where to save, and then offers **Show in folder** ([Sharing a design](using-flipbook.md#sharing-a-design)).
-- **Links.** Web links open in your browser. **Open in its own window** (**Open in new tab** in a browser) opens a design in a second Flipbook window, with a bar that names the design. A picture on the mood board opens the same way. Neither happens unless you clicked or pressed a key just before, so a design cannot open them by itself. A link to a Flipbook screen always opens in the same window: holding Ctrl, Shift or Alt changes nothing, and the middle button does nothing.
+- **Links.** Web links open in your browser, and **Open in** opens your agent's app: only the exact links in `desktop/appLinks.js`, which carry no text, and only right after a click or a key. **Open in its own window** (**Open in new tab** in a browser) opens a design in a second Flipbook window, with a bar that names the design. A picture on the mood board opens the same way. Neither happens unless you clicked or pressed a key just before, so a design cannot open them by itself. A link to a Flipbook screen always opens in the same window: holding Ctrl, Shift or Alt changes nothing, and the middle button does nothing.
 - **The window** has a bar across the top with **Menu**, **Back**, **Forward** and the workspace's name. Drag it to move the window.
 - **Menu** (the three lines) opens **File** (show the workspace folder, Settings, close, quit), **Edit** (undo, redo, cut, copy, paste, select all), **View** (back, forward, zoom, full screen) and **Help** (how a round works, keyboard shortcuts). While you type in a field, or after you click in a design, its Undo and Redo change only text; anywhere else they take back or repeat your last change in Flipbook. During the first setup, and when Flipbook cannot open, the items that lead to a screen are gray.
 - **On a Mac,** the Edit menu is the system's own, at the top of the screen, and the zoom keys below use Cmd instead of Ctrl.
@@ -132,6 +132,7 @@ desktop/update.js               Whether a newer version is out, and downloading 
 desktop/news.js                 What news may hold. The page asks for it at /news.
 desktop/saved.js                When a shared file is saved, and showing it in its folder. The page asks at /saved.
 desktop/windowPlace.js          Where the window opens.
+desktop/appLinks.js             Which links may leave the app: web links, and the ones that open an agent's app.
 desktop/zoom.js                 The zoom keys.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.

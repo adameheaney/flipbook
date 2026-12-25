@@ -11,7 +11,7 @@ import { Approved } from '../flip/Approved';
 import { Coming, useComing } from '../flip/Coming';
 import { problems } from '../flip/found';
 import { FoundMenu } from '../flip/FoundList';
-import { YourNote } from '../flip/YourNote';
+import { Change } from '../flip/Change';
 import { Blank, Held, Sheet, Thumb } from '../flip/Design';
 import { Deck } from '../flip/Deck';
 import { viewSays } from '../flip/look';
@@ -21,13 +21,13 @@ import { Side } from '../flip/Side';
 import { Room, ThemeRow } from '../flip/Stage';
 import { RoundMenu } from '../flip/RoundMenu';
 import { useAside, useRoundActions } from '../flip/useRound';
-import { ArrowRight, Check, Copy, Moon, RotateCcw, Sun, Trash2, X } from '../icons';
+import { ArrowRight, Check, Moon, RotateCcw, Sun, Trash2, X } from '../icons';
 import { putAwayRounds, roundPlace, standIn } from '../item/history';
 import { useDoing } from '../item/useDoing';
 import { useStory, type Story } from '../item/useStory';
 import { placeOf, type Place } from '../shell/address';
 import { tokensFixAsk } from '../shell/asks';
-import { useCopy, useLive, useReloadKey, useShortcuts, useTools } from '../shell/context';
+import { useLive, useReloadKey, useShortcuts, useTools } from '../shell/context';
 import { PageHead } from '../shell/Page';
 import { roundName, spoken, waitingRounds } from '../shell/places';
 import { MainWait, Sheets, Trouble } from '../shell/States';
@@ -43,6 +43,7 @@ import { TokenHistory } from './Past';
 import { SampleSheet } from './SampleSheet';
 import { Swatches } from './Swatches';
 import { TokensLost } from './TokensLost';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 type PageProps = { place: Place; run?: Run; onList?: () => void };
 type Landing = { run: string; variant: string } | null;
@@ -215,7 +216,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
       <TokenFonts href={`/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
       {details && createPortal(
         <About run={run} card={card} variant={variant} best={best}>
-          {open && card?.state === 'ready' && at !== NOW && !card.away && <YourNote key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={act.copyNotes} />}
+          {open && card?.state === 'ready' && at !== NOW && !card.away && <Change key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={(text) => act.copyNotes(at, text)} />}
           {open && <Coming coming={coming} quiet={quiet} run={run} cards={cards} />}
         </About>,
         details,
@@ -365,7 +366,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
 }
 
 function TokenProblems({ hard, found, tag, fix }: { hard: string[]; found: string[]; tag: string; fix: string | null }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   return (
     <>
       {([['Harder to read than now', hard], ['Found in your designs', found]] as const).map(([title, lines]) => lines.length > 0 && (
@@ -380,7 +381,7 @@ function TokenProblems({ hard, found, tag, fix }: { hard: string[]; found: strin
           </ul>
         </section>
       ))}
-      {fix && <Button icon={Copy} onClick={() => void copy(fix)}>Ask it to fix {tag}</Button>}
+      {fix && <ForAgent onClick={() => void toAgent(fix)}>{`Ask it to fix ${tag}`}</ForAgent>}
     </>
   );
 }

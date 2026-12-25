@@ -1,4 +1,4 @@
-export { Button, IconButton, TextLink, type Icon } from './Button';
+export { Button, IconButton, TextLink, type ButtonProps, type Icon } from './Button';
 export { Dot, Kbd, Note } from './Bits';
 export { Chip, Segments, Switch, type Segment } from './Choices';
 export { Dialog, Modal } from './Dialog';
@@ -9,5 +9,5 @@ export { More } from './More';
 export { Popover } from './Popover';
 export { Row } from './Row';
 export { Toaster } from './Toaster';
-export { createToasts, type Toasts } from './toasts';
+export { createToasts, type ToastAsk, type Toasts } from './toasts';
 export { Tooltip } from './Tooltip';

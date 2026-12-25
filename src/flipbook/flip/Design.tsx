@@ -2,10 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DEFAULT_DEVICE } from '../../devices';
 import { isWide } from '../../kinds';
 import { watchFar } from '../../nearView';
-import { Copy } from '../icons';
-import { useCopy, useTools } from '../shell/context';
+import { useTools } from '../shell/context';
 import { Sheets, Torn } from '../shell/States';
-import { Button } from '../ui';
 import { Preview } from '../../preview/Preview';
 import { designIn } from '../../designs/client';
 import type { Kind } from '../../types';
@@ -16,6 +14,7 @@ import { setReacts } from '../item/reacts';
 import { firstLayer, layerFails, layerWaits, layersOf, nextLayers, type Layers } from './layers';
 import { Pins } from './Comments';
 import { Cover, useDrawing, useFailure, useTurn } from './Cover';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export type Drawn = { card: Card; name: string; kind: Kind; tokens: string; example: string; paper: 'light' | 'dark'; vars?: Record<string, string>; played?: Played };
 
@@ -191,7 +190,7 @@ const SAID = {
 };
 
 export function Held({ card, others, ask }: { card: Card; others: string; ask?: Ask | null }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   if (card.state === 'ready') return null;
   const [title, line] = SAID[card.state === 'drawing' && ask ? 'quiet' : card.state];
   return (
@@ -202,7 +201,7 @@ export function Held({ card, others, ask }: { card: Card; others: string; ask?: 
       <p>
         {line} {others}
       </p>
-      {ask && <Button look="main" icon={Copy} onClick={() => void copy(ask.text)}>{ask.label}</Button>}
+      {ask && <ForAgent look="main" onClick={() => void toAgent(ask.text)}>{ask.label}</ForAgent>}
       {card.error && (
         <details>
           <summary>What went wrong</summary>

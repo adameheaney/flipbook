@@ -2,14 +2,15 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { designIn } from '../../designs/client';
 import type { Spot, Tracked } from '../../designs/wire';
-import { Check, Copy, LoaderCircle, MessageSquareText, TriangleAlert, Undo2, X } from '../icons';
+import { Check, LoaderCircle, MessageSquareText, TriangleAlert, Undo2, X } from '../icons';
 import { said } from '../item/useDoing';
 import { addressOf, placeOf } from '../shell/address';
-import { useCopy, useShortcuts, useTools } from '../shell/context';
+import { useShortcuts, useTools } from '../shell/context';
 import { useAnswer } from '../shell/useAnswer';
 import { Button, Field, IconButton, TextLink } from '../ui';
 import type { Card } from './cards';
 import { STATE_SAID, countOn, designRequest, elementName, elementRequest, isGoing, newComment, opensLeft, pinsOf, takesPins, type Comment, type CommentsNow, type Design, type Pin } from './pins';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const TEXT_MOST = 2000;
 const DRAFT = 'draft';
@@ -273,7 +274,7 @@ const AS_NEW = 'Your change is drawn as a new option. This design stays as it is
 const SETTINGS = () => addressOf(placeOf('settings', { tab: 'agent' }));
 
 function NewOne({ notes, draft, name, tag }: { notes: Notes; draft: Draft; name: string; tag: string }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const [text, setText] = useState('');
   const head = (
     <header>
@@ -287,7 +288,7 @@ function NewOne({ notes, draft, name, tag }: { notes: Notes; draft: Draft; name:
         {head}
         <Field label="What should change?" rows={2} maxLength={TEXT_MOST} value={text} onChange={setText} help={<>{notes.design && `${AS_NEW} `}Connect Claude Code or Codex in <TextLink href={SETTINGS()}>Settings</TextLink> to have it done here.</>} />
         <div className="fb-bubble-do">
-          <Button look="main" icon={Copy} disabled={!text.trim()} onClick={() => void copy(notes.design ? designRequest(name, draft.spot, text.trim()) : elementRequest(name, tag, notes.round, draft.spot, text.trim()))}>Copy request</Button>
+          <ForAgent look="main" disabled={!text.trim()} onClick={() => void toAgent(notes.design ? designRequest(name, draft.spot, text.trim()) : elementRequest(name, tag, notes.round, draft.spot, text.trim()))} />
         </div>
       </>
     );

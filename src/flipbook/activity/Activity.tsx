@@ -4,12 +4,12 @@ import { shellPreviewKey } from '../../shells';
 import type { Artifact, Run } from '../../types';
 import { examplesOf, nowCard } from '../flip/cards';
 import { Thumb } from '../flip/Design';
-import { Check, Copy } from '../icons';
+import { Check } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { useBegin } from '../setup/useSetup';
 import { addressOf, itemPlace, placeOf } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
-import { useCopy, useTools } from '../shell/context';
+import { useTools } from '../shell/context';
 import { Group, Head, None } from '../shell/ListParts';
 import { drawingRounds, roundLine, roundName, settledRounds, spoken, waitingRounds, type Data, type Shown } from '../shell/places';
 import { Button, IconButton, Row, TextLink } from '../ui';
@@ -20,6 +20,7 @@ import { NextSteps } from './NextSteps.tsx';
 import { drawingLine, earlierPlace, secondLooks, topCards, whyLook } from './rounds';
 import { RoundThumb, type Paper } from './RoundThumb';
 import { firstStep, inSetup, stepRows } from './steps';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const FEW = 5;
 const none = async () => {};
@@ -122,7 +123,7 @@ const FirstRound = () => (
 function SecondLooks({ items, data, paper }: { items: Artifact[]; data: Data; paper: Paper }) {
   const { api, live } = useTools();
   const { busy, doing, back, undoStep } = useDoing(none);
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const [all, setAll] = useState(false);
   const { artifacts, tokens } = data.project;
   const pressed = useRef(-1);
@@ -161,7 +162,7 @@ function SecondLooks({ items, data, paper }: { items: Artifact[]; data: Data; pa
       })}
       <div className="fb-list-end">
         {items.length > 1 && <Button icon={Check} busy={busy === 'fine'} onClick={(e) => void fine(items, e.currentTarget)}>All {items.length} look fine</Button>}
-        <Button icon={Copy} onClick={() => void copy(lookAgainAsk(items))}>Copy for your agent</Button>
+        <ForAgent onClick={() => void toAgent(lookAgainAsk(items))} />
         {items.length > FEW && <TextLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show them all'}</TextLink>}
       </div>
     </Group>

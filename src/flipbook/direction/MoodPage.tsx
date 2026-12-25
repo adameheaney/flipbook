@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { Compass, Copy, Plus, X } from '../icons';
+import { Compass, Plus, X } from '../icons';
 import { placeOf } from '../shell/address';
 import { boardAsk } from '../shell/asks';
-import { useCopy, useTools } from '../shell/context';
+import { useTools } from '../shell/context';
 import { Trouble, TryAgain } from '../shell/States';
 import { go } from '../shell/useAddress';
 import { Button, IconButton, TextLink } from '../ui';
@@ -16,6 +16,7 @@ import { useBoard } from './useBoard';
 import { useDraft } from './useDraft';
 import { useKept } from './useKept';
 import { CardsWait } from './Waits';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const explore = () => go(placeOf('direction', { tab: 'mood', item: 'explore' }));
 const pictureIn = (data: DataTransfer | null) => [...(data?.files ?? [])].find((f) => f.type.startsWith('image/'));
@@ -24,7 +25,7 @@ export function MoodPage({ onList }: { onList?: () => void }) {
   const { ideas: store, toasts } = useTools();
   const { data: catalog, error: lost } = useKept(store);
   const board = useBoard();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const [given, setGiven] = useState<Given | null>(null);
   const { draft: left, set: setLeft } = useDraft<Given>('pin');
   const [over, setOver] = useState(false);
@@ -79,13 +80,13 @@ export function MoodPage({ onList }: { onList?: () => void }) {
   );
   if (!data && !error) return <div className="fb-mood">{head}<CardsWait label="Reading your board" wall /></div>;
   if (!data) return <Trouble title="Your board didn’t load" line="What is on it is safe in your workspace." said={error}><TryAgain then={board.again} /></Trouble>;
-  if (data.broken) return <Trouble title="Your board can’t be read" line="Something changed board.json into a shape Flipbook doesn’t know. Nothing is lost: fix the file, or ask your agent to." where="board.json" said={data.problems.join('\n')}><Button look="main" icon={Copy} onClick={() => void copy(boardAsk(data.problems, true))}>Copy for your agent</Button><TryAgain then={board.again} main={false} /></Trouble>;
+  if (data.broken) return <Trouble title="Your board can’t be read" line="Something changed board.json into a shape Flipbook doesn’t know. Nothing is lost: fix the file, or ask your agent to." where="board.json" said={data.problems.join('\n')}><ForAgent look="main" onClick={() => void toAgent(boardAsk(data.problems, true))} /><TryAgain then={board.again} main={false} /></Trouble>;
   const dialog = given && <PinDialog key={given.pin?.id ?? 'new'} given={given} entry={given.pin?.pick ? entries.get(given.pin.pick) : undefined} ideas={{ data: catalog, error: lost, again: store.load }} board={board} close={close} />;
   const problems = data.problems.length > 0 && (
     <details className="fb-mood-problems">
       <summary>{data.problems.length === 1 ? 'One thing on your board couldn’t be read' : `${data.problems.length} things on your board couldn’t be read`}</summary>
       <ul>{data.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-      <Button icon={Copy} onClick={() => void copy(boardAsk(data.problems, false))}>Copy for your agent</Button>
+      <ForAgent onClick={() => void toAgent(boardAsk(data.problems, false))} />
     </details>
   );
   if (!pins.length) {

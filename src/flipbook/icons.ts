@@ -13,6 +13,7 @@ export { default as Columns2 } from 'lucide-react/icons/columns-2';
 export { default as Compass } from 'lucide-react/icons/compass';
 export { default as ClipboardPaste } from 'lucide-react/icons/clipboard-paste';
 export { default as Copy } from 'lucide-react/icons/copy';
+export { default as SquareArrowOutUpRight } from 'lucide-react/icons/square-arrow-out-up-right';
 export { default as Download } from 'lucide-react/icons/download';
 export { default as Ellipsis } from 'lucide-react/icons/ellipsis';
 export { default as Plug } from 'lucide-react/icons/plug';

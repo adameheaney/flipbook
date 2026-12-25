@@ -15,6 +15,7 @@ import { useAnswer } from '../shell/useAnswer';
 import { Button, Kbd, Menu, TextLink } from '../ui';
 import { reportLink, type About } from './report';
 import { DESIGN_KEYS, FIXES, STEPS, TOGETHER, TOLD, WORDS, WRITE_KEYS, toolsText, type AgentText, type Step } from './words';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export type HelpTab = 'how' | 'together' | 'told' | 'fix' | 'words' | 'keys';
 type PageProps = { at: string; onList?: () => void };
@@ -56,12 +57,12 @@ const How = ({ onList }: PageProps) => (
 
 function Together({ onList }: PageProps) {
   const { workspace } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   return (
     <>
       <DocHead title="Working with someone" line="Your design system is plain files, so you share it the way you share code." onList={onList} />
       <Steps list={TOGETHER} />
-      {workspace?.current.path && <Button icon={Copy} onClick={() => void copy(commitAsk)}>Copy for your agent</Button>}
+      {workspace?.current.path && <ForAgent onClick={() => void toAgent(commitAsk)} />}
       <header className="fb-doc-part">
         <h2>Someone without Flipbook</h2>
         <p>Open a design, choose Share, then Save as a file. It opens in any browser.</p>

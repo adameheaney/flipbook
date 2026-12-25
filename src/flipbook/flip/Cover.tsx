@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import type { LoadFailure } from '../../preview/loadProblem';
-import { Copy } from '../icons';
-import { useCopy, useTools } from '../shell/context';
+import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Sheets, Trouble, TryAgain, useSlow } from '../shell/States';
-import { Button } from '../ui';
 import { mendAsk, whyFailed } from './failures';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export function useFailure(dir: string) {
   const { failures } = useTools();
@@ -54,14 +53,14 @@ function Waiting({ name }: { name: string }) {
 }
 
 export function Cover({ name, dir, drawing }: { name: string; dir: string; drawing: ReturnType<typeof useDrawing> }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { failed, waiting, again } = drawing;
   if (!failed) return waiting && <Waiting name={name} />;
   const ask = mendAsk(name, dir, failed);
   return (
     <div className="fb-cover" data-failed>
       <Trouble title={`${spoken(name)} ${failed.lost ? 'didn’t load' : 'can’t be drawn'}`} line={whyFailed(failed)} where={failed.where} said={failed.details}>
-        {ask && <Button look="main" icon={Copy} onClick={() => void copy(ask)}>Copy for your agent</Button>}
+        {ask && <ForAgent look="main" onClick={() => void toAgent(ask)} />}
         <TryAgain then={again} main={!ask} />
       </Trouble>
     </div>

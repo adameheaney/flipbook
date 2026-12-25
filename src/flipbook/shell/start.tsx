@@ -37,6 +37,7 @@ import { go } from './useAddress';
 import { Shell } from './Shell';
 import { createQuiet } from './quiet';
 import { createShortcuts } from './shortcuts';
+import { createAgentApp } from './agentApps';
 import { createTeller } from './teller';
 import { createTheme } from './theme';
 import { setDesignKeys } from '../../designs/client';
@@ -94,6 +95,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     quiet: createQuiet(() => env.get('runs/quiet')),
     api: { get: env.get, post: env.post, put: env.put },
     start,
+    agentApp: createAgentApp(localStorage),
     news: createNews(localStorage),
     theme,
   };

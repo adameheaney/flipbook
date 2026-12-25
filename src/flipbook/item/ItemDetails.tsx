@@ -3,10 +3,10 @@ import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
 import { staleLine } from '../../status';
-import { Blend, Check, Copy } from '../icons';
+import { Blend, Check } from '../icons';
 import { addressOf, itemPlace } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Menu, Switch, TextLink } from '../ui';
 import { go } from '../shell/useAddress';
@@ -14,6 +14,7 @@ import { COMPARE } from './compare';
 import { usersOf } from './play';
 import { shellRows, type ShellRow } from './shellChoice';
 import { useDoing } from './useDoing';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
@@ -22,7 +23,7 @@ type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: st
 export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const { api, live } = useTools();
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { busy, doing, back, undoStep } = useDoing(again);
   const [hidden, setHidden] = useShellHidden();
   const artifacts = project!.artifacts;
@@ -53,7 +54,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
           <p>{staleLine(artifact.stale)}</p>
           <div className="fb-side-do">
             <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
-            <Button icon={Copy} onClick={() => void copy(lookAgainAsk([artifact]))}>Copy for your agent</Button>
+            <ForAgent onClick={() => void toAgent(lookAgainAsk([artifact]))} />
           </div>
         </section>
       )}

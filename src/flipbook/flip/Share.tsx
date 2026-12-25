@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useDoing } from '../item/useDoing';
-import { Copy, Download, Image, Send } from '../icons';
+import { Download, Image, Send } from '../icons';
 import { addressOf, placeOf } from '../shell/address';
 import { buildAsk } from '../shell/asks';
-import { useCopy, useDoor, useLive, useTools } from '../shell/context';
+import { useDoor, useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
 import { Button, Dialog, IconButton, Segments, TextLink } from '../ui';
 import { buildOf, fileAsk, fileName, lostLine, pictureAsk, shareable, type Scope, type Sharing } from './sharing';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const again = async () => {};
 
@@ -42,7 +43,7 @@ export function Share({ sharing }: { sharing: Sharing }) {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>('all');
   const { project, runs, workspace } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { cards, at, title, kind, name, runId } = sharing;
   const ready = shareable(cards);
   const card = ready.find((c) => c.id === at);
@@ -85,10 +86,10 @@ export function Share({ sharing }: { sharing: Sharing }) {
             {build === 'ask' ? (
               <>
                 <p>Ask your agent. It builds the approved design in your app’s own code, with your app’s own components and tokens.</p>
-                <Button icon={Copy} onClick={() => {
+                <ForAgent onClick={() => {
                   setOpen(false);
-                  void copy(buildAsk(kind, name));
-                }}>Copy for your agent</Button>
+                  void toAgent(buildAsk(kind, name));
+                }} />
               </>
             ) : (
               <p>{build === 'built' ? 'This one is already in your app.' : 'Approve a design first. Then your agent can build it.'}</p>

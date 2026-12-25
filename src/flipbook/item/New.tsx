@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { Copy, Plus } from '../icons';
-import { openPopover, useCopy, useDoor, useTools } from '../shell/context';
-import { Button, Field, Popover } from '../ui';
+import { Plus } from '../icons';
+import { openPopover, useDoor, useTools } from '../shell/context';
+import { Field, Popover } from '../ui';
 import { newAsk } from './newAsk';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NEW_EXAMPLES = {
   scene: 'A settings page, where people change their name and password. Give me three directions.',
@@ -12,18 +13,18 @@ const NEW_EXAMPLES = {
 export type NewNoun = keyof typeof NEW_EXAMPLES;
 
 export function useNewAsk(noun: NewNoun) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { drafts } = useTools();
   const draft = `new-${noun}`;
   const text = useSyncExternalStore(drafts.subscribe, () => drafts.get<string>(draft)) ?? '';
-  const send = () => void copy(newAsk(noun, text)).then((copied) => copied && drafts.set(draft, null));
+  const send = () => void toAgent(newAsk(noun, text)).then((copied) => copied && drafts.set(draft, null));
   return {
     field: <Field label="Say what you need. Your agent takes it from there." rows={5} value={text} placeholder={NEW_EXAMPLES[noun]} onChange={(words) => drafts.set(draft, words)} />,
     button: (done: () => void) => (
-      <Button look="main" icon={Copy} disabled={!text.trim()} onClick={() => {
+      <ForAgent look="main" disabled={!text.trim()} onClick={() => {
         send();
         done();
-      }}>Copy for your agent</Button>
+      }} />
     ),
   };
 }

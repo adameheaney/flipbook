@@ -6,6 +6,7 @@ import '../base.css';
 import '../ui/ui.css';
 import './shell.css';
 import '../flip/flip.css';
+import '../flip/share.css';
 import '../item/item.css';
 import '../tokens/tokens.css';
 import '../activity/activity.css';
@@ -40,6 +41,7 @@ import { createTheme } from './theme';
 import { setDesignKeys } from '../../designs/client';
 import { createFailures } from '../flip/failures';
 import { createCheer } from './cheer';
+import { createDoors } from './doors';
 import { createUndoing } from './undoing';
 
 export function startShell(env: Env, box = document.getElementById('root')!) {
@@ -71,6 +73,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     toasts,
     undoing,
     cheer: createCheer(),
+    doors: createDoors(),
     failures: createFailures(),
     shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]'))),
     look: createLook(localStorage),

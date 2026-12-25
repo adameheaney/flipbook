@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useDoing } from '../item/useDoing';
-import { Download, Image, Send } from '../icons';
-import { useTools } from '../shell/context';
+import { Copy, Download, Image, Send } from '../icons';
+import { buildAsk } from '../shell/asks';
+import { useCopy, useDoor, useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
 import { Button, Dialog, IconButton, Segments } from '../ui';
-import { fileAsk, fileName, lostLine, pictureAsk, shareable, type Scope, type Sharing } from './sharing';
+import { buildOf, fileAsk, fileName, lostLine, pictureAsk, shareable, type Scope, type Sharing } from './sharing';
 
 const again = async () => {};
 
@@ -39,9 +40,13 @@ export function Share({ sharing }: { sharing: Sharing }) {
   const { busy, doing } = useDoing(again);
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>('all');
-  const { cards, at, title } = sharing;
+  const { project, runs } = useLive();
+  const copy = useCopy();
+  const { cards, at, title, kind, name, runId } = sharing;
   const ready = shareable(cards);
   const card = ready.find((c) => c.id === at);
+  const build = buildOf(card, project?.artifacts.find((a) => a.kind === kind && a.name === name), runs.find((r) => r.id === runId));
+  useDoor('share', () => (card ? setOpen(true) : toasts.show({ text: `${title} isn’t ready to share yet` })));
   const several = ready.length > 1;
   const desktop = inDesktop();
   const told = (text: string, saved: string) => {
@@ -72,6 +77,22 @@ export function Share({ sharing }: { sharing: Sharing }) {
         <p>The file opens in any browser, with nothing to install, and the design works as it does here. Send it however you like.</p>
         <p>It holds the design’s code. If it uses your app’s components, it also holds their code, the sample data and the .env settings they read. Share it only with people who may see that.</p>
         {desktop ? <p>A picture shows one example of this design. It is best for a chat or a phone.</p> : <p>The desktop app can also save a picture.</p>}
+        {build && (
+          <section className="fb-share-build">
+            <h3>Build it in your app</h3>
+            {build === 'ask' ? (
+              <>
+                <p>Ask your agent. It builds the approved design in your app’s own code, with your app’s own components and tokens.</p>
+                <Button icon={Copy} onClick={() => {
+                  setOpen(false);
+                  void copy(buildAsk(kind, name));
+                }}>Copy for your agent</Button>
+              </>
+            ) : (
+              <p>{build === 'built' ? 'This one is already in your app.' : 'Approve a design first. Then your agent can build it.'}</p>
+            )}
+          </section>
+        )}
       </Dialog>
     </>
   );

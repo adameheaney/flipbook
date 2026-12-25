@@ -42,6 +42,8 @@ export function partsOf(text: string, id: DocId): Part[] {
   return out;
 }
 
+export const leadsToTokens = (id: DocId, heading: string) => id === 'brief' && heading.trim().toLowerCase() === 'look';
+
 export function placeFor(parts: Part[], heading: string): number {
   const at = parts.findIndex((p) => p.index < 0 && p.heading === heading);
   return at < 0 ? -1 : (parts.slice(at).find((p) => p.index >= 0)?.index ?? -1);

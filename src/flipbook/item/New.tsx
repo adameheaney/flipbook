@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Copy, Plus } from '../icons';
-import { useCopy } from '../shell/context';
+import { openPopover, useCopy, useDoor } from '../shell/context';
 import { Button, Field, Popover } from '../ui';
 import { newAsk } from './newAsk';
 
-export function New({ noun, example }: { noun: string; example: string }) {
+export function New({ noun, example }: { noun: 'scene' | 'component'; example: string }) {
   const copy = useCopy();
   const [text, setText] = useState('');
+  useDoor(`new-${noun}`, () => openPopover(`New ${noun}`));
   return (
     <Popover label={`New ${noun}`} icon={Plus} title={`New ${noun}`}>
       {(close) => (

@@ -12,6 +12,9 @@ export function directionsAsk(kind: Kind | 'tokens', name: string, approved: boo
   return approved ? `Use Flipbook: start a round of ${what} from the approved design, with three directions.` : `Use Flipbook: design ${what}. Give me three directions.`;
 }
 
+export const buildAsk = (kind: Kind, name: string): string =>
+  `Use Flipbook: build the approved design of the ${KINDS[kind].noun} ${name} into my app. Read its files first, then write it in the app’s own code, the way the app is written, with the app’s own components and tokens. flipbook_guide topic "app" says how. When it is built, record it with flipbook_library, action "built", and compare it with the design. If no app is connected to this workspace, tell me before you start.`;
+
 export function lookAgainAsk(items: Pick<Artifact, 'kind' | 'name' | 'stale'>[]): string {
   const list = items.map((a) => `${KINDS[a.kind].noun} ${a.name}: ${a.stale.map((r) => r.text).join('; ')}`);
   return `Use Flipbook: something changed under ${items.length === 1 ? 'this approved design' : 'these approved designs'}. Look at how ${items.length === 1 ? 'it renders' : 'each one renders'} now. If it still looks right, mark it as reviewed. If not, start a round that fixes it.\n${lines(list)}`;

@@ -18,11 +18,12 @@ import type { Shortcut, Shortcuts } from './shortcuts';
 import type { Teller } from './teller';
 import type { Failures } from '../flip/failures';
 import type { Cheer } from './cheer';
+import type { Door, Doors } from './doors';
 import type { Undoing } from './undoing';
 import type { ThemeStore } from './theme';
 import type { SyncStore } from '../sync/syncing';
 
-export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; theme: ThemeStore; start: StartStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
+export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; theme: ThemeStore; start: StartStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; doors: Doors; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
 export const ToolsContext = createContext<Tools | null>(null);
 
 export function useTools(): Tools {
@@ -47,6 +48,20 @@ export function useReloadKey(reload: () => void) {
   now.current = reload;
   const [keys] = useState<Shortcut[]>(() => (inDesktop() ? [{ keys: 'Ctrl+R', label: '', typing: true, run: () => now.current() }] : none));
   useShortcuts(keys);
+}
+
+export function useDoor(door: Door, open: () => void) {
+  const { doors } = useTools();
+  const asked = useSyncExternalStore(doors.subscribe, doors.get);
+  useEffect(() => {
+    if (doors.take(door)) open();
+  }, [doors, door, asked]);
+}
+
+export function openPopover(label: string) {
+  const button = document.querySelector<HTMLButtonElement>(`button[popovertarget][aria-label="${label}"], button[popovertarget][aria-label^="${label}: "]`);
+  button?.focus();
+  (button?.popoverTargetElement as HTMLElement | null)?.showPopover();
 }
 
 export function useCopy() {

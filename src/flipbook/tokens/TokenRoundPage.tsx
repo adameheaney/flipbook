@@ -14,13 +14,14 @@ import { FoundMenu } from '../flip/FoundList';
 import { YourNote } from '../flip/YourNote';
 import { Blank, Held, Sheet, Thumb } from '../flip/Design';
 import { Deck } from '../flip/Deck';
+import { viewSays } from '../flip/look';
 import { NewerNotice } from '../flip/NewerNotice';
 import { newerRound } from '../flip/newer';
 import { Side } from '../flip/Side';
 import { Room, ThemeRow } from '../flip/Stage';
 import { RoundMenu } from '../flip/RoundMenu';
 import { useAside, useRoundActions } from '../flip/useRound';
-import { ArrowRight, Check, Copy, RotateCcw, SlidersHorizontal, Trash2, X } from '../icons';
+import { ArrowRight, Check, Copy, Moon, RotateCcw, Sun, Trash2, X } from '../icons';
 import { putAwayRounds, roundPlace, standIn } from '../item/history';
 import { useDoing } from '../item/useDoing';
 import { useStory, type Story } from '../item/useStory';
@@ -232,7 +233,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
         onList={onList}
         menu={<RoundMenu title="Tokens" busy={working} reload={() => setEpoch(epoch + 1)} dismiss={open ? act.dismissRound : undefined} remove={done || gone ? act.removeRound : undefined} />}
         tools={card && (
-          <Popover label="View" text="View" icon={SlidersHorizontal} end>
+          <Popover label="View" {...viewSays({ paper, board })} icon={paper === 'dark' ? Moon : Sun} end>
             {(close) => (
               <>
                 {ready.length > 1 && (

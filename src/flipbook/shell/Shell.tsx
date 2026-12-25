@@ -8,6 +8,7 @@ import { List, NoList, listsPages } from './Lists';
 import { Main } from './Pages';
 import { createTrail, kindOfPlace, shownAt, spoken, titleOf, type Data } from './places';
 import { Rail } from './Rail';
+import type { Feature } from '../search/features';
 import { Search } from '../search/Search';
 import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar } from './States';
 import { SyncDialog, useSyncNews } from '../sync/Sync';
@@ -46,7 +47,7 @@ function useBack() {
 }
 
 function Frame() {
-  const { toasts, live, teller, undoing } = useTools();
+  const { toasts, live, teller, undoing, look, doors } = useTools();
   const { phase, project, runs, workspace } = useLive();
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
@@ -60,6 +61,7 @@ function Frame() {
   const finding = useRef(false);
   const leaving = useRef(false);
   const settling = useRef('');
+  const listing = useRef(false);
   const close = useCallback(() => {
     if (list.current?.contains(document.activeElement) && matchMedia(NARROW).matches) leaving.current = true;
     setDrawer(false);
@@ -78,7 +80,8 @@ function Frame() {
   useEffect(() => {
     trail.note(place);
     if (settling.current === address) settling.current = '';
-    else if (!finding.current) close();
+    else if (!finding.current && !listing.current) close();
+    listing.current = false;
   }, [trail, address, narrow, close]);
   const settled = ready && !shown.lost && !shown.empty ? addressOf(shown.place) : '';
   useEffect(() => {
@@ -122,6 +125,18 @@ function Frame() {
     };
   }, [teller, live]);
 
+  const doFeature = (feature: Feature) => {
+    close();
+    if (feature.list) {
+      listing.current = addressOf(feature.place) !== address;
+      setDrawer(true);
+    }
+    go(feature.place);
+    if (feature.look) look.set(feature.look);
+    if (feature.told) toasts.show({ text: feature.told });
+    if (feature.door) doors.ask(feature.door);
+  };
+
   const hrefOf = (room: Room) => trail.hrefOf(room, data);
   const open = !narrow || drawer;
   const spread = wallOn && open && Boolean(shown && kindOfPlace(shown.place)) && Boolean(ready);
@@ -144,7 +159,7 @@ function Frame() {
     <>
       <StopBar />
       <SyncDialog key={workspace?.current.root} />
-      {seeking && <Search onClose={() => setSeeking(false)} />}
+      {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
       <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined}>
         <Rail room={place.room} hrefOf={hrefOf} onSame={() => setDrawer(narrow && !drawer)} onSearch={() => setSeeking(true)} />
         <div ref={list} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>

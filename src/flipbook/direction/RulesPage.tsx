@@ -6,7 +6,7 @@ import { Compass, Copy, Pencil, Plus, TriangleAlert } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { addressOf, itemPlace, placeOf } from '../shell/address';
 import { ruleAsk } from '../shell/asks';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useCopy, useDoor, useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { go } from '../shell/useAddress';
 import { Button, IconButton } from '../ui';
@@ -62,6 +62,7 @@ export function RulesPage({ at, onList }: { at: string; onList?: () => void }) {
     setEdit(null);
   };
   const add = () => setEdit({ rule: newRule(new Date()), base: null });
+  useDoor('new-rule', () => !edit && add());
   const undoTo = (was: RuleEdit, put = bring) => ({ label: 'Undo', run: () => { put(was); go(placeOf('direction', { tab: 'rules' })); } });
   const cancel = (was: RuleEdit) => {
     const typed = was.base ? JSON.stringify(was.rule) !== JSON.stringify(was.base) : was.rule.rule.trim() || was.rule.title.trim();

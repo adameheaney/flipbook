@@ -1,4 +1,5 @@
-import type { Kind, Theme } from '../../types';
+import type { Artifact, Kind, Run, Theme } from '../../types';
+import { isCurrent } from '../item/tunes.ts';
 import { NOW, type Card } from './cards.ts';
 
 export type Scope = 'one' | 'all';
@@ -10,6 +11,17 @@ export const shareable = (cards: Card[]) => cards.filter(canShare);
 export const designOf = (card: Card, { kind, name, runId, varsOf }: Pick<Sharing, 'kind' | 'name' | 'runId' | 'varsOf'>) => ({
   kind, name, ...(card.id === NOW ? {} : { runId, variant: card.id }), tag: card.tag, label: card.id === NOW ? '' : card.name, vars: varsOf(card),
 });
+
+export type Build = 'ask' | 'first' | 'built' | '';
+
+export function buildOf(card: Card | undefined, artifact: Artifact | undefined, run: Run | undefined): Build {
+  if (!card) return '';
+  if (!isCurrent(card, artifact, run?.id)) return run?.approved === card.id ? '' : 'first';
+  if (!artifact?.hasCode || artifact.inApp === 'gone') return '';
+  if (artifact.spec.link || artifact.spec.builtInApp) return 'built';
+  if (artifact.spec.status !== 'approved') return 'first';
+  return artifact.kind === 'shell' && !artifact.spec.approvedFrom ? '' : 'ask';
+}
 
 export function fileAsk(sharing: Sharing, scope: Scope) {
   const cards = scope === 'all' ? shareable(sharing.cards) : sharing.cards.filter((c) => c.id === sharing.at);

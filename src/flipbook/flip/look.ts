@@ -1,9 +1,21 @@
+import { deviceOf } from '../../devices.ts';
+
 export type Paper = 'light' | 'dark' | 'both';
 export type Look = { paper: Paper; panel: boolean; scene: number; part: number };
 const KEY = 'flipbook.look';
 const FIRST: Look = { paper: 'light', panel: true, scene: 1440, part: 0 };
 
 export const papersOf = (paper: Paper): ('light' | 'dark')[] => (paper === 'both' ? ['light', 'dark'] : [paper]);
+export const paperDrawn = (paper: Paper, one: boolean): Paper => (one && paper === 'both' ? 'light' : paper);
+
+const THEMES: Record<Paper, string> = { light: 'light', dark: 'dark', both: 'light and dark' };
+
+export function viewSays({ paper, one = false, board = false, width }: { paper: Paper; one?: boolean; board?: boolean; width?: number }): { text: string; short: string } {
+  const theme = THEMES[paperDrawn(paper, one || board)];
+  const size = board ? 'All' : width === undefined ? '' : width ? deviceOf(width).name : 'Fit';
+  const text = size ? `${size}, ${theme}` : theme[0].toUpperCase() + theme.slice(1);
+  return { text, short: size || text };
+}
 
 function read(store: Pick<Storage, 'getItem'>): Look {
   try {

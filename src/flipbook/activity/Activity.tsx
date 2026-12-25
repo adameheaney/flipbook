@@ -15,6 +15,8 @@ import { drawingRounds, roundLine, roundName, settledRounds, spoken, waitingRoun
 import { Button, IconButton, Row, TextLink } from '../ui';
 import { ASKED, stillAsked, type Asked } from './asked';
 import { FirstSteps } from './FirstSteps';
+import { HardToRead } from './HardToRead';
+import { NextSteps } from './NextSteps.tsx';
 import { drawingLine, earlierPlace, secondLooks, topCards, whyLook } from './rounds';
 import { RoundThumb, type Paper } from './RoundThumb';
 import { firstStep, inSetup, stepRows } from './steps';
@@ -41,6 +43,8 @@ export function Activity({ shown, data }: { shown: Shown; data: Data }) {
   const setupShown = inSetup(useBegin(), project, runs) && shown.empty;
   const step = setupShown ? null : firstStep(project, runs);
   const steps = step && <FirstSteps rows={stepRows(step, project.artifacts, runs, Boolean(asked))} />;
+  const hard = !setupShown && <HardToRead />;
+  const next = !setupShown && !steps && <NextSteps project={project} />;
   const first = !steps && asked && shown.empty && !(project.artifacts.length && settled.length) && <FirstRound />;
   useEffect(() => {
     if (landed) drafts.set(ASKED, null);
@@ -54,6 +58,8 @@ export function Activity({ shown, data }: { shown: Shown; data: Data }) {
         ) : (
           <None>Rounds from your agent land here, newest first.</None>
         ))}
+        {hard}
+        {next}
       </>
     );
   }
@@ -89,6 +95,8 @@ export function Activity({ shown, data }: { shown: Shown; data: Data }) {
         </Group>
       )}
       {again.length > 0 && <SecondLooks items={again} data={data} paper={paper} />}
+      {hard}
+      {next}
       {settled.length > 0 && (
         <Group title="Earlier">
           {settled.map((r) => {

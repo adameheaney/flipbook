@@ -1,0 +1,10 @@
+.fb-share-build {
+  display: grid;
+  justify-items: start;
+  gap: var(--gap-related);
+  margin-block-start: var(--gap-tight);
+  padding-block-start: var(--gap-related);
+  border-block-start: var(--border-width) solid var(--color-border);
+
+  & h3 { margin: 0; font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line) var(--font-family-heading); }
+}

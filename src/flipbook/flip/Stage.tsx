@@ -4,14 +4,14 @@ import { flushSync } from 'react-dom';
 import { DEVICES } from '../../devices';
 import { TokensAtContext } from '../../preview/Preview';
 import type { Kind } from '../../types';
-import { Columns2, Laptop, Maximize, Monitor, Moon, PanelRightOpen, SlidersHorizontal, Smartphone, Sun, Tablet } from '../icons';
+import { Columns2, Laptop, LayoutGrid, Maximize, Monitor, Moon, PanelRightOpen, Smartphone, Sun, Tablet } from '../icons';
 import type { Played } from '../item/play';
 import { useTools } from '../shell/context';
 import { IconButton, Popover, Segments } from '../ui';
 import { NOW, type Ask, type Card } from './cards';
 import { Deck } from './Deck';
 import { Held, Sheet } from './Design';
-import { papersOf, type Paper } from './look';
+import { paperDrawn, papersOf, viewSays, type Paper } from './look';
 
 const ICONS = { phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor };
 const TIGHT = 980;
@@ -59,8 +59,9 @@ export function ViewMenu({ kind, board = false, one = board, setBoard }: ViewPro
   const part = kind === 'component';
   const width = part ? look.part : look.scene;
   const sizes = [...(part ? [{ id: 0, label: 'Fit', icon: Maximize, note: 'Its own size' }] : []), ...DEVICES.map((d) => ({ id: d.width as number, label: d.name, icon: ICONS[d.id], note: `${d.width} wide` }))];
+  const face = board ? LayoutGrid : sizes.find((s) => s.id === width)!.icon;
   return (
-    <Popover label="View" text="View" icon={SlidersHorizontal} end>
+    <Popover label="View" {...viewSays({ paper: look.paper, one, board, width })} icon={face} end>
       {(close) => (
         <>
           {setBoard && (
@@ -72,7 +73,7 @@ export function ViewMenu({ kind, board = false, one = board, setBoard }: ViewPro
               }} options={[{ id: 'one', label: 'One at a time' }, { id: 'board', label: 'All' }]} />
             </div>
           )}
-          <ThemeRow value={one && look.paper === 'both' ? 'light' : look.paper} set={(paper) => looks.set({ paper })} both={!one} />
+          <ThemeRow value={paperDrawn(look.paper, one)} set={(paper) => looks.set({ paper })} both={!one} />
           {!board && (
             <>
               <hr />

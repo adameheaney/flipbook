@@ -5,9 +5,9 @@ import { ChevronDown } from '../icons';
 import type { Icon } from './Button';
 import { Tooltip } from './Tooltip';
 
-type PopoverProps = { label: string; icon: Icon; title?: string; text?: string; bad?: boolean; wide?: boolean; end?: boolean; children: (close: () => void) => ReactNode };
+type PopoverProps = { label: string; icon: Icon; title?: string; text?: string; short?: string; bad?: boolean; wide?: boolean; end?: boolean; children: (close: () => void) => ReactNode };
 
-export function Popover({ label, icon: Face, title, text, bad, wide, end, children }: PopoverProps) {
+export function Popover({ label, icon: Face, title, text, short, bad, wide, end, children }: PopoverProps) {
   const id = useId();
   const name = `--fb${id.replace(/\W/g, '')}p`;
   const box = useRef<HTMLDivElement>(null);
@@ -15,7 +15,12 @@ export function Popover({ label, icon: Face, title, text, bad, wide, end, childr
   const trigger = (
     <button type="button" className={bad ? 'fb-found' : text ? 'fb-menu-btn' : 'fb-icon'} style={{ anchorName: name } as CSSProperties} popoverTarget={id} aria-label={text && text !== label ? `${label}: ${text}` : label} aria-haspopup="dialog" aria-expanded={open} aria-pressed={text ? undefined : open || undefined}>
       <Face aria-hidden />
-      {text}
+      {short && short !== text ? (
+        <>
+          <span className="fb-menu-long">{text}</span>
+          <span className="fb-menu-short">{short}</span>
+        </>
+      ) : text}
       {text && !bad && <ChevronDown aria-hidden />}
     </button>
   );

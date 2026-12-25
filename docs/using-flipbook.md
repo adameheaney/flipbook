@@ -23,7 +23,7 @@ Every screen, and what you can do there. You guide the design in your agent's ch
 The bar on the left holds **Search**, the four main rooms (**Activity**, **Scenes**, **System** and **Direction**), then **Help**, **Settings** and the workspace button. A dot on **Activity** means a round is waiting for you. Beside the bar is the room's list, and beside that what you opened from it. In a window 1080 pixels wide or less the list is hidden: open it with **Show the list**, or by clicking the room you are in.
 
 - **Flippy**, the pink note at the top of the bar, and **Booky**, the sleepy white one behind him, do a trick when you click them, and you see every trick before one comes back. Flippy hops, flips, wiggles, winks or peeks around by himself. Together, Booky pops up over Flippy's head, they bump, Flippy startles Booky awake, they dance, or Flippy hides behind Booky. Click Booky for one of the tricks they do together, or click four times quickly to send them whirling. They also bump when you approve something. They stay still when your computer asks for less motion.
-- **Search** (Ctrl+K) finds rounds, designs (also by the name of an example or a state), pages, tokens and rules. It can also undo, redo, sync with your app and switch Flipbook between light and dark. Its last row, **Ask your agent**, copies what you typed as a request for your agent's chat.
+- **Search** (Ctrl+K) finds rounds, designs (also by the name of an example or a state), pages, tokens and rules. It also finds things to do by everyday words: **New scene**, **New component**, **New rule**, **Share**, **Earlier versions**, and seeing a design on a phone, tablet, laptop or monitor, in light or in dark. These act on the design on screen, or on your first scene when there is none. It can also undo, redo, sync with your app and switch Flipbook between light and dark. Its last row, **Ask your agent**, copies what you typed as a request for your agent's chat.
 - **Workspaces.** The button with the workspace's initials, at the bottom, lists the workspaces you opened before and the **Sample workspace**. **Start something new** begins [Setup](#setup) for a new product, and **Open another folder** opens a folder of yours. Switching reloads every open Flipbook tab.
 - **Updates.** In the desktop app, **Update to** and a version at the top right means a newer Flipbook is out. Press it to see what is new and download the installer. Flipbook checks it, then **Open the installer** opens it ([Updates](desktop-app.md#updates)).
 - **News.** Now and then one line from Flipbook's maker shows in that same place. The cross closes it for good, and [Settings](#settings) turns news off ([News](desktop-app.md#news)).
@@ -71,11 +71,13 @@ A linked app's components are drawn from its own files, and nothing is copied. S
 
 ## Activity
 
-The list has up to four parts:
+The list has up to six parts:
 
 - **First steps.** After you link an app, and until you approve your first design: **Link your app**, **Ask for a design** and **Approve one**, each checked off as it happens.
 - **Waiting for you.** Rounds being drawn, then rounds with something to look at, each with a line such as "3 directions to choose from" or "2 questions to settle". A round whose agent has not been heard from for three minutes says it went quiet.
 - **Worth another look.** Approved designs that may look different now, because a token, their app shell or your app's own code changed. The check on a row marks that design as fine, and **All N look fine** marks them all. **Copy for your agent** asks it to look at each one again, and to fix those that no longer look right.
+- **Hard to read.** The text colors in your saved tokens that are too faint on their background. Click one to fix it. It is gone when everything reads well.
+- **Your design system.** Once you have a look or a design, what your design system still needs, with a count such as "3 of 6": **Look**, **Ideas you like**, **Design brief**, **Rules**, **First components** and **First scene**. Each opens its page and is checked off once there is something in it, and the first one left is highlighted. It waits until **First steps** is done, and goes away when all six are there. **Hide this** hides it for this workspace in this browser.
 - **Earlier.** The last seven rounds you approved. One that had a single design opens the design's own page, and its [history](#history) still has the round. One with several designs opens the round, and so does one whose design was replaced since or has a new round waiting.
 
 Activity opens the first round waiting for you. With nothing waiting it says **All caught up**, or how many designs are worth another look, and shows the designs you approved last; click one to open the design. A round you already approved opens only when you click it. With no designs yet, it asks **What should we design first?**: write what you need or start from a suggestion, then **Copy for your agent**. In a linked app it asks this in place of **All caught up** until you approve your first design, with suggestions for an app that already has screens. While `product.md` says nothing about the product, it also has an optional line for what your app is and who it’s for, saved there when you copy. Scenes, Components and App shells ask the same way while they are empty, and point you to choosing a look first if you have no tokens either.
@@ -84,7 +86,7 @@ Activity opens the first round waiting for you. With nothing waiting it says **A
 
 A round is one request to your agent, with the options it drew for it. The bar at the bottom has a small picture of each option, **Now** for the approved design if there is one, and what you can do with the option in view. The button beside the name, such as **Round 3**, opens the design's [history](#history), with what you asked for in each round. The [ and ] keys go to the round before and after.
 
-- **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu, puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. For a component, the canvas has a row per example.
+- **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu (the button that says the size and theme, such as **Laptop, light**), puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. For a component, the canvas has a row per example.
 - **Approve** makes that option the design. The first time, Flipbook tells you once what generated code can do. Approving is what puts code into your design system, and the design before it stays as a version.
 - **Dismiss** puts one option aside, and **Bring back** returns it. **Dismiss round**, in the **...** menu, puts the whole round aside. **Keep this one**, on **Now**, dismisses the round and keeps what you have.
 - **Your note**, in the side panel, says what to keep and what to change in an option. It saves as you write, and your agent reads it with your next request. **Copy request** asks for the next round from your notes.
@@ -138,7 +140,7 @@ Without Claude Code or Codex connected, the card has **Copy request** instead, t
 
 Opening a scene, component or app shell shows its waiting round if there is one, otherwise the approved design. The tools at the top:
 
-- **View** holds how the design is shown. **Theme** is light, dark, or both together: the design's theme, not Flipbook's. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
+- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together: the design's theme, not Flipbook's. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
 - **Share** saves the design so you can send it to someone ([Sharing a design](#sharing-a-design)).
 - **N problems**, beside the name, shows when the checks found something, and opens the list. From there you can jump to the example it was found in, or copy a request to fix it.
 
@@ -172,6 +174,8 @@ The side panel has what applies to the design in view, with the controls first:
 - **Save as a picture** saves the option and example on screen as a PNG, at the size you chose. A component on **Fit** is drawn in a page 1,180 wide. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so.
 
 What you changed under **Options** or **Hold it in a state** is in neither.
+
+**Build it in your app**, in the same dialog, is for when the design should become real. For an approved design, **Copy for your agent** copies a request to build it in your app's own code, with your app's own components and tokens, and to record it in Flipbook as built. Recording needs a workspace that is connected to your app. For an option you have not approved, it says to approve a design first.
 
 In the desktop app you choose where the file goes, and **Show in folder** opens that place. A browser puts it with your downloads.
 
@@ -214,9 +218,9 @@ Click a token to change it in the side panel:
 - A color has a color picker and, if you have a palette, **Colors to try**. A size, a weight or a duration has a slider. **Exact value** takes any value. A change shows at once and is saved when you let go.
 - **Light** and **Dark** choose which value you change. **Same as in light** removes the dark one.
 - **Follow another token** ties it to another token's value, and **Give it its own value** unties it.
-- **Match hover and text**, after you change the accent, fits the colors that go with it.
+- **Match hover, pressed and text**, after you change the accent, fits the colors that go with it. The button names only the ones that change.
 - **Put back** returns the token to what it was when you opened Tokens, and **Put all back** returns every token you changed since.
-- **Hard to read** lists color pairs with too little contrast, with a color that would work when there is one.
+- **Hard to read** lists color pairs with too little contrast. **Use** gives a text color that reads on everything that text sits on. When no single color can, as with a pale accent and a dark hover, **Match hover, pressed and text** moves the fills that disagree and the text in one step. When neither would work, it links to the other color. A small warning marks these colors in the list.
 - The panel shows the designs that change with the token, live, and the tokens that follow it.
 - **Rename** and **Delete** are for your own tokens; a standard one has **Unset it**. When designs ask for a token by name, renaming it is a job for your agent, and Flipbook gives you the request.
 
@@ -226,7 +230,7 @@ Click a token to change it in the side panel:
 
 A tokens round has options for your colors, type or spacing, drawn on your own designs and on a sample of everything. It works like [a round](#a-round), with these differences:
 
-- Click a design to see it alone. **All**, in the **View** menu, shows every option in columns.
+- Click a design to see it alone. **All**, in the **View** menu (the button that says **Light** or **Dark**), shows every option in columns.
 - The side panel lists each token the option changes, before and after.
 - **N problems** lists the pairs that become **Harder to read than now** and what the checks found in your designs. **Ask it to fix A** copies a request with both lists.
 - **Approve** changes your tokens, and every design that uses them. The options you did not pick stay to look at, without **Use this instead**: go back in the history. **Keep these**, on **Now**, dismisses the round.
@@ -235,11 +239,11 @@ A tokens round has options for your colors, type or spacing, drawn on your own d
 
 What your agent goes by in every round.
 
-**Product** (`product.md`) says what the product is and who it is for, and **Design brief** (`design-brief.md`) how it should look and feel. Each is a page of parts. Click a question to answer it, or the pencil to edit a part, and use **Add a part** for one of your own. **Have your agent interview you**, while a question is unanswered, copies a request for your agent to ask you and write the file. If the file changes while you write, you choose between **Keep mine** and **Take the new one**. Product also has **Earlier versions**.
+**Product** (`product.md`) says what the product is and who it is for, and **Design brief** (`design-brief.md`) how it should look and feel. Each is a page of parts. Click a question or its heading to answer it, or the pencil to edit a part, and use **Add a part** for one of your own. **Have your agent interview you**, while a question is unanswered, copies a request for your agent to ask you and write the file. If the file changes while you write, you choose between **Keep mine** and **Take the new one**. Product also has **Earlier versions**. The **Look** part of the design brief links to **Tokens** in System, where the exact colors, type and corners are.
 
 **Rules** are short instructions your agent always follows. A rule has a name, the words, a strength (**Must** or **Prefer**) and what it is sent with (everything, components, or scenes and shells). It can also apply only to designs you name, or look for a pattern in the code. A design that breaks a rule is named under it, and **Copy for your agent** asks for a round that follows the rule. **Explore rules** has the ones Flipbook recommends, each with **Add**. **Earlier versions** goes back.
 
-**Mood board** is what the product should feel like. **Add your own** takes a picture, a title, a link and what you like about it; you can also drop or paste a picture or a link on the page. Open a pin to change it, or take it off with its cross. Your agent can pin things too, when you ask. If `board.json` or a pin in it can't be read, the page says what is wrong, and **Copy for your agent** asks for a fix.
+**Mood board** is what the product should feel like. **Add your own** takes a picture, a title, a link and what you like about it; you can also drop or paste a picture or a link on the page. Open a pin to change it, or take it off with its cross. Your agent can pin things too, when you ask. If `board.json` or a pin in it can't be read, the page says what is wrong, and **Copy for your agent** asks for a fix. The page says what **Explore ideas** holds: looks, component libraries, design systems and apps, ways of moving, and sites.
 
 **Explore ideas**, from the mood board, has four kinds of idea, and a list of places to look:
 

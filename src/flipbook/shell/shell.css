@@ -118,6 +118,7 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
     &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
     &[aria-current] { background: var(--color-rail-selected); box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), 0 0 0 var(--border-width) var(--color-border), 0 2px 0 var(--color-key-edge); color: var(--color-on-rail); }
     &:active:not(.fb-flippy) { transform: translateY(1px); }
+    &:active:not(.fb-flippy)::before { content: ''; position: absolute; inset: -1px 0 0; }
   }
   & .fb-dot { position: absolute; inset: 8px 14px auto auto; }
   & > button.fb-flippy, & > button.fb-flippy:hover { width: 50px; height: 50px; margin-block: -4px 10px; background: none; cursor: pointer; }

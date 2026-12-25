@@ -53,6 +53,7 @@
     transition: transform var(--motion-duration-enter) var(--motion-easing-enter), box-shadow var(--motion-duration-hover);
   }
   & button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--color-key-edge); }
+  & button:active::before { content: ''; position: absolute; inset: -6px 0 0; }
   & button:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
   & b { font: 600 1.3125rem / 1.2 var(--font-family-heading); }
   & span { color: var(--color-text-muted); font-size: var(--text-caption-size); }
@@ -90,7 +91,7 @@
   & > button:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
   & > button[aria-disabled] { cursor: default; }
   & > button[aria-disabled] > * { opacity: var(--state-disabled-opacity); }
-  & > button[aria-pressed='true'] .fb-media { box-shadow: 0 0 0 3px var(--color-selected-edge); }
+  & > button[aria-pressed='true'] .fb-media { box-shadow: 0 0 0 3px var(--color-selected-edge), var(--shadow-card); }
   & > button > b { padding-inline-start: 2px; font: var(--text-card-title-weight) var(--text-label-size) / 1.2 var(--font-family-heading); }
   & > button > i { position: absolute; inset: 8px 8px auto auto; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--control-radius-inner); background: var(--color-accent); color: var(--color-on-accent); }
   & > button > i svg { width: 15px; height: 15px; stroke-width: 3; }
@@ -220,7 +221,7 @@
 
 @media (hover: hover) {
   .fb-ways button:hover:not(:active) { transform: translateY(-3px) rotate(-0.5deg); }
-  .fb-feelings > button:hover:not([aria-pressed='true'], [aria-disabled]) .fb-media { box-shadow: 0 0 0 2px var(--color-border-strong); }
+  .fb-feelings > button:hover:not([aria-pressed='true'], [aria-disabled]) .fb-media { box-shadow: 0 0 0 2px var(--color-border-strong), var(--shadow-lifted); }
 }
 @container fb-setup (max-width: 900px) {
   .fb-setup-foot { grid-template-columns: auto minmax(0, 1fr) auto; }

@@ -24,11 +24,13 @@
   background-image: linear-gradient(var(--fb-tint), var(--fb-tint));
   transition: --fb-tint var(--motion-duration-hover), transform var(--motion-duration-hover) var(--motion-easing-hover), box-shadow var(--motion-duration-hover);
 }
-.fb-btn, .fb-chip, .fb-menu-btn { box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), inset 0 0 0 var(--border-width) var(--fb-edge), 0 2px 0 var(--color-key-edge); }
+.fb-btn, .fb-chip, .fb-menu-btn, .fb-found { box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), inset 0 0 0 var(--border-width) var(--fb-edge), 0 2px 0 var(--color-key-edge); }
 .fb-icon { box-shadow: var(--fb-icon-shadow); }
-:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon):active:not(:disabled, [aria-disabled='true']) { transform: translateY(2px); box-shadow: var(--shadow-pressed); }
-:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon):is(:disabled, [aria-disabled='true']) { box-shadow: none; }
-:is(.fb-menu-btn, .fb-icon, .fb-btn)[aria-expanded='true'], .fb-icon[aria-pressed='true'] { box-shadow: var(--shadow-pressed); }
+:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon, .fb-found):active:not(:disabled, [aria-disabled='true']) { transform: translateY(2px); box-shadow: var(--shadow-pressed); }
+:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon, .fb-found):active::before { content: ''; position: absolute; inset: -2px 0 0; }
+:is(.fb-btn, .fb-chip, .fb-menu-btn):is(:disabled, [aria-disabled='true']) { box-shadow: inset 0 0 0 var(--border-width) var(--fb-edge); }
+.fb-icon:is(:disabled, [aria-disabled='true']) { box-shadow: none; }
+:is(.fb-menu-btn, .fb-icon, .fb-btn, .fb-found)[aria-expanded='true'], .fb-icon[aria-pressed='true'] { box-shadow: var(--shadow-pressed); }
 :is(.fb-icon[aria-pressed='true'], .fb-menu [aria-checked='true'], .fb-row[aria-current]) { background-color: var(--color-selected); }
 :is(.fb-seg button[aria-checked='true'], .fb-chip[aria-pressed='true']) { background-color: var(--color-selected-raised); }
 :is(.fb-btn[data-look='main'], .fb-switch[aria-checked='true']) {
@@ -55,6 +57,8 @@
 
   &[data-size='lg'] { height: var(--control-height-lg); }
   &:is([data-look='main'], [data-look='approve']):not(:active, :disabled, [aria-disabled='true']) { box-shadow: inset 0 var(--border-width) 0 #ffffff33, 0 3px 0 color-mix(in srgb, var(--fb-key) 58%, #000); }
+  &:is([data-look='main'], [data-look='approve']):is(:disabled, [aria-disabled='true']) { box-shadow: none; }
+  &:is([data-look='main'], [data-look='approve']) { outline-offset: 5px; }
   &[data-look='main'] { --fb-key: var(--color-accent); }
   &[data-look='approve'] { --fb-key: var(--color-success); --fb-ink: var(--color-ink); background-color: var(--color-success); color: var(--color-on-success); }
   &[data-look='danger'] { --fb-hover: var(--state-hover); --fb-ink: var(--color-danger-text); color: var(--color-danger-text); }
@@ -129,7 +133,7 @@
   background-color: var(--fb-fill);
   font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans);
 
-  &[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--color-selected-edge), var(--shadow-pressed); }
+  &[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--color-selected-edge), var(--shadow-pressed) !important; }
 }
 
 .fb-switch {

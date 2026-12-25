@@ -60,6 +60,7 @@ body { margin: 0; }
   & .site-btn:not([data-main]):hover { background: #ffffff24; }
   & .site-btn[data-main] { background: var(--color-paper); color: var(--color-ink); }
   & .site-btn[data-main]:hover { background: #ece9e2; }
+  & .site-btn:focus-visible { outline-color: var(--color-paper); }
 }
 .site-btn {
   appearance: none;

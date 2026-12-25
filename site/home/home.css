@@ -133,7 +133,7 @@
   & dl > div { --ds-cut: 2.75rem; grid-column: span 3; display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap-section); box-sizing: border-box; min-block-size: 15rem; padding: 1.5rem; border-radius: 1.25rem; clip-path: polygon(0 0, calc(100% - var(--ds-cut)) 0, 100% var(--ds-cut), 100% 100%, 0 100%); background: #16335a; color: var(--color-paper); }
   & dl > [data-fact='repo'] { --ds-cut: 5rem; grid-column: span 7; min-block-size: 20rem; padding: 2rem; background: #24507c; }
   & dl > [data-fact='price'] { --ds-cut: 5rem; grid-column: span 5; min-block-size: 20rem; padding: 2rem; background: #f29cc8; color: var(--color-ink); }
-  & dl > :is([data-fact='plan'], [data-fact='account'], [data-fact='source']) { grid-column: span 4; }
+  & dl > :is([data-fact='plan'], [data-fact='source']) { grid-column: span 6; }
   & dl > [data-fact='tools'] { grid-column: span 7; background: #f0b23c; color: var(--color-ink); }
   & dl > [data-fact='harness'] { grid-column: span 5; background: #1f6b52; }
   & dl > [data-fact='plan'] { background: #f7e6c4; color: var(--color-ink); }
@@ -151,7 +151,6 @@
 }
 @container site (max-width: 62rem) {
   .site-facts dl > div { grid-column: span 6 !important; }
-  .site-facts dl > [data-fact='source'] { grid-column: 1 / -1 !important; }
 }
 @container site (max-width: 40rem) {
   .site-facts dl > div { grid-column: 1 / -1 !important; min-block-size: 0 !important; padding: 1.25rem !important; gap: var(--gap-related); }

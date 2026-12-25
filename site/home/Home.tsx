@@ -42,8 +42,8 @@ export function Home() {
           <div>
             <Back of="close" />
             <Flippy awake={false} />
-            <h2>Zero payments,<br />ever</h2>
-            <p>There is no paid plan, no trial and nothing locked.</p>
+            <h2>No accounts or payment,<br />completely free</h2>
+            <p>There is no sign-up, no paid plan, no trial and nothing locked.</p>
             <Get />
           </div>
         </section>

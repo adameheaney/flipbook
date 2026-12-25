@@ -142,7 +142,7 @@ Without Claude Code or Codex connected, the card has **Copy request** instead, t
 
 Opening a scene, component or app shell shows its waiting round if there is one, otherwise the approved design. The tools at the top:
 
-- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together: the design's theme, not Flipbook's. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
+- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together. Designs follow Flipbook's own theme until you pick another one here, and picking the one Flipbook is in follows it again. A design system with no dark values starts in light. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
 - **Share** saves the design so you can send it to someone ([Sharing a design](#sharing-a-design)).
 - **Your rules**, a small button beside the name, shows how the design in view stands with each of your rules. When the checks found something it becomes **N problems**, with the problems first. From there you can jump to the example it was found in, or copy a request to fix it. Nothing here stops you from approving. Each rule is one of:
   - **Broken**, in red: Flipbook found something that does not follow it.
@@ -224,7 +224,7 @@ Tokens are your named values. There are five sheets: **Color**, **Type**, **Shap
 Click a token to change it in the side panel:
 
 - A color has a color picker and, if you have a palette, **Colors to try**. A size, a weight or a duration has a slider. **Exact value** takes any value. A change shows at once and is saved when you let go.
-- **Light** and **Dark** choose which value you change. **Same as in light** removes the dark one.
+- **Light** and **Dark** choose which value you change. It starts on the theme your designs are shown in. **Same as in light** removes the dark one.
 - **Follow another token** ties it to another token's value, and **Give it its own value** unties it.
 - **Match hover, pressed and text**, after you change the accent, fits the colors that go with it. The button names only the ones that change.
 - **Put back** returns the token to what it was when you opened Tokens, and **Put all back** returns every token you changed since.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NOW, agentsPick, isAgentsPick, approvedName, cardsOf, examplesOf, firstCard, inQuestion, isDone, leftBehind, nextLeft, nextUnpicked, othersReady, pickOf, putAside, questionsOf, recordTitle, roundsOfItem, spokenCard, stepCard, tagOf } from '../src/flipbook/flip/cards.ts';
-import { createLook, papersOf } from '../src/flipbook/flip/look.ts';
+import { createLook, followApp, papersOf } from '../src/flipbook/flip/look.ts';
 import { goesBack, tuck } from '../src/flipbook/flip/tuck.ts';
 import { LEAST, MOST, viewOn, zoomBy } from '../src/flipbook/flip/view.ts';
 
@@ -172,4 +172,53 @@ test('how designs are shown is remembered, and nonsense is ignored', () => {
   assert.equal(createLook(store).get().paper, 'both');
   assert.deepEqual(papersOf('both'), ['light', 'dark']);
   assert.equal(createLook({ getItem: () => '{', setItem() {} }).get().paper, 'light');
+});
+
+const themed = (saved = '{}') => {
+  const kept = new Map([['flipbook.look', saved]]);
+  const heard = new Set();
+  const state = { theme: 'dark', dark: true };
+  const subscribe = (fn) => heard.add(fn);
+  const app = followApp({ get: () => state.theme, subscribe }, { hasDark: () => state.dark, subscribe });
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  return { look: createLook(store, app), again: () => createLook(store, app), turn(next) { Object.assign(state, next); heard.forEach((fn) => fn()); } };
+};
+
+test('designs follow the theme of Flipbook until another is picked', () => {
+  const { look, again, turn } = themed();
+  let told = 0;
+  look.subscribe(() => told++);
+  assert.equal(look.get().paper, 'dark');
+  turn({ theme: 'light' });
+  assert.equal(look.get().paper, 'light');
+  assert.equal(told, 1);
+  const same = look.get();
+  turn({});
+  assert.equal(look.get(), same);
+  assert.equal(told, 1);
+  turn({ theme: 'dark' });
+  look.set({ panel: false });
+  assert.equal(again().get().paper, 'dark');
+  look.set({ paper: 'light' });
+  assert.equal(look.get().paper, 'light');
+  assert.equal(again().get().paper, 'light');
+  look.set({ paper: 'dark' });
+  turn({ theme: 'light' });
+  assert.equal(look.get().paper, 'light', 'picking the theme Flipbook is in follows it again');
+});
+
+test('designs with no dark values start in light, and can still be shown in dark', () => {
+  const { look, turn } = themed();
+  turn({ dark: false });
+  assert.equal(look.get().paper, 'light');
+  look.set({ paper: 'dark' });
+  assert.equal(look.get().paper, 'dark');
+});
+
+test('a light theme saved before designs followed Flipbook was only the default', () => {
+  assert.equal(themed('{"paper":"light","panel":true}').look.get().paper, 'dark');
+  const { look, turn } = themed('{"paper":"both"}');
+  assert.equal(look.get().paper, 'both');
+  turn({ theme: 'light' });
+  assert.equal(look.get().paper, 'both');
 });

@@ -21,7 +21,8 @@ import { createSync } from '../sync/syncing';
 import { tunedList } from '../../tuning';
 import { picksNow } from '../flip/picks';
 import { createTunes } from '../item/tunes';
-import { createLook } from '../flip/look';
+import { createLook, followApp } from '../flip/look';
+import { modesOf } from '../tokens/contrast';
 import type { Tools } from './context';
 import { createToasts } from '../ui';
 import type { AgentsNow, Status } from '../agents/connect';
@@ -68,6 +69,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
       if (place.item === from) go({ ...place, item: to }, { replace: true });
     },
   });
+  const theme = createTheme(document.documentElement, localStorage, matchMedia('(prefers-color-scheme: dark)'));
   const tools: Tools = {
     live,
     toasts,
@@ -76,7 +78,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     doors: createDoors(),
     failures: createFailures(),
     shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]'))),
-    look: createLook(localStorage),
+    look: createLook(localStorage, followApp({ get: theme.shown, subscribe: theme.subscribe }, { hasDark: () => modesOf(live.get().project?.tokens.flat ?? []).length > 1, subscribe: live.subscribe })),
     tunes,
     teller,
     drafts: createDrafts(sessionStorage, () => live.get().workspace?.current.root ?? ''),
@@ -93,7 +95,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     api: { get: env.get, post: env.post, put: env.put },
     start,
     news: createNews(localStorage),
-    theme: createTheme(document.documentElement, localStorage, matchMedia('(prefers-color-scheme: dark)')),
+    theme,
   };
   new MutationObserver(tools.theme.putBack).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const tellKeys = () => setDesignKeys(tools.shortcuts.get().map((s) => s.keys));

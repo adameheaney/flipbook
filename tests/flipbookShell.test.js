@@ -381,9 +381,14 @@ test('the theme follows the computer until one is chosen, and starts from the on
   assert.equal(root.dataset.theme, 'dark');
   theme.set('auto');
   assert.equal(root.dataset.theme, 'light');
+  let told = 0;
+  theme.subscribe(() => told++);
+  assert.equal(theme.shown(), 'light');
   screen.matches = true;
   changed();
   assert.equal(root.dataset.theme, 'dark');
+  assert.equal(theme.shown(), 'dark');
+  assert.equal(told, 1);
   assert.equal(kept.get('studio.mode'), 'dark');
   assert.equal(kept.get('flipbook.theme'), 'auto');
   root.dataset.theme = 'light';

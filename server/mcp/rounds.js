@@ -243,7 +243,7 @@ export async function writeVariant(args) {
     variant,
     status: v.status,
     lint,
-    ...(unsaid.length ? { rulesNotSaid: { ids: unsaid, what: 'Flipbook cannot check these rules. Say in one line each, in "rules" in spec.json, how this design follows them, then call this again.' } } : {}),
+    ...(unsaid.length ? { rulesNotSaid: { ids: unsaid, what: 'Flipbook cannot fully check these rules, and spec.json says nothing about them, or only what it said before the rule changed. Say in one new line each, in "rules" in spec.json, how this design follows them, then call this again.' } } : {}),
     view: viewUrl({ kind: run.kind, name: run.name, runId, variant }),
     ...(unchanged ? { unchanged: 'Its code is the same as the design this round revises: if you meant to change it, check that your edits were saved in its folder.' } : {}),
     ...said,

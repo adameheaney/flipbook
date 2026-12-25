@@ -182,7 +182,7 @@ function ruleFindings(files, kind, name, standards = getStandards()) {
     if (!scanned.length) continue;
     const title = String(r.title || r.id).trim();
     const text = r.check.message || `Breaks the rule "${title}"`;
-    const slow = { file: scanned[0], rule: 'rule-pattern-slow', text: `The check pattern of the rule "${title}" took too long to run, so the rule was not checked. Write a simpler pattern for it on the Rules page.` };
+    const slow = { file: scanned[0], rule: 'rule-pattern-slow', of: `rule:${r.id}`, text: `The check pattern of the rule "${title}" took too long to run, so the rule was not checked. Write a simpler pattern for it on the Rules page.` };
     if (slowPatterns.has(r.check.pattern)) {
       out.push(slow);
       continue;

@@ -175,6 +175,35 @@ describe('the rules of one design', () => {
     assert.deepEqual([states(on.now).calm, states(on.a).calm], ['open', 'open']);
   });
 
+  test('an old line does not come back with an approval, a review, a revision or a second write', () => {
+    write(run, { rules: { calm: 'Old line.' } });
+    put('standards.json', RULES.map((r) => (r.id === 'calm' ? { ...r, rule: 'Nothing loud at all.' } : r)));
+    const calm = (where, id = '') => states(rulesOn('component', 'Chip', id)[where]).calm;
+    write(run, { rules: { calm: 'Old line.' } });
+    assert.equal(calm('a', run), 'open');
+    S.approveVariant(run, 'a');
+    assert.equal(calm('now'), 'open');
+    S.markReviewed('component', 'Chip');
+    assert.equal(calm('now'), 'open');
+    const next = startRun({ kind: 'component', name: 'Chip', brief: 'Again', count: 1, fromCurrent: true }).id;
+    finishAgentVariant(next, 'a', { notes: 'Two: a chip' });
+    assert.equal(calm('a', next), 'open');
+    assert.deepEqual(rulesToAnswer('component', 'Chip', S.readJson(`${S.variantDir(next, 'a')}/spec.json`, {})), ['calm']);
+    write(next, { rules: { calm: 'New line.' } });
+    assert.equal(calm('a', next), 'said');
+  });
+
+  test('a design that never drew, or shows the app\'s file, passes nothing', () => {
+    write(run);
+    S.approveVariant(run, 'a');
+    S.saveChecks('component', 'Chip', [{ rule: 'render-error', text: 'It throws' }], true);
+    assert.equal(states(rulesOn('component', 'Chip', '').now).long, 'open');
+    S.saveChecks('component', 'Chip', [], true);
+    assert.deepEqual([states(rulesOn('component', 'Chip', '').now).long, states(rulesOn('component', 'Chip', '').now).motion], ['passed', 'passed']);
+    S.saveSpec('component', 'Chip', { ...S.getArtifact('component', 'Chip').spec, link: { file: 'src/Chip.tsx', export: 'Chip' } });
+    assert.equal(states(rulesOn('component', 'Chip', '').now).motion, 'open');
+  });
+
   test('no rules in scope, nothing to show', () => {
     put('standards.json', [RULES[3]]);
     assert.deepEqual(rulesOn('component', 'Chip', run), {});
@@ -186,6 +215,7 @@ describe('the rules of one design', () => {
     const card = { id: 'a', tag: 'A', state: 'ready', away: '' };
     const got = withRules(card, [hit, { text: 'No icon' }], { a: on });
     assert.deepEqual([got.rest.map((f) => f.text), got.all.map((f) => f.text)], [['No icon'], ['No icon', 'Too long']]);
+    assert.deepEqual(withRules(card, [{ rule: 'rule:motion', text: 'An old finding' }], { a: on }).rest, []);
     assert.deepEqual(withRules({ ...card, state: 'drawing' }, [], { a: on }).on, []);
     assert.match(rulesAsk({ id: 'r1' }, card, 'Chip', on).text, /variant A of Chip, round r1[\s\S]*- \[calm\] Calm: Calm\.$/);
     assert.equal(rulesAsk({ id: 'r1' }, { ...card, id: NOW }, 'Chip', on), null);

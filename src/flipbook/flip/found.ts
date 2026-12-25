@@ -22,9 +22,10 @@ export type RuleOn = { id: string; title: string; rule: string; state: 'broken' 
 export type RulesOn = Record<string, RuleOn[]>;
 
 export function withRules(card: Card | undefined, found: Found[], rules: RulesOn | null) {
-  const on = card?.state === 'ready' ? (rules?.[card.id === NOW ? 'now' : card.id] ?? []) : [];
+  const live = card?.state === 'ready' ? rules?.[card.id === NOW ? 'now' : card.id] : undefined;
+  const on = live ?? [];
   const broken = new Map(on.flatMap((r) => r.found).map((f) => [f.text, f]));
-  const rest = found.filter((f) => !broken.has(f.text));
+  const rest = found.filter((f) => !broken.has(f.text) && !(live && f.rule?.startsWith('rule:')));
   return { on, rest, all: [...rest, ...broken.values()] };
 }
 

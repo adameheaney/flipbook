@@ -35,7 +35,7 @@ function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
               <TriangleAlert aria-hidden />
               <div>
                 <b>{r.title}</b>
-                {r.found.map((f) => <Line key={f.text} f={f} {...to} />)}
+                {r.found.map((f) => <Line key={f.text} f={{ ...f, text: f.text.replace(`Breaks the rule "${r.title}": `, 'Found: ') }} {...to} />)}
                 {r.said && <p>Your agent says: {r.said}</p>}
               </div>
             </li>
@@ -67,7 +67,17 @@ function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
       {passed.length > 0 && (
         <>
           <h4>Checked by Flipbook</h4>
-          <ul>{passed.map((r) => <li key={r.id} data-passed><Check aria-hidden /><b>{r.title}</b></li>)}</ul>
+          <ul>
+            {passed.map((r) => (
+              <li key={r.id} data-passed>
+                <Check aria-hidden />
+                <div>
+                  <b>{r.title}</b>
+                  {r.said && <p>Your agent says: {r.said}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </>
       )}
     </div>

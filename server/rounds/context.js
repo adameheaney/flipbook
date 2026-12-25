@@ -485,6 +485,7 @@ function finishSpec(spec) {
   const said = spec.rules && typeof spec.rules === 'object' && !Array.isArray(spec.rules) ? Object.entries(spec.rules).filter(([, line]) => typeof line === 'string' && line.trim()) : [];
   if (said.length) spec.rules = Object.fromEntries(said.map(([id, line]) => [id, line.replace(/\s+/g, ' ').trim().slice(0, SAID_MOST)]));
   else delete spec.rules;
+  delete spec.rulesFor;
   return spec;
 }
 

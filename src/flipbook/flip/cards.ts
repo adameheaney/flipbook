@@ -7,7 +7,7 @@ export const NOW = 'now';
 const PUT_AWAY = { '': '', dismissed: 'dismissed', unpicked: 'not picked' };
 export type CardState = 'ready' | 'drawing' | 'broken' | 'cut';
 export type Away = '' | 'dismissed' | 'unpicked';
-export type Found = { text: string; cells?: string[] };
+export type Found = { text: string; rule?: string; cells?: string[] };
 export type Card = { id: string; tag: string; name: string; idea: string; state: CardState; dir: string; mark: string; away: Away; error: string; found?: Found[] };
 
 export const tagOf = (c: Card) => (c.away === 'unpicked' ? `${c.tag}, not picked` : c.tag);

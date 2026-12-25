@@ -27,6 +27,8 @@ export function missingPageStates(spec) {
   return ['loading', 'empty', 'error'].filter((want) => !names.some((n) => n.includes(want)));
 }
 
+const NOT_DRAWN = ['render-error', 'blank', 'does-not-compile'];
+
 function verdict(check, { lint, rendered, spec, kind }) {
   const def = check.rule ? { by: 'linter', rules: [check.rule] } : RULE_CHECKS.find((c) => c.id === check.id);
   if (def.by === 'spec') {
@@ -37,7 +39,11 @@ function verdict(check, { lint, rendered, spec, kind }) {
   const found = def.by === 'linter' ? lint : rendered;
   if (!found) return { status: 'unknown', found: [] };
   const hits = new Map(found.filter((w) => def.rules.includes(w.rule)).map((w) => [w.text, { text: w.text, ...(w.cells?.length ? { cells: w.cells } : {}) }]));
-  return { status: hits.size ? 'fails' : 'passes', found: [...hits.values()] };
+  if (hits.size) return { status: 'fails', found: [...hits.values()] };
+  const missed = def.by === 'linter'
+    ? Boolean(spec?.link) || found.some((w) => w.rule === 'rule-pattern-slow' && w.of === check.rule)
+    : (Boolean(spec?.link) && kind !== 'shell') || found.some((w) => NOT_DRAWN.includes(w.rule));
+  return { status: missed ? 'unknown' : 'passes', found: [] };
 }
 
 function renderedFindings(art, code) {
@@ -56,20 +62,21 @@ function renderedFindings(art, code) {
   }
 }
 
-function rulesOf(inputs, rules, made) {
+const saidOn = (spec, rule) => (typeof spec.rules?.[rule.id] === 'string' && S.builtWithRule(spec.rulesFor?.[rule.id], rule) ? spec.rules[rule.id] : '');
+
+function rulesOf(inputs, rules) {
   return rules.map((rule) => {
     const checks = checksFor(rule);
     const seen = checks.map((c) => verdict(c, inputs)).filter(Boolean);
     const found = [...new Map(seen.flatMap((v) => v.found).map((f) => [f.text, f])).values()];
-    const line = inputs.spec.rules?.[rule.id];
-    const said = typeof line === 'string' && S.builtWithRule(made?.[rule.id], rule) ? line : '';
+    const said = saidOn(inputs.spec, rule);
     const passed = seen.length > 0 && seen.every((v) => v.status === 'passes');
     const state = found.length ? 'broken' : passed && !(said && checks.some((c) => c.partly)) ? 'passed' : said ? 'said' : 'open';
     return { id: rule.id, title: rule.title, rule: rule.rule, state, found, said };
   });
 }
 
-export const rulesToAnswer = (kind, name, spec) => S.standardsFor(kind, name).filter((r) => !checksFor(r).length && !spec.rules?.[r.id]).map((r) => r.id);
+export const rulesToAnswer = (kind, name, spec) => S.standardsFor(kind, name).filter((r) => !saidOn(spec, r) && checksFor(r).every((c) => c.partly || (c.by === 'spec' && kind !== 'page'))).map((r) => r.id);
 
 export function rulesOn(kind, name, runId) {
   const rules = S.standardsFor(kind, name);
@@ -80,14 +87,14 @@ export function rulesOn(kind, name, runId) {
     const art = S.listArtifacts().find((a) => a.kind === kind && a.name === name);
     if (art?.hasCode) {
       const code = S.readCode(S.artifactDir(kind, name));
-      out.now = rulesOf(inputs(code, art.spec, renderedFindings(art, code)), rules, art.spec.builtAgainst?.standards);
+      out.now = rulesOf(inputs(code, art.spec, renderedFindings(art, code)), rules);
     }
     const run = runId ? S.getRun(runId) : null;
     for (const v of run?.kind === kind && run.name === name ? run.variants : []) {
       if (v.status !== 'ready') continue;
       const dir = S.variantDir(run.id, v.id);
       const spec = S.readJson(path.join(dir, 'spec.json'), {});
-      out[v.id] = rulesOf(inputs(S.readCode(dir), spec, v.checked ? (v.warnings || []).filter((w) => w.file === S.RENDERED) : null), rules, v.standards);
+      out[v.id] = rulesOf(inputs(S.readCode(dir), spec, v.checked && v.checkedTokens === S.checkBasis() ? (v.warnings || []).filter((w) => w.file === S.RENDERED || w.rule === 'does-not-compile') : null), rules);
     }
     return out;
   });

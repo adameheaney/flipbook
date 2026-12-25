@@ -99,7 +99,7 @@ A round is one request to your agent, with the options it drew for it. The bar a
 
 **A round of questions** asks you to settle one to six things, such as which header or which layout. Each question has its own options: **Pick** one, and Flipbook moves on to the next question without a pick. **Spotlight**, the button left of **View** at the top, fades everything but the part in question. When every question has a pick, **Combine my picks** makes one design of them:
 
-- **It runs your agent once**, in the background, and a line above the options names it: Claude Code or Codex, on your own sign-in and counting toward its usage. It starts a new round from a copy of your first pick and brings in the part you picked in each other question, with what you wrote about each pick. The options you picked from stay as they are. When your picks are the same design already, it needs no agent and is ready at once.
+- **It runs your agent once**, in the background, and a line above the options names it: Claude Code or Codex, on your own sign-in and counting toward its usage. It starts a new round from a copy of your first pick and brings in the part you picked in each other question, with what you wrote about each pick before you started it. The options you picked from stay as they are. When your picks are the same design already, it needs no agent and is ready at once.
 - **The new round opens by itself** when it is ready, if you are still on the questions. It has one design, to approve like any other.
 - **Stop** ends it. When you stop it or it goes wrong, the new round is gone and your picks are as you left them, with the reason above the options.
 
@@ -134,7 +134,7 @@ Both lists work like Scenes, with **Waiting for you** in place of **In play**. C
 **Comment on an element**, the speech bubble at the top (or M), lets you ask for a small change to one thing in a design. Point at the design to see each element outlined, click one, write what should change and press Enter. Shift and Enter starts a new line. It is there for a component, a scene or an app shell, on an option of an open round and on the approved design's own page: not on **Now** in a round, not side by side, and not in a tokens round.
 
 - **On an approved design**, it starts a round with one option, a copy of the design, and makes the change there. The approved design stays as it is until you approve the option. The round stays until you approve or dismiss it, even when you stop the change. While your agent is still drawing a round of that design, or one waits for you, it asks you to settle that one first. A round that arrives while you are writing waits until you close the comment.
-- **It runs your agent once**, in the background, and a line above the options names it: Claude Code or Codex, on your own sign-in and counting toward its usage. A pin on the element shows that it is working. You can keep looking around, and **Stop** ends it.
+- **It runs your agent once**, in the background: Claude Code or Codex, on your own sign-in and counting toward its usage. A pin on the element shows that it is working. You can keep looking around, and **Stop** ends it.
 - **At the end it says what it did**, in a sentence or two on the pin's card, and the option redraws. The card opens beside the pin, to the left when the side panel is in the way.
 - **Reply** there to adjust it. The agent goes on from what it did.
 - **Put it back** undoes the last change of that comment. It is offered while the option is as that change left it. It is not on Undo.

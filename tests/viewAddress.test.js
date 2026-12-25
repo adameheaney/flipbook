@@ -1,3 +1,4 @@
+import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePicture, picturePath, viewPath, parseViewAddress, viewDir, unpackVars } from '../src/viewAddress.ts';

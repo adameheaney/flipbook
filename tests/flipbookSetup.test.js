@@ -1,3 +1,4 @@
+import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { anyConnected, anyInstalled, lastHeard, rowOf } from '../src/flipbook/agents/connect.ts';

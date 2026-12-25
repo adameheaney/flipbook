@@ -12,6 +12,12 @@
     "electron": "45.8.2",
     "electron-builder": "^26.18.1"
   },
+  "overrides": {
+    "tar": "^8.0.2",
+    "minimatch@^9.0.3": "^11.0.8",
+    "minimatch@^10.2.5": "^11.0.8",
+    "semver@~7.7.3": "^7.8.6"
+  },
   "scripts": {
     "start": "electron .",
     "pack": "node pack.mjs",

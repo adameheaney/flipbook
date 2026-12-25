@@ -20,13 +20,16 @@ export type PageId = keyof typeof PAGES;
 export const BASE = new URL(SITE).pathname;
 export const to = (id: PageId) => BASE + PAGES[id].path;
 
-const EARLY = `(function () {
+export const EARLY = `(function () {
   var root = document.documentElement;
   var dark = matchMedia('(prefers-color-scheme: dark)');
   function follow() { root.dataset.theme = dark.matches ? 'dark' : 'light'; }
   follow();
   dark.addEventListener('change', follow);
-  try { if (sessionStorage.getItem('flipbook-arrived')) root.dataset.arrived = ''; } catch (e) {}
+  var came = performance.getEntriesByType('navigation')[0];
+  var how = came ? came.type : 'navigate';
+  var inside = document.referrer.indexOf(location.origin + '/') === 0;
+  if (how === 'back_forward' || (how === 'navigate' && inside)) root.dataset.arrived = '';
 })();`;
 
 type Tag = { tag: string; attrs?: Record<string, string>; children?: string; injectTo?: 'head' };

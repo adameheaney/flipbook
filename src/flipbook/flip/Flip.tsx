@@ -5,7 +5,7 @@ import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import type { Artifact, Kind, Run, Spec } from '../../types';
 import { viewPath } from '../../viewAddress';
-import { Check, Copy, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
+import { Check, Copy, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
 import { ItemDetails } from '../item/ItemDetails';
 import { ItemHistory } from '../item/ItemHistory';
@@ -365,6 +365,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         menu={menu}
         tools={card && (
           <>
+            {parts && <IconButton label={spotOn ? 'Turn off Spotlight' : 'Spotlight the part in question'} icon={Focus} pressed={spotOn} onClick={() => setSpot(!spotOn)} />}
             <ViewMenu kind={kind} board={board} setBoard={several ? (on) => {
               setAim(null);
               setWide(on);
@@ -397,7 +398,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (
-        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} spotting={parts ? { on: spotOn, set: setSpot } : undefined} ask={openTopic} choose={flipTo} comments={talk.count}>
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count}>
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}

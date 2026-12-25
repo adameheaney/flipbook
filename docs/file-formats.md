@@ -244,7 +244,7 @@ A component's `spec.json` can have `replaces`: `{ "file": "src/ui/Button.tsx", "
   - A package that needs the running app (a router, data fetching, sign-in, translations) throws without it: draw what it gives with plain markup and sample data.
   - Node.js modules such as `fs` and `path` do not exist in a browser.
 
-`spec.json` fields:
+### spec.json, field by field
 
 | Field | Meaning |
 | --- | --- |

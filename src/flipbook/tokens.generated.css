@@ -53,7 +53,7 @@
   --font-family-sans: 'Figtree Variable', Figtree, system-ui, sans-serif;
   --font-family-heading: 'Outfit Variable', Outfit, 'Figtree Variable', Figtree, system-ui, sans-serif;
   --font-family-mono: ui-monospace, Consolas, monospace;
-  --shadow-card: 0 1px 2px #1f202314, 0 10px 20px -10px #1f202347;
+  --shadow-card: 0 1px 2px #1f20230d, 0 8px 18px -10px #1f20232e;
   --shadow-popover: 0 1px 2px #0000001a, 0 18px 40px -18px #00000047;
   --motion-duration-hover: 120ms;
   --motion-duration-enter: 200ms;
@@ -110,7 +110,7 @@
   --color-selected-raised: #ffffff;
   --color-selected-edge: #6b6f77;
   --color-rail-selected: #ffffff;
-  --color-key-edge: #c1c4cb;
+  --color-key-edge: #cfd2d8;
   --color-key-shine: #ffffff;
   --text-rail-size: 0.75rem;
   --rail-item-radius: 0.875rem;
@@ -118,8 +118,8 @@
   --rail-item-height: 3.5rem;
   --control-radius-inner: 0.5rem;
   --radius-round: 999px;
-  --shadow-lifted: 0 2px 4px #1f202314, 0 22px 36px -20px #1f202359;
-  --shadow-pressed: inset 0 1px 2px #1f202338, inset 0 0 0 1px #1f20230d;
+  --shadow-lifted: 0 1px 3px #1f20230d, 0 18px 32px -20px #1f20233d;
+  --shadow-pressed: inset 0 1px 2px #1f20231f, inset 0 0 0 1px #1f202308;
   --motion-duration-wait: 1600ms;
   --state-hover-strong: 24%;
   --state-quiet-opacity: 0.72;
@@ -156,10 +156,10 @@
   --color-selected-raised: #5c5f67;
   --color-selected-edge: #8b8e95;
   --color-rail-selected: #45474d;
-  --color-key-edge: #0a0b0c;
-  --color-key-shine: #ffffff1f;
-  --shadow-card: 0 1px 2px #00000099, 0 10px 20px -8px #000000cc;
-  --shadow-lifted: 0 2px 4px #00000099, 0 22px 36px -18px #000000e6;
-  --shadow-pressed: inset 0 1px 3px #000000a6, inset 0 0 0 1px #00000038;
+  --color-key-edge: #0f1011;
+  --color-key-shine: #ffffff14;
+  --shadow-card: 0 1px 2px #00000066, 0 8px 18px -8px #00000099;
+  --shadow-lifted: 0 1px 3px #00000066, 0 18px 32px -18px #000000b3;
+  --shadow-pressed: inset 0 1px 2px #00000073, inset 0 0 0 1px #00000024;
   --shadow-popover: 0 1px 2px #00000066, 0 18px 40px -18px #000000cc;
 }

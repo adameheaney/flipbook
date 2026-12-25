@@ -16,7 +16,7 @@
 }
 
 :root, [data-ground='panel'], .fb-dialog, .fb-menu { --fb-fill: var(--color-surface-sunken); --fb-icon-fill: transparent; --fb-edge: color-mix(in srgb, var(--color-border) 60%, transparent); --fb-hover: var(--state-hover); --fb-icon-shadow: none; }
-[data-ground='gray'] { --fb-fill: light-dark(var(--color-surface), var(--color-surface-sunken)); --fb-icon-fill: var(--fb-fill); --fb-edge: var(--color-border); --fb-hover: var(--state-hover-strong); --fb-icon-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), inset 0 0 0 var(--border-width) var(--fb-edge), 0 2px 0 var(--color-key-edge); }
+[data-ground='gray'] { --fb-fill: light-dark(var(--color-surface), var(--color-surface-sunken)); --fb-icon-fill: var(--fb-fill); --fb-edge: var(--color-border); --fb-hover: var(--state-hover-strong); --fb-icon-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), inset 0 0 0 var(--border-width) var(--fb-edge), 0 1.5px 0 var(--color-key-edge); }
 
 @property --fb-tint { syntax: '<color>'; inherits: false; initial-value: transparent; }
 :where(.fb-btn, .fb-icon, .fb-seg button, .fb-chip, .fb-menu-btn, .fb-menu > button, .fb-row, .fb-switch) {
@@ -24,10 +24,10 @@
   background-image: linear-gradient(var(--fb-tint), var(--fb-tint));
   transition: --fb-tint var(--motion-duration-hover), transform var(--motion-duration-hover) var(--motion-easing-hover), box-shadow var(--motion-duration-hover);
 }
-.fb-btn, .fb-chip, .fb-menu-btn, .fb-found { box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), inset 0 0 0 var(--border-width) var(--fb-edge), 0 2px 0 var(--color-key-edge); }
+.fb-btn, .fb-chip, .fb-menu-btn, .fb-found { box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), inset 0 0 0 var(--border-width) var(--fb-edge), 0 1.5px 0 var(--color-key-edge); }
 .fb-icon { box-shadow: var(--fb-icon-shadow); }
-:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon, .fb-found):active:not(:disabled, [aria-disabled='true']) { transform: translateY(2px); box-shadow: var(--shadow-pressed); }
-:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon, .fb-found):active::before { content: ''; position: absolute; inset: -2px 0 0; }
+:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon, .fb-found):active:not(:disabled, [aria-disabled='true']) { transform: translateY(1px); box-shadow: var(--shadow-pressed); }
+:is(.fb-btn, .fb-chip, .fb-menu-btn, .fb-icon, .fb-found):active::before { content: ''; position: absolute; inset: -1px 0 0; }
 :is(.fb-btn, .fb-chip, .fb-menu-btn):is(:disabled, [aria-disabled='true']) { box-shadow: inset 0 0 0 var(--border-width) var(--fb-edge); }
 .fb-icon:is(:disabled, [aria-disabled='true']) { box-shadow: none; }
 :is(.fb-menu-btn, .fb-icon, .fb-btn, .fb-found)[aria-expanded='true'], .fb-icon[aria-pressed='true'] { box-shadow: var(--shadow-pressed); }
@@ -56,9 +56,9 @@
   white-space: nowrap;
 
   &[data-size='lg'] { height: var(--control-height-lg); }
-  &:is([data-look='main'], [data-look='approve']):not(:active, :disabled, [aria-disabled='true']) { box-shadow: inset 0 var(--border-width) 0 #ffffff33, 0 3px 0 color-mix(in srgb, var(--fb-key) 58%, #000); }
+  &:is([data-look='main'], [data-look='approve']):not(:active, :disabled, [aria-disabled='true']) { box-shadow: inset 0 var(--border-width) 0 #ffffff33, 0 2px 0 color-mix(in srgb, var(--fb-key) 72%, #000); }
   &:is([data-look='main'], [data-look='approve']):is(:disabled, [aria-disabled='true']) { box-shadow: none; }
-  &:is([data-look='main'], [data-look='approve']) { outline-offset: 5px; }
+  &:is([data-look='main'], [data-look='approve']) { outline-offset: 4px; }
   &[data-look='main'] { --fb-key: var(--color-accent); }
   &[data-look='approve'] { --fb-key: var(--color-success); --fb-ink: var(--color-ink); background-color: var(--color-success); color: var(--color-on-success); }
   &[data-look='danger'] { --fb-hover: var(--state-hover); --fb-ink: var(--color-danger-text); color: var(--color-danger-text); }
@@ -86,7 +86,7 @@
   padding-inline: var(--gap-tight);
   border-radius: calc(var(--control-radius-inner) - 2px);
   background: color-mix(in srgb, currentColor 14%, transparent);
-  box-shadow: 0 1.5px 0 color-mix(in srgb, currentColor 34%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, currentColor 24%, transparent);
   font: var(--text-caption-weight) var(--text-caption-size) / 20px var(--font-family-sans);
 }
 
@@ -120,7 +120,7 @@
   color: var(--color-text-muted);
   font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans);
 
-  &[aria-checked='true'] { color: var(--color-text); box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), 0 0 0 var(--border-width) var(--color-border), 0 2px 0 var(--color-key-edge); }
+  &[aria-checked='true'] { color: var(--color-text); box-shadow: inset 0 var(--border-width) 0 var(--color-key-shine), 0 0 0 var(--border-width) var(--color-border), 0 1.5px 0 var(--color-key-edge); }
   & small { font-size: inherit; }
   &:hover:not(:disabled, [aria-checked='true']) { color: var(--color-text); }
   & svg { width: 16px; height: 16px; }

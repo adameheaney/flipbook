@@ -64,9 +64,9 @@
   --font-family-heading: 'Outfit Variable', Outfit, 'Figtree Variable', Figtree, system-ui, sans-serif; /* Titles; the same as sans when there is one typeface. */
   --font-family-mono: ui-monospace, Consolas, monospace; /* Code, ids and figures that must line up. */
   /* Shadows: How far something sits above the page. */
-  --shadow-card: 0 1px 2px #1f202314, 0 10px 20px -10px #1f202347; /* A picture of a design, or a card, resting on the page. */
-  --shadow-lifted: 0 2px 4px #1f202314, 0 22px 36px -20px #1f202359; /* The design you are looking at, and a picture under the pointer. */
-  --shadow-pressed: inset 0 1px 2px #1f202338, inset 0 0 0 1px #1f20230d; /* Something pressed into the page: a text box, the track of a group of tabs, a button that is held down. */
+  --shadow-card: 0 1px 2px #1f20230d, 0 8px 18px -10px #1f20232e; /* A picture of a design, or a card, resting on the page. */
+  --shadow-lifted: 0 1px 3px #1f20230d, 0 18px 32px -20px #1f20233d; /* The design you are looking at, and a picture under the pointer. */
+  --shadow-pressed: inset 0 1px 2px #1f20231f, inset 0 0 0 1px #1f202308; /* Something pressed into the page: a text box, the track of a group of tabs, a button that is held down. */
   --shadow-popover: 0 1px 2px #0000001a, 0 18px 40px -18px #00000047; /* Menus, popovers and tooltips. */
   /* Motion: How long a change takes, and how it speeds up and slows down. */
   --motion-duration-hover: 120ms; /* How long: a hover, a press or another small change in place. */
@@ -131,7 +131,7 @@
   --color-selected-raised: #ffffff; /* The selected tab or choice, raised from the group it is in. */
   --color-selected-edge: #6b6f77; /* The ring around a selected choice or picture. */
   --color-rail-selected: #ffffff; /* The selected square in the side navigation. */
-  --color-key-edge: #c1c4cb; /* The lower edge of a button you can press. */
+  --color-key-edge: #cfd2d8; /* The lower edge of a button you can press. */
   --color-key-shine: #ffffff; /* The light along the top of a button you can press. */
   --text-rail-size: 0.75rem; /* The labels of the side navigation. The only text under 13px. */
   --rail-item-radius: 0.875rem; /* The corners of a square in the side navigation. */
@@ -175,10 +175,10 @@
   --color-selected-raised: #5c5f67;
   --color-selected-edge: #8b8e95;
   --color-rail-selected: #45474d;
-  --color-key-edge: #0a0b0c;
-  --color-key-shine: #ffffff1f;
-  --shadow-card: 0 1px 2px #00000099, 0 10px 20px -8px #000000cc;
-  --shadow-lifted: 0 2px 4px #00000099, 0 22px 36px -18px #000000e6;
-  --shadow-pressed: inset 0 1px 3px #000000a6, inset 0 0 0 1px #00000038;
+  --color-key-edge: #0f1011;
+  --color-key-shine: #ffffff14;
+  --shadow-card: 0 1px 2px #00000066, 0 8px 18px -8px #00000099;
+  --shadow-lifted: 0 1px 3px #00000066, 0 18px 32px -18px #000000b3;
+  --shadow-pressed: inset 0 1px 2px #00000073, inset 0 0 0 1px #00000024;
   --shadow-popover: 0 1px 2px #00000066, 0 18px 40px -18px #000000cc;
 }

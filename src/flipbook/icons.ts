@@ -47,6 +47,7 @@ export { default as Redo2 } from 'lucide-react/icons/redo-2';
 export { default as RefreshCw } from 'lucide-react/icons/refresh-cw';
 export { default as RotateCcw } from 'lucide-react/icons/rotate-ccw';
 export { default as Search } from 'lucide-react/icons/search';
+export { default as Send } from 'lucide-react/icons/send';
 export { default as Settings } from 'lucide-react/icons/settings';
 export { default as Shuffle } from 'lucide-react/icons/shuffle';
 export { default as Smartphone } from 'lucide-react/icons/smartphone';

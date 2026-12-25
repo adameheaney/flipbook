@@ -243,7 +243,7 @@ describe('requests that change no versioned file skip the version sync', () => {
   });
 
   test('the list holds only routes that write no versioned file', () => {
-    assert.deepEqual([...KEEPS_VERSIONS].sort(), ['POST /api/agent/checker', 'POST /api/agent/selection', 'POST /api/checks', 'POST /api/flavors/remove', 'POST /api/workspace/forget', 'PUT /api/background-checks', 'PUT /api/flavors']);
+    assert.deepEqual([...KEEPS_VERSIONS].sort(), ['POST /api/agent/checker', 'POST /api/agent/selection', 'POST /api/checks', 'POST /api/flavors/remove', 'POST /api/share', 'POST /api/share/picture', 'POST /api/workspace/forget', 'PUT /api/background-checks', 'PUT /api/flavors']);
   });
 });
 

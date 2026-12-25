@@ -547,7 +547,7 @@ export function applyTokensPatch(current, patch) {
   const set = patch.set && typeof patch.set === 'object' && !Array.isArray(patch.set) ? patch.set : {};
   for (const [p, token] of Object.entries(set)) {
     const keys = keysOf(p);
-    if (!token || typeof token !== 'object' || Array.isArray(token)) throw new Error(`The tokens.json patch sets ${p} to something that is not a token.`);
+    if (!token || typeof token !== 'object' || Array.isArray(token)) throw new Error(`The tokens.json patch sets ${p} to something that is not a token. Give it as { "$value": "...", "$type": "color" }, with its dark value in "dark".`);
     checkTokenShape(p, token);
     let node = out;
     for (const [i, k] of keys.slice(0, -1).entries()) {
@@ -677,7 +677,7 @@ export const TOKEN_RULES = `- A variant is a set of changes to existing tokens. 
 - Choose one showcase of 2 to 8 approved examples, where the difference shows most and is riskiest, for every variant: write showcase.txt with the first, since a changed showcase replaces it for all of them and clears their checks. With no approved design, Flipbook draws a specimen sheet instead: flipbook_checks then measures the contrast of the sheet's text from the token values.
 - Keep text at 4.5:1 against what is behind it (3:1 when large), in light and dark.`;
 
-export const TOKEN_FORMAT_NOTES = `- tokens.json is a JSON patch: "set" by token path with each new value, or ["light", "dark"]; "dark" changes only a dark value (null removes it). Leave out what does not change.
+export const TOKEN_FORMAT_NOTES = `- tokens.json is a JSON patch: "set" by token path with each new value, or ["light", "dark"] for a color or shadow; "dark" changes only a dark value (null removes it). Leave out what stays.
 - showcase.txt has one line per entry: the kind (component, scene or shell), the item name and the id of one of its examples or states (the brief lists them), separated by spaces, then a colon and why it is there. Leave it out, or the same, to keep the round's showcase.
 - notes, an argument of flipbook_write_variant: what the variant changes and what to look at, in one sentence.`;
 

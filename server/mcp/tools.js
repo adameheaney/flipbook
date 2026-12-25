@@ -107,7 +107,7 @@ export const TOOLS = [
   {
     name: 'flipbook_guide',
     title: 'Flipbook reference',
-    description: 'A design round\'s brief brings "designer" (default: writing a variant) and "guide" (design guide). Others: "app": the app\'s components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": art; "rules"; "roles": token names; "approved": designs (ids); "screenshots"; "formats": files (ids).',
+    description: 'A design round\'s brief brings "designer" (default: writing a variant) and "guide" (design guide, if on). Others: "app": its components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": art; "rules"; "roles": token names; "approved": designs (ids); "screenshots"; "formats": files (ids).',
     inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "sites", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'sites', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references", "patterns" or "sites": only these. With "approved": the names of the designs. With "formats", which is long in full: the files or parts, such as "tokens.json", "standards.json", "board.json", "spec.json" or "Packages".' } } },
     annotations: { readOnlyHint: true },
     run: guide,

@@ -78,7 +78,7 @@ function reachText(list) {
   return parts.length ? parts.join('; ') : 'used by nothing approved';
 }
 
-const BUILDING_BRIEF = `The workspace has no tokens yet, so this round builds the whole set, and approving a variant replaces tokens.json with it. Each variant is a complete system. Read flipbook_guide topic "roles" first: it lists the ${ROLES.length} standard roles with their exact names, types and jobs, and every variant defines all of them. "set" gives each token its value, and the color and shadow roles their dark value too, as ["light", "dark"]; a role's type is known, and any other token needs one, as { "$value": "...", "$type": "color" } (or dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow). A role holds a raw value, or an alias such as "{color.blue.600}" to a palette step or a spacing scale the variant also defines, when several roles should move together. Variants differ in character: palette, type, density, motion. Write each tokens.json yourself, with no script to build or check it: flipbook_write_variant measures the text contrast in light and dark and names any role left out, at once, and a fix is an edit.`;
+const BUILDING_BRIEF = `The workspace has no tokens yet, so this round builds the whole set, and approving a variant replaces tokens.json with it. Each variant is a complete system. Read flipbook_guide topic "roles" first: it lists the ${ROLES.length} standard roles with their exact names, types and jobs, and every variant defines all of them. "set" gives each token its value, and the color and shadow roles their dark value too, as ["light", "dark"]; a role's type is known, and any other token needs one, as { "$value": "...", "$type": "color" } (or dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow). A role holds a raw value, or an alias such as "{color.blue.600}" to a palette step or a spacing scale the variant also defines, when several roles should move together. Variants differ in character: palette, type, density, motion. Write each tokens.json yourself, with no script to build or check it: flipbook_write_variant names any role left out, flipbook_checks gives the text contrast Flipbook measured in light and dark, and a fix is an edit.`;
 
 export function tokenBrief() {
   return `${tokenBriefParts().map((p) => p.text).join('\n')}`.trim() + '\n';
@@ -167,13 +167,17 @@ const BUILD_KEYS = ['$value', '$type', '$description'];
 
 const isValue = (x) => typeof x === 'string' || typeof x === 'number';
 
-function spelledOut(patch) {
+const PAIRED = new Set(['color', 'shadow']);
+
+function spelledOut(patch, flat) {
   if (!isObject(patch.set)) return patch;
   const set = {};
   const dark = {};
   for (const [p, token] of Object.entries(patch.set)) {
     if (Array.isArray(token)) {
       if (token.length !== 2 || !token.every(isValue)) throw bad(`"set" gives ${p} a list that is not ["light value", "dark value"].`);
+      const type = ROLES.find((r) => r.path === p)?.type || flat.find((t) => t.path === p)?.type;
+      if (type && !PAIRED.has(type)) throw bad(`"set" gives ${p} a list, but only a color or a shadow takes ["light", "dark"]. Write its value as one text${type === 'fontFamily' ? ', such as "Inter Variable, sans-serif"' : ''}.`);
       if (isObject(patch.dark) && p in patch.dark) throw bad(`${p} has two dark values: one in "set" and one in "dark". Keep one.`);
       set[p] = { $value: token[0] };
       dark[p] = String(token[1]);
@@ -198,7 +202,7 @@ function parsePatch(input, building = false) {
     if (key === 'remove') throw bad('A tokens round cannot remove tokens. Leave out "remove" and only change values in "set" and "dark".');
     if (key !== 'set' && key !== 'dark') throw bad(`tokens.json has "${key}", but only "set" and "dark" are allowed.`);
   }
-  patch = spelledOut(patch);
+  patch = spelledOut(patch, building ? [] : S.getTokens().flat);
   const out = {};
   if (patch.set !== undefined) {
     if (!isObject(patch.set)) throw bad('"set" in tokens.json must be an object of token paths.');

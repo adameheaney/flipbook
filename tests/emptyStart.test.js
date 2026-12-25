@@ -9,6 +9,7 @@ import { startRun } from '../server/rounds/generate.js';
 import { buildPrompt } from '../server/rounds/context.js';
 import { lintFiles } from '../server/checks/lint.js';
 import { callTool } from '../server/mcp/tools.js';
+import { changesWords, tokenCheckWords } from '../server/mcp/rounds.js';
 import { putTokens } from './fixtures/folder.js';
 import { tokenVars } from '../src/tokenRound.ts';
 
@@ -302,7 +303,7 @@ describe('review: building rounds after the workspace has tokens', () => {
     const set = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`color.step.${i}`, { $value: '#101012', $type: 'color' }]));
     putTokens(run.id, 'a', { set });
     const wrote = jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a', notes: 'Steps.' }));
-    assert.equal(wrote.changes, '13 token values change, as tokens.json in its folder says.');
+    assert.equal(wrote.changes, '13 token changes. flipbook_read with runId and variant lists each.');
     assert.equal(jsonOf(await callTool('flipbook_checks', { runId: run.id })).variants[0].changes, wrote.changes);
     delete set['color.step.12'];
     putTokens(run.id, 'a', { set });
@@ -321,6 +322,15 @@ describe('review: building rounds after the workspace has tokens', () => {
     assert.equal(fs.readFileSync(file, 'utf8'), short);
     assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff'] } } }), /not \["light value", "dark value"\]/);
     assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff', '#000'] }, dark: { 'color.bg': '#111' } } }), /two dark values/);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'font.family.sans': ['Inter Variable', 'sans-serif'] } } }), /only a color or a shadow takes/);
+  });
+
+  test('removals are counted, and a round with a showcase names the roles left out too', () => {
+    const many = [...Array.from({ length: 11 }, (_, i) => `Adds token color-${i}`), 'Removes token a (#fff)', 'Removes token b (#000)'];
+    assert.match(changesWords(many).changes, /^13 token changes, 2 of them removals\./);
+    const v = { status: 'ready', tokens: { set: { 'color.bg': { $value: '#fff' } } } };
+    assert.match(tokenCheckWords({ building: true }, v).join(' '), /Not checked yet\. Standard roles this variant does not define: /);
+    assert.match(tokenCheckWords({ building: true }, { ...v, tokenChecks: {} }).join(' '), /^Standard roles this variant does not define: /);
   });
 
   test('an empty showcase is the same as leaving it out', () => {

@@ -19,15 +19,16 @@ import { go } from '../shell/useAddress';
 import { Button } from '../ui';
 import { NOW, examplesOf, stepCard } from './cards';
 import type { StageProps } from './Flip';
+import { RoundMenu } from './RoundMenu';
 import { TryIt } from './Side';
-import { LookTools, Pile } from './Stage';
+import { Pile, ViewMenu } from './Stage';
 import { Strip } from './Strip';
 import { useSpecs } from './useRound';
 
 const none = () => '';
 const NO_VARS = {};
 
-export function Earlier({ place, artifact, kind, name, tokens, story, onList, details, showing }: StageProps) {
+export function Earlier({ place, artifact, kind, name, tokens, story, onList, details, showing, past }: StageProps) {
   const { api, live, look: looks, tunes } = useTools();
   const { runs, project } = useLive();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
@@ -74,7 +75,8 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
 
   if (!list || !version || !card) {
     return (
-      <Trouble quiet title="That version isn’t here" line={`The versions of ${spoken(name)} that are kept are in its side panel.`}>
+      <Trouble quiet title="That version isn’t here" line={`The versions of ${spoken(name)} that are kept are in its history.`}>
+        {past('History')}
         <Button onClick={close}>Open {spoken(name)}</Button>
       </Trouble>
     );
@@ -106,7 +108,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
         </VersionDetails>,
         details,
       )}
-      <PageHead title={spoken(name)} about={version.live ? 'What you have now' : `Version ${version.n}, ${card.name}`} onList={onList} tools={<LookTools kind={kind} reload={() => setEpoch(epoch + 1)} />} />
+      <PageHead title={spoken(name)} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
       <div className="fb-solo">
         <Pile {...shown} cards={cards} at={at} example={example} epoch={epoch} tokensOf={(c) => tokensOf(c.id)} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} />
         {part && (

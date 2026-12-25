@@ -10,13 +10,13 @@ import { useCopy, useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { go } from '../shell/useAddress';
 import { undoSaid } from '../shell/undoing';
-import { Button, Chip, Dialog, Field, Menu, TextLink, type MenuItem } from '../ui';
+import { Button, Chip, Dialog, Field, Menu, TextLink, ruled, type MenuItem } from '../ui';
 import { usersOf } from './play';
 import { useDoing } from './useDoing';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
-export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Artifact; place: Place; again: () => Promise<void>; more?: MenuItem[] }) {
+export function ItemMenu({ artifact, place, again, first, last }: { artifact: Artifact; place: Place; again: () => Promise<void>; first: MenuItem[]; last: MenuItem[] }) {
   const { api, live } = useTools();
   const { project } = useLive();
   const copy = useCopy();
@@ -88,9 +88,11 @@ export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Arti
       await again();
       back(`Deleted ${spoken(name)}`, undoStep(step), () => moves && go(place));
     });
+  const own: MenuItem[] = [{ id: 'rename', label: 'Rename', icon: Pencil, run: () => show('rename') }, { id: 'group', label: 'Move to a group', icon: Folder, run: () => show('group') }, ...(others ? [{ id: 'default', label: 'Make it the default', icon: Check, run: makeDefault }] : [])];
+  const items = [...first, ...ruled(own), ...ruled([...last, { id: 'delete', label: `Delete ${noun}`, icon: Trash2, danger: true, run: () => show('delete') }])];
   return (
     <>
-      <Menu label={`More for ${spoken(name)}`} icon={Ellipsis} items={[{ id: 'rename', label: 'Rename', icon: Pencil, run: () => show('rename') }, { id: 'group', label: 'Move to a group', icon: Folder, run: () => show('group') }, ...(others ? [{ id: 'default', label: 'Make it the default', icon: Check, run: makeDefault }] : []), ...more, { id: 'delete', label: `Delete ${noun}`, icon: Trash2, danger: true, run: () => show('delete') }]} />
+      <Menu label={`More for ${spoken(name)}`} icon={Ellipsis} end items={items} />
       <Dialog open={open === 'rename'} title={`Rename ${spoken(name)}`} onClose={close} actions={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -146,7 +148,7 @@ export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Arti
             </li>
           ))}
         </ul>
-        <p>{kind === 'shell' ? `Open ${users.length === 1 ? 'it' : 'each one'} and choose another app shell, or None, in the side panel. Then you can delete this one.` : `${users.length === 1 ? 'Its' : 'Their'} code has to change first, which your agent can do. Once ${users.length === 1 ? 'it no longer uses' : 'none of them use'} it, you can delete it here.`}</p>
+        <p>{kind === 'shell' ? `Open ${users.length === 1 ? 'it' : 'each one'} and choose another app shell, or None, under About this scene in the side panel. Then you can delete this one.` : `${users.length === 1 ? 'Its' : 'Their'} code has to change first, which your agent can do. Once ${users.length === 1 ? 'it no longer uses' : 'none of them use'} it, you can delete it here.`}</p>
       </Dialog>
     </>
   );

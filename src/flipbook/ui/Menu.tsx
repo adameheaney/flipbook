@@ -1,14 +1,16 @@
-import { useId, useRef, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Check, ChevronDown } from '../icons';
 import { Tooltip } from './Tooltip';
 import type { Icon } from './Button';
 import { moveTo, typedTo } from './keys';
 
-export type MenuItem = { id: string; label: string; icon?: Icon; face?: ReactNode; sub?: string; note?: string; checked?: boolean; danger?: boolean; disabled?: boolean; run: () => void };
-type MenuProps = { label: string; items: MenuItem[]; icon?: Icon; text?: string; face?: ReactNode; beside?: boolean; disabled?: boolean; title?: string; ticks?: boolean };
+export type MenuItem = { id: string; label: string; icon?: Icon; face?: ReactNode; sub?: string; note?: string; checked?: boolean; danger?: boolean; disabled?: boolean; rule?: boolean; run: () => void };
+export const ruled = (items: MenuItem[]) => items.map((x, i) => (i === 0 ? { ...x, rule: true } : x));
 
-export function Menu({ label, items, icon: Face, text, face, beside, disabled, title, ticks }: MenuProps) {
+type MenuProps = { label: string; items: MenuItem[]; icon?: Icon; text?: string; face?: ReactNode; beside?: boolean; end?: boolean; disabled?: boolean; title?: string; ticks?: boolean };
+
+export function Menu({ label, items, icon: Face, text, face, beside, end, disabled, title, ticks }: MenuProps) {
   const id = useId();
   const name = `--fb${id.replace(/\W/g, '')}m`;
   const list = useRef<HTMLDivElement>(null);
@@ -59,6 +61,7 @@ export function Menu({ label, items, icon: Face, text, face, beside, disabled, t
         aria-label={label}
         className="fb-menu"
         data-beside={beside || undefined}
+        data-end={end || undefined}
         data-ticks={ticks || undefined}
         style={{ positionAnchor: name } as CSSProperties}
         onKeyDown={keys}
@@ -70,28 +73,30 @@ export function Menu({ label, items, icon: Face, text, face, beside, disabled, t
       >
         {title && <b aria-hidden="true">{title}</b>}
         {items.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            role={x.checked === undefined ? 'menuitem' : 'menuitemradio'}
-            aria-checked={x.checked}
-            tabIndex={-1}
-            disabled={x.disabled}
-            data-danger={x.danger || undefined}
-            onClick={() => {
-              list.current?.hidePopover();
-              x.run();
-            }}
-          >
-            {x.icon && <x.icon aria-hidden />}
-            {x.face && <span className="fb-menu-tile">{x.face}</span>}
-            <span>
-              {x.label}
-              {x.sub && <small>{x.sub}</small>}
-            </span>
-            {x.note && <small>{x.note}</small>}
-            {ticks && x.checked && <Check aria-hidden />}
-          </button>
+          <Fragment key={x.id}>
+            {x.rule && <hr />}
+            <button
+              type="button"
+              role={x.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={x.checked}
+              tabIndex={-1}
+              disabled={x.disabled}
+              data-danger={x.danger || undefined}
+              onClick={() => {
+                list.current?.hidePopover();
+                x.run();
+              }}
+            >
+              {x.icon && <x.icon aria-hidden />}
+              {x.face && <span className="fb-menu-tile">{x.face}</span>}
+              <span>
+                {x.label}
+                {x.sub && <small>{x.sub}</small>}
+              </span>
+              {x.note && <small>{x.note}</small>}
+              {ticks && x.checked && <Check aria-hidden />}
+            </button>
+          </Fragment>
         ))}
       </div>
     </>

@@ -167,7 +167,7 @@ test('how designs are shown is remembered, and nonsense is ignored', () => {
   const kept = new Map([['flipbook.look', '{"paper":"pink","scene":12,"panel":false}']]);
   const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
   const look = createLook(store);
-  assert.deepEqual(look.get(), { paper: 'light', panel: false, tab: 'details', scene: 1440, part: 0 });
+  assert.deepEqual(look.get(), { paper: 'light', panel: false, scene: 1440, part: 0 });
   look.set({ paper: 'both' });
   assert.equal(createLook(store).get().paper, 'both');
   assert.deepEqual(papersOf('both'), ['light', 'dark']);

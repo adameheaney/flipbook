@@ -66,10 +66,10 @@ export const DOCS: Doc[] = [
     title: 'Review and approve',
     lead: 'Compare the options, try them at real sizes, and keep the one you want.',
     sections: [
-      { id: 'compare', title: 'Compare the options', body: ['Flip through them one at a time, or press **All side by side** to see them together. **Now** shows the design you already have.'], options: 0 },
+      { id: 'compare', title: 'Compare the options', body: ['Flip through them one at a time, or choose **All** in the **View** menu to see them together. **Now** shows the design you already have.'], options: 0 },
       { id: 'sizes', title: 'Try each size and theme', body: ['See a page on a phone, tablet, laptop or monitor, in light, dark or both at once. The page is live: click it, type in it and open its menus.', 'A button such as **2 problems** appears when something overflows or gets cut off, with a request you can copy to have it fixed.'] },
       { id: 'approve', title: 'Approve', body: ['Approving makes an option your design. The one before it stays as a version, and the options you didn’t pick stay in the round.'] },
-      { id: 'back', title: 'Go back', body: ['**Versions** shows how a design looked each time it changed. **Use this again** brings one back.', '**Ctrl+Z** undoes what you did in Flipbook. For a change your agent made, ask your agent to take it back.'] },
+      { id: 'back', title: 'Go back', body: ['The history, beside a design’s name, shows how it looked each time it changed. **Use this again** brings one back.', '**Ctrl+Z** undoes what you did in Flipbook. For a change your agent made, ask your agent to take it back.'] },
       { id: 'keys', title: 'Keys', body: [{ keys: [['Left, Right', 'Flip through the options'], ['A to F', 'Go to that option'], ['X', 'Flip between an option and what you have now'], ['M', 'Comment on something in the option'], ['Ctrl+K', 'Search everything'], ['?', 'See every key']] }] },
     ],
   },

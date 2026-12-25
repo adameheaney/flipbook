@@ -9,17 +9,18 @@ import { AgentsPick } from '../flip/AgentsPick';
 import { NOW, agentsPick, askFor, firstCard, isDone, leftBehind, nextLeft, nowCard, othersReady, recordTitle, roundsOfItem, spokenCard, stepCard, tagOf, type Card } from '../flip/cards';
 import { Approved } from '../flip/Approved';
 import { Coming, useComing } from '../flip/Coming';
-import { FoundButton } from '../flip/FoundList';
+import { problems } from '../flip/found';
+import { FoundMenu } from '../flip/FoundList';
 import { YourNote } from '../flip/YourNote';
 import { Blank, Held, Sheet, Thumb } from '../flip/Design';
 import { Deck } from '../flip/Deck';
 import { NewerNotice } from '../flip/NewerNotice';
 import { newerRound } from '../flip/newer';
-import { Room, spin } from '../flip/Stage';
+import { Side } from '../flip/Side';
+import { Room, ThemeRow } from '../flip/Stage';
 import { RoundMenu } from '../flip/RoundMenu';
-import { RoundSteps } from '../flip/Strip';
 import { useAside, useRoundActions } from '../flip/useRound';
-import { ArrowRight, Check, Columns2, Copy, GalleryHorizontal, Moon, RefreshCw, RotateCcw, Sun, Trash2, X } from '../icons';
+import { ArrowRight, Check, Copy, RotateCcw, SlidersHorizontal, Trash2, X } from '../icons';
 import { putAwayRounds, roundPlace, standIn } from '../item/history';
 import { useDoing } from '../item/useDoing';
 import { useStory, type Story } from '../item/useStory';
@@ -30,14 +31,14 @@ import { PageHead } from '../shell/Page';
 import { roundName, spoken, waitingRounds } from '../shell/places';
 import { MainWait, Sheets, Trouble } from '../shell/States';
 import { go } from '../shell/useAddress';
-import { Button, IconButton, Segments, TextLink } from '../ui';
+import { Button, IconButton, More, Popover, Segments, TextLink } from '../ui';
 import { nameOf, niceName } from './sheets';
 import { goToTokens } from './landing';
 import { hardToRead, worseThan } from './contrast';
 import { Face, TokenFonts } from './Face';
 import { changesIn, drawVars, tokenCards, valuesOf, variantIn } from './options';
 import { painted, sayValue } from './paint';
-import { TokenRounds, TokenSide, TokenVersions } from './Past';
+import { TokenHistory } from './Past';
 import { SampleSheet } from './SampleSheet';
 import { Swatches } from './Swatches';
 import { TokensLost } from './TokensLost';
@@ -65,23 +66,17 @@ export function TokenRoundPage({ place, run, onList }: PageProps) {
     setLanding(carried);
     go(roundPlace(place, r));
   };
+  const past = (text: string) => <TokenHistory story={story} place={place} text={text} run={shown?.id} land={land} see={(v) => goToTokens(v.live ? '' : v.id)} />;
   return (
-    <Room side={(hide) => (
-      <TokenSide story={story} first="Details" hide={hide} details={setDetails}>
-        {{
-          details: null,
-          rounds: <TokenRounds story={story} place={place} at={shown?.id ?? ''} land={land} />,
-          versions: <TokenVersions story={story} at="" choose={(v) => goToTokens(v.live ? '' : v.id)} />,
-        }}
-      </TokenSide>
-    )}>
+    <Room side={(hide) => <Side label="About your tokens" hide={hide} details={setDetails} />}>
       {shown ? (
-        <Round key={shown.id} place={place} stored={shown} story={story} onList={onList} details={details} wants={landing?.run === shown.id ? landing.variant : ''} landed={() => {
+        <Round key={shown.id} place={place} stored={shown} story={story} onList={onList} details={details} history={past} wants={landing?.run === shown.id ? landing.variant : ''} landed={() => {
           carried = null;
           setLanding(null);
         }} />
       ) : (
-        <Trouble quiet title="That round isn’t here" line="It may have been deleted. The rounds that are left are in the side panel.">
+        <Trouble quiet title="That round isn’t here" line="It may have been deleted. The rounds that are left are in its history.">
+          {past('History')}
           <Button onClick={() => goToTokens()}>Open your tokens</Button>
         </Trouble>
       )}
@@ -90,9 +85,9 @@ export function TokenRoundPage({ place, run, onList }: PageProps) {
 }
 
 type Shown = { artifact: Artifact; view: string; why: string; entry: number; card: Card };
-type RoundProps = { place: Place; stored: Run; story: Story; onList?: () => void; details: HTMLElement | null; wants: string; landed: () => void };
+type RoundProps = { place: Place; stored: Run; story: Story; onList?: () => void; details: HTMLElement | null; history: (text: string) => ReactNode; wants: string; landed: () => void };
 
-function Round({ place, stored, story, onList, details, wants, landed }: RoundProps) {
+function Round({ place, stored, story, onList, details, history, wants, landed }: RoundProps) {
   const { api, live, look: looks, teller, cheer, quiet: silence } = useTools();
   const quiet = useSyncExternalStore(silence.subscribe, silence.get).includes(stored.id);
   const { runs, project } = useLive();
@@ -178,7 +173,6 @@ function Round({ place, stored, story, onList, details, wants, landed }: RoundPr
   };
   const [keys] = useState(() => ['ArrowRight', 'ArrowLeft', '[', ']', 'X', ...'ABCDEF', ...'123456789'].map((k) => ({ keys: k, label: '', stage: true, run: () => press.current(k) })));
   useShortcuts(keys);
-  useReloadKey(() => setEpoch(epoch + 1));
 
   const coming = useComing(cards, (id) => flip.current(id));
   const open = !run.approved && !gone;
@@ -198,29 +192,65 @@ function Round({ place, stored, story, onList, details, wants, landed }: RoundPr
   const labelOf = (d: Shown) => `${spoken(d.artifact.name)}${d.view && d.view !== 'default' ? `, ${viewLabel(d.artifact, d.view)}` : ''}`;
   const thumb = (d: Shown, c: Card) => <Thumb card={d.card} kind={d.artifact.kind} name={d.artifact.name} tokens={tokens.hash} example={d.view} paper={paper} vars={varsOf(c)} />;
 
+  const hard = useMemo(() => {
+    if (!variant?.vars) return [];
+    return (['light', 'dark'] as const).flatMap((theme) => {
+      const read = (v: Variant | null) => {
+        const values = valuesOf(run, v, flat, theme);
+        return hardToRead((p) => painted(values[nameOf(p)] ?? ''), theme === 'dark');
+      };
+      return worseThan(read(null), read(variant)).map((p) => ({ ...p, theme }));
+    });
+  }, [run, variant, flat]);
+  const found = findingsByEntry(variant?.tokenChecks, run.showcase?.length ?? 0).filter((f) => f.findings.length);
+  const hardLine = (p: (typeof hard)[number]) => `${niceName(p.fg)} on ${niceName(p.bg)} in ${p.theme} is ${p.ratio} to 1. Text needs 4.5.`;
+  const foundLines = found.flatMap((f) => f.findings.map((x) => {
+    const d = designs.find((y) => y.entry === f.entry);
+    return `${d ? `${labelOf(d)} in ${x.theme}: ` : ''}${x.text}`;
+  }));
+
   return (
     <>
       <TokenFonts href={`/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
       {details && createPortal(
-        <About run={run} card={card} variant={variant} best={best} designs={designs} labelOf={labelOf} open={open} gone={gone} busy={working} dismissRound={act.dismissRound} removeRound={act.removeRound}>
+        <About run={run} card={card} variant={variant} best={best}>
           {open && card?.state === 'ready' && at !== NOW && !card.away && <YourNote key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={act.copyNotes} />}
           {open && <Coming coming={coming} quiet={quiet} run={run} cards={cards} />}
         </About>,
         details,
       )}
-      <PageHead title="Tokens" found={!board && <FoundButton count={findingsByEntry(variant?.tokenChecks, run.showcase?.length ?? 0).reduce((n, f) => n + f.findings.length, 0)} />} menu={<RoundMenu title="Tokens" place={place} again={story.again} busy={working} remove={done ? act.removeRound : undefined} />} record={done && <Approved run={run}>{recordActions()}</Approved>} notice={newer && <NewerNotice newer={newer} place={place} />} about={gone ? 'This round is dismissed' : done || board || !card ? '' : card.name} onList={onList} tools={card && (
-        <div className="fb-tools">
-          {ready.length > 1 && <Segments label="Layout" value={board ? 'board' : 'one'} onChange={(v) => {
-            setSolo(-1);
-            setWide(v === 'board');
-          }} options={[{ id: 'one', label: 'One at a time', icon: GalleryHorizontal }, { id: 'board', label: 'Side by side', icon: Columns2 }]} />}
-          <Segments label="Design theme" value={paper} onChange={(v) => looks.set({ paper: v })} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }]} />
-          <IconButton label="Reload" icon={RefreshCw} onClick={(e) => {
-            spin(e);
-            setEpoch(epoch + 1);
-          }} />
-        </div>
-      )} />
+      <PageHead
+        title="Tokens"
+        past={history(gone ? 'Dismissed round' : `Round ${n + 1}`)}
+        found={!board && card && (
+          <FoundMenu count={hard.length + foundLines.length} title={`${problems(hard.length + foundLines.length)} with ${card.tag}`}>
+            {() => <TokenProblems hard={hard.map(hardLine)} found={foundLines} tag={card.tag} fix={tokensFixAsk(run, card, [...hard.map(hardLine), ...foundLines])} />}
+          </FoundMenu>
+        )}
+        record={done && <Approved run={run}>{recordActions()}</Approved>}
+        notice={newer && <NewerNotice newer={newer} place={place} />}
+        onList={onList}
+        menu={<RoundMenu title="Tokens" busy={working} reload={() => setEpoch(epoch + 1)} dismiss={open ? act.dismissRound : undefined} remove={done || gone ? act.removeRound : undefined} />}
+        tools={card && (
+          <Popover label="View" text="View" icon={SlidersHorizontal} end>
+            {(close) => (
+              <>
+                {ready.length > 1 && (
+                  <div className="fb-view-row">
+                    <span>Show</span>
+                    <Segments label="Show" value={board ? 'board' : 'one'} onChange={(v) => {
+                      close();
+                      setSolo(-1);
+                      setWide(v === 'board');
+                    }} options={[{ id: 'one', label: 'One at a time' }, { id: 'board', label: 'All' }]} />
+                  </div>
+                )}
+                <ThemeRow value={paper} set={(to) => looks.set({ paper: to })} />
+              </>
+            )}
+          </Popover>
+        )}
+      />
       {!card ? (
         <Trouble quiet art={<Sheets />} title="Your agent is getting ready" line="The first option shows up here by itself." />
       ) : board ? (
@@ -279,7 +309,7 @@ function Round({ place, stored, story, onList, details, wants, landed }: RoundPr
         <footer className="fb-strip">
           {done && <h3>{recordTitle(run, cards)}</h3>}
           <div className="fb-strip-row">
-            <div className="fb-where">{gone ? <span>Dismissed round</span> : <RoundSteps number={n + 1} of={rounds.length} before={earlier} after={later} />}</div>
+            <div className="fb-where" />
             <div className="fb-cards" role="group" aria-label="Options in this round">
               {cards.map((c) => {
                 const won = run.approved === c.id;
@@ -333,46 +363,42 @@ function Round({ place, stored, story, onList, details, wants, landed }: RoundPr
   }
 }
 
-type AboutProps = { run: Run; card?: Card; variant: Variant | null; best: { variant: string; why: string } | null; designs: Shown[]; labelOf: (d: Shown) => string; open: boolean; gone: boolean; busy: boolean; dismissRound: () => void; removeRound: () => void; children: ReactNode };
-
-function About({ run, card, variant, best, designs, labelOf, open, gone, busy, dismissRound, removeRound, children }: AboutProps) {
+function TokenProblems({ hard, found, tag, fix }: { hard: string[]; found: string[]; tag: string; fix: string | null }) {
   const copy = useCopy();
+  return (
+    <>
+      {([['Harder to read than now', hard], ['Found in your designs', found]] as const).map(([title, lines]) => lines.length > 0 && (
+        <section key={title}>
+          <h3>{title}</h3>
+          <ul className="fb-token-hard">
+            {lines.map((line, i) => (
+              <li key={`${i}|${line}`}>
+                <p>{line}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {fix && <Button icon={Copy} onClick={() => void copy(fix)}>Ask it to fix {tag}</Button>}
+    </>
+  );
+}
+
+type AboutProps = { run: Run; card?: Card; variant: Variant | null; best: { variant: string; why: string } | null; children: ReactNode };
+
+function About({ run, card, variant, best, children }: AboutProps) {
   const { project } = useLive();
   const { flat } = project!.tokens;
   const [all, setAll] = useState(false);
   const now = card?.id === NOW;
   const changes = useMemo(() => (variant?.vars ? changesIn(run, variant, flat) : []), [run, variant, flat]);
-  const hard = useMemo(() => {
-    if (!variant?.vars) return [];
-    return (['light', 'dark'] as const).flatMap((theme) => {
-      const read = (v: Variant | null) => {
-        const values = valuesOf(run, v, flat, theme);
-        return hardToRead((p) => painted(values[nameOf(p)] ?? ''), theme === 'dark');
-      };
-      return worseThan(read(null), read(variant)).map((p) => ({ ...p, theme }));
-    });
-  }, [run, variant, flat]);
-  const found = findingsByEntry(variant?.tokenChecks, run.showcase?.length ?? 0).filter((f) => f.findings.length);
-  const hardLine = (p: (typeof hard)[number]) => `${niceName(p.fg)} on ${niceName(p.bg)} in ${p.theme} is ${p.ratio} to 1. Text needs 4.5.`;
-  const foundLines = found.flatMap((f) => f.findings.map((x) => {
-    const d = designs.find((y) => y.entry === f.entry);
-    return `${d ? `${labelOf(d)} in ${x.theme}: ` : ''}${x.text}`;
-  }));
-  const fix = card && !now ? tokensFixAsk(run, card, [...hard.map(hardLine), ...foundLines]) : null;
   return (
     <>
       <h2>{!card ? 'Tokens' : card.name}</h2>
-      {now ? <p>{isDecided(run) ? 'Your tokens before this round was approved.' : 'Your tokens as they are, to compare against.'}</p> : card?.idea && <p>{card.idea}</p>}
+      {now ? <p>{isDecided(run) ? 'Your tokens before this round was approved.' : 'Your tokens as they are, to compare against.'}</p> : card?.idea && <More key={card.id} lines={3}>{card.idea}</More>}
       {best && card?.id === best.variant && (
         <AgentsPick why={best.why} />
       )}
-      {run.brief && (
-        <section>
-          <h3>The request</h3>
-          <p className="fb-request">{run.brief}</p>
-        </section>
-      )}
-      {children}
       {variant?.vars && (
         <section>
           <h3>{changes.length === 1 ? 'It changes 1 token' : changes.length ? `It changes ${changes.length} tokens` : 'It changes nothing you have now'}</h3>
@@ -395,41 +421,7 @@ function About({ run, card, variant, best, designs, labelOf, open, gone, busy, d
           {changes.length > MOST && <TextLink onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${changes.length}`}</TextLink>}
         </section>
       )}
-      {hard.length > 0 && (
-        <section>
-          <h3>Harder to read than now</h3>
-          <ul className="fb-token-hard">
-            {hard.map((p) => (
-              <li key={`${p.theme}|${p.fg}|${p.bg}`}>
-                <p>{hardLine(p)}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {found.length > 0 && (
-        <section data-part="found" tabIndex={-1}>
-          <h3>The checks found this in your designs</h3>
-          <ul className="fb-token-hard">
-            {foundLines.map((line, i) => (
-              <li key={`${i}|${line}`}>
-                <p>{line}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {fix && (
-        <section>
-          <div className="fb-side-do">
-            <Button icon={Copy} onClick={() => void copy(fix)}>Ask it to fix {card!.tag}</Button>
-          </div>
-        </section>
-      )}
-      {(open || gone) && <section>
-        <h3>{open ? 'Not what you wanted?' : 'Don’t need this round?'}</h3>
-        {open ? <Button look="danger" icon={X} aria-disabled={busy || undefined} onClick={dismissRound}>Dismiss round</Button> : <Button look="danger" icon={Trash2} aria-disabled={busy || undefined} onClick={removeRound}>Delete round</Button>}
-      </section>}
+      {children}
     </>
   );
 }

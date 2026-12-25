@@ -1,13 +1,14 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import type { Artifact, Kind, Run } from '../../types';
 import { viewPath } from '../../viewAddress';
-import { Check, Copy, RotateCcw, Trash2, X } from '../icons';
+import { Check, Copy, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
 import { ItemDetails } from '../item/ItemDetails';
+import { ItemHistory } from '../item/ItemHistory';
 import { PartPage, Situations } from '../item/PartPage';
 import { PlayPanel } from '../item/PlayPanel';
 import { Tune } from '../item/Tune';
@@ -37,16 +38,16 @@ import { Coming, useComing } from './Coming';
 import { NotesOn, useNotes } from './Comments';
 import { useFailure } from './Cover';
 import { Earlier } from './Earlier';
-import { fixAsk, foundOn, oldLine, type ItemChecks } from './found';
-import { FoundButton, FoundList } from './FoundList';
+import { fixAsk, foundOn, oldLine, problems, type ItemChecks } from './found';
+import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
 import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
 import { NewerNotice } from './NewerNotice';
 import { newerRound, restingRound } from './newer';
-import { LookTools, Pile, Room } from './Stage';
-import { RoundSteps, Strip } from './Strip';
+import { Pile, Room, ViewMenu } from './Stage';
+import { Strip } from './Strip';
 import { useAside, useRoundActions, useSpecs } from './useRound';
 import { YourNote } from './YourNote';
 
@@ -92,15 +93,17 @@ export function Flip({ place, run, artifact, onList }: FlipProps) {
   if (place.version ? !story.versions : lost && story.past?.of !== runs) return story.failed ? <Trouble title="Its history didn’t load" line="Your files are fine. Reading them back went wrong." said={story.failed}><Button onClick={() => void story.again()}>Try again</Button></Trouble> : <MainWait text="Opening its history" />;
   const shown = place.version || lost ? undefined : (run ?? gone ?? resting);
   const same = { place, kind, name: of.name, tokens: project!.tokens.hash, story };
-  const base = { ...same, artifact: item, onList, details, showing: setAt };
+  const past = (text: string) => <ItemHistory {...same} text={text} run={shown} at={lost ? '' : at} paper={look.paper === 'dark' ? 'dark' : 'light'} land={land} />;
+  const base = { ...same, artifact: item, onList, details, showing: setAt, past };
   return (
-    <Room side={(hide) => <Side {...same} run={shown} at={lost ? '' : at} paper={look.paper === 'dark' ? 'dark' : 'light'} land={land} hide={hide} details={setDetails} />}>
+    <Room side={(hide) => <Side hide={hide} details={setDetails} />}>
       {place.version === COMPARE ? (
         <Compare {...base} />
       ) : place.version ? (
         <Earlier {...base} />
       ) : lost ? (
-        <Trouble quiet title="That round isn’t here" line="It may have been deleted. The rounds that are left are in the side panel.">
+        <Trouble quiet title="That round isn’t here" line="It may have been deleted. The rounds that are left are in its history.">
+          {past('History')}
           <Button onClick={() => go({ ...place, round: '' })}>Open {spoken(of.name)}</Button>
         </Trouble>
       ) : (
@@ -113,9 +116,9 @@ export function Flip({ place, run, artifact, onList }: FlipProps) {
   );
 }
 
-export type StageProps = { place: Place; artifact?: Artifact; kind: Kind; name: string; tokens: string; story: Story; onList?: () => void; details: HTMLElement | null; showing: (at: string) => void };
+export type StageProps = { place: Place; artifact?: Artifact; kind: Kind; name: string; tokens: string; story: Story; onList?: () => void; details: HTMLElement | null; showing: (at: string) => void; past: (text: string) => ReactNode };
 
-function Round({ place, run: stored, artifact, kind, name, tokens, story, onList, details, showing, landing, landed }: StageProps & { run?: Run; landing: Landing; landed: () => void }) {
+function Round({ place, run: stored, artifact, kind, name, tokens, story, onList, details, showing, past: history, landing, landed }: StageProps & { run?: Run; landing: Landing; landed: () => void }) {
   const { api, live, look: looks, teller, tunes, quiet: silence } = useTools();
   const quiet = useSyncExternalStore(silence.subscribe, silence.get).includes(stored?.id ?? '');
   const { runs, project } = useLive();
@@ -275,7 +278,6 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const newer = newerRound(runs, run);
   const next = waitingRounds(runs).find((r) => r.id !== run?.id && r.id !== newer?.run.id);
   const paper: Paper = board && look.paper === 'both' ? 'light' : look.paper;
-  const names = new Map(cards.map((c) => [c.id, c.name]));
   const width = part ? look.part : look.scene;
   const single = paper === 'dark' ? 'dark' : 'light';
   const href = card?.state === 'ready' ? viewPath({ kind, name, ...(at === NOW ? {} : { runId: run!.id, variant: at }), theme: single, state: example || undefined, width: part ? width || undefined : undefined, vars: tuning(card).vars }) : '';
@@ -283,32 +285,57 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const parts = questions.some((q) => q.part);
   const shown = { kind, name, tokens };
   const note = gone || (open && card?.away) ? 'Bring it back to keep it like this.' : questions.length ? (open ? 'Your agent hears how you tuned it.' : '') : open ? 'Approving keeps it like this.' : '';
-  const menu = <RoundMenu title={spoken(name)} artifact={artifact} place={place} again={story.again} busy={Boolean(act.busy)} remove={done ? act.removeRound : undefined} />;
+  const reload = () => {
+    setAim(null);
+    setEpoch(epoch + 1);
+  };
+  const menu = <RoundMenu title={spoken(name)} artifact={artifact} place={place} again={story.again} busy={Boolean(act.busy)} reload={reload} href={card ? href : undefined} dismiss={open ? act.dismissRound : undefined} remove={done || gone ? act.removeRound : undefined} />;
+  const seen = gone ? 'Dismissed round' : run ? `Round ${n + 1}` : current ? `Version ${current.n}` : 'History';
+  const see = part ? playing.tryWith : setTried;
 
   return (
     <>
       {details && createPortal(
-        <About title={spoken(name)} card={card} run={run} question={question} questions={questions} best={best} names={names} picked={act.picked} open={open} gone={gone} busy={Boolean(act.busy)} ask={openTopic} dismissRound={act.dismissRound} removeRound={act.removeRound}>
-          {card && <FoundList found={found} old={at === NOW ? oldLine(checks) : ''} ask={fixAsk(run, card, name, found, isCurrent(card, artifact, run?.id))} labelOf={labelOf} see={(cell) => (part ? playing.tryWith : setTried)(cell)} />}
-          {open && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <YourNote key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={questions.length ? undefined : act.copyNotes} />}
-          {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
+        <About title={spoken(name)} card={card} run={run} question={question} best={best}>
           {drawn && !part && <TryIt examples={examples} example={example} keys={!questions.length} tryWith={setTried} />}
           {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
+          {open && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <YourNote key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={questions.length ? undefined : act.copyNotes} />}
+          {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
           {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
         </About>,
         details,
       )}
-      <PageHead title={run ? roundName(run) : spoken(name)} menu={menu} found={!board && <FoundButton count={found.length} />} record={done && <Approved run={run!}>{recordActions()}</Approved>} notice={newer && <NewerNotice newer={newer} place={place} />} about={gone ? 'This round is dismissed' : done || board || !card ? '' : run ? card.name : current ? `Version ${current.n}` : ''} onList={onList} tools={card && (
-        <LookTools kind={kind} board={board} setBoard={several ? (on) => {
-          setAim(null);
-          setWide(on);
-        } : undefined} spot={spotOn} setSpot={parts ? setSpot : undefined} comment={commenting ? { on: talk.notes.on, set: talk.notes.setOn } : undefined} href={href} share={!gone && <Share sharing={{ kind, name, title: spoken(name), runId: run?.id ?? '', cards, at, state: example, theme: single, width, varsOf: (c) => tuning(c).vars }} />} reload={() => {
-          setAim(null);
-          setEpoch(epoch + 1);
-        }} />
-      )} />
+      <PageHead
+        title={run ? roundName(run) : spoken(name)}
+        past={history(seen)}
+        found={!board && card && (
+          <FoundMenu count={found.length} title={at === NOW || !run ? `The checks found ${problems(found.length)}` : `${problems(found.length)} with ${card.tag}`}>
+            {(close) => (
+              <FoundList found={found} old={at === NOW ? oldLine(checks) : ''} ask={fixAsk(run, card, name, found, isCurrent(card, artifact, run?.id))} labelOf={labelOf} see={(cell) => {
+                close();
+                see(cell);
+              }} />
+            )}
+          </FoundMenu>
+        )}
+        record={done && <Approved run={run!}>{recordActions()}</Approved>}
+        notice={newer && <NewerNotice newer={newer} place={place} />}
+        onList={onList}
+        menu={menu}
+        tools={card && (
+          <>
+            <ViewMenu kind={kind} board={board} setBoard={several ? (on) => {
+              setAim(null);
+              setWide(on);
+            } : undefined} />
+            <i className="fb-tools-rule" aria-hidden="true" />
+            {commenting && <IconButton label={talk.notes.on ? 'Stop commenting' : 'Comment on an element'} hint="M" icon={MessageSquarePlus} pressed={talk.notes.on} onClick={() => talk.notes.setOn(!talk.notes.on)} />}
+            {!gone && <Share sharing={{ kind, name, title: spoken(name), runId: run?.id ?? '', cards, at, state: example, theme: single, width, varsOf: (c) => tuning(c).vars }} />}
+          </>
+        )}
+      />
       {!card ? (
         <Trouble quiet art={<Sheets />} title={run ? 'Your agent is getting ready' : 'Nothing drawn yet'} line={run ? 'The first design shows up here by itself.' : 'Ask your agent for a design of it, and it lands here.'}>
           {!run && <Button look="main" icon={Copy} onClick={() => void copy(directionsAsk(kind, name, false))}>Copy for your agent</Button>}
@@ -331,7 +358,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (
-        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} where={gone ? <span>Dismissed round</span> : <RoundSteps number={n + 1} of={rounds.length} before={earlier} after={later} />} ask={openTopic} choose={flipTo} comments={talk.count}>
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} spotting={parts ? { on: spotOn, set: setSpot } : undefined} ask={openTopic} choose={flipTo} comments={talk.count}>
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}
@@ -376,7 +403,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     if (question) {
       const picked = act.picked(question.n);
       const all = !nextUnpicked(questions, act.picked);
-      if (at === NOW) return <Button onClick={() => flipTo(before.current)}>Back to {names.has(before.current) ? before.current.toUpperCase() : 'the options'}</Button>;
+      if (at === NOW) return <Button onClick={() => flipTo(before.current)}>Back to {cards.some((c) => c.id === before.current) ? before.current.toUpperCase() : 'the options'}</Button>;
       if (card!.state === 'drawing') return <Button disabled>Not ready yet</Button>;
       if (card!.state !== 'ready') return card!.away ? put(card!) : drop(card!);
       if (picked !== at) return <Button look="approve" icon={Check} onClick={(e) => pick(at, e)}>Pick {card!.tag}</Button>;

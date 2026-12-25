@@ -1,22 +1,13 @@
-import { createContext, use } from 'react';
+import type { ReactNode } from 'react';
 import { Copy, TriangleAlert } from '../icons';
 import { useCopy } from '../shell/context';
-import { Button, TextLink } from '../ui';
+import { Button, Popover, TextLink } from '../ui';
 import type { Found } from './cards';
 import { problems } from './found';
 
-export const PanelContext = createContext<(part: string) => void>(() => {});
+type MenuProps = { count: number; title: string; children: (close: () => void) => ReactNode };
 
-export function FoundButton({ count }: { count: number }) {
-  const show = use(PanelContext);
-  if (!count) return null;
-  return (
-    <button type="button" className="fb-found" onClick={() => show('found')}>
-      <TriangleAlert aria-hidden />
-      {problems(count)}
-    </button>
-  );
-}
+export const FoundMenu = ({ count, title, children }: MenuProps) => count > 0 && <Popover label={problems(count)} text={problems(count)} title={title} icon={TriangleAlert} bad wide>{children}</Popover>;
 
 type FoundProps = { found: Found[]; old?: string; ask?: { label: string; text: string } | null; labelOf: (cell: string) => string; see: (cell: string) => void };
 
@@ -24,8 +15,7 @@ export function FoundList({ found, old, ask, labelOf, see }: FoundProps) {
   const copy = useCopy();
   if (!found.length) return null;
   return (
-    <section data-part="found" tabIndex={-1}>
-      <h3>The checks found {problems(found.length)}</h3>
+    <>
       {old && <p className="fb-found-old">{old}</p>}
       <ul className="fb-found-list">
         {found.map((f, i) => {
@@ -43,6 +33,6 @@ export function FoundList({ found, old, ask, labelOf, see }: FoundProps) {
           <Button icon={Copy} onClick={() => void copy(ask.text)}>{ask.label}</Button>
         </div>
       )}
-    </section>
+    </>
   );
 }

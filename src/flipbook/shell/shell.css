@@ -281,7 +281,7 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
   .fb-list { position: absolute; inset: 0 auto 0 var(--fb-rail-width); width: min(var(--fb-list-width), 100% - var(--fb-rail-width)); transform: translateX(-110%); visibility: hidden; transition: transform var(--motion-duration-enter) var(--motion-easing-enter), visibility var(--motion-duration-enter); }
   .fb-win[data-drawer] .fb-list { transform: none; visibility: visible; transition: transform var(--motion-duration-enter) var(--motion-easing-enter); box-shadow: var(--shadow-popover); }
   .fb-page-head { padding-inline: var(--inset-md); }
-  .fb-page-head p { display: none; }
+  .fb-page-head > p { display: none; }
 }
 @media (max-width: 640px) {
   .fb-shell { --fb-rail-width: var(--rail-item-width); --fb-list-width: 100vw; }

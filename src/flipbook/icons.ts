@@ -52,6 +52,7 @@ export { default as Search } from 'lucide-react/icons/search';
 export { default as Send } from 'lucide-react/icons/send';
 export { default as Settings } from 'lucide-react/icons/settings';
 export { default as Shuffle } from 'lucide-react/icons/shuffle';
+export { default as SlidersHorizontal } from 'lucide-react/icons/sliders-horizontal';
 export { default as Smartphone } from 'lucide-react/icons/smartphone';
 export { default as SquareTerminal } from 'lucide-react/icons/square-terminal';
 export { default as Sun } from 'lucide-react/icons/sun';

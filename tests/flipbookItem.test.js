@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NOW, liveOnes, nowCard } from '../src/flipbook/flip/cards.ts';
-import { cardOfVersion, dayOf, historyOf, plainLabel, roundPlace, roundSays, versionCards, versionSays, versionTitle } from '../src/flipbook/item/history.ts';
+import { becameLine, cardOfVersion, dayOf, historyOf, plainLabel, roundPlace, roundSays, timelineOf, versionCards, versionSays, versionTitle } from '../src/flipbook/item/history.ts';
 import { shellRows } from '../src/flipbook/item/shellChoice.ts';
 import { createTunes, tuningOf } from '../src/flipbook/item/tunes.ts';
 import { placeOf } from '../src/flipbook/shell/address.ts';
@@ -45,6 +45,20 @@ test('a round says what came of it', () => {
 test('a dismissed round opens on its own design, also from Activity', () => {
   assert.equal(roundPlace(placeOf('activity'), run('r1')).room, 'activity');
   assert.equal(roundPlace(placeOf('activity'), run('r1', { dismissed: true })).room, 'scenes');
+});
+
+test('the history is one list, newest first, with a version under the round it came from', () => {
+  const row = (id, n, day, gone = false) => ({ run: run(id, { createdAt: `2026-12-${day}T12:00:00` }), n, gone });
+  const approved = (n, id, variant, more) => version(n, { source: { type: 'approved', run: id, variant }, ...more });
+  const edit = version(2, { source: { type: 'edit' }, at: '2026-12-12T12:00:00' });
+  const lost = approved(4, 'r9', 'a', { at: '2026-12-16T12:00:00' });
+  const moments = timelineOf([row('r2', 2, 14), row('r1', 1, 10), row('r9', 0, 15, true)], [approved(1, 'r1', 'a'), edit, approved(3, 'r1', 'b'), lost]);
+  assert.deepEqual(moments.map((m) => ('row' in m ? [m.id, m.made.map((v) => v.n)] : m.version.n)), [4, ['r2', []], 2, ['r1', [3, 1]]]);
+});
+
+test('a round says which version it became', () => {
+  assert.equal(becameLine(version(2, { source: { type: 'approved', variant: 'b' }, live: true })), 'B became version 2, what you have now');
+  assert.equal(becameLine(version(1)), 'Became version 1');
 });
 
 test('versions line up oldest first, and what you have now is last', () => {

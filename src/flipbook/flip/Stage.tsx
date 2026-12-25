@@ -1,32 +1,20 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { DEVICES } from '../../devices';
 import { TokensAtContext } from '../../preview/Preview';
 import type { Kind } from '../../types';
-import { Columns2, ExternalLink, Focus, GalleryHorizontal, Laptop, LayoutGrid, Maximize, MessageSquarePlus, Monitor, Moon, PanelRightOpen, RefreshCw, Smartphone, Sun, Tablet } from '../icons';
+import { Columns2, Laptop, Maximize, Monitor, Moon, PanelRightOpen, SlidersHorizontal, Smartphone, Sun, Tablet } from '../icons';
 import type { Played } from '../item/play';
-import { useReloadKey, useTools } from '../shell/context';
-import { openApart } from '../shell/desktop';
-import { IconButton, Menu, Segments } from '../ui';
+import { useTools } from '../shell/context';
+import { IconButton, Popover, Segments } from '../ui';
 import { NOW, type Ask, type Card } from './cards';
-import { PanelContext } from './FoundList';
-import { Deck, calm } from './Deck';
+import { Deck } from './Deck';
 import { Held, Sheet } from './Design';
 import { papersOf, type Paper } from './look';
 
 const ICONS = { phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor };
 const TIGHT = 980;
-
-export function spin(e: MouseEvent<HTMLElement>) {
-  if (!calm()) e.currentTarget.querySelector('svg')?.animate({ rotate: ['0deg', '360deg'] }, { duration: 500, easing: 'ease-out' });
-}
-
-function flash(at: HTMLElement) {
-  const lit = 'color-mix(in srgb, var(--color-danger-text) 16%, var(--color-surface))';
-  const on = { backgroundColor: lit, boxShadow: `0 0 0 10px ${lit}` };
-  at.animate([{ ...on, offset: 0 }, { ...on, offset: 0.5 }, { backgroundColor: 'transparent', boxShadow: '0 0 0 10px transparent' }], { duration: 1600, easing: 'ease-out' });
-}
 
 export function Room({ children, side }: { children: ReactNode; side: (hide: () => void) => ReactNode }) {
   const { look: looks } = useTools();
@@ -39,18 +27,6 @@ export function Room({ children, side }: { children: ReactNode; side: (hide: () 
     flushSync(() => (tight ? setOver(on) : looks.set({ panel: on })));
     room.current?.querySelector<HTMLElement>(`[aria-label="${on ? 'Hide' : 'Show'} panel"]`)?.focus();
   };
-  const show = (part: string) => {
-    flushSync(() => {
-      if (tight) setOver(true);
-      looks.set({ panel: true, tab: 'details' });
-    });
-    requestAnimationFrame(() => {
-      const at = room.current?.querySelector<HTMLElement>(`.fb-side [data-part="${part}"]`);
-      at?.focus({ preventScroll: true });
-      at?.scrollIntoView({ block: 'start' });
-      if (at) flash(at);
-    });
-  };
   useLayoutEffect(() => {
     const sizes = new ResizeObserver(([e]) => setTight(e.contentRect.width <= TIGHT));
     setTight(room.current!.clientWidth <= TIGHT);
@@ -59,7 +35,7 @@ export function Room({ children, side }: { children: ReactNode; side: (hide: () 
   }, []);
   return (
     <div ref={room} className="fb-room" data-tight={tight || undefined}>
-      <div className="fb-stage"><PanelContext value={show}>{children}</PanelContext></div>
+      <div className="fb-stage">{children}</div>
       {panel && side(() => setPanel(false))}
       {(tight || !panel) && (
         <div className="fb-fold" data-ground="panel">
@@ -70,40 +46,56 @@ export function Room({ children, side }: { children: ReactNode; side: (hide: () 
   );
 }
 
-type ToolsProps = {
+type ViewProps = {
   kind: Kind;
   board?: boolean;
   one?: boolean;
   setBoard?: (on: boolean) => void;
-  spot?: boolean;
-  setSpot?: (on: boolean) => void;
-  comment?: { on: boolean; set: (on: boolean) => void };
-  reload: () => void;
-  href?: string;
-  share?: ReactNode;
 };
 
-export function LookTools({ kind, board = false, one = board, setBoard, spot, setSpot, comment, reload, href, share }: ToolsProps) {
+export function ViewMenu({ kind, board = false, one = board, setBoard }: ViewProps) {
   const { look: looks } = useTools();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
-  useReloadKey(reload);
   const part = kind === 'component';
   const width = part ? look.part : look.scene;
-  const tall = DEVICES.find((d) => d.width === width);
   const sizes = [...(part ? [{ id: 0, label: 'Fit', icon: Maximize, note: 'Its own size' }] : []), ...DEVICES.map((d) => ({ id: d.width as number, label: d.name, icon: ICONS[d.id], note: `${d.width} wide` }))];
   return (
-    <div className="fb-tools">
-      {setBoard && <Segments label="Layout" value={board ? 'board' : 'one'} onChange={(v) => setBoard(v === 'board')} options={[{ id: 'one', label: 'One at a time', icon: GalleryHorizontal }, { id: 'board', label: 'All side by side', icon: LayoutGrid }]} />}
-      {setSpot && <IconButton label={spot ? 'Show the whole design' : 'Spotlight: fade all but the part in question'} icon={Focus} pressed={spot} onClick={() => setSpot(!spot)} />}
-      {comment && <IconButton label={comment.on ? 'Stop commenting' : 'Comment on an element'} hint="M" icon={MessageSquarePlus} pressed={comment.on} onClick={() => comment.set(!comment.on)} />}
-      {!board && <Menu label="Size" icon={tall ? ICONS[tall.id] : Maximize} text={tall?.name ?? 'Fit'} items={sizes.map((s) => ({ id: String(s.id), label: s.label, icon: s.icon, note: s.note, checked: s.id === width, run: () => looks.set(part ? { part: s.id } : { scene: s.id }) }))} />}
-      <Segments label="Design theme" value={one && look.paper === 'both' ? 'light' : look.paper} onChange={(v: Paper) => looks.set({ paper: v })} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, ...(one ? [] : [{ id: 'both' as const, label: 'Light and dark together', icon: Columns2 }])]} />
-      <IconButton label="Reload" icon={RefreshCw} onClick={(e) => {
-        spin(e);
-        reload();
-      }} />
-      {href !== undefined && <IconButton label={openApart()} icon={ExternalLink} disabled={!href} onClick={() => window.open(href, '_blank', 'noopener')} />}
-      {share}
+    <Popover label="View" text="View" icon={SlidersHorizontal} end>
+      {(close) => (
+        <>
+          {setBoard && (
+            <div className="fb-view-row">
+              <span>Show</span>
+              <Segments label="Show" value={board ? 'board' : 'one'} onChange={(v) => {
+                close();
+                setBoard(v === 'board');
+              }} options={[{ id: 'one', label: 'One at a time' }, { id: 'board', label: 'All' }]} />
+            </div>
+          )}
+          <ThemeRow value={one && look.paper === 'both' ? 'light' : look.paper} set={(paper) => looks.set({ paper })} both={!one} />
+          {!board && (
+            <>
+              <hr />
+              {sizes.map((s) => (
+                <button key={s.id} type="button" aria-pressed={s.id === width} onClick={() => looks.set(part ? { part: s.id } : { scene: s.id })}>
+                  <s.icon aria-hidden />
+                  <span>{s.label}</span>
+                  <small>{s.note}</small>
+                </button>
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </Popover>
+  );
+}
+
+export function ThemeRow({ value, set, both }: { value: Paper; set: (paper: Paper) => void; both?: boolean }) {
+  return (
+    <div className="fb-view-row">
+      <span>Theme</span>
+      <Segments label="Design theme" value={value} onChange={set} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, ...(both ? [{ id: 'both' as const, label: 'Light and dark together', icon: Columns2 }] : [])]} />
     </div>
   );
 }

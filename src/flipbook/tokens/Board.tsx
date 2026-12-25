@@ -8,11 +8,11 @@ import { boardOf, niceName, sheetInfo, type BoardRow } from './sheets';
 import { Face } from './Face';
 import { sayValue } from './paint';
 
-type BoardProps = { ref?: Ref<HTMLDivElement>; sheet: string; flat: Token[]; at: string; all: boolean; setAll: (on: boolean) => void; pick?: (path: string) => void; onList?: () => void; tools?: ReactNode; news?: ReactNode };
+type BoardProps = { ref?: Ref<HTMLDivElement>; sheet: string; flat: Token[]; at: string; all: boolean; setAll: (on: boolean) => void; pick?: (path: string) => void; onList?: () => void; past?: ReactNode; tools?: ReactNode; news?: ReactNode };
 
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, tools, news }: BoardProps) {
+export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, tools, news }: BoardProps) {
   const { id, title } = sheetInfo(sheet);
   const groups = useMemo(() => boardOf(flat, sheet), [flat, sheet]);
   const index = useMemo(() => tokenIndex(flat), [flat]);
@@ -49,6 +49,7 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, tools, 
       <header>
         {onList && <IconButton label="Show the list" icon={PanelLeft} onClick={onList} />}
         <h1>{title}</h1>
+        {past}
         {missing > 0 && (
           <TextLink aria-pressed={all} onClick={() => setAll(!all)}>
             {all ? 'Hide what is not set' : `Show ${missing} not set`}

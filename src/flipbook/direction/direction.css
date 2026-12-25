@@ -148,7 +148,7 @@
   border: 0;
   border-radius: 14px;
   background: var(--color-surface);
-  box-shadow: 0 0 0 var(--border-width) var(--color-border);
+  box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-card);
   color: var(--color-text);
   text-align: start;
 

@@ -9,29 +9,25 @@ import { Button, Dialog, TextLink } from '../ui';
 import { hidden } from './NextSteps';
 import { ideaAfter, ideaAt, nextIdeas } from './nextIdeas';
 
-let visits = 0;
+let last = '';
 
-export function NextIdea() {
+export function NextIdea({ make }: { make: (noun: NewNoun) => void }) {
   const { project, runs, workspace } = useLive();
   const { board } = useTools();
   const copy = useCopy();
   const root = workspace?.current.root ?? '';
   const isHidden = useSyncExternalStore(hidden.subscribe, () => hidden.has(root));
   const pins = useKept(board);
-  const [visit] = useState(() => visits);
+  const [before] = useState(() => last);
   const [at, setAt] = useState('');
-  const [making, setMaking] = useState(false);
-  useEffect(
-    () => () => {
-      visits += 1;
-    },
-    [],
-  );
-  if (!pins.data && !pins.error) return null;
-  const ideas = nextIdeas({ project: project!, runs, board: pins.data, hidden: isHidden });
-  const idea = ideaAt(ideas, at, visit);
+  const ideas = pins.data || pins.error ? nextIdeas({ project: project!, runs, board: pins.data, hidden: isHidden, sample: workspace?.current.path === null }) : [];
+  const idea = ideas.length ? ideaAt(ideas, at, before) : null;
+  useEffect(() => {
+    if (idea) last = idea.id;
+  }, [idea?.id]);
+  if (!idea) return null;
   const act = () => {
-    if (idea.make) return setMaking(true);
+    if (idea.make) return make(idea.make);
     if (idea.ask) return void copy(idea.ask);
     go(parsePlace(idea.href!).place);
   };
@@ -43,12 +39,11 @@ export function NextIdea() {
       </div>
       <Button look="main" icon={idea.ask ? Copy : undefined} onClick={act}>{idea.does}</Button>
       {ideas.length > 1 && <TextLink onClick={() => setAt(ideaAfter(ideas, idea.id).id)}>Show another idea</TextLink>}
-      {making && idea.make && <NewDialog noun={idea.make} onClose={() => setMaking(false)} />}
     </>
   );
 }
 
-function NewDialog({ noun, onClose }: { noun: NewNoun; onClose: () => void }) {
+export function NewDialog({ noun, onClose }: { noun: NewNoun; onClose: () => void }) {
   const { field, button } = useNewAsk(noun);
   return (
     <Dialog open title={`New ${noun}`} onClose={onClose} actions={

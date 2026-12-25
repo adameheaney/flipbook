@@ -9,7 +9,7 @@ export type Step = 'install' | 'open' | 'connect' | 'ask';
 export const STEPS: Step[] = ['install', 'open', 'connect', 'ask'];
 type Said = { name: string; about: string };
 const INSTALL: Record<System, string> = {
-  windows: 'Open the installer you downloaded. Windows may warn you, because Flipbook isn’t signed yet. To go on, choose More info, then Run anyway.',
+  windows: 'Open the installer you downloaded, then press Install. You can change the folder and shortcuts first. Windows may warn you, because Flipbook isn’t signed yet. To go on, choose More info, then Run anyway.',
   mac: 'Open the file you downloaded and drag Flipbook into Applications.',
   linux: 'Open the installer you downloaded. If nothing happens, run sudo apt install ./Flipbook-Linux.deb in the folder it’s in.',
 };

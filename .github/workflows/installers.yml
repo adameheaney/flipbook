@@ -49,7 +49,7 @@ jobs:
           case "$RUNNER_OS" in
             Windows)
               MSYS_NO_PATHCONV=1 ./Flipbook-Setup.exe /S
-              dir="$(cygpath -u "$LOCALAPPDATA")/Programs/flipbook"; program="$dir/Flipbook.exe" ;;
+              dir="$(cygpath -u "$LOCALAPPDATA")/Programs/Flipbook"; program="$dir/Flipbook.exe" ;;
             macOS)
               at="$(hdiutil attach -nobrowse -readonly Flipbook-Mac-*.dmg | grep -o '/Volumes/.*')"
               ditto "$at/Flipbook.app" /Applications/Flipbook.app
@@ -68,6 +68,11 @@ jobs:
           exit 0
       - name: Use it as an agent does
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node desktop/trial/installed.mjs "$PROGRAM" pictures
+      - name: Keep the choices people made
+        if: runner.os == 'Windows'
+        working-directory: desktop/dist
+        shell: pwsh
+        run: ../trial/choices.ps1 (Resolve-Path Flipbook-Setup.exe)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

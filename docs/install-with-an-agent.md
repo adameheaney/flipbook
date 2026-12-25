@@ -19,7 +19,7 @@ There is no installer for other systems. If a link answers 404, no version has b
 
 ## 2. Install it
 
-- **Windows:** in PowerShell, `Start-Process -Wait -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S'`. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only and needs no administrator. It closes Flipbook if it is open.
+- **Windows:** in PowerShell, `Start-Process -Wait -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S'`. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only, asks nothing and needs no administrator. It adds Flipbook to the desktop and the Start menu. If Flipbook is there already, it closes and updates it, in the folder the person chose. If it ends with code 2, ask the person to run the installer and choose a folder.
 - **Mac:** if Flipbook is there already, quit it and move `/Applications/Flipbook.app` to the Trash. Then open the disk image, copy the app with `ditto "/Volumes/Flipbook/Flipbook.app" /Applications/Flipbook.app`, and eject the image.
 - **Ubuntu or Debian:** `sudo apt install ./Flipbook-Linux.deb`. It needs the person's password, so ask them to run it in a terminal. Never ask them for the password.
 
@@ -29,9 +29,11 @@ Flipbook is not signed yet, so the computer may stop it. Tell the person what to
 
 Add an MCP server named `flipbook` to your own settings, for all of the person's projects. It is a command, not an address. Use full paths, with the person's real folder in place of `%LOCALAPPDATA%`, and set `ELECTRON_RUN_AS_NODE` to `1` in its environment.
 
+On Windows, first ask where Flipbook is, because the person may have chosen another folder: `(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -eq 'Flipbook').InstallLocation`. The table has the usual one.
+
 | Computer | Command | Its one argument |
 | --- | --- | --- |
-| Windows | `%LOCALAPPDATA%\Programs\flipbook\Flipbook.exe` | `%LOCALAPPDATA%\Programs\flipbook\resources\app.asar\desktop\flipbook-connector.mjs` |
+| Windows | `%LOCALAPPDATA%\Programs\Flipbook\Flipbook.exe` | `%LOCALAPPDATA%\Programs\Flipbook\resources\app.asar\desktop\flipbook-connector.mjs` |
 | Mac | `/Applications/Flipbook.app/Contents/MacOS/Flipbook` | `/Applications/Flipbook.app/Contents/Resources/app.asar/desktop/flipbook-connector.mjs` |
 | Ubuntu or Debian | `/opt/Flipbook/flipbook` | `/opt/Flipbook/resources/app.asar/desktop/flipbook-connector.mjs` |
 

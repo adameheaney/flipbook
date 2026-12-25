@@ -34,8 +34,10 @@ GitHub makes all four (`.github/workflows/installers.yml`): when a pull request 
 
 ### Windows
 
-- **It installs for you alone**, in `%LOCALAPPDATA%\Programs\flipbook`, and asks for no administrator rights and no choices. It adds Flipbook to the Start menu and to Windows' list of installed apps, then opens it. If another copy of Flipbook is already open, that one comes forward instead.
-- **To update, run a newer installer.** Flipbook stays in the same folder, so your agents stay connected to it and nothing has to be connected again.
+- **It asks three things, all answered already**: the folder (`%LOCALAPPDATA%\Programs\Flipbook`), a shortcut on the desktop and one in the Start menu. **Install** goes on, and at the end **Open Flipbook** is on. It installs for you alone, needs no administrator rights, and adds Flipbook to Windows' list of installed apps. If another copy of Flipbook is already open, that one comes forward instead.
+- **Flipbook gets a folder of its own.** The installer adds `\Flipbook` to a folder with another name, and refuses one that holds other files, because updating or removing Flipbook removes its folder with everything in it. Do not keep your own files there.
+- **To update, run a newer installer.** It keeps the folder and the shortcuts you have, so your agents stay connected. Choosing another folder moves Flipbook there. Then press **Connect** again for each agent, because agents remember the old one.
+- **Without questions:** `/S` installs with the same answers, or keeps yours in an update. `/D=C:\Apps\Flipbook`, last and without quotes, sets the folder. It ends with code 2 when it cannot use that folder.
 - **It closes Flipbook first.** It ends the connectors that open agent chats started, because they run from the same `Flipbook.exe`, then closes the app as closing its window does, and by force only if it is still open after several seconds. In those chats, reconnect Flipbook or start a new chat. A copy of Flipbook in another folder is left alone.
 - **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay. So does Flipbook's entry in your agents' settings: press **Disconnect** first to remove it.
 - **It is not signed yet**, so Windows may say it protected your PC. **More info**, then **Run anyway**, goes on.

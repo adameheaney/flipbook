@@ -18,6 +18,23 @@ export function foundOn(card: Card | undefined, checks: ItemChecks | null): Foun
   return card.id === NOW ? (checks?.findings ?? []) : (card.found ?? []);
 }
 
+export type RuleOn = { id: string; title: string; rule: string; state: 'broken' | 'said' | 'open' | 'passed'; found: Found[]; said: string };
+export type RulesOn = Record<string, RuleOn[]>;
+
+export function withRules(card: Card | undefined, found: Found[], rules: RulesOn | null) {
+  const live = card?.state === 'ready' ? rules?.[card.id === NOW ? 'now' : card.id] : undefined;
+  const on = live ?? [];
+  const broken = new Map(on.flatMap((r) => r.found).map((f) => [f.text, f]));
+  const rest = found.filter((f) => !broken.has(f.text) && !(live && f.rule?.startsWith('rule:')));
+  return { on, rest, all: [...rest, ...broken.values()] };
+}
+
+export function rulesAsk(run: Run | undefined, card: Card, name: string, on: RuleOn[]): Ask | null {
+  const open = on.filter((r) => r.state === 'open');
+  if (!open.length || !run || run.approved || run.dismissed || card.id === NOW || card.away) return null;
+  return { label: `Ask about ${card.tag}`, text: `Use Flipbook: check variant ${card.tag} of ${name}, round ${run.id}, against these rules, fix what does not follow them, and say in one line each, in "rules" in its spec.json, how it does:\n${open.map((r) => `- [${r.id}] ${r.title}: ${r.rule}`).join('\n')}` };
+}
+
 export function fixAsk(run: Run | undefined, card: Card, name: string, found: Found[], current: boolean): Ask | null {
   if (!found.length || card.away || run?.dismissed) return null;
   const list = found.map((f) => `- ${f.text}`).join('\n');

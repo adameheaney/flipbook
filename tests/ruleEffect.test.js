@@ -3,7 +3,10 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as S from '../server/store.js';
-import { checksFor, missingPageStates, ruleEffects } from '../server/checks/ruleEffect.js';
+import { checksFor, missingPageStates, ruleEffects, rulesOn, rulesToAnswer } from '../server/checks/ruleEffect.js';
+import { finishAgentVariant, startRun } from '../server/rounds/generate.js';
+import { NOW } from '../src/flipbook/flip/cards.ts';
+import { rulesAsk, withRules } from '../src/flipbook/flip/found.ts';
 import { effectSummary } from '../src/ruleEffect.ts';
 
 const ids = (rule) => checksFor(rule).map((c) => c.id);
@@ -28,6 +31,7 @@ describe('which checks a rule is connected to', () => {
   test('a scene spec without loading, empty or error states is missing them', () => {
     assert.deepEqual(missingPageStates({ states: [{ id: 'default' }, { id: 'loading', label: 'Loading' }, { id: 'no-results', label: 'Empty list' }] }), ['error']);
     assert.deepEqual(missingPageStates({}), ['loading', 'empty', 'error']);
+    assert.deepEqual(missingPageStates({ states: [{ id: 'default' }], examples: [{ id: 'loading' }, { id: 'none', label: 'Empty' }] }), ['error']);
   });
 });
 
@@ -124,5 +128,97 @@ describe('what each rule did', () => {
       fs.readFileSync = real;
     }
     assert.ok([...reads.values()].every((n) => n <= 2), `Chip.css was read ${[...reads.values()].join(', ')} times`);
+  });
+});
+
+describe('the rules of one design', () => {
+  const RULES = [
+    { id: 'motion', title: 'Motion uses tokens', rule: 'No raw durations.', scope: 'all', check: { pattern: '\\d+ms' } },
+    { id: 'calm', title: 'Calm', rule: 'One loud thing at most.', scope: 'all' },
+    { id: 'long', title: 'Long text', rule: 'Long labels never overflow.', scope: 'all' },
+    { id: 'pages', title: 'Pages only', rule: 'For pages.', scope: 'page' },
+  ];
+  const states = (list) => Object.fromEntries(list.map((r) => [r.id, r.state]));
+  const write = (id, more = {}, css = '.ds-chip { color: red; }\n') => {
+    const dir = `runs/${id}/a`;
+    put(`${dir}/Chip.tsx`, "import './Chip.css';\nexport function Chip() { return <b className=\"ds-chip\">Hi</b>; }\n");
+    put(`${dir}/Chip.demo.tsx`, "import { Chip } from './Chip';\nexport default function Demo() { return <Chip />; }\n");
+    put(`${dir}/Chip.css`, css);
+    put(`${dir}/spec.json`, { description: 'A chip', props: [], states: [{ id: 'default' }], ...more });
+    finishAgentVariant(id, 'a', { notes: 'One: a chip' });
+  };
+  let run;
+  beforeEach(() => {
+    resetRoot();
+    put('standards.json', RULES);
+    S.createArtifact('component', 'Chip');
+    run = startRun({ kind: 'component', name: 'Chip', brief: 'A chip', count: 1 }).id;
+  });
+
+  test('says which are broken, which the agent speaks for, and which nobody checked', () => {
+    write(run, { rules: { calm: '  Only the\n label is loud. ', long: 3 } }, '.ds-chip { transition: color 200ms; }\n');
+    const { a } = rulesOn('component', 'Chip', run);
+    assert.deepEqual(states(a), { motion: 'broken', calm: 'said', long: 'open' });
+    assert.equal(a[1].said, 'Only the label is loud.');
+    assert.match(a[0].found[0].text, /200ms/);
+    write(run);
+    assert.deepEqual(states(rulesOn('component', 'Chip', run).a), { motion: 'passed', calm: 'open', long: 'open' });
+    assert.deepEqual(rulesToAnswer('component', 'Chip', S.readJson(`${S.variantDir(run, 'a')}/spec.json`, {})), ['calm']);
+  });
+
+  test('the line goes with the design when it is approved, until the rule changes', () => {
+    write(run, { rules: { calm: 'Only the label is loud.' } });
+    S.approveVariant(run, 'a');
+    assert.equal(states(rulesOn('component', 'Chip', '').now).calm, 'said');
+    put('standards.json', RULES.map((r) => (r.id === 'calm' ? { ...r, rule: 'Nothing loud at all.' } : r)));
+    const on = rulesOn('component', 'Chip', run);
+    assert.deepEqual([states(on.now).calm, states(on.a).calm], ['open', 'open']);
+  });
+
+  test('an old line does not come back with an approval, a review, a revision or a second write', () => {
+    write(run, { rules: { calm: 'Old line.' } });
+    put('standards.json', RULES.map((r) => (r.id === 'calm' ? { ...r, rule: 'Nothing loud at all.' } : r)));
+    const calm = (where, id = '') => states(rulesOn('component', 'Chip', id)[where]).calm;
+    write(run, { rules: { calm: 'Old line.' } });
+    assert.equal(calm('a', run), 'open');
+    S.approveVariant(run, 'a');
+    assert.equal(calm('now'), 'open');
+    S.markReviewed('component', 'Chip');
+    assert.equal(calm('now'), 'open');
+    const next = startRun({ kind: 'component', name: 'Chip', brief: 'Again', count: 1, fromCurrent: true }).id;
+    finishAgentVariant(next, 'a', { notes: 'Two: a chip' });
+    assert.equal(calm('a', next), 'open');
+    assert.deepEqual(rulesToAnswer('component', 'Chip', S.readJson(`${S.variantDir(next, 'a')}/spec.json`, {})), ['calm']);
+    write(next, { rules: { calm: 'New line.' } });
+    assert.equal(calm('a', next), 'said');
+  });
+
+  test('a design that never drew, or shows the app\'s file, passes nothing', () => {
+    write(run);
+    S.approveVariant(run, 'a');
+    S.saveChecks('component', 'Chip', [{ rule: 'render-error', text: 'It throws' }], true);
+    assert.equal(states(rulesOn('component', 'Chip', '').now).long, 'open');
+    S.saveChecks('component', 'Chip', [], true);
+    assert.deepEqual([states(rulesOn('component', 'Chip', '').now).long, states(rulesOn('component', 'Chip', '').now).motion], ['passed', 'passed']);
+    S.saveSpec('component', 'Chip', { ...S.getArtifact('component', 'Chip').spec, link: { file: 'src/Chip.tsx', export: 'Chip' } });
+    assert.equal(states(rulesOn('component', 'Chip', '').now).motion, 'open');
+  });
+
+  test('no rules in scope, nothing to show', () => {
+    put('standards.json', [RULES[3]]);
+    assert.deepEqual(rulesOn('component', 'Chip', run), {});
+  });
+
+  test('a problem that breaks a rule is listed once, under the rule', () => {
+    const hit = { text: 'Too long', cells: ['long'] };
+    const on = [{ id: 'long', title: 'Long text', rule: '', state: 'broken', found: [hit], said: '' }, { id: 'calm', title: 'Calm', rule: 'Calm.', state: 'open', found: [], said: '' }];
+    const card = { id: 'a', tag: 'A', state: 'ready', away: '' };
+    const got = withRules(card, [hit, { text: 'No icon' }], { a: on });
+    assert.deepEqual([got.rest.map((f) => f.text), got.all.map((f) => f.text)], [['No icon'], ['No icon', 'Too long']]);
+    assert.deepEqual(withRules(card, [{ rule: 'rule:motion', text: 'An old finding' }], { a: on }).rest, []);
+    assert.deepEqual(withRules({ ...card, state: 'drawing' }, [], { a: on }).on, []);
+    assert.match(rulesAsk({ id: 'r1' }, card, 'Chip', on).text, /variant A of Chip, round r1[\s\S]*- \[calm\] Calm: Calm\.$/);
+    assert.equal(rulesAsk({ id: 'r1' }, { ...card, id: NOW }, 'Chip', on), null);
+    assert.equal(rulesAsk({ id: 'r1', approved: 'a' }, card, 'Chip', on), null);
   });
 });

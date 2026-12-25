@@ -537,15 +537,27 @@ export function finishAgentVariant(runId, variantId, { notes } = {}) {
   return written;
 }
 
+function answered(run, v, lines) {
+  if (!lines) return null;
+  const from = baseFor(run)?.spec;
+  const now = new Map(S.standardsFor(run.kind, run.name).map((s) => [s.id, S.standardHash(s)]));
+  return Object.fromEntries(Object.entries(lines).map(([id, line]) => {
+    const before = v.said?.[id]?.line === line ? v.said[id].for : from?.rules?.[id] === line ? (from.rulesFor?.[id] ?? '') : now.get(id) ?? '';
+    return [id, { line, for: before }];
+  }));
+}
+
 function storeVariant(run, v, result, { again, keepWords }) {
   result.spec = withMarks(result.spec, Object.keys(run.personExamples || {}));
   const dir = S.variantDir(run.id, v.id);
   const uses = result.spec.uses && typeof result.spec.uses === 'object' && !Array.isArray(result.spec.uses) ? result.spec.uses : {};
   result.spec.uses = { ...uses, components: usedComponents(result.files, run.name, listApproved(), uses.components) };
+  const said = answered(run, v, result.spec.rules);
+  if (said) result.spec.rulesFor = Object.fromEntries(Object.entries(said).map(([id, s]) => [id, s.for]));
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }

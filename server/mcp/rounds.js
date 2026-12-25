@@ -14,6 +14,7 @@ import { cleanPlan } from '../rounds/roundPlan.js';
 import { announceInApp, canDraw, checkerReady, getSelection, openInAppConfirmed } from './agentState.js';
 import { isItemKind, isWide, nounOf } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
+import { rulesToAnswer } from '../checks/ruleEffect.js';
 import { reviewAnswer } from './housekeeping.js';
 import { cleanFlavors, findDirection, variantCount, allDirections, MAX_FLAVORS } from '../directions/flavors.js';
 import { cleanDecisions, decisionsSummary, isDecisionRound, approveRefusal } from '../rounds/decisions.js';
@@ -236,11 +237,13 @@ export async function writeVariant(args) {
   const run = S.getRun(runId);
   const v = run.variants.find((x) => x.id === variant);
   const lint = currentFindings(v.warnings).map((w) => ({ file: w.file, rule: w.rule, text: w.text }));
+  const unsaid = rulesToAnswer(run.kind, run.name, S.readJson(path.join(S.variantDir(runId, variant), 'spec.json'), {}));
   return ok({
     runId,
     variant,
     status: v.status,
     lint,
+    ...(unsaid.length ? { rulesNotSaid: { ids: unsaid, what: 'Flipbook cannot fully check these rules, and spec.json says nothing about them, or only what it said before the rule changed. Say in one new line each, in "rules" in spec.json, how this design follows them, then call this again.' } } : {}),
     view: viewUrl({ kind: run.kind, name: run.name, runId, variant }),
     ...(unchanged ? { unchanged: 'Its code is the same as the design this round revises: if you meant to change it, check that your edits were saved in its folder.' } : {}),
     ...said,

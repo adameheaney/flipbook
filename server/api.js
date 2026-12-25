@@ -19,7 +19,7 @@ import { about } from './about.js';
 import * as Help from './helpApi.js';
 import { repoOverview } from './scan/repoOverview.js';
 import { overview, liveRawLeft } from './overview.js';
-import { ruleEffects } from './checks/ruleEffect.js';
+import { ruleEffects, rulesOn } from './checks/ruleEffect.js';
 import { ruleCatalog } from './checks/ruleCatalog.js';
 import { activityList, activityCall } from './mcp/agentLog.js';
 import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds } from './rounds/generate.js';
@@ -201,6 +201,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       return setChecksOn(body.on, checker);
     case 'GET /api/standards/effect':
       return { rules: ruleEffects() };
+    case 'GET /api/standards/on': {
+      const kind = S.checkKind(q.kind);
+      return { rules: rulesOn(kind, S.checkName(q.name), q.run ? S.checkRunId(q.run) : '') };
+    }
     case 'GET /api/standards/catalog':
       return ruleCatalog();
     case 'POST /api/review/all': {

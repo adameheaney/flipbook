@@ -30,6 +30,8 @@ export type Spec = {
   transitions: Transition[];
   knobs?: Knob[];
   uses?: { components?: string[] };
+  rules?: Record<string, string>;
+  rulesFor?: Record<string, string>;
   layout?: Record<string, { x: number; y: number }>;
   specDirty?: boolean;
   builtAgainst?: { tokens: Record<string, string>; dark?: Record<string, string>; standards: Record<string, string>; shell?: { name: string; hash: string }; at: string; before?: Omit<NonNullable<Spec['builtAgainst']>, 'before'> };

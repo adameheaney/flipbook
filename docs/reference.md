@@ -99,7 +99,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         didn't load; failures.ts keeps which ones, for every picture of them, and draws the ones Flipbook did not
                         answer for again once it is back. item/ is what is around that design: history.ts its
                         rounds and versions in words, tunes.ts the tuning you try before you keep it, shellChoice.ts the app
-                        shells a scene can sit in, and the side panel's tabs, the name's menu, the tiles and New. For a component, play.ts is
+                        shells a scene can sit in, and the history, the three dots menu, the tiles and New. For a component, play.ts is
                         the example, state and options on show and how an example is saved, usePlay.ts keeps them, PartPage its
                         page (the bench, its examples, every state, where it is used) and PlayPanel the controls beside it;
                         linked.ts, useLinked.ts and LinkedNews say what is new, changed or missing in the linked app, and

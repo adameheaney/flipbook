@@ -46,6 +46,21 @@ export function roundSays({ run, gone }: HistoryRound, runs: Run[], versions: Ve
   return picks.length ? `You picked ${listed(picks.map((p) => p.toUpperCase()))}` : 'Nothing approved';
 }
 
+export type Moment = { id: string; at: number } & ({ row: HistoryRound; made: Version[] } | { version: Version });
+
+const timeOf = (at: string | number | undefined) => new Date(at ?? NaN).getTime() || 0;
+
+export function timelineOf(rounds: HistoryRound[], versions: Version[]): Moment[] {
+  const kept = rounds.filter((r) => !r.gone);
+  const from = (v: Version, r: HistoryRound) => v.source.type === 'approved' && v.source.run === r.run.id;
+  return [
+    ...kept.map((row) => ({ id: row.run.id, at: timeOf(row.run.createdAt), row, made: versions.filter((v) => from(v, row)).sort((a, b) => b.n - a.n) })),
+    ...versions.filter((v) => !kept.some((r) => from(v, r))).map((version) => ({ id: version.id, at: timeOf(version.at), version })),
+  ].sort((a, b) => b.at - a.at);
+}
+
+export const becameLine = (v: Pick<Version, 'n' | 'live' | 'source' | 'title'>) => `${v.source.variant ? `${v.source.variant.toUpperCase()} became` : 'Became'} version ${v.n}${v.title ? `, ${v.title}` : ''}${v.live ? ', what you have now' : ''}`;
+
 export function versionCards(versions: Version[], artifact: Artifact | undefined, kind: Kind, name: string): Card[] {
   const now = nowCard(artifact);
   return [...versions]

@@ -1,30 +1,36 @@
 import { useId, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { ChevronDown } from '../icons';
 import type { Icon } from './Button';
 import { Tooltip } from './Tooltip';
 
-type PopoverProps = { label: string; icon: Icon; title: string; children: (close: () => void) => ReactNode };
+type PopoverProps = { label: string; icon: Icon; title?: string; text?: string; bad?: boolean; wide?: boolean; end?: boolean; children: (close: () => void) => ReactNode };
 
-export function Popover({ label, icon: Face, title, children }: PopoverProps) {
+export function Popover({ label, icon: Face, title, text, bad, wide, end, children }: PopoverProps) {
   const id = useId();
   const name = `--fb${id.replace(/\W/g, '')}p`;
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const trigger = (
+    <button type="button" className={bad ? 'fb-found' : text ? 'fb-menu-btn' : 'fb-icon'} style={{ anchorName: name } as CSSProperties} popoverTarget={id} aria-label={text && text !== label ? `${label}: ${text}` : label} aria-haspopup="dialog" aria-expanded={open} aria-pressed={text ? undefined : open || undefined}>
+      <Face aria-hidden />
+      {text}
+      {text && !bad && <ChevronDown aria-hidden />}
+    </button>
+  );
   return (
     <>
-      <Tooltip text={label}>
-        <button type="button" className="fb-icon" style={{ anchorName: name } as CSSProperties} popoverTarget={id} aria-label={label} aria-haspopup="dialog" aria-expanded={open} aria-pressed={open || undefined}>
-          <Face aria-hidden />
-        </button>
-      </Tooltip>
+      {text ? trigger : <Tooltip text={label}>{trigger}</Tooltip>}
       <div
         ref={box}
         id={id}
         popover="auto"
         role="dialog"
-        aria-label={title}
+        aria-label={title ?? label}
         className="fb-menu fb-pop"
+        data-wide={wide || undefined}
+        data-end={end || undefined}
         style={{ positionAnchor: name } as CSSProperties}
         onToggle={(e) => {
           const now = e.newState === 'open';
@@ -32,7 +38,7 @@ export function Popover({ label, icon: Face, title, children }: PopoverProps) {
           if (now) box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
         }}
       >
-        <b>{title}</b>
+        {title && <b>{title}</b>}
         {open && children(() => box.current?.hidePopover())}
       </div>
     </>

@@ -74,6 +74,7 @@ export function previewShell(spec) {
 export function keptShell(own, designed) {
   if (own === 'none') return 'none';
   const name = own && typeof own === 'object' && typeof own.name === 'string' ? own.name : undefined;
+  if (designed === 'none' && !name) return 'none';
   const props = designed && typeof designed === 'object' && designed.props && typeof designed.props === 'object' ? designed.props : own && typeof own === 'object' ? own.props : undefined;
   return name || (props && Object.keys(props).length) ? { ...(name ? { name } : {}), props: props || {} } : undefined;
 }

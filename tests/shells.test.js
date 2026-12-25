@@ -114,6 +114,7 @@ describe('app shells in the store', () => {
   test('approving a scene keeps the shell it was drawn in; approving a shell keeps it the default', () => {
     shell('MainShell');
     S.createArtifact('page', 'Home');
+    assert.equal(S.previewShell({ kind: 'page', name: 'Home', states: [], shell: 'none' }), null);
     S.saveSpec('page', 'Home', { ...S.getArtifact('page', 'Home').spec, shell: { name: 'MainShell', props: { title: 'Home' } } });
     S.saveRun({ id: 'r1', kind: 'page', name: 'Home', createdAt: 'x', picks: [], variants: [{ id: 'a', status: 'ready' }] });
     put('runs/r1/a/Home.tsx', 'export const Home = () => null;\n');
@@ -208,6 +209,8 @@ describe('the shell a scene is in is the person\'s choice', () => {
     assert.deepEqual(S.keptShell(undefined, { props: { title: 'New' } }), { props: { title: 'New' } });
     assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, undefined), { name: 'Main', props: { title: 'Old' } });
     assert.deepEqual(S.keptShell(undefined, { name: 'Main', props: {} }), undefined);
+    assert.equal(S.keptShell(undefined, 'none'), 'none');
+    assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, 'none'), { name: 'Main', props: { title: 'Old' } });
   });
 
   test('a round of a sign-in page with no shell is previewed with no shell', () => {

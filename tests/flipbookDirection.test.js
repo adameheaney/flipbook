@@ -5,7 +5,7 @@ import { insertSection, replaceSection } from '../src/productSections.ts';
 import { DOCS, bare, editing, partsOf, placeFor, titleIn, withTitle } from '../src/flipbook/direction/parts.ts';
 import { blocksOf, inlineOf } from '../src/flipbook/direction/markdown.ts';
 import { patternProblem, reachLine, ruleChanged, savedRules } from '../src/flipbook/direction/rules.ts';
-import { IDEA_TABS, allIdeas, groupsOf, ideasShown, linkOf, saidIn, traitsOf, urlIn } from '../src/flipbook/direction/ideas.ts';
+import { IDEA_TABS, allIdeas, groupsOf, ideasShown, linkOf, saidIn, tagsOf, traitsOf, urlIn } from '../src/flipbook/direction/ideas.ts';
 import { writeOver } from '../src/flipbook/direction/writeOver.ts';
 import { createDrafts } from '../src/flipbook/shell/drafts.ts';
 import { createKept } from '../src/flipbook/shell/kept.ts';
@@ -126,6 +126,17 @@ describe('ideas', () => {
       for (const g of groups) assert.ok(ideasShown(catalog, id, g.id, '').length, `${id} ${g.id}`);
     }
     assert.equal(allIdeas(catalog).length, IDEA_TABS.reduce((n, t) => n + ideasShown(catalog, t.id, '', '').length, 0));
+  });
+
+  test('the tags on a card are the names of the groups it is found under', () => {
+    for (const { id } of IDEA_TABS) {
+      for (const g of groupsOf(catalog, id)) for (const e of ideasShown(catalog, id, g.id, '')) assert.ok(tagsOf(e, catalog).includes(g.label), `${e.id} ${g.label}`);
+    }
+    const [library] = catalog.libraries.list;
+    assert.deepEqual(tagsOf(allIdeas(catalog).find((e) => e.id === library.id), catalog), [catalog.libraries.kinds.find((k) => k.id === library.kind).name]);
+    const own = { type: 'pattern', id: 'yp-mine', name: 'Mine', link: '', line: '', guidance: 'Slide.', group: 'Yours', own: true };
+    const withOwn = { ...catalog, patterns: { ...catalog.patterns, own: [own] } };
+    assert.deepEqual(tagsOf(allIdeas(withOwn).find((e) => e.id === own.id), withOwn), ['Yours']);
   });
 
   test('finding looks through every kind', () => {

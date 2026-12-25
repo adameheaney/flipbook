@@ -36,6 +36,7 @@ test('search opens the right place for each kind of thing', () => {
   assert.equal(first('accent').token, 'color.accent');
   assert.equal(first('dash').href, '#/direction/rules/dash');
   assert.equal(first('shortcuts').href, '#/help/keys');
+  assert.equal(first('teammate').href, '#/help/together');
   assert.equal(first('dark light').href, '#/settings/app');
   assert.equal(first('long title').note, 'Component, has Long title');
 });

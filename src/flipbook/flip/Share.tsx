@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useDoing } from '../item/useDoing';
 import { Copy, Download, Image, Send } from '../icons';
+import { addressOf, placeOf } from '../shell/address';
 import { buildAsk } from '../shell/asks';
 import { useCopy, useDoor, useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
-import { Button, Dialog, IconButton, Segments } from '../ui';
+import { Button, Dialog, IconButton, Segments, TextLink } from '../ui';
 import { buildOf, fileAsk, fileName, lostLine, pictureAsk, shareable, type Scope, type Sharing } from './sharing';
 
 const again = async () => {};
@@ -76,7 +77,7 @@ export function Share({ sharing }: { sharing: Sharing }) {
         {several && card && <Segments label="What to share" value={scope} onChange={setScope} options={[{ id: 'all', label: `All ${ready.length} options` }, { id: 'one', label: card.tag === 'Now' ? 'Only what you have now' : `Only ${card.tag}` }]} />}
         <p>The file opens in any browser, with nothing to install, and the design works as it does here. Send it however you like.</p>
         <p>It holds the design’s code. If it uses your app’s components, it also holds their code, the sample data and the .env settings they read. Share it only with people who may see that.</p>
-        {workspace?.current.path && <p>Working with someone who has Flipbook? Commit your .flipbook folder and they see your approved designs in their own.</p>}
+        {workspace?.current.path && <p>Working with someone who has Flipbook? Commit your .flipbook folder and they see your approved designs in their own. <TextLink href={addressOf(placeOf('help', { tab: 'together' }))}>How it works</TextLink></p>}
         {desktop ? <p>A picture shows one example of this design. It is best for a chat or a phone.</p> : <p>The desktop app can also save a picture.</p>}
         {build && (
           <section className="fb-share-build">

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { VIEWER_FILE, buildViewer } from './server/share/viewer.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const QUIET = new Set(['INEFFECTIVE_DYNAMIC_IMPORT', 'MODULE_LEVEL_DIRECTIVE']);
@@ -10,7 +11,7 @@ export default defineConfig({
   root,
   mode: 'production',
   cacheDir: 'node_modules/.vite-build',
-  plugins: [react()],
+  plugins: [react(), { name: 'flipbook-share-viewer', async generateBundle() { this.emitFile({ type: 'asset', fileName: VIEWER_FILE, source: await buildViewer() }); } }],
   resolve: {
     alias: [{ find: /^@flipbook\/lucide-core$/, replacement: path.join(root, 'src/lucideCore.ts') }],
     dedupe: ['react', 'react-dom', 'motion'],

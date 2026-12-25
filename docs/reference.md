@@ -38,6 +38,8 @@ src/designs/            The two sides of a preview: client.ts, on Flipbook's pag
                         another page is otherwise not put on screen.
                         preview/designs.html is the page runtime.ts runs on.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
+src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which
+                        takes them from src/preview/packed.ts instead of the server.
 src/checks/             The rendered checks, run only by the background checker's page (checksPage.tsx): renderChecks.ts decides
                         what to check, runs.tsx and LiveFiles.tsx follow the rounds and files, renderProbe.ts runs the probes,
                         probeFrame.ts is their pool of frames, domChecks.ts measures the drawn page and renderMath.ts holds
@@ -349,6 +351,11 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     kit.js              What every tool file uses: answers, the shared parameters, words for kinds and folders.
     overview.js, read.js, guide.js, rounds.js, checks.js, rules.js, housekeeping.js, library.js  The tools,
                         by group. selection.js puts what the person picked and tuned in words.
+  share/                Saving a design to send (POST /api/share, POST /api/share/picture). share.js packs the compiled designs,
+                        their styles, tokens and examples into one HTML page, inline.js puts pictures and fonts in as data,
+                        env.js takes out the app's settings that the code does not read,
+                        viewer.js builds the page's code from src/share/ (from the code), or reads dist/share-viewer.js, which
+                        `npm run build` makes with the same function, and picture.js asks the desktop app for a picture.
   compile/              Compiling designs.
     routes.js           GET /__c/<hash>/<path>.js and .css, compiled modules and stylesheets (cached for good, 404
                         when unknown); GET /__shared/<name>.js, a module that hands back one of the app's own shared

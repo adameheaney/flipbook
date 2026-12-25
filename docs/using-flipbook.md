@@ -9,6 +9,7 @@ Every screen, and what you can do there. You guide the design in your agent's ch
 - [Scenes](#scenes)
 - [System: components and app shells](#system-components-and-app-shells)
 - [Looking at a design](#looking-at-a-design)
+- [Sharing a design](#sharing-a-design)
 - [Rounds and versions](#rounds-and-versions)
 - [System: tokens](#system-tokens)
 - [A tokens round](#a-tokens-round)
@@ -140,6 +141,7 @@ Opening a scene, component or app shell shows its waiting round if there is one,
 - **Size**: **Phone** (390), **Tablet** (768), **Laptop** (1440) or **Monitor** (1920). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing.
 - **Design theme**: light, dark, or both together. This is the design's theme, not Flipbook's.
 - **Reload** draws it again, and **Open in new tab** opens it on a page of its own (**Open in its own window** in the desktop app).
+- **Share** saves the design so you can send it to someone ([Sharing a design](#sharing-a-design)).
 - **N problems** shows when the checks found something, and takes you to the list in the side panel, which lights up for a moment. From there you can jump to the example it was found in, or copy a request to fix it.
 
 The **...** menu beside the name has **Rename**, **Move to a group** (a heading in the list) and **Delete**. An app shell that is not the default also has **Make it the default**. A design that others use can't be deleted yet: the message lists them, with a link to each. For a component, **Copy for your agent** asks your agent to take it out of them; for an app shell, choose another one, or None, in each scene.
@@ -158,6 +160,26 @@ The **Details** tab of the side panel has what applies to the design in view:
 - **Built from**, **Used inside** and **Scenes in it** link to related designs.
 
 **Hide panel** closes the side panel, and **Show panel** brings it back.
+
+## Sharing a design
+
+**Share**, at the top of a design or a round, saves it for someone who does not have Flipbook. Nothing is uploaded: you send the file yourself.
+
+- **Save as a file** makes one HTML file that opens in any browser. The design works in it as it does in Flipbook, with every example and state, the size, light and dark, and the design as you tuned it. A round can go in whole, so the other person flips through the options with the buttons or the arrow keys, or you choose only the option you are looking at. It opens on the option and example you had on screen. An option that cannot be drawn is left out, and the message after saving says so. The arrow keys leave alone what uses them itself, such as a text field.
+- **Save as a picture** saves the option and example on screen as a PNG, at the size you chose. A component on **Fit** is drawn in a page 1,180 wide. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so.
+
+What you changed under **Options** or **Hold it in a state** is in neither.
+
+In the desktop app you choose where the file goes, and **Show in folder** opens that place. A browser puts it with your downloads.
+
+**What the other person gets.** The file holds the design's code, squeezed together, with its examples and the names of the options. When it uses your app's components, it also holds their code, the sample data in `app/answers` and `app/preview.tsx`, and those `VITE_` settings from the app's `.env` that this code reads. Share it only with people who may see that. It leaves out descriptions, notes, rules, the brief, comments, other designs, other settings and the places of your files. Some things need care:
+
+- A picture or font the design loads from the web still comes from there, so it needs a connection.
+- A picture whose address the code puts together while it runs, or one over 20 MB, is not in the file, and neither is an icon taken from an SVG file by its name (`icons.svg#home`). When an address is written out in full, the message after saving names what is missing.
+- A design that waits for something while its code loads (a top-level `await`) cannot be shared.
+- The preview in a mail or chat app on a phone may show only a line asking to open the file in a browser. A picture is better there.
+
+Earlier versions, comparisons, dismissed options and rounds of tokens have no **Share**.
 
 ## Rounds and versions
 

@@ -10,7 +10,7 @@ Flipbook is where a small app's design system gets decided: you and your own age
 
 Small developers building small things: an internal tool, an app for yourself, an app you want to publish. You may not have a designer, and you do not want to spend weeks on a design system, but you want the app to look like one person designed it on purpose.
 
-Flipbook is for one person and their agent, on their own machine. Others can read what you decided (it is plain files you can commit), but Flipbook itself runs only on your machine, for one person ([Known limitations](limitations.md)). There are no accounts, no sharing and no hosted version.
+Flipbook is for one person and their agent, on their own machine. Others can read what you decided (it is plain files you can commit), but Flipbook itself runs only on your machine, for one person ([Known limitations](limitations.md)). There are no accounts and no hosted version. To show someone a design, [save it as a file](using-flipbook.md#sharing-a-design) and send it.
 
 ## What it does for you
 

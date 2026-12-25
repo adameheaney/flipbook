@@ -37,6 +37,10 @@ export function unlockKey(text, passphrase) {
   }
 }
 
+export const passphraseFileOf = (file) => file.replace(/(?:\.key)?\.json$/, '') + '.passphrase.txt';
+
+export const approvalOf = (wanted) => createHash('sha256').update(JSON.stringify(wanted)).digest('hex').slice(0, 12);
+
 export function seal(kind, sequence, data, { by, key }, keys) {
   const payload = Buffer.from(JSON.stringify({ sequence, data }));
   const text = `${JSON.stringify({ payload: payload.toString('base64'), by, signature: sign(null, signedBytes(kind, payload), key).toString('base64') }, null, 2)}\n`;

@@ -97,8 +97,9 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
   `/mcp` also refuses a `Host` that is not this machine. The desktop app itself asks GitHub for two
   signed files, the latest release and news, and downloads an installer when the person asks. It sends nothing about the person or their work. (Electron may also download a spelling dictionary, as on Linux.) Do not add another call without agreeing on it.
 - **Updates and news are signed.** The app believes only what a key in `desktop/keys.js` signed, never GitHub itself, and opens an
-  installer only when its fingerprint matches ([Signing](docs/releases.md#signing)). Never weaken those checks. Only Adam signs, in his own
-  terminal: never run the signing step, ask for a passphrase or read a key file. News is rare, plain, says when something costs money, and
+  installer only when its fingerprint matches ([Signing](docs/releases.md#signing)). Never weaken those checks. Sign only what
+  Adam said yes to, that time: run the signing step, show Adam what it prints, and use its code after the yes. Never print a key or
+  passphrase file, or copy or move one unless Adam asks. News is rare, plain, says when something costs money, and
   never reaches the canvas or what the agent reads.
 - **Designs never touch Flipbook.** A design's code runs only on the designs' address (`localhost`, or `flipbook://designs`
   in the desktop app), never in Flipbook's page. The two speak only through the messages in `src/designs/wire.ts`, read as

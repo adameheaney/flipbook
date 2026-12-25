@@ -60,7 +60,7 @@ function removeFolder(dir) {
 
 function notGenerating(kind, name) {
   if (S.listRuns(kind, name).some((r) => (r.variants || []).some((v) => v.status === 'generating'))) throw new S.HttpError(409, `${name} is being written by your agent. Wait for it to finish, or stop it.`);
-  if (renameRunIds(kind, name).some((id) => S.isChanging(id))) throw new S.HttpError(409, `A design with ${name} in it is being changed after a comment. Wait until that is done, or stop it there.`);
+  if (renameRunIds(kind, name).some((id) => S.isChanging(id))) throw new S.HttpError(409, `A design with ${name} in it is being changed by an agent Flipbook started. Wait until that is done, or stop it there.`);
 }
 
 function usersOf(kind, name) {

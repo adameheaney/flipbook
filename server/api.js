@@ -36,6 +36,7 @@ import { checkFolderApart } from './scan/checkFolderApart.js';
 import { revealWorkspace } from './reveal.js';
 import { connectAgent, disconnectAgent, listAgents } from './agents/index.js';
 import { linkJob, linkedOver, startLink, stopLink } from './agents/link.js';
+import { combinePicks, settleLostCombines, stopAllCombines, stopCombine, stopCombineInto } from './agents/combine.js';
 import { addComment, listComments, putBack, replyTo, resolveComment, stopAllComments, stopComment, stopCommentsOn } from './agents/comment.js';
 import { agentFor, agentJobs, chooseAgent } from './agents/models.js';
 import { takeFromApp } from './app/merge.js';
@@ -255,7 +256,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       S.approveVariant(body.runId, body.variant, body.knobs);
       return { ok: true };
     case 'GET /api/runs/quiet':
-      return { quiet: quietRounds(S.listAllRuns(), S.getRoot()) };
+      return { quiet: quietRounds(S.listAllRuns().filter((r) => !S.isChanging(r.id)), S.getRoot()) };
     case 'GET /api/runs/past':
       return S.pastOptions();
     case 'POST /api/approve/again':
@@ -263,12 +264,16 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/dismiss/restore':
       return restoreDismissed(body.runId, body.variant ? String(body.variant) : '');
     case 'POST /api/rounds/delete':
-      await stopCommentsOn(body.runId, body.variant);
+      await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
       return deleteForGood(body.runId, body.variant ? String(body.variant) : '');
     case 'POST /api/round-choice':
       return S.chooseOption(body.runId, body.decision, body.variant == null ? '' : String(body.variant));
     case 'POST /api/round-note':
       return S.noteOption(body.runId, body.variant, body.note);
+    case 'POST /api/combine':
+      return combinePicks(body);
+    case 'POST /api/combine/stop':
+      return stopCombine(body);
     case 'GET /api/comments':
       return listComments(q.run);
     case 'POST /api/comments':
@@ -302,7 +307,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/history/redo':
       return H.redo();
     case 'POST /api/dismiss':
-      await stopCommentsOn(body.runId, body.variant);
+      await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
       return body.variant ? dismissVariant(body.runId, String(body.variant)) : dismissRun(body.runId);
     case 'GET /api/flavors':
       return F.flavorCatalog();
@@ -422,6 +427,8 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
   stops.push(() => events.close());
   stops.push(() => stopLink());
   stops.push(() => stopAllComments());
+  stops.push(() => stopAllCombines());
+  settleLostCombines();
   setAgentEvents(events);
   return {
     events,

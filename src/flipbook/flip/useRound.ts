@@ -157,6 +157,14 @@ export function useRoundActions(run: Run | undefined, number: number, again: () 
         const now = asIs();
         void copy(buildPrompt({ request: notesRequest(now, number), open: openOf(now), picks: picksIn(now), named: true }), 'Copied. Paste it in your agent’s chat, and it draws the next round');
       },
+      combine: (begun: (into: string) => void) => doing('combine', async () => {
+        begun((await api.post<{ into: string }>('combine', { runId: run!.id })).into);
+        await live.retry();
+      }),
+      stopCombine: (from: string) => doing('stop', async () => {
+        await api.post('combine/stop', { runId: from });
+        await live.retry();
+      }),
       copyPicks: () => {
         const now = asIs();
         const picks = picksIn(now);

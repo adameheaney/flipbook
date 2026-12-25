@@ -1,5 +1,5 @@
 export type AgentId = 'claude-code' | 'codex' | 'antigravity';
-export type Agent = { id: AgentId; name: string; installed: boolean; connected: boolean; links?: boolean; turnedOff?: boolean; otherAddress?: string; replaces?: 'address' | 'program'; heard: number; active: boolean; command: string; removeCommand: string };
+export type Agent = { id: AgentId; name: string; installed: boolean; connected: boolean; links?: boolean; comments?: boolean; turnedOff?: boolean; otherAddress?: string; replaces?: 'address' | 'program'; heard: number; active: boolean; command: string; removeCommand: string };
 export type Status = { client: { name: string; version: string } | null; heard: number; connected: boolean };
 export type LinkStep = 'read' | 'setup' | 'tokens' | 'draw';
 export type Link = { agent: AgentId; name: string; state: 'working' | 'done' | 'failed' | 'stopped'; step: LinkStep; file: string; said: string; startedAt: number; sync: Synced };
@@ -24,6 +24,7 @@ export function rowOf(a: Agent, doing: Doing | undefined, first: boolean, linkin
   if (doing?.what === 'failed') return { at: 'failed', line: doing.said || `Couldn’t add it. ${a.name} didn’t answer`, does };
   if (a.turnedOff) return { at: 'ready', line: 'Flipbook is there, but turned off in its settings', does };
   if (a.replaces) return { at: 'ready', line: 'Its settings have something else named flipbook. Connecting replaces it', does };
+  if (a.comments) return { at: 'ready', line: 'Connected through another copy of Flipbook. Connect moves it to this one', does };
   if (a.otherAddress) return { at: 'ready', line: `Connected to a Flipbook at ${a.otherAddress}`, does };
   return { at: 'ready', line: first ? 'Recommended. It’s on this computer' : 'On this computer', does };
 }
@@ -32,4 +33,5 @@ export const connectorText = (connector: Connector) => JSON.stringify({ mcpServe
 export const anyInstalled = (now: AgentsNow) => now.agents.some((a) => a.installed);
 export const linker = (now: AgentsNow | null) => now?.agents.find((a) => a.links && a.id === now.syncWith) ?? now?.agents.find((a) => a.links);
 export const anyConnected = (now: AgentsNow | null) => Boolean(now && (now.agents.some((a) => a.connected) || now.status.heard > 0));
+export const noAgent = (now: AgentsNow | null) => Boolean(now) && !anyConnected(now) && !now!.agents.some((a) => a.comments);
 export const lastHeard = (now: AgentsNow | null) => (now ? Math.max(now.status.heard, ...now.agents.map((a) => a.heard)) : 0);

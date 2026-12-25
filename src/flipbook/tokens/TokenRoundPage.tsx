@@ -357,7 +357,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
   function recordActions() {
     return (
       <>
-        <Button look={next || newer ? 'plain' : 'main'} onClick={() => goToTokens()}>Open your tokens</Button>
+        <Button icon={ArrowRight} onClick={() => goToTokens()}>Open your tokens</Button>
         {next && <Button look="main" onClick={() => go(placeOf('activity', { round: next.id }))}>Next: {roundName(next)}</Button>}
       </>
     );

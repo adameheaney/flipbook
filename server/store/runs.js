@@ -16,9 +16,11 @@ export function chooseOption(runId, decision, variant) {
   }
   const problem = choiceProblem(run, decision, variant);
   if (problem) throw new HttpError(problem.status, problem.error);
+  if (run.combine?.state === 'working') throw new HttpError(409, 'Your picks are being combined. Stop that first to pick something else.');
   const chosen = withChoice(run, decision, variant);
   if (Object.keys(chosen).length) run.chosen = chosen;
   else delete run.chosen;
+  delete run.combine;
   saveRun(run);
   return { ok: true, chosen };
 }

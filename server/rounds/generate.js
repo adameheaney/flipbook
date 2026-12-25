@@ -279,6 +279,22 @@ export function startCopy({ kind, name, brief, notes }) {
   return S.getRun(run.id);
 }
 
+export function startCombined(from, picks, instruction) {
+  const { kind, name, brief, replaces: was } = from;
+  const { replaces, error } = appStart(kind, name, was ? { replaces: `${was.file}#${was.export}` } : {});
+  if (error) throw new S.HttpError(409, error);
+  const base = baseFor({ kind, name, picks: picks.slice(0, 1) });
+  if (!base) throw new S.HttpError(409, `The files of ${picks[0].variant.toUpperCase()} could not be read.`);
+  const run = startRun({ kind, name, brief, count: 1, picks, instruction, ...(replaces ? { replaces } : {}) });
+  try {
+    seedFolder(S.variantDir(run.id, run.variants[0].id), run, base);
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
+  return run;
+}
+
 export function dropCopy(runId) {
   try {
     removeRound(runId);

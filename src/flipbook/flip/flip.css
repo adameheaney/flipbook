@@ -100,7 +100,7 @@
   justify-content: space-between;
   gap: var(--gap-tight) var(--gap-related);
   margin: 0 var(--page-padding) var(--inset-md);
-  padding: var(--gap-tight) var(--gap-tight) var(--gap-tight) var(--inset-md);
+  padding: var(--inset-sm) var(--inset-sm) var(--inset-sm) var(--inset-md);
   border-radius: var(--control-radius);
   background: var(--color-surface);
   box-shadow: 0 0 0 var(--border-width) var(--color-border);
@@ -108,15 +108,20 @@
   & p { min-width: 0; overflow-wrap: anywhere; }
   & svg { width: 18px; height: 18px; margin-inline-end: 6px; color: var(--color-success-text); stroke-width: 3; vertical-align: -3px; }
   & p + div { display: flex; flex-wrap: wrap; gap: var(--control-gap); margin-inline-start: auto; }
+  & .fb-btn { height: var(--control-height-sm); padding-inline: var(--gap-related); border-radius: var(--control-radius-inner); font-size: var(--text-caption-size); }
+  & .fb-btn svg { width: 14px; height: 14px; margin-inline-end: 0; color: inherit; stroke-width: 2.25; vertical-align: 0; }
 }
 .fb-newer {
   & svg { color: var(--color-text-muted); stroke-width: 2.25; }
   &[data-state='ready'] p svg { color: var(--color-success-text); stroke-width: 3; }
   & b + span { margin-inline-start: var(--gap-related); color: var(--color-text-muted); }
-  & .fb-btn svg { margin-inline-end: 0; color: inherit; }
 }
 .fb-strip > h3, .fb-situations h3 { color: var(--color-text-muted); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); }
 .fb-strip > h3 { margin-block-end: var(--gap-tight); text-align: center; }
+.fb-strip-say { margin: 0 0 var(--gap-tight); color: var(--color-text-muted); font-size: var(--text-caption-size); text-align: center; text-wrap: balance;
+
+  &:empty { display: none; }
+}
 .fb-strip-row { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: var(--gap-related); }
 .fb-where { display: flex; align-items: center; gap: var(--gap-tight); font: var(--text-label-weight) var(--text-label-size) / 1 var(--font-family-heading); white-space: nowrap; }
 .fb-act { display: flex; justify-content: flex-end; gap: var(--control-gap); }

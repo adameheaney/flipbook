@@ -44,7 +44,8 @@ export function roundLine(run: Run, quiet = false): string {
   const questions = questionsOf(run);
   if (questions.length) {
     const left = questions.filter((q) => !pickOf(run, {}, q.n)).length;
-    return !left ? 'Picks ready, tell your agent' : left === 1 ? '1 question to settle' : `${left} questions to settle`;
+    if (run.combine?.state === 'working') return 'Combining your picks';
+    return !left ? (questions.length > 1 ? 'Picks ready to combine' : 'Pick ready, tell your agent') : left === 1 ? '1 question to settle' : `${left} questions to settle`;
   }
   const only = done === 1 ? cardsOf(run, undefined).find((c) => c.state === 'ready') : undefined;
   if (only && only.name !== `Option ${only.tag}`) return only.name;

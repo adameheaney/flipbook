@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useAgents } from '../agents/Agents';
+import { noAgent } from '../agents/connect';
 import { FolderDialog } from '../setup/FolderDialog';
 import { useSpaces } from '../setup/useSetup';
-import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plus, Search, Settings, SwatchBook } from '../icons';
+import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plug, Plus, Search, Settings, SwatchBook } from '../icons';
 import { Dot, Menu, type Icon, type MenuItem } from '../ui';
-import { ROOM_NAMES, placeOf, type Room } from './address';
+import { ROOM_NAMES, addressOf, placeOf, type Room } from './address';
 import { useLive, useTools } from './context';
 import { Flippy } from './Flippy';
 import { initialsOf, shortPath, waitingRounds } from './places';
@@ -55,6 +57,7 @@ type RailProps = { room: Room; hrefOf: (room: Room) => string; onSame: () => voi
 
 export function Rail({ room, hrefOf, onSame, onSearch }: RailProps) {
   const { runs, phase } = useLive();
+  const alone = noAgent(useAgents(true, false).data);
   const waiting = phase === 'ready' ? waitingRounds(runs).length : 0;
   const link = ([id, Face]: [Room, Icon]) => (
     <a
@@ -81,6 +84,13 @@ export function Rail({ room, hrefOf, onSame, onSearch }: RailProps) {
       </button>
       {MAIN.map(link)}
       <span />
+      {alone && (
+        <a className="fb-rail-alone" href={addressOf(placeOf('settings', { tab: 'agent' }))} title="No agent is connected, so nothing new can be designed" aria-label="Connect your agent. None is connected">
+          <Plug aria-hidden />
+          Connect
+          <i className="fb-dot" aria-hidden="true" />
+        </a>
+      )}
       {REST.map(link)}
       <Spaces />
     </nav>

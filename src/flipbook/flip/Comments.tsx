@@ -23,6 +23,7 @@ type Notes = {
   design: Design | null;
   comments: Comment[];
   agent: CommentsNow['agent'];
+  known: boolean;
   on: boolean;
   setOn: (on: boolean) => void;
   draft: Draft | null;
@@ -84,7 +85,7 @@ export function useNotes({ round, can, design, follow, begun }: NotesFor) {
   useEffect(() => {
     if (!can) setOn(false);
   }, [can]);
-  const notes: Notes = { round, design, comments, agent: data?.agent ?? null, on: on && can, setOn, draft, setDraft, open, setOpen, add, act };
+  const notes: Notes = { round, design, comments, agent: data?.agent ?? null, known: Boolean(data), on: on && can, setOn, draft, setDraft, open, setOpen, add, act };
   return {
     notes,
     count: (id: string) => countOn(comments, id),

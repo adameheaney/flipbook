@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerSpill, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -81,6 +81,15 @@ describe('frames', () => {
     assert.equal(spills(frame, box, [{ left: 20, top: 0, right: 280, bottom: 20 }]), 0);
     assert.equal(spills(frame, box, [{ left: 20, top: 0, right: 500, bottom: 20 }]), 214);
     assert.equal(spills(frame, { left: 20, top: 0, right: 100, bottom: 20 }, []), 0);
+  });
+
+  test('an open layer is past the frame only when it is wider than the page, wherever its trigger sits', () => {
+    const at = (left, right) => ({ left, top: 0, right, bottom: 200 });
+    assert.equal(layerSpill(at(700, 1503), at(700, 1503), 1000), 0);
+    assert.equal(layerSpill(at(27, 326), at(27, 326), 300), 0);
+    assert.equal(layerSpill(at(27, 387), at(27, 387), 300), 60);
+    assert.equal(layerSpill(at(27, 295), at(40, 367), 300), 40);
+    assert.equal(layerSpill(at(-200, 68), at(-272, 0), 300), 40);
   });
 });
 

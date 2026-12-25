@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isSqueezed, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -65,6 +65,18 @@ export type Spill = { px: number; part: string };
 
 export const spillText = (cell: string, { px, part }: Spill, tail: string) => `${cell} runs ${px}px past ${tail} (it starts at ${part})`;
 
+const OUT_OF_FLOW = /^(?:absolute|fixed)$/;
+
+function openLayer(el: Element, stage: Element, win: Window): Element | null {
+  const near = el.closest(LAYER);
+  const layer = near && stage.contains(near) ? near : null;
+  for (let n: Element | null = el; n && n !== stage; n = n.parentElement) {
+    if (!OUT_OF_FLOW.test(win.getComputedStyle(n).position)) continue;
+    if (layer ? n.contains(layer) : n.querySelector(LAYER)) return layer || n;
+  }
+  return null;
+}
+
 export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
   const out = new Map<string, Spill>();
   const width = doc.documentElement.clientWidth;
@@ -82,7 +94,9 @@ export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
       if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'none') continue;
       const clips: Rect[] = [];
       for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
-      const px = spills(frame, box, clips);
+      const past = spills(frame, box, clips);
+      const layer = past ? openLayer(el, stage, win) : null;
+      const px = layer ? layerSpill(rectOf(layer), box, win.innerWidth) : past;
       if (px && !part) part = partOf(el);
       worst = Math.max(worst, px);
     }
@@ -102,18 +116,16 @@ export function overlapIn(doc: Document, win: Window): string[] {
       let cover: Element | null = null;
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
         if (x < 0 || y < 0 || x >= width || y >= height) return 'none' as const;
-        const hit = doc.elementFromPoint(x, y);
+        const hit = doc.elementsFromPoint(x, y).find((n) => (n.closest('.pv-stage') || stage) === stage);
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');
         if (label && (label.contains(el) || (el.id && label.getAttribute('for') === el.id))) return 'self' as const;
-        const other = hit.closest('.pv-stage');
-        const counts = other ? other !== stage || (Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed') : false;
+        const counts = stage.contains(hit) && Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed';
         if (counts) cover ||= hit;
         return counts ? ('other' as const) : ('none' as const);
       });
       if (!isCovered(hits) || !cover) continue;
-      const from = (cover as Element).closest('.pv-stage');
-      out.push(from && from !== stage ? `In ${cellQ(stage)}, ${what(el)} is covered by something that reaches out of ${cellQ(from)}` : `In ${cellQ(stage)}, ${what(el)} is covered by ${what((cover as Element).closest(CONTROLS) || cover)}`);
+      out.push(`In ${cellQ(stage)}, ${what(el)} is covered by ${what((cover as Element).closest(CONTROLS) || cover)}`);
       break;
     }
   }

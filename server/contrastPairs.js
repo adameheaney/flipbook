@@ -27,3 +27,24 @@ export const SPECIMEN_PAIRS = [
     ['color.on-danger', 'color.danger-hover', 'the delete button on hover'],
   ].map(([fg, bg, where, more]) => ({ fg, bg, where, whenBoth: true, ...more })),
 ];
+
+const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+
+export function measuredPairs(colorOf, dark) {
+  const base = dark ? [0, 0, 0] : [255, 255, 255];
+  const page = colorOf('color.bg');
+  const paper = page ? over(page, base) : base;
+  const behind = (path, under) => {
+    const c = colorOf(path);
+    if (!c) return null;
+    return path === 'color.bg' ? paper : over(c, (under && behind(under)) || paper);
+  };
+  return SPECIMEN_PAIRS.filter((p) => !p.tint && !p.seeThrough).flatMap(({ fg, bg, over: under }) => {
+    const ink = colorOf(fg);
+    const ground = behind(bg, under);
+    return ink && ground ? [{ fg, bg, ink: over(ink, ground), ground }] : [];
+  });
+}
+
+export const failingPairs = (pairs, ratioOf) =>
+  pairs.map((p) => ({ ...p, exact: ratioOf(p.ink, p.ground) })).filter((p) => p.exact < NEED).map(({ exact, ...p }) => ({ ...p, ratio: Math.floor(exact * 10 + 1e-9) / 10 }));

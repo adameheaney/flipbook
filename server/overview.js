@@ -8,6 +8,9 @@ import { importedRawLeft } from './checks/lint.js';
 import { nounOf } from './kinds.js';
 import { sharingLookups } from './compile/packages.js';
 import { MAX_PROBLEMS } from './checks/tokenCheck.js';
+import { contrastRatio, parseColor } from './checks/tokenContrast.js';
+import { NEED, failingPairs, measuredPairs } from './contrastPairs.js';
+import { rolesIn } from './tokenRoles.js';
 
 const keyOf = (a) => `${a.kind}/${a.name}`;
 
@@ -124,6 +127,22 @@ function tokensHealth(t) {
   return { problems: t.problems.slice(0, 5).map((p) => p.text), ...(t.problems.length > 5 ? { more: capped ? `${t.problems.length - 5} or more` : t.problems.length - 5 } : {}) };
 }
 
+const HARD_TOP = 4;
+
+export function hardToRead({ flat, broken } = S.getTokens()) {
+  if (broken) return null;
+  const roles = rolesIn(flat);
+  const modes = flat.some((t) => t.dark !== undefined) ? ['light', 'dark'] : ['light'];
+  const found = modes.flatMap((mode) => {
+    const values = S.resolveTokens(flat, mode);
+    const colorOf = (p) => (roles.has(p) ? parseColor(values[roles.get(p).name]) : null);
+    return failingPairs(measuredPairs(colorOf, mode === 'dark'), contrastRatio).map((p) => `${roles.get(p.fg).path} on ${roles.get(p.bg).path} is ${p.ratio} to 1${modes.length > 1 ? ` in ${mode}` : ''}`);
+  });
+  if (!found.length) return null;
+  const more = found.length - HARD_TOP;
+  return { count: found.length, line: `${found.slice(0, HARD_TOP).join('; ')}${more > 0 ? `; and ${more} more` : ''}. Text needs ${NEED} to 1.` };
+}
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function health(artifacts = S.listArtifacts(), { top = HEALTH_TOP } = {}) {
@@ -132,6 +151,8 @@ export function health(artifacts = S.listArtifacts(), { top = HEALTH_TOP } = {})
   const out = {};
   const tokens = tokensHealth(S.getTokens());
   if (tokens) out.tokens = tokens;
+  const hard = hardToRead();
+  if (hard) out.hardToRead = hard.line;
   const failing = sys.rules
     .filter((r) => r.failing.length)
     .sort((a, b) => (a.level === 'must' ? 0 : 1) - (b.level === 'must' ? 0 : 1) || b.failing.length - a.failing.length);
@@ -164,6 +185,7 @@ export function health(artifacts = S.listArtifacts(), { top = HEALTH_TOP } = {})
   if (bare.length) out.noDesignYet = { count: bare.length, some: bare.slice(0, 5).map(itemWord) };
   const parts = [
     tokens?.broken ? 'tokens.json does not parse' : tokens ? (typeof tokens.more === 'string' ? `${MAX_PROBLEMS} or more token problems` : plural(tokens.problems.length + (tokens.more || 0), 'token problem', 'token problems')) : '',
+    hard ? `${plural(hard.count, 'color pair is', 'color pairs are')} hard to read` : '',
     failing.length ? `${plural(failing.length, 'rule fails', 'rules fail')}` : '',
     rendered.length ? `${plural(rendered.length, 'design has', 'designs have')} rendered findings` : '',
     review.length ? `${plural(review.length, 'design needs', 'designs need')} review` : '',

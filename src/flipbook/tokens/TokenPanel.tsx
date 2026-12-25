@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { contrastRatio } from '../../colorStep';
 import { hex6, themed, tokenIndex } from '../../tokenRowView';
 import { shellPreviewKey } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
@@ -13,9 +12,9 @@ import { addressOf, itemPlace } from '../shell/address';
 import { useCopy, useLive } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Dialog, Field, Segments, Slider, TextLink } from '../ui';
-import { matchAccent, readyColors } from './colors';
+import { fixFor, matchAccent, readyColors, type Match } from './colors';
 import { dialOf, niceName } from './sheets';
-import { hardToRead } from './contrast';
+import { hardIn } from './contrast';
 import { FollowToken, RenameToken } from './Dialogs';
 import { designsWith, draftOf, followed, followersOf, isAsBefore, isOwn, keepingDark, ownValue, putBack, removeToken, setValue, wrongWith, type Draft, type Mode } from './edits';
 import { painted, supports } from './paint';
@@ -49,7 +48,7 @@ export function TokenPanel({ path, flat, mode: wanted, setMode, edits, was, star
   const hits = useMemo(() => designsWith(flat, path, project!.artifacts), [flat, path, project]);
   const follower = useMemo(() => followersOf(flat, path), [flat, path]);
   const ready = useMemo(() => (type === 'color' ? readyColors(flat, path) : []), [flat, path, type]);
-  const match = useMemo(() => matchAccent(flat, path, was), [flat, path, was]);
+  const match = useMemo(() => matchAccent(flat, path, was, painted), [flat, path, was]);
   const changed = (token || !was) && was !== undefined && !isAsBefore(token, was ?? undefined);
   const direct = hits.filter((h) => h.direct).map((h) => spoken(h.artifact.name));
 
@@ -61,11 +60,10 @@ export function TokenPanel({ path, flat, mode: wanted, setMode, edits, was, star
     [edits.settle],
   );
 
-  const matchUp = () => {
-    const { drafts, what } = match!;
+  const matchUp = ({ drafts, what, to }: Match) => {
     const paths = [...new Set(drafts.map((d) => d.path))];
     paths.forEach(touch);
-    void edits.act({ make: (raw) => drafts.reduce(setValue, raw), note: `${paths.join(', ')}: matched to ${path}`, text: `${what[0].toUpperCase()}${what.slice(1)} ${paths.length > 1 ? 'match' : 'matches'} the accent now`, paths });
+    void edits.act({ make: (raw) => drafts.reduce(setValue, raw), note: `${paths.join(', ')}: matched to ${to}`, text: `${what[0].toUpperCase()}${what.slice(1)} ${paths.length > 1 ? 'match' : 'matches'} ${roleOf(to)?.path === 'color.accent' ? 'the accent' : niceName(to).toLowerCase()} now`, paths });
   };
   const goBack = () =>
     void edits.act({
@@ -109,12 +107,15 @@ export function TokenPanel({ path, flat, mode: wanted, setMode, edits, was, star
       </p>
       {(changed || match || allBack) && (
         <div className="fb-side-do">
-          {match && <Button onClick={matchUp}>Match {match.what}</Button>}
+          {match && <Button onClick={() => matchUp(match)}>Match {match.what}</Button>}
           {changed && <Button icon={Undo2} onClick={goBack}>Put back</Button>}
           {allBack && <Button icon={Undo2} onClick={allBack}>Put all back</Button>}
         </div>
       )}
-      {type === 'color' && token && <Reading path={path} role={role?.path ?? ''} flat={flat} open={open} use={(m, value) => edits.save(changeIn(m, value))} />}
+      {type === 'color' && token && <Reading path={path} role={role?.path ?? ''} flat={flat} open={open} matching={Boolean(match)} matchUp={matchUp} use={(d) => {
+        touch(d.path);
+        edits.save(d);
+      }} />}
       {token && <Hits hits={hits.map((h) => h.artifact)} vars={edits.drafts.length ? tokenVars(flat.filter((t) => edits.drafts.some((d) => d.path === t.path)), mode) : undefined} mode={wanted} />}
       {follower.length > 0 && (
         <section>
@@ -221,33 +222,36 @@ function Exact({ label, value, check, save, begin, end }: { label: string; value
   );
 }
 
-function Reading({ path, role, flat, open, use }: { path: string; role: string; flat: Token[]; open: (path: string) => void; use: (mode: Mode, value: string) => void }) {
+type ReadingProps = { path: string; role: string; flat: Token[]; matching: boolean; matchUp: (match: Match) => void; open: (path: string) => void; use: (draft: Draft) => void };
+
+function Reading({ path, role, flat, matching, matchUp, open, use }: ReadingProps) {
   const pairs = useMemo(() => {
-    if (!role) return [];
-    const { resolve, resolveDark } = tokenIndex(flat);
-    const roles = rolesIn(flat);
-    const get = (mode: Mode) => (p: string) => {
-      const t = roles.get(p);
-      return !t ? '' : painted(mode === 'dark' ? resolveDark(t.dark ?? t.value) : resolve(t.value));
-    };
-    const modes: Mode[] = flat.some((t) => t.dark !== undefined) ? ['light', 'dark'] : ['light'];
-    return modes.flatMap((mode) => hardToRead(get(mode), mode === 'dark', role).map((p) => ({ ...p, mode, two: modes.length > 1 })));
+    const hard = role ? hardIn(flat, painted, role) : [];
+    return hard.map((p, i) => {
+      const last = !hard.slice(i + 1).some((x) => x.mode === p.mode && x.fg === p.fg);
+      return { ...p, last, fixed: fixFor(flat, p.fg, p.mode, painted) };
+    });
   }, [flat, role]);
   if (!pairs.length) return null;
+  const two = flat.some((t) => t.dark !== undefined);
   const at = (p: string) => rolesIn(flat).get(p)?.path ?? p;
   return (
     <section>
       <h3>Hard to read</h3>
       <ul className="fb-token-hard">
-        {pairs.map((p) => {
-          const other = p.fg === role ? p.bg : p.fg;
+        {pairs.map(({ mode, fg, bg, ratio, last, fixed }) => {
+          const other = at(fg === role ? bg : fg);
+          const match = fixed && fixed.use === undefined ? fixed : null;
+          const ink = fixed?.use !== undefined && fg === role ? fixed : null;
           return (
-            <li key={`${p.mode}|${p.fg}|${p.bg}`}>
+            <li key={`${mode}|${fg}|${bg}`}>
               <p>
-                {niceName(p.fg)} on {niceName(p.bg)}
-                {p.two && ` in ${p.mode}`} is {p.ratio} to 1. Text needs 4.5.
+                {niceName(fg)} on {niceName(bg)}
+                {two && ` in ${mode}`} is {ratio} to 1. Text needs 4.5.
               </p>
-              {p.fg === role && p.fix && contrastRatio(p.fix, p.fix) > 0 ? <TextLink onClick={() => use(p.mode, p.fix)}>Use {p.fix}</TextLink> : at(other) !== path && <TextLink onClick={() => open(at(other))}>Open {niceName(other)}</TextLink>}
+              {match && last && !matching && <TextLink onClick={() => matchUp(match)}>Match {match.what}</TextLink>}
+              {ink && last && <TextLink onClick={() => use(ink.drafts[0])}>Use {ink.use}</TextLink>}
+              {!match && !ink && other !== path && <TextLink onClick={() => open(other)}>Open {niceName(other)}</TextLink>}
             </li>
           );
         })}

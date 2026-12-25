@@ -42,6 +42,9 @@
   &[data-unset] > span { white-space: normal; }
   &[data-unset] > i { height: 34px; border: 1.5px dashed color-mix(in srgb, currentColor 40%, transparent); border-radius: 9px; }
 }
+.fb-token-warns { margin-inline-end: 6px; color: var(--color-warning-text); }
+.fb-token-warns svg { width: 15px; height: 15px; vertical-align: -2px; }
+.fb-token[aria-pressed='true'] .fb-token-warns { color: inherit; }
 .fb-token-cols { display: grid; grid-template-columns: 1fr 72px 72px; gap: 16px; color: var(--color-text-muted); font-size: var(--text-caption-size); }
 .fb-token-cols span:first-child { grid-column: 2; }
 

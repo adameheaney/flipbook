@@ -2,20 +2,20 @@ import { useMemo } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { tokenIndex } from '../../tokenRowView';
 import type { Token } from '../../types';
-import { PanelLeft } from '../icons';
+import { PanelLeft, TriangleAlert } from '../icons';
 import { IconButton, TextLink } from '../ui';
 import { boardOf, niceName, sheetInfo, type BoardRow } from './sheets';
+import { hardTokens, listed } from './contrast';
 import { Face } from './Face';
-import { sayValue } from './paint';
+import { painted, sayValue } from './paint';
 
 type BoardProps = { ref?: Ref<HTMLDivElement>; sheet: string; flat: Token[]; at: string; all: boolean; setAll: (on: boolean) => void; pick?: (path: string) => void; onList?: () => void; past?: ReactNode; tools?: ReactNode; news?: ReactNode };
-
-const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, tools, news }: BoardProps) {
   const { id, title } = sheetInfo(sheet);
   const groups = useMemo(() => boardOf(flat, sheet), [flat, sheet]);
   const index = useMemo(() => tokenIndex(flat), [flat]);
+  const hard = useMemo(() => (id === 'color' ? hardTokens(flat, painted) : new Set<string>()), [flat, id]);
   const missing = groups.reduce((n, g) => n + g.missing, 0);
   const isBare = (g: (typeof groups)[number]) => g.missing > 0 && g.missing === g.rows.length;
   const bare = groups.filter(isBare);
@@ -37,7 +37,14 @@ export function Board({ ref, sheet, flat, at, all, setAll, pick, onList, past, t
     return (
       <button key={path} type="button" className="fb-token" data-color={color || undefined} aria-pressed={path === at} disabled={!pick} onClick={() => pick?.(path)}>
         <Face path={path} type={token.type} light={light} dark={dark} />
-        <b>{niceName(path)}</b>
+        <b>
+          {hard.has(path) && (
+            <span className="fb-token-warns" role="img" aria-label="Hard to read" title="Hard to read">
+              <TriangleAlert aria-hidden />
+            </span>
+          )}
+          {niceName(path)}
+        </b>
         <span>{sayValue(token.type, light)}</span>
         {color && <span>{sayValue(token.type, dark)}</span>}
       </button>

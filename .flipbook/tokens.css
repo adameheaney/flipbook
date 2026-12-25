@@ -113,9 +113,7 @@
   --layer-overlay: 50; /* Dialogs and drawers with their backdrop. */
   --layer-toast: 60; /* Toasts, above dialogs. */
   /* Other tokens: only when no role above fits. */
-  --color-magenta-300: #ff5dc4;
   --color-magenta-500: #f754bc;
-  --color-magenta-600: #c60090;
   --color-highlighter-400: #c3de00;
   --color-pencil-500: #3075fe;
   --color-ink: #111111; /* Black in both modes, such as the face of the note. */

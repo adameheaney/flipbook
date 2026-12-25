@@ -24,7 +24,7 @@ export const DOCS: Doc[] = [
       {
         id: 'choose',
         title: 'Choose what to work on',
-        body: [{ list: ['**Start something new** asks what you’re making and how it should feel, and gives it its own folder.', '**Bring an app I have** links a React app, so designs use its real components.', '**Look around a sample blog first** opens an example to look around in.'] }],
+        body: [{ list: ['**Start something new** asks what you’re making and how it should feel, and gives it its own folder.', '**Bring an app I have** links a React app, so designs use its real components.', '**Look around a sample store first** opens an example to look around in.'] }],
       },
       {
         id: 'connect',

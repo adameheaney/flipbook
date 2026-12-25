@@ -12,6 +12,7 @@ import { putFolder, putSample, putTokens, emptyFolder } from './fixtures/folder.
 import { sampleFiles } from './fixtures/sample.js';
 import { answer, mcpMiddleware } from '../server/mcp/server.js';
 import { TOOLS } from '../server/mcp/tools.js';
+import * as V from '../server/versions.js';
 import { HEADLESS_SHOT } from '../server/mcp/guide.js';
 import { setSelection, getSelection, setAgentEvents, openInAppConfirmed, setChecker } from '../server/mcp/agentState.js';
 
@@ -1451,5 +1452,69 @@ describe('finishing a variant from its folder', () => {
     assert.equal(fs.readFileSync(path.join(out.folders['1b'], 'Deciding.tsx'), 'utf8'), made.files['Deciding.tsx']);
     assert.deepEqual(fs.readdirSync(out.folders['1c']).sort(), ['Mine.tsx', 'keep.txt'], 'a folder with files is left alone');
     assert.equal(stateOfVariant(out.runId, '1b').status, 'generating', 'a seeded folder is not a written variant');
+  });
+});
+
+describe('what the agent changes is kept as versions, without anything listing them in between', () => {
+  const indexOf = (rel) => JSON.parse(read(`versions/${rel}/index.json`)).versions;
+  const approveNew = async (index) => {
+    const { runId } = jsonOf(await call('flipbook_start_round', { kind: 'component', name: 'Ledger', brief: 'A small ledger.', count: 1 }));
+    await writeSample(runId, 'a', 'Ledger', index);
+    const out = await call('flipbook_approve', { runId, variant: 'a' });
+    assert.notEqual(out.isError, true, textOf(out));
+    return read('components/Ledger/Ledger.tsx') + read('components/Ledger/Ledger.css');
+  };
+  const codeOf = (id) => {
+    const files = V.versionFiles('component', 'Ledger', id);
+    return files['Ledger.tsx'] + files['Ledger.css'];
+  };
+
+  test('approving twice keeps both looks', async () => {
+    const first = await approveNew(0);
+    const second = await approveNew(1);
+    assert.notEqual(first, second);
+    const kept = indexOf('components/Ledger');
+    assert.deepEqual(kept.map((v) => v.source.type), ['approved', 'approved']);
+    assert.deepEqual(kept.map((v) => codeOf(v.id)), [first, second]);
+  });
+
+  test('a file changed by hand before an approval is kept too', async () => {
+    const byHand = `${read('components/Ledger/Ledger.css')}\n.by-hand{color:red}\n`;
+    put('components/Ledger/Ledger.css', byHand);
+    S.forget();
+    await approveNew(0);
+    assert.ok(indexOf('components/Ledger').some((v) => V.versionFiles('component', 'Ledger', v.id)['Ledger.css'] === byHand));
+  });
+
+  test('two token changes in a row are two versions, by the agent', async () => {
+    const values = ['#f1f1f1', '#f2f2f2'];
+    for (const $value of values) await call('flipbook_set_tokens', { patch: { set: { 'color.bg': { $value, $type: 'color' } } } });
+    const last = indexOf('tokens').slice(-2);
+    assert.deepEqual(last.map((v) => v.source), [{ type: 'edit', by: 'agent' }, { type: 'edit', by: 'agent' }]);
+    assert.deepEqual(last.map((v) => JSON.parse(V.versionFiles('tokens', 'tokens', v.id)['tokens.json']).color.bg.$value), values);
+  });
+
+  test('changes sent all at once are each kept, by the agent', async () => {
+    const values = ['#e1e1e1', '#e2e2e2', '#e3e3e3', '#e4e4e4'];
+    await Promise.all(values.map(($value) => call('flipbook_set_tokens', { patch: { set: { 'color.bg': { $value, $type: 'color' } } } })));
+    const last = indexOf('tokens').slice(-4);
+    assert.deepEqual(last.map((v) => v.source.by), ['agent', 'agent', 'agent', 'agent']);
+    assert.deepEqual(last.map((v) => JSON.parse(V.versionFiles('tokens', 'tokens', v.id)['tokens.json']).color.bg.$value), values);
+  });
+
+  test('two rule changes in a row are two versions', async () => {
+    const before = V.list('rules', 'rules').versions.length;
+    for (const title of ['Ledger one', 'Ledger two']) {
+      const out = await call('flipbook_rules', { action: 'add', title, rule: `${title} is flat.`, said: 'Keep it flat.' });
+      assert.notEqual(out.isError, true, textOf(out));
+    }
+    assert.equal(indexOf('rules').length, before + 2);
+  });
+
+  test('a rename keeps every look under the new name', async () => {
+    const before = indexOf('components/Ledger').length;
+    const out = await call('flipbook_rename', { kind: 'component', name: 'Ledger', to: 'Journal' });
+    assert.notEqual(out.isError, true, textOf(out));
+    assert.ok(indexOf('components/Journal').length >= before);
   });
 });

@@ -15,6 +15,7 @@ import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
 import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
 import { canShoot } from '../host.js';
+import * as V from '../versions.js';
 
 export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
 
@@ -222,10 +223,42 @@ export const TOOLS = [
 
 export const toolsNow = () => (canShoot() ? [...TOOLS, SCREENSHOT_TOOL] : TOOLS);
 
-export async function callTool(name, args, { session = null, job = null } = {}) {
-  const tool = toolsNow().find((t) => t.name === name);
+const KEEPS_VERSIONS = new Set(['flipbook_open', 'flipbook_open_workspace', 'flipbook_write_variant']);
+
+const quietly = (sync) => {
   try {
-    return await tool.run(args && typeof args === 'object' ? args : {}, { session, job });
+    sync();
+  } catch {
+  }
+};
+
+const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action));
+
+let last = Promise.resolve();
+const inTurn = (action) => {
+  const turn = last.then(action);
+  last = turn.catch(() => {});
+  return turn;
+};
+
+async function keepingVersions(action) {
+  const root = S.getRoot();
+  quietly(V.syncAll);
+  try {
+    return await action();
+  } finally {
+    if (S.getRoot() === root) quietly(V.syncAgent);
+  }
+}
+
+export async function callTool(name, given, { session = null, job = null } = {}) {
+  const tool = toolsNow().find((t) => t.name === name);
+  const args = given && typeof given === 'object' ? given : {};
+  const run = () => tool.run(args, { session, job });
+  try {
+    if (!tool || readsOnly(tool, args)) return await run();
+    if (name === 'flipbook_library') return await keepingVersions(run);
+    return await inTurn(() => keepingVersions(run));
   } catch (e) {
     return fail(String(e?.message || e));
   }

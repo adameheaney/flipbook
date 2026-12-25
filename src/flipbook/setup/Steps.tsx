@@ -43,11 +43,12 @@ export function Hello({ onNew, onApp }: { onNew: () => void; onApp: () => void }
   );
 }
 
-export function AgentStep({ none }: { none: boolean }) {
+export function AgentStep({ none, connected }: { none: boolean; connected: boolean }) {
   return (
     <section className="fb-setup-page" data-step="agent">
       <h1>{none ? 'No agent here yet.' : 'Who’s drawing?'}</h1>
       <p>{none ? 'Flipbook has no AI of its own, so it needs an agent to do the drawing. These three work well.' : 'Flipbook has no AI of its own, so an agent you already use does the drawing.'}</p>
+      {!connected && <p><b>Flipbook is unusable until you connect one.</b></p>}
       <Agents />
     </section>
   );

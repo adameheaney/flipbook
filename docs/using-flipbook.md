@@ -56,7 +56,7 @@ Setup fills the window the first time Flipbook starts, and when you choose **Sta
 
 **Start something new** has four steps:
 
-1. **Your agent.** Claude Code, Codex and Antigravity are listed, with whether each is on this computer. **Connect** adds Flipbook to that agent's own settings; then open a new chat with it. **Use a different agent** shows what to add to any other MCP client.
+1. **Your agent.** Claude Code, Codex and Antigravity are listed, with whether each is on this computer. **Connect** adds Flipbook to that agent's own settings; then open a new chat with it. **Use a different agent** shows what to add to any other MCP client. Flipbook is unusable until an agent is connected, and this step says so until one is; you can skip it and connect one later in Settings.
 2. **Your product.** Its name, and what it is and who it is for. A new product gets its own folder, and **Change** picks where. The words go into `product.md`.
 3. **The feeling.** Pick up to three flavors, which go on your mood board. **Deal six more** shows others.
 4. **First look.** Copy the request for three looks and paste it in your agent's chat. The looks appear here as they are drawn. **Approve** makes one your tokens; **None of these** dismisses them.
@@ -102,7 +102,7 @@ A round is one request to your agent, with the options it drew for it. The bar a
 A scene is a whole page of your product with real content. The list shows a live picture of each: **Needs fixing** for those that cannot be drawn, **In play** for those with a round waiting, then the rest, under your groups if you made any.
 
 - **Show them all** spreads the pictures over the window.
-- **New scene** takes what you need in words and copies it for your agent.
+- **New scene** takes what you need in words and copies it for your agent as a request to design a new scene in Flipbook.
 
 ## System: components and app shells
 

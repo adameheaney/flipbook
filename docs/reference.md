@@ -254,6 +254,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         as the topic "app".
   versionsApi.js        /api/versions, and the sync before and after every change (mounted before api.js), skipped for
                         the requests in KEEPS_VERSIONS, which write no versioned file (the selection, checks).
+                        mcp/tools.js does the same around the agent's tools.
   storage.js            What a workspace takes on disk, and Clean up.
   tokenRoles.js         The standard token roles: names, groups, types and what each is for. The app, tokens.css,
                         flipbook_guide topic "roles" and the sample sheet read them from here.

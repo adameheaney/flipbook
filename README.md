@@ -84,7 +84,7 @@ Every component shows its use cases, edge cases and states on one page. Turn its
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/component-dark.webp">
-  <img src="docs/pictures/component-light.webp" width="100%" alt="A Button component with its use cases, options, tuning sliders and every state.">
+  <img src="docs/pictures/component-light.webp" width="100%" alt="A Button component with each use case beside its advice, its options and its tuning sliders.">
 </picture>
 
 ### Ideas to point your agent at

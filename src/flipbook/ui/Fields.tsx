@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react';
 import type { CSSProperties, InputHTMLAttributes, KeyboardEvent, ReactNode, Ref, TextareaHTMLAttributes } from 'react';
 import { Search, X } from '../icons';
+import { Kbd } from './Bits';
 import { IconButton } from './Button';
 
 type Native = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className' | 'style' | 'id' | 'size'>;
@@ -43,7 +44,7 @@ export function Field({ label, value, onChange, help, error, rows, onEnter, onKe
   );
 }
 
-export function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function SearchField({ label, value, hint, onChange }: { label: string; value: string; hint?: string; onChange: (value: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
     onChange('');
@@ -68,7 +69,7 @@ export function SearchField({ label, value, onChange }: { label: string; value: 
           onChange('');
         }}
       />
-      {value && <IconButton label="Clear" icon={X} onClick={clear} />}
+      {value ? <IconButton label="Clear" icon={X} onClick={clear} /> : hint && <Kbd>{hint}</Kbd>}
     </div>
   );
 }

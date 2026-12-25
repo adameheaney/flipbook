@@ -7,7 +7,7 @@ import { ROLE_GROUPS, roleOf, rolesIn } from '../../../server/tokenRoles.js';
 export type SheetId = 'color' | 'type' | 'space' | 'motion' | 'other';
 type SheetInfo = { id: SheetId; title: string; groups: string[]; first: string };
 export const SHEETS: SheetInfo[] = [
-  { id: 'color', title: 'Color', groups: ['surfaces', 'text-colors', 'lines', 'accent', 'status'], first: 'color.accent' },
+  { id: 'color', title: 'Color', groups: ['surfaces', 'text-colors', 'lines', 'accent', 'status'], first: 'color.bg' },
   { id: 'type', title: 'Type', groups: ['fonts', 'text-styles'], first: 'font.family.sans' },
   { id: 'space', title: 'Shape and space', groups: ['shape', 'controls', 'spacing', 'layout'], first: 'control.radius' },
   { id: 'motion', title: 'Motion and depth', groups: ['motion', 'states', 'shadows', 'layers'], first: 'state.hover' },
@@ -80,6 +80,16 @@ export function boardOf(flat: Token[], sheet: string): BoardGroup[] {
     }
     return { id: f.id, title: f.title, about: '', rows: [], ramps: [...ramps].map(([name, list]) => ({ name: niceName(name), rows: list })), missing: 0 };
   });
+}
+
+export const SHOWN = new Set(sheetInfo('color').groups);
+
+export function findTokens(flat: Token[], words: string, say: (t: Token) => string): BoardGroup[] {
+  const asked = words.trim().toLowerCase();
+  const hit = ({ path, use, token }: BoardRow) => `${niceName(path)} ${path} ${nameOf(path)} ${use} ${token ? say(token) : ''}`.toLowerCase().includes(asked);
+  return SHEETS.flatMap((s) => boardOf(flat, s.id))
+    .map((g) => ({ ...g, rows: [...g.rows, ...g.ramps.flatMap((r) => r.rows)].filter(hit), ramps: [], missing: 0 }))
+    .filter((g) => g.rows.length);
 }
 
 export function firstToken(flat: Token[], sheet: string): string {

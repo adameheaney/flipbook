@@ -59,7 +59,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
     const { token } = landing;
     Object.assign(landing, { token: '', version: '' });
     if (!token) return;
-    board.current?.querySelector('[aria-pressed="true"][class="fb-token"], .fb-ramp [aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
+    board.current?.querySelector('[aria-pressed="true"][data-token]')?.scrollIntoView({ block: 'center' });
   }, []);
 
   const known = flat.some((t) => t.path === picked) || Boolean(roleOf(picked));
@@ -103,7 +103,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
         if (sheetOf(path) !== sheet) return;
         landing.token = '';
         landed.current(path);
-        requestAnimationFrame(() => board.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' }));
+        requestAnimationFrame(() => board.current?.querySelector('[aria-pressed="true"][data-token]')?.scrollIntoView({ block: 'center' }));
       }),
     [sheet],
   );
@@ -139,7 +139,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
         <TokenFonts href={version ? `/api/versions/tokens.css?id=${encodeURIComponent(version.id)}` : `/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
         <div className="fb-tokens-main" data-ground="panel">
           {drawn ? (
-            <Board ref={board} sheet={sheet} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : choose} onList={onList}
+            <Board ref={board} sheet={sheet} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : open} onList={onList}
               past={history}
               tools={
                 <div className="fb-tools">

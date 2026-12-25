@@ -87,7 +87,7 @@ Activity opens the first round waiting for you. With nothing waiting it says **A
 
 A round is one request to your agent, with the options it drew for it. The bar at the bottom has a small picture of each option, **Now** for the approved design if there is one, and what you can do with the option in view. The button beside the name, such as **Round 3**, opens the design's [history](#history), with what you asked for in each round. The [ and ] keys go to the round before and after.
 
-- **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu (the button that says the size and theme, such as **Laptop, light**), puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. For a component, the canvas has a row per example.
+- **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu (the button that says the size and theme, such as **Laptop, light**), puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. Each option has a button beside its name to **focus** on it, which leaves the canvas and shows that one alone. In a round of questions a second one, the check mark, **picks** it right there, or clears the pick. For a component, the canvas has a row per example.
 - **Approve** makes that option the design. The first time, Flipbook tells you once what generated code can do. When the option leaves out examples the design has now, Flipbook names them and asks first, and it also asks when it could not read the option's examples; examples you added or edited yourself are always kept. **Use this instead** asks the same. Approving is what puts code into your design system, and the design before it stays as a version.
 - **Dismiss**, with the option's letter, puts that one aside, and **Bring back** returns it. **Dismiss round**, in the **...** menu, puts the whole round aside. **Keep this one**, on **Now**, dismisses the round and keeps what you have.
 - **Your note**, in the side panel, says what to keep and what to change in an option. It saves as you write, and your agent reads it with your next request. **Copy request** asks for the next round from your notes.
@@ -152,7 +152,7 @@ Opening a scene, component or app shell shows its waiting round if there is one,
 
 The **...** menu, at the far right, starts with **Reload**, which draws the design again, and **Open in new tab**, which opens it on a page of its own (**Open in its own window** in the desktop app). Then come **Rename** and **Move to a group** (a heading in the list). An app shell that is not the default also has **Make it the default**. Last, set apart, are **Dismiss round** or **Delete round**, when a round is open, and **Delete** for the design itself. A design that others use can't be deleted yet: the message lists them, with a link to each. For a component, **Copy for your agent** asks your agent to take it out of them; for an app shell, choose another one, or None, in each scene.
 
-A **component's page** shows it large, then its use cases and edge cases to click through, advice on when to use the example in view, **Every state**, and **Where it's used**.
+A **component's page** shows it large, then its use cases, each beside its advice (**Use it for**, **Not for** and **Wording**), its edge cases, **Every state**, and **Where it's used**. Click a use case or an edge case to try it at the top. A component without any advice shows its use cases as small pictures only.
 
 The side panel has what applies to the design in view, with the controls first:
 
@@ -220,6 +220,10 @@ The design is the version you had when it was built, however much the app change
 ## System: tokens
 
 Tokens are your named values. There are five sheets: **Color**, **Type**, **Shape and space**, **Motion and depth**, and **Other** for your own tokens outside the standard ones. **Show N not set** lists the standard tokens you have not set.
+
+**Find a token** (or /) looks through all five sheets, by name, by what a token is for and by value. Clicking a token of another sheet opens that sheet at it.
+
+On **Color**, each group shows its colors **In use** beside the list, in light and dark. The token you are changing has a ring in the list, and is marked **Editing** where it shows in the pictures.
 
 Click a token to change it in the side panel:
 

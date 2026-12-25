@@ -32,6 +32,7 @@ export { default as LayoutGrid } from 'lucide-react/icons/layout-grid';
 export { default as ListChecks } from 'lucide-react/icons/list-checks';
 export { default as LoaderCircle } from 'lucide-react/icons/loader-circle';
 export { default as Maximize } from 'lucide-react/icons/maximize';
+export { default as Maximize2 } from 'lucide-react/icons/maximize-2';
 export { default as Menu } from 'lucide-react/icons/menu';
 export { default as MessageSquarePlus } from 'lucide-react/icons/message-square-plus';
 export { default as MessageSquareText } from 'lucide-react/icons/message-square-text';

@@ -14,6 +14,7 @@ export type Play = { example: string; states: string[]; opts: Values };
 export const playWith = (example: string): Play => ({ example, states: [], opts: {} });
 
 export type PartExample = { id: string; label: string; about: string; edge: boolean; when: string; notFor: string; wording: string };
+export const isAdvised = (e: PartExample) => Boolean(e.when || e.notFor || e.wording);
 const isExample = (e: ExampleDef | null | undefined): e is ExampleDef => Boolean(e && typeof e.id === 'string' && e.id);
 
 export function partExamples(spec: Playable): PartExample[] {

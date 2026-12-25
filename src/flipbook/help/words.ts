@@ -97,6 +97,7 @@ export const DESIGN_KEYS: KeyLine[] = [
   [['[', ']'], 'The round before or after'],
   [['-', '='], 'Zoom, with all of them side by side'],
   [['0'], 'Fit everything'],
+  [['/'], 'Find a token, on the Tokens page'],
 ];
 export const WRITE_KEYS: KeyLine[] = [
   [['Ctrl', 'Enter'], 'Save what you are writing'],

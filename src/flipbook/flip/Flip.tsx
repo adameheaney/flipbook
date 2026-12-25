@@ -388,6 +388,17 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
             choose(id);
           }}
           open={(id) => point(id)}
+          focus={(id) => {
+            show(id);
+            setWide(false);
+          }}
+          pick={open && questions.length ? (id) => {
+            const q = questions.find((x) => x.options.includes(id));
+            if (!q) return;
+            setTopic(q.n);
+            choose(id);
+            act.pick(q.n, act.picked(q.n) === id ? '' : id);
+          } : undefined}
         />
       ) : part && !run ? (
         <NotesOn notes={talk.notes}><PartPage artifact={artifact!} spec={artifact!.spec} card={card} name={name} tokens={tokens} vars={tuning(card).vars} example={example} tryWith={playing.tryWith} played={playing.drawn(artifact!.spec)} epoch={epoch} /></NotesOn>

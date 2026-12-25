@@ -41,6 +41,7 @@ export function roundLine(run: Run, quiet = false): string {
   if (drawing && quiet) return done ? `${done} ready, then your agent went quiet` : 'Your agent went quiet';
   if (drawing) return done ? `${done} ready, ${drawing} still being drawn` : 'Your agent is drawing';
   if (broken) return done ? `${done} ready, ${broken} never finished` : 'It never finished';
+  if (run.combine?.state === 'working' && run.combine.ask) return 'Drawing your change';
   const questions = questionsOf(run);
   if (questions.length) {
     const left = questions.filter((q) => !pickOf(run, {}, q.n)).length;

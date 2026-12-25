@@ -100,7 +100,7 @@ export const DESIGN_KEYS: KeyLine[] = [
   [['/'], 'Find a token, on the Tokens page'],
 ];
 export const WRITE_KEYS: KeyLine[] = [
-  [['Ctrl', 'Enter'], 'Save what you are writing'],
+  [['Ctrl', 'Enter'], 'Ask, or save what you are writing'],
   [['Esc'], 'Cancel it'],
 ];
 

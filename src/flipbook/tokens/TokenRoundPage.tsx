@@ -11,7 +11,7 @@ import { Approved } from '../flip/Approved';
 import { Coming, useComing } from '../flip/Coming';
 import { problems } from '../flip/found';
 import { FoundMenu } from '../flip/FoundList';
-import { YourNote } from '../flip/YourNote';
+import { Ask } from '../flip/Ask';
 import { Blank, Held, Sheet, Thumb } from '../flip/Design';
 import { Deck } from '../flip/Deck';
 import { viewSays } from '../flip/look';
@@ -215,7 +215,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
       <TokenFonts href={`/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
       {details && createPortal(
         <About run={run} card={card} variant={variant} best={best}>
-          {open && card?.state === 'ready' && at !== NOW && !card.away && <YourNote key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={act.copyNotes} />}
+          {open && card?.state === 'ready' && at !== NOW && !card.away && <Ask key={at} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} way={{ by: 'copy', copy: act.copyNotes, connect: false }} />}
           {open && <Coming coming={coming} quiet={quiet} run={run} cards={cards} />}
         </About>,
         details,

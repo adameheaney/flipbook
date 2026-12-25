@@ -132,7 +132,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         words.ts holds all their words, and "What your agent is told" shows Flipbook's own texts as `GET /api/help/agent` gives them.
                         search/ is Ctrl+K: find.ts what can be found and in what order, features.ts what can be done from it, Search the dialog. shell/doors.ts
                         lets it open a form or menu on another page. flip/picks.ts says which options the
-                        agent refines (picked ones, or ones with your note, kept in run.json as `yourNotes`), YourNote writes the note, and
+                        agent refines (picked ones, or ones you wrote about, kept in run.json as `yourNotes`), Ask is the box for that and asks for a change, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
 src/ideas/              The pictures of flavors and patterns.
@@ -234,19 +234,20 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         a shell): POST /api/workspace/reveal, which takes no path.
   agents/               Finding Claude Code, Codex and Antigravity on this machine, and adding or removing Flipbook in
                         their MCP settings with their own command. Starting Claude Code or Codex to link an app, to make
-                        the change a comment asks for, or to combine picks.
+                        the change a comment asks for, to draw a change, or to combine picks.
     index.js            GET /api/agents, and POST /api/agents/connect { id, replace } and /disconnect { id }, one at a
                         time.
     headless.js         How Claude Code and Codex are started without a window, with what limits, and how each one's
                         messages are read.
-    models.js           GET /api/agents/jobs, and PUT { job, agent, model }: which agent and model for comments and picks,
+    models.js           GET /api/agents/jobs, and PUT { job, agent, model }: which agent and model for comments, asks and picks,
                         and for a sync.
     comment.js          GET /api/comments?run=, POST /api/comments { runId, variant, spot, view, text }, or { kind,
                         name, spot, view, text } for an approved design, which opens a round with a copy of it. And
                         /reply, /stop, /back and /resolve { runId, id }: comments on an element.
     combine.js          POST /api/combine { runId } and /combine/stop { runId }: one design from the picks of a round of
-                        questions, in a new round.
-    edit.js             The one run that comment.js and combine.js share: it may write in one variant's folder, and
+                        questions, in a new round. Also POST /api/ask { runId, variant, text, count }: one to three
+                        new versions of an option from the person's words; /combine/stop stops that too.
+    edit.js             The run that comment.js and combine.js share: it may write in one variant's folder, and
                         whether what it wrote can be drawn.
     link.js             POST /api/agents/link { id }, /link/stop and /link/tokens { tokens }: the one link that can
                         run, what the agent may do and is asked, and which step it is on. GET /api/agents has it as

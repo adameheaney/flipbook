@@ -16,7 +16,7 @@ export function chooseOption(runId, decision, variant) {
   }
   const problem = choiceProblem(run, decision, variant);
   if (problem) throw new HttpError(problem.status, problem.error);
-  if (run.combine?.state === 'working') throw new HttpError(409, 'Your picks are being combined. Stop that first to pick something else.');
+  if (run.combine?.state === 'working') throw new HttpError(409, `${run.combine.ask ? 'Your change is being drawn' : 'Your picks are being combined'}. Stop that first to pick something else.`);
   const chosen = withChoice(run, decision, variant);
   if (Object.keys(chosen).length) run.chosen = chosen;
   else delete run.chosen;
@@ -38,6 +38,7 @@ export function noteOption(runId, variant, note) {
   const yourNotes = said ? { ...rest, [id]: said } : rest;
   if (Object.keys(yourNotes).length) run.yourNotes = yourNotes;
   else delete run.yourNotes;
+  if (run.combine?.state === 'failed' && run.combine.ask) delete run.combine;
   saveRun(run);
   return { ok: true, yourNotes };
 }

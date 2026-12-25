@@ -2,6 +2,7 @@ export { default as ArrowLeft } from 'lucide-react/icons/arrow-left';
 export { default as ArrowRight } from 'lucide-react/icons/arrow-right';
 export { default as Asterisk } from 'lucide-react/icons/asterisk';
 export { default as Bell } from 'lucide-react/icons/bell';
+export { default as ArrowUp } from 'lucide-react/icons/arrow-up';
 export { default as Blend } from 'lucide-react/icons/blend';
 export { default as BookOpen } from 'lucide-react/icons/book-open';
 export { default as Check } from 'lucide-react/icons/check';

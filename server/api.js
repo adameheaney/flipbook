@@ -36,7 +36,7 @@ import { checkFolderApart } from './scan/checkFolderApart.js';
 import { revealWorkspace } from './reveal.js';
 import { connectAgent, disconnectAgent, listAgents } from './agents/index.js';
 import { linkJob, linkedOver, startLink, stopLink } from './agents/link.js';
-import { combinePicks, settleLostCombines, stopAllCombines, stopCombine, stopCombineInto } from './agents/combine.js';
+import { askFor, combinePicks, settleLostCombines, stopAllCombines, stopCombine, stopCombineInto } from './agents/combine.js';
 import { addComment, listComments, putBack, replyTo, resolveComment, stopAllComments, stopComment, stopCommentsOn } from './agents/comment.js';
 import { agentFor, agentJobs, chooseAgent } from './agents/models.js';
 import { takeFromApp } from './app/merge.js';
@@ -272,6 +272,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       return S.noteOption(body.runId, body.variant, body.note);
     case 'POST /api/combine':
       return combinePicks(body);
+    case 'POST /api/ask':
+      return askFor(body);
     case 'POST /api/combine/stop':
       return stopCombine(body);
     case 'GET /api/comments':

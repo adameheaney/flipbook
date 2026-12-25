@@ -29,7 +29,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 - **Updates.** In the desktop app, **Update to** and a version at the top right means a newer Flipbook is out. Press it to see what is new and download the installer. Flipbook checks it, then **Open the installer** opens it ([Updates](desktop-app.md#updates)).
 - **News.** Now and then one line from Flipbook's maker shows in that same place. The cross closes it for good, and [Settings](#settings) turns news off ([News](desktop-app.md#news)).
 - **Undo and redo.** Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) take back and repeat the changes you make in Flipbook. Most changes also show a message with **Undo**. The cross on a message closes it. Your agent's changes are not on this list: ask it to take them back. See [Undo and Redo](workspaces.md#undo-and-redo).
-- **Comments and picks are the exceptions.** A [comment on an element](#comments-on-an-element) starts your agent by itself, for that one change, and **Combine my picks** does on a [round of questions](#a-round).
+- **Comments, asks and picks are the exceptions.** A [comment on an element](#comments-on-an-element) starts your agent by itself, for that one change. So do **Ask**, beside an option of a [round](#a-round), and **Combine my picks**, on a round of questions.
 - **Copy buttons.** Flipbook cannot write in your agent's chat, so buttons such as **Copy for your agent** copy a request for you to paste there. The message that follows shows what was copied, and **See all** opens the whole text when it is long.
 - **Your agent sees what you have open.** Flipbook tells it which design you are looking at, what you picked and noted, and what you tuned. It can also open a page for you. When it starts a round, a message says so, with **Open** unless Activity is already showing it. Messages show at the bottom right: over the side panel when it is open, otherwise above the options and buttons at the bottom.
 
@@ -91,21 +91,35 @@ A round is one request to your agent, with the options it drew for it. The bar a
 - **Look.** Flip with the arrow keys or click a picture. **All**, in the **View** menu (the button that says the size and theme, such as **Laptop, light**), puts every option on a canvas: drag or scroll to move, Ctrl and scroll to zoom, double-click to zoom to one. Each option has a button beside its name to **focus** on it, which leaves the canvas and shows that one alone. In a round of questions a second one, the check mark, **picks** it right there, or clears the pick. Zoomed far out, the buttons hide until you zoom in. For a component, the canvas has a row per example.
 - **Approve** makes that option the design. The first time, Flipbook tells you once what generated code can do. When the option leaves out examples the design has now, Flipbook names them and asks first, and it also asks when it could not read the option's examples; examples you added or edited yourself are always kept. **Use this instead** asks the same. Approving is what puts code into your design system, and the design before it stays as a version.
 - **Dismiss**, with the option's letter, puts that one aside, and **Bring back** returns it. **Dismiss round**, in the **...** menu, puts the whole round aside. **Keep this one**, on **Now**, dismisses the round and keeps what you have.
-- **Your note**, in the side panel, says what to keep and what to change in an option. It saves as you write, and your agent reads it with your next request. **Copy request** asks for the next round from your notes.
-- **A comment** asks for a small change right now, on one element: see [Comments on an element](#comments-on-an-element). A note waits for the next round.
+- **Ask for a change**, in the side panel, says what to change in the option in view. **Ask** (or Ctrl+Enter) draws it as a new round, see [Asking for a change](#asking-for-a-change). Your words save as you write, and your agent also reads them from its own chat with your next request.
+- **A comment** asks for a small change right now, on one element: see [Comments on an element](#comments-on-an-element). **Ask** is for more than that: it draws a whole new version and leaves this one as it is.
 - **Your agent's pick.** A gold thumbs up beside an option's letter marks the one your agent would pick: in the bar at the bottom, in the view of **All** and in the history. With that option in view, the panel says why. A round of questions has one for each question. The mark goes once you approve an option.
 - **Still being drawn.** Options appear as your agent finishes them. **Show each one as it lands** flips to each new one. An option that went wrong or never finished has a button that copies a request to fix or finish it. When your agent goes quiet, **Copy for your agent** beside **Show each one as it lands** asks it to finish all that are left.
 - **A newer round.** When the design gets a newer round while you look at this one, a notice at the top says whether it is being drawn, ready or never finished, with a button that opens it. The round you are looking at stays until you do. The notice does not show once the newest round is approved.
 
-**A round of questions** asks you to settle one to six things, such as which header or which layout. Each question has its own options: **Pick** one, and Flipbook moves on to the next question without a pick. **Spotlight**, the button left of **View** at the top, fades everything but the part in question. When every question has a pick, **Combine my picks** makes one design of them:
+**After you approve,** the round is a record. The top says which option you approved and opens the design, where the tuning is. The bottom has **Options from this round**, with the ones you did not pick labeled **not picked**: **Use this instead** switches to one of them, and the bin deletes one. If the design was replaced since, **Now** is there too, to compare. A round with nothing to compare has no pictures at the bottom; other rounds are in the history. **Delete round**, in the **...** menu, deletes the round. Clean up in Settings removes options you did not pick for good.
 
-- **It runs your agent once**, in the background, and a line above the options names it: Claude Code or Codex, on your own sign-in and counting toward its usage. It starts a new round from a copy of your first pick and brings in the part you picked in each other question, with your notes. The options you picked from stay as they are. When your picks are the same design already, it needs no agent and is ready at once.
+### Asking for a change
+
+**Ask** starts Claude Code or Codex in the background, on your own sign-in and counting toward its usage.
+
+- **It draws a new round** from a copy of the option in view. You can mention the other options, such as "use the list from C": it can read them. The round you asked from stays as it is.
+- **How many to draw** is one unless you choose two or three. It runs once for each, one after the other, and each one takes a different way. With both Claude Code and Codex connected, you also choose **who draws it**; this is the same choice as in [Settings](#settings), under **Comments, asks and picks**.
+- **While it works**, the same place says so, with your words and **Stop**. The new round opens by itself when its first option is ready, if you are still on the round you asked from. Approving and commenting wait until all are drawn. **Stop** keeps the options that are done and leaves out the rest.
+- **What it says** about the change is at the top of the panel, with room below for your next ask. There is no conversation: each ask is one request. To talk a design through, use your agent's own chat.
+- **When it goes wrong**, no round is made, your words are still there, and the reason is under them. One of several that goes wrong says so in its own place.
+
+Without Claude Code or Codex connected, the button is **Copy for your agent**, as it always is on a round of tokens. On a round of questions there is no button: what you write about a pick goes along when you combine or copy your picks.
+
+### A round of questions
+
+A round of questions asks you to settle one to six things, such as which header or which layout. Each question has its own options: **Pick** one, and Flipbook moves on to the next question without a pick. **Spotlight**, the button left of **View** at the top, fades everything but the part in question. When every question has a pick, **Combine my picks** makes one design of them:
+
+- **It runs your agent once**, in the background, and a line above the options names it: Claude Code or Codex, on your own sign-in and counting toward its usage. It starts a new round from a copy of your first pick and brings in the part you picked in each other question, with what you wrote about each pick in the side panel. The options you picked from stay as they are. When your picks are the same design already, it needs no agent and is ready at once.
 - **The new round opens by itself** when it is ready, if you are still on the questions. It has one design, to approve like any other.
 - **Stop** ends it. When you stop it or it goes wrong, the new round is gone and your picks are as you left them, with the reason above the options.
 
-Without Claude Code or Codex connected, or when a pick is a **layout** to design in full, the button is **Copy for your agent** instead, and a line above the options says which it is: paste it in your agent's chat. The agent and its model are in [Settings](#settings), under **Comments and picks**.
-
-**After you approve,** the round is a record. The top says which option you approved and opens the design, where the tuning is. The bottom has **Options from this round**, with the ones you did not pick labeled **not picked**: **Use this instead** switches to one of them, and the bin deletes one. If the design was replaced since, **Now** is there too, to compare. A round with nothing to compare has no pictures at the bottom; other rounds are in the history. **Delete round**, in the **...** menu, deletes the round. Clean up in Settings removes options you did not pick for good.
+Without Claude Code or Codex connected, or when a pick is a **layout** to design in full, the button is **Copy for your agent** instead, and a line above the options says which it is: paste it in your agent's chat. The agent and its model are in [Settings](#settings), under **Comments, asks and picks**.
 
 ## Scenes
 
@@ -169,7 +183,7 @@ The side panel has what applies to the design in view, with the controls first:
 - **Tune** has the sliders and choices your agent gave the design. On a component it is folded until you open it, and Flipbook remembers which you chose. While you have tuned something, it says **Changed**. **Keep it like this** saves your tuning to the approved design. If the design's styles don't use the control, the message has **Copy for your agent** to get it fixed. On an option, approving saves it.
 - **This example**, folded in the same way, edits or deletes the example in view.
 - **Worth another look** says what changed under the design. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
-- **Your note**, on an option that is waiting for you, comes after the controls.
+- **Ask for a change**, on an option that is waiting for you, comes after the controls.
 
 **About this scene** (or component, or app shell), at the end, is folded until you open it:
 
@@ -288,7 +302,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
 ## Settings
 
 - **Your agent.** Connect or disconnect an agent, as in Setup. **Design guide** turns Flipbook's own advice on good design on or off, and **Copy it** puts it in your workspace as `design-guide.md` for you to edit.
-  - **What Flipbook starts it for** has a row for **Comments and picks** and one for **Sync**, each with its own agent and model. The agents are the connected ones Flipbook can start, Claude Code and Codex (on Windows, Codex can sync only with its `elevated` sandbox). For comments and picks, one connected through another copy of Flipbook counts too. Until you choose, it is the one you used last. For comments the model starts as Sonnet or GPT-6.2-Sol; for a sync it is the agent's own default. The model is remembered for each agent, on this computer, and counts from the next run.
+  - **What Flipbook starts it for** has a row for **Comments, asks and picks** and one for **Sync**, each with its own agent and model. The agents are the connected ones Flipbook can start, Claude Code and Codex (on Windows, Codex can sync only with its `elevated` sandbox). For comments, asks and picks, one connected through another copy of Flipbook counts too. Until you choose, it is the one you used last. For comments the model starts as Sonnet or GPT-6.2-Sol; for a sync it is the agent's own default. The model is remembered for each agent, on this computer, and counts from the next run.
 - **App.**
   - **Theme** for Flipbook itself: **Like my computer**, **Light** or **Dark**.
 - **Open on**: **Activity**, or **Where I left off**. A round you already approved in Activity does not open again by itself.

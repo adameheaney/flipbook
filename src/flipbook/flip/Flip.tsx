@@ -46,13 +46,13 @@ import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
 import { NewerNotice } from './NewerNotice';
-import { canCombine, combinedInto, whyCopied } from './picks';
+import { canCombine, combinedInto, noteOf, whyCopied } from './picks';
 import { newerRound, restingRound } from './newer';
 import { approvedDesign, canComment, type Comment } from './pins';
 import { Pile, Room, ViewMenu } from './Stage';
 import { Strip } from './Strip';
 import { useAside, useRoundActions, useSpecs } from './useRound';
-import { YourNote } from './YourNote';
+import { Ask, Asking, type AskWay } from './Ask';
 
 const TRUST = 'studio.trustNotice';
 const trusted = () => {
@@ -177,7 +177,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const [epoch, setEpoch] = useState(0);
   const [spotOn, setSpot] = useState(false);
   const [ask, setAsk] = useState<{ card: Card; goes: string; first: boolean; late: boolean } | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [sure, setSure] = useState(false);
 
   const spec = specOf(card) ?? specOf(cards.find((c) => c.state === 'ready')) ?? artifact?.spec ?? null;
   const examples = useMemo(() => examplesOf(spec), [spec]);
@@ -217,7 +217,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const source = run && combinedInto(runs, run.id);
   const awaited = useRef('');
   useEffect(() => {
-    if (combining) {
+    if (combining && !combining.drawn) {
       awaited.current = combining.into;
       return;
     }
@@ -229,10 +229,20 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     go(roundPlace(place, run!));
     void act.combine((into) => (awaited.current = into));
   };
+  const asking = combining?.ask ? { from: run!, now: combining } : source?.combine?.state === 'working' && source.combine.ask ? { from: source, now: source.combine } : null;
+  const broke = run?.combine?.state === 'failed' ? run.combine : null;
+  const way: AskWay = questions.length ? { by: 'picks' } : talk.notes.known && !talk.notes.agent ? { by: 'copy', copy: act.copyNotes, connect: true } : {
+    by: 'agent',
+    busy: act.busy === 'ask' || talk.busy,
+    ask: (text, count) => {
+      go(roundPlace(place, run!));
+      void act.ask(at, text, count, (into) => (awaited.current = into));
+    },
+  };
   const why = run && talk.notes.known ? whyCopied(run, Boolean(talk.notes.agent)) : '';
   const ending = Boolean(question) && card?.state === 'ready' && act.picked(question.n) === at && !nextUnpicked(questions, act.picked);
   const combines = run && talk.notes.agent && canCombine(run);
-  const strips = combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : (why || combines) && !ending ? '\u00a0' : why === 'layout' ? 'One of your picks is a layout, so your agent designs it in full from its own chat.' : why === 'agent' ? <>Flipbook can combine these for you with Claude Code or Codex. <TextLink onClick={() => go(placeOf('settings', { tab: 'agent' }))}>Connect one</TextLink></> : combines ? `${talk.notes.agent!.name} makes one design of your picks, in a new round.` : '';
+  const strips = asking || broke?.ask ? '' : combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : (why || combines) && !ending ? '\u00a0' : why === 'layout' ? 'One of your picks is a layout, so your agent designs it in full from its own chat.' : why === 'agent' ? <>Flipbook can combine these for you with Claude Code or Codex. <TextLink onClick={() => go(placeOf('settings', { tab: 'agent' }))}>Connect one</TextLink></> : combines ? `${talk.notes.agent!.name} makes one design of your picks, in a new round.` : '';
   const chosen = (c: Card) => c.id !== NOW && (questions.length ? questions.some((q) => act.picked(q.n) === c.id) : run?.approved === c.id);
   const best = agentsPick(run, question);
 
@@ -288,7 +298,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     const first = !late && !trusted();
     if (!goes && !first) return void act.approve(c, tuning(c).values, late);
     setAsk({ card: c, goes, first, late });
-    setAsking(true);
+    setSure(true);
   };
   const toRound = (r: Run | undefined) => (r ? () => go(roundPlace(place, r)) : undefined);
   const earlier = toRound(n > 0 ? rounds[n - 1] : undefined);
@@ -360,8 +370,9 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
-          {open && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <YourNote key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} ask={questions.length ? undefined : act.copyNotes} />}
-          {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
+          {open && !asking && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <Ask key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} way={way} failed={broke?.ask === at ? broke.said : ''} />}
+          {open && asking && <Asking working={asking.now} asked={noteOf(asking.from, asking.now.ask!)} here={asking.from.id !== run!.id} stopping={act.busy === 'stop'} stop={() => act.stopCombine(asking.from.id)} />}
+          {open && !asking && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
           {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
         </About>,
         details,
@@ -435,16 +446,16 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}
-      <Dialog open={asking} title={ask?.first ? 'Before you approve generated code' : ask?.late ? 'Use this instead?' : `Approve ${ask?.card.tag}?`} onClose={() => setAsking(false)} actions={
+      <Dialog open={sure} title={ask?.first ? 'Before you approve generated code' : ask?.late ? 'Use this instead?' : `Approve ${ask?.card.tag}?`} onClose={() => setSure(false)} actions={
         <>
-          <Button onClick={() => setAsking(false)}>Not now</Button>
+          <Button onClick={() => setSure(false)}>Not now</Button>
           <Button look="approve" icon={Check} onClick={() => {
             const { card: c, first, late } = ask!;
             try {
               if (first) localStorage.setItem(TRUST, 'seen');
             } catch {
             }
-            setAsking(false);
+            setSure(false);
             void act.approve(c, tuning(c).values, late);
           }}>{ask?.late ? 'Use this instead' : 'Approve'}</Button>
         </>
@@ -479,7 +490,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   }
   function openActions() {
     const from = combining ? run : source;
-    if (from) return <><Button icon={X} busy={act.busy === 'stop'} onClick={() => act.stopCombine(from.id)}>Stop</Button><Button look="main" busy>Combining</Button></>;
+    if (from) return <>{!(asking && details) && <Button icon={X} busy={act.busy === 'stop'} onClick={() => act.stopCombine(from.id)}>Stop</Button>}<Button look="main" busy>{asking ? 'Drawing' : 'Combining'}</Button></>;
     if (question) {
       const picked = act.picked(question.n);
       const all = !nextUnpicked(questions, act.picked);

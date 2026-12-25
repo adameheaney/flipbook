@@ -161,6 +161,11 @@ export function useRoundActions(run: Run | undefined, number: number, again: () 
         begun((await api.post<{ into: string }>('combine', { runId: run!.id })).into);
         await live.retry();
       }),
+      ask: (variant: string, text: string, count: number, begun: (into: string) => void) => doing('ask', async () => {
+        begun((await api.post<{ into: string }>('ask', { runId: run!.id, variant, text, count })).into);
+        drafts.set(`note/${run!.id}/${variant}`, null);
+        await live.retry();
+      }),
       stopCombine: (from: string) => doing('stop', async () => {
         await api.post('combine/stop', { runId: from });
         await live.retry();

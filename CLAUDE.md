@@ -72,14 +72,15 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
 ## Rules the product keeps
 
 - **Flipbook runs no model.** The person's own agent designs over MCP. Never add a path where Flipbook calls a model or
-  starts an agent CLI. Four exceptions, each only when the person asks for it: Connect or Disconnect may run that
+  starts an agent CLI. Five exceptions, each only when the person asks for it: Connect or Disconnect may run that
   agent's own command that adds or removes Flipbook as an MCP server (such as `claude mcp add`); **Link it with** an
   agent in Setup, or **Sync with** it in a workspace already in use, may run Claude Code or Codex once per click to link
   the app (`server/agents/link.js`), with writes only in the workspace folder; a **comment** on an element of a
   design, or a reply to one, may run one of them once (`server/agents/comment.js`), with writes only in one variant's
-  folder: on an approved design it opens a round with a copy and works on that, never on the design; and **Combine my picks**
+  folder: on an approved design it opens a round with a copy and works on that, never on the design; **Combine my picks**
   on a round of questions may run one of them once (`server/agents/combine.js`), with writes only in the one variant of the
-  new round it opens. Each run is on the agent's own sign-in, with the agent and model chosen in Settings, and without web access.
+  new round it opens; and **Ask** on an option of a round may run one of them once for each option asked for, at most three
+  (the same file), each with writes only in its own variant of the new round. Ask is one request, never a chat. Each run is on the agent's own sign-in, with the agent and model chosen in Settings, and without web access.
   Claude Code gets no shell; Codex works through its shell, inside its own sandbox. A sync never changes the person's own designs, token values, brief or rules. A new job for an agent is a new exception to agree on.
 - **The brief stays slim.** Do not paste lists (tokens, roles, components) into what the agent is told each round. Put
   what it needs in a file it already reads (`tokens.css`, `docs/file-formats.md`) and point it there.

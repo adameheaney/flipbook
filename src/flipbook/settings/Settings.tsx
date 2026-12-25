@@ -47,7 +47,7 @@ const GUIDE = 'Flipbook’s own advice on good design, sent with every design ro
 type JobAgents = { now: string; agents: { id: string; name: string; model: string; models: { id: string; name: string }[] }[] };
 type Job = 'comments' | 'sync';
 const JOBS: { job: Job; title: string; line: string; none: string }[] = [
-  { job: 'comments', title: 'Comments and picks', line: 'Makes the change when you comment on an element, and combines your picks into one design.', none: 'Connect Claude Code or Codex, and it can change what you comment on and combine your picks.' },
+  { job: 'comments', title: 'Comments, asks and picks', line: 'Makes the change when you comment on an element or ask for one, and combines your picks into one design.', none: 'Connect Claude Code or Codex, and it can make the changes you ask for and combine your picks.' },
   { job: 'sync', title: 'Sync', line: 'Links your app, and brings in what is new when you sync.', none: 'Connect Claude Code or Codex, and it can link your app and keep it in step.' },
 ];
 

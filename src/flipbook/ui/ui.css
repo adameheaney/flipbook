@@ -24,14 +24,14 @@
   background-image: linear-gradient(var(--fb-tint), var(--fb-tint));
   transition: --fb-tint var(--motion-duration-hover), transform var(--motion-duration-hover) var(--motion-easing-hover);
 }
-:is(.fb-btn[data-look='main'], .fb-seg button:is([aria-checked='true'], [aria-selected='true']), .fb-chip[aria-pressed='true'], .fb-icon[aria-pressed='true'], .fb-menu [aria-checked='true'], .fb-row[aria-current], .fb-switch[aria-checked='true']) {
+:is(.fb-btn[data-look='main'], .fb-seg button[aria-checked='true'], .fb-chip[aria-pressed='true'], .fb-icon[aria-pressed='true'], .fb-menu [aria-checked='true'], .fb-row[aria-current], .fb-switch[aria-checked='true']) {
   --fb-ink: var(--color-on-accent);
   background-color: var(--color-accent);
   color: var(--color-on-accent);
 }
 @media (hover: hover) {
   :is(.fb-btn, .fb-icon, .fb-seg button, .fb-chip, .fb-menu-btn, .fb-menu > button, .fb-row, .fb-switch):hover:not(:disabled, [aria-disabled='true']) { --fb-tint: color-mix(in srgb, var(--fb-ink) var(--fb-hover), transparent); }
-  :is(.fb-seg [aria-checked='true'], .fb-seg [aria-selected='true'], .fb-row[aria-current]):hover { --fb-tint: transparent !important; }
+  :is(.fb-seg [aria-checked='true'], .fb-row[aria-current]):hover { --fb-tint: transparent !important; }
 }
 
 .fb-btn {
@@ -109,10 +109,9 @@
   color: var(--color-text-muted);
   font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans);
 
-  &:is([aria-checked='true'], [aria-selected='true']) { color: var(--color-on-accent); }
+  &[aria-checked='true'] { color: var(--color-on-accent); }
   & small { font-size: inherit; }
-  &:is([aria-checked='true'], [aria-selected='true']) small { opacity: var(--state-quiet-opacity); }
-  &:hover:not(:disabled, [aria-checked='true'], [aria-selected='true']) { color: var(--color-text); }
+  &:hover:not(:disabled, [aria-checked='true']) { color: var(--color-text); }
   & svg { width: 16px; height: 16px; }
 }
 
@@ -196,6 +195,7 @@
   background: var(--color-surface-raised);
   color: var(--color-text);
   box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-popover);
+  text-align: start;
   white-space: normal;
 
   & > hr { width: 100%; margin: var(--gap-tight) 0; border: 0; border-block-start: var(--border-width) solid var(--color-border); }

@@ -84,6 +84,7 @@
 }
 .fb-moment > .fb-more, .fb-moment > .fb-links { margin-block-end: var(--inset-sm); }
 .fb-became { display: flex; align-items: center; gap: var(--gap-tight); font-size: var(--text-caption-size); }
+.fb-became [aria-current] { font-weight: 600; }
 .fb-became[data-live] { color: var(--color-success-text); font-weight: 600; }
 .fb-became svg { flex: none; width: 14px; height: 14px; stroke-width: 3; }
 .fb-gone > summary { padding: var(--gap-tight) var(--gap-related); border-radius: var(--control-radius-inner); color: var(--color-text-muted); cursor: pointer; }

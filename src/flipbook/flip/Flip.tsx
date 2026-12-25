@@ -310,11 +310,12 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       <PageHead
         title={run ? roundName(run) : spoken(name)}
         past={history(seen)}
-        found={!board && card && (
+        found={card && (
           <FoundMenu count={found.length} title={at === NOW || !run ? `The checks found ${problems(found.length)}` : `${problems(found.length)} with ${card.tag}`}>
             {(close) => (
               <FoundList found={found} old={at === NOW ? oldLine(checks) : ''} ask={fixAsk(run, card, name, found, isCurrent(card, artifact, run?.id))} labelOf={labelOf} see={(cell) => {
                 close();
+                setWide(false);
                 see(cell);
               }} />
             )}

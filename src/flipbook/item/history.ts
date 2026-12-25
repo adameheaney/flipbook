@@ -59,7 +59,7 @@ export function timelineOf(rounds: HistoryRound[], versions: Version[]): Moment[
   ].sort((a, b) => b.at - a.at);
 }
 
-export const becameLine = (v: Pick<Version, 'n' | 'live' | 'source'>) => `${v.source.variant ? `${v.source.variant.toUpperCase()} became` : 'Became'} version ${v.n}${v.live ? ', what you have now' : ''}`;
+export const becameLine = (v: Pick<Version, 'n' | 'live' | 'source' | 'title'>) => `${v.source.variant ? `${v.source.variant.toUpperCase()} became` : 'Became'} version ${v.n}${v.title ? `, ${v.title}` : ''}${v.live ? ', what you have now' : ''}`;
 
 export function versionCards(versions: Version[], artifact: Artifact | undefined, kind: Kind, name: string): Card[] {
   const now = nowCard(artifact);

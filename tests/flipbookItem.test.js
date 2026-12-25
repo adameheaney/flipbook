@@ -59,6 +59,7 @@ test('the history is one list, newest first, with a version under the round it c
 test('a round says which version it became', () => {
   assert.equal(becameLine(version(2, { source: { type: 'approved', variant: 'b' }, live: true })), 'B became version 2, what you have now');
   assert.equal(becameLine(version(1)), 'Became version 1');
+  assert.equal(becameLine(version(1, { title: 'The calm one' })), 'Became version 1, The calm one');
 });
 
 test('versions line up oldest first, and what you have now is last', () => {

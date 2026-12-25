@@ -94,7 +94,7 @@ export const DOCS: Doc[] = [
       { id: 'link', title: 'Link it', body: ['Choose **Bring an app I have**, then your app’s folder. **Link it with Claude Code** or **Codex** has that agent read your code and set up Flipbook, on your own plan. It can write only in the `.flipbook` folder. With another agent, copy the request into its chat.', 'Your app’s components stay where they are. Nothing is copied.'] },
       { id: 'sync', title: 'Keep up with your code', body: ['A linked component is drawn from its own file, so a change in your code shows in Flipbook. **Sync with your app** updates what changed and lists what’s new, which your agent can then add.'] },
       { id: 'build', title: 'Build a design into your app', body: ['Approving doesn’t change your app. When you want a design in it, ask:', { ask: 'Build the approved settings page into my app, then link it in Flipbook.' }] },
-      { id: 'check', title: 'Check what was built', body: ['Once it’s linked, open the design and press **Compare with the design**, under **In your app**. Flip between the two, see them side by side, or see only the differences.', 'Some whole pages can’t be compared, and then the button isn’t there.'] },
+      { id: 'check', title: 'Check what was built', body: ['Once it’s linked, open the design and press **Compare with the design**, under **About this scene** (or component) in the side panel. Flip between the two, see them side by side, or see only the differences.', 'Some whole pages can’t be compared, and then the button isn’t there.'] },
     ],
   },
   {

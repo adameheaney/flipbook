@@ -39,10 +39,11 @@ function Timeline({ story, place, run, version, none, picks, face, see, close }:
   };
   const round = (row: HistoryRound, made: Version[] = []) => {
     const open = row.run.id === run;
+    const here = open || made.some((v) => v.id === version);
     const says = roundSays(row, runs, versions);
     const day = dayOf(row.run.createdAt);
     return (
-      <section key={row.run.id} className="fb-moment" data-open={open || undefined} data-state={made.some((v) => v.live) ? 'now' : says === 'Waiting for you' ? 'wait' : undefined}>
+      <section key={row.run.id} className="fb-moment" data-open={here || undefined} data-state={made.some((v) => v.live) ? 'now' : says === 'Waiting for you' ? 'wait' : undefined}>
         <a href={addressOf(roundPlace(place, row.run))} aria-current={open || undefined} onClick={close}>
           <b>{row.gone ? day : `Round ${row.n}`}</b>
           <small>{row.gone ? 'Dismissed' : day}</small>
@@ -52,7 +53,7 @@ function Timeline({ story, place, run, version, none, picks, face, see, close }:
         {made.map((v) => (
           <p key={v.id} className="fb-became" data-live={v.live || undefined}>
             {v.live && <Check aria-hidden />}
-            <TextLink onClick={() => show(v)}>{becameLine(v)}</TextLink>
+            <TextLink aria-current={v.id === version || undefined} onClick={() => show(v)}>{becameLine(v)}</TextLink>
           </p>
         ))}
         {!row.gone && !made.length && <small>{says}</small>}
@@ -67,7 +68,6 @@ function Timeline({ story, place, run, version, none, picks, face, see, close }:
         </p>
       )}
       {reading && <SideWait />}
-      {!reading && !story.failed && !moments.length && !gone.length && <AskRound {...none} />}
       {!reading && moments.map((m) =>
         'row' in m ? round(m.row, m.made) : (
           <section key={m.id} className="fb-moment" data-open={m.version.id === version || undefined} data-state={m.version.live ? 'now' : undefined}>
@@ -84,8 +84,9 @@ function Timeline({ story, place, run, version, none, picks, face, see, close }:
           </section>
         ),
       )}
+      {!reading && !story.failed && !story.rounds.length && <AskRound line={versions.length ? 'No rounds yet. Ask your agent for a few directions, and they’re kept here.' : none.line} ask={none.ask} />}
       {!reading && gone.length > 0 && (
-        <details className="fb-gone">
+        <details className="fb-gone" open={gone.some((r) => r.run.id === run) || undefined}>
           <summary>{gone.length === 1 ? '1 dismissed round' : `${gone.length} dismissed rounds`}</summary>
           {gone.map((row) => round(row))}
         </details>

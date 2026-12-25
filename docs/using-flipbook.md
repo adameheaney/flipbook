@@ -188,16 +188,16 @@ Earlier versions, comparisons, dismissed options and rounds of tokens have no **
 
 The button beside a design's name says which round or version you are looking at, such as **Round 3** or **Version 2**. It opens everything that happened to the design in one list, newest first.
 
-- **A round** has its request, its options and how it ended. Click its name or an option to open it. When one of its options was approved, the round says which version that became, with a check on the one you have now.
+- **A round** has its request, its options and how it ended. Click its name or an option to open it. When one of its options was approved, the round says which version that became, with the name you gave it and a check on the one you have now.
 - **A version** that did not come from a round, such as an edit or a tuning you kept, has a line of its own.
 - **Dismissed rounds** are folded at the end. An open one has **Bring the round back**.
-- With no rounds or versions yet, **Copy for your agent** asks for three directions.
+- While there are no rounds, **Copy for your agent** asks for three directions.
 
 Opening a version shows how the design looked then. You can flip through the versions, see what changed and what you asked for, and give one a name. **Use this again** makes it the design you have now, as a new version. **Use only the look**, when offered, brings back its code and tuning and keeps today's examples. If your tokens were different then, **Draw it with** switches between today's tokens and the ones it had.
 
 ### Compare with the design
 
-Once a design is built and drawn from your app, **Compare with the design** (under **In your app**) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
+Once a design is built and drawn from your app, **Compare with the design** (under **In your app**, in the folded **About this scene**) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
 
 - **Flip between them** puts both in the same spot. X or an arrow key switches, so even a small shift stands out.
 - **Side by side** shows both at once, and the pages scroll together. A pane that scrolls inside a page does not follow.

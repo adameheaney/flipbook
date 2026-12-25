@@ -222,7 +222,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
       <PageHead
         title="Tokens"
         past={history(gone ? 'Dismissed round' : `Round ${n + 1}`)}
-        found={!board && card && (
+        found={card && (
           <FoundMenu count={hard.length + foundLines.length} title={`${problems(hard.length + foundLines.length)} with ${card.tag}`}>
             {() => <TokenProblems hard={hard.map(hardLine)} found={foundLines} tag={card.tag} fix={tokensFixAsk(run, card, [...hard.map(hardLine), ...foundLines])} />}
           </FoundMenu>

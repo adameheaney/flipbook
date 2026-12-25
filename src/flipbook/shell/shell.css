@@ -197,9 +197,9 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
   & > .fb-note { margin-block-end: var(--gap-tight); }
   & code { font: var(--text-code-weight) var(--text-code-size) / var(--text-code-line) var(--font-family-mono); }
   & > code { padding: var(--gap-tight) var(--inset-sm); border-radius: var(--control-radius-inner); background: var(--color-surface); }
-  & details { width: 100%; color: var(--color-text-muted); font-size: var(--text-caption-size); }
-  & summary { width: max-content; margin-inline: auto; padding: var(--gap-tight) var(--inset-sm); border-radius: var(--control-radius-inner); cursor: pointer; }
-  & summary:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
+  & > details { width: 100%; color: var(--color-text-muted); font-size: var(--text-caption-size); }
+  & > details > summary { width: max-content; margin-inline: auto; padding: var(--gap-tight) var(--inset-sm); border-radius: var(--control-radius-inner); cursor: pointer; }
+  & > details > summary:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
   & pre { margin: var(--gap-tight) 0 0; padding: var(--inset-md); overflow-x: auto; border-radius: var(--control-radius); background: var(--color-surface); color: var(--color-text); font: var(--text-code-weight) var(--text-code-size) / var(--text-code-line) var(--font-family-mono); text-align: start; }
 }
 .fb-trouble-do { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--control-gap); width: 100%; margin-block-start: var(--gap-tight); }

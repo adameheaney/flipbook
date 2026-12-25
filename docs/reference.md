@@ -73,7 +73,8 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         theme and display flags, with the workspace CSS it used and its frame size. When a thumbnail
                         mounts again at the same look and size (back on a screen, or scrolled back), the copy is put in
                         at once: no module import, no React and no wait for its turn. Changing its view, props or forced
-                        states draws it live as before. While a new version draws, a thumbnail keeps the last picture
+                        states draws it live as before. A design whose HTML a browser would nest differently when it reads it
+                        back, such as a button inside a button, is never kept and draws live each time. While a new version draws, a thumbnail keeps the last picture
                         on top (src/flipbook/flip/layers.ts), and a first drawing finishes before the next version starts,
                         so files that keep changing never leave it on the loading lines. Any change to a compiled file empties the cache, a design's own
                         .css files included. A copy is not kept when the design used a canvas, its CSS list was not

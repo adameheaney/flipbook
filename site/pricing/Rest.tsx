@@ -4,7 +4,7 @@ const ASKED = [
   ['Is there a trial that runs out?', 'No. Nothing runs out and nothing is locked.'],
   ['Do I need a card or an account?', 'Neither. You download Flipbook and open it.'],
   ['Can I use it at work?', 'Yes. The one thing the license rules out is using it to make a product that competes with Flipbook.'],
-  ['Will it cost something later?', 'No. Zero payments, ever.'],
+  ['Will it cost something later?', 'No. It’s completely free, and there’s nothing to pay later.'],
 ];
 
 export const Why = () => (

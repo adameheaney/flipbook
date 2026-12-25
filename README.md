@@ -118,12 +118,12 @@ Browse flavors, libraries, references and motion patterns. Pin what you like to 
 
 The ideas and the research behind them: [flavors](docs/flavors.md), [libraries](docs/libraries.md), [references](docs/references.md) and [patterns](docs/patterns.md).
 
-Found a problem, or have an idea? [Open an issue](https://github.com/adameheaney/flipbook/issues/new/choose). [Helping with Flipbook](CONTRIBUTING.md) says how they are handled, and when code is welcome. Security problems go [here, in private](SECURITY.md).
+Found a problem, or have an idea? [Open an issue](https://github.com/adameheaney/flipbook/issues/new/choose). [Helping with Flipbook](CONTRIBUTING.md) says how they are handled. Security problems go [here, in private](SECURITY.md).
 
 Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)), and [Versions and releases](docs/releases.md) says how a new version is made.
 
 ## License
 
-Flipbook is **source available** under the [PolyForm Shield License 1.0.0](LICENSE.md). Use it for anything, at work included, change it, and share it with the license and its notice. The one thing you may not do is use it to provide a product that competes with Flipbook, paid or free. The license text is what counts, not this summary.
+Flipbook is **source available** under the [PolyForm Internal Use License 1.0.0](LICENSE.md), with a few extra permissions at the end of that file. Use it for your own projects, at work and for clients, and change your own copy. You may not share Flipbook itself, changed or not: send people here instead. What you design with it is yours to use, share and sell. The license text is what counts, not this summary.
 
-The license covers the code. It gives no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. If you share a changed version, take those out and give it its own name. The logos of other products on the website belong to their owners.
+The license covers the code. It gives no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. The logos of other products on the website belong to their owners.

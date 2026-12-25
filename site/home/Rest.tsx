@@ -56,7 +56,7 @@ const ASKED = [
   ['Which apps does it work with?', 'React apps. You can also start a new design system with no app at all.'],
   ['Does my work leave my computer?', 'Not through Flipbook. It runs on your computer and your designs are plain files there. The app asks GitHub if there’s a newer version or any news, and sends nothing about your work. Your agent talks to its own service, as it always does.'],
   ['Which computers does it run on?', 'Windows, Mac and Linux.'],
-  ['Can I read the code?', 'Yes. You can read, change and share it. The one thing you can’t do is use it to make a product that competes with Flipbook.'],
+  ['Can I read the code?', 'Yes. You can read it and change your own copy. You can’t share Flipbook itself, changed or not, but what you design with it is yours.'],
 ];
 
 export const Asked = () => (

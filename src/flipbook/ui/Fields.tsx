@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react';
-import type { InputHTMLAttributes, KeyboardEvent, ReactNode, Ref, TextareaHTMLAttributes } from 'react';
+import type { CSSProperties, InputHTMLAttributes, KeyboardEvent, ReactNode, Ref, TextareaHTMLAttributes } from 'react';
 import { Search, X } from '../icons';
 import { IconButton } from './Button';
 
@@ -77,13 +77,14 @@ type SliderProps = { label: string; value: number; min: number; max: number; ste
 
 export function Slider({ label, value, min, max, step = 1, unit = '', help, onChange }: SliderProps) {
   const id = useId();
+  const at = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
     <div className="fb-slider">
       <label htmlFor={id}>
         {label}
         <output htmlFor={id}>{`${value}${unit}`}</output>
       </label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={`${value}${unit}`} aria-describedby={help ? `${id}-said` : undefined} onChange={(e) => onChange(Number(e.target.value))} />
+      <input id={id} type="range" style={{ '--fb-at': `${at}%` } as CSSProperties} min={min} max={max} step={step} value={value} aria-valuetext={`${value}${unit}`} aria-describedby={help ? `${id}-said` : undefined} onChange={(e) => onChange(Number(e.target.value))} />
       {help && <p id={`${id}-said`}>{help}</p>}
     </div>
   );

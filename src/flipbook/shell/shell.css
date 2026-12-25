@@ -32,7 +32,7 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
 
     & svg { width: 16px; height: 16px; }
     &:is(:hover:enabled, [aria-expanded='true']) { color: var(--fb-bar-ink, var(--color-on-rail)); }
-    &:focus-visible { outline: var(--focus-ring-width) solid var(--fb-bar-ink, var(--color-on-rail)); }
+    &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
     &:disabled { opacity: var(--state-disabled-opacity); cursor: default; }
   }
   & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px var(--gap-tight); }
@@ -49,7 +49,7 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
     & > button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
     & > button:hover { color: var(--color-on-rail); }
     & svg { width: 14px; height: 14px; }
-    & > :focus-visible { outline: var(--focus-ring-width) solid var(--color-on-rail); }
+    & > :focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
   }
   & > button.fb-bar-update {
     font: inherit;
@@ -62,14 +62,14 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
     margin-inline-start: auto;
     padding-inline: var(--inset-sm);
     border-radius: var(--control-radius-inner);
-    background: var(--color-on-rail);
-    color: var(--color-rail);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
     white-space: nowrap;
 
     & svg { width: 14px; height: 14px; }
-    &:is(:hover:enabled, [aria-expanded='true']) { color: var(--color-rail); }
-    &:hover { background: color-mix(in srgb, var(--color-on-rail) 88%, var(--color-rail)); }
-    &:focus-visible { outline: var(--focus-ring-width) solid var(--color-on-rail); outline-offset: 2px; }
+    &:is(:hover:enabled, [aria-expanded='true']) { color: var(--color-on-accent); }
+    &:hover { background: color-mix(in srgb, var(--color-accent) 88%, var(--color-on-accent)); }
+    &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: 2px; }
   }
 }
 :is(.fb-dialog, .fb-menu, .fb-tip) { -webkit-app-region: no-drag; }
@@ -88,12 +88,12 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
   overflow-y: auto;
   scrollbar-width: none;
   background: var(--color-rail);
+  box-shadow: inset calc(-1 * var(--border-width)) 0 0 var(--color-border);
   color: var(--color-on-rail-muted);
 
   & > span { flex: 1; }
   & > .fb-tip-host { flex: none; margin-block-start: var(--gap-tight); }
   & > :is(a, button) {
-    --color-focus: var(--color-on-rail);
     position: relative;
     flex: none;
     display: flex;
@@ -116,7 +116,7 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
     & svg { width: 21px; height: 21px; }
     &:hover { color: var(--color-on-rail); }
     &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
-    &[aria-current] { background: var(--color-on-rail); color: var(--color-rail); }
+    &[aria-current] { background: var(--color-rail-selected); color: var(--color-on-rail); }
   }
   & .fb-dot { position: absolute; inset: 8px 14px auto auto; }
   & > button.fb-flippy, & > button.fb-flippy:hover { width: 50px; height: 50px; margin-block: -4px 10px; background: none; cursor: pointer; }
@@ -124,7 +124,6 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
   & > button.fb-flippy:active > svg { scale: 1.08 0.86; }
 }
 .fb-menu-face {
-  --color-focus: var(--color-on-rail);
   display: grid;
   place-items: center;
   width: 40px;

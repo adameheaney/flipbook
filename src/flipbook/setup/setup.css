@@ -87,7 +87,7 @@
   & > button:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
   & > button[aria-disabled] { cursor: default; }
   & > button[aria-disabled] > * { opacity: var(--state-disabled-opacity); }
-  & > button[aria-pressed='true'] .fb-media { box-shadow: 0 0 0 3px var(--color-accent); }
+  & > button[aria-pressed='true'] .fb-media { box-shadow: 0 0 0 3px var(--color-selected-edge); }
   & > button > b { padding-inline-start: 2px; font: var(--text-card-title-weight) var(--text-label-size) / 1.2 var(--font-family-heading); }
   & > button > i { position: absolute; inset: 8px 8px auto auto; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--control-radius-inner); background: var(--color-accent); color: var(--color-on-accent); }
   & > button > i svg { width: 15px; height: 15px; stroke-width: 3; }

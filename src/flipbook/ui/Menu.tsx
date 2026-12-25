@@ -46,7 +46,7 @@ export function Menu({ label, items, icon: Face, text, face, beside, end, disabl
     >
       {Face && <Face aria-hidden />}
       {face}
-      {text}
+      {text && <span>{text}</span>}
       {text && <ChevronDown aria-hidden />}
     </button>
   );

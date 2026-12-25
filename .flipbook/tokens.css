@@ -3,23 +3,24 @@
 @import url("/api/fonts/package/@fontsource-variable/outfit/index.css");
 :root {
   /* Surfaces: What things sit on. */
-  --color-bg: #ececec; /* The page behind everything. */
-  --color-surface: #ffffff; /* Cards, panels and tables on the page. */
-  --color-surface-sunken: #f4f4f4; /* An area set back from the surface: a well, a table header, a track. */
-  --color-surface-raised: #ffffff; /* What floats above: menus, popovers, dialogs. */
-  --color-surface-inverse: #111111; /* The opposite of the page, such as a tooltip. */
+  --color-bg: #eff0f2; /* The page behind everything. */
+  --color-surface: #fcfcfd; /* Cards, panels and tables on the page. */
+  --color-surface-sunken: #f0f1f3; /* An area set back from the surface: a well, a table header, a track. */
+  --color-surface-raised: #fcfcfd; /* What floats above: menus, popovers, dialogs. */
+  --color-surface-inverse: #2a2b2f; /* The opposite of the page, such as a tooltip. */
   --color-backdrop: #00000073; /* The see-through cover behind a dialog. */
-  --color-skeleton: #e9e9e9; /* Placeholder shapes while content loads. */
+  --color-skeleton: #e6e7ea; /* Placeholder shapes while content loads. */
   /* Text colors: Text and the icons beside it. */
-  --color-text: #111111; /* Default text and icons. */
-  --color-text-muted: #5c5c5c; /* Secondary text that must still be read. */
-  --color-text-inverse: #ffffff; /* Text on surface-inverse. */
+  --color-text: #1f2023; /* Default text and icons. */
+  --color-text-muted: #5b5e65; /* Secondary text that must still be read. */
+  --color-text-inverse: #fcfcfd; /* Text on surface-inverse. */
+  --color-link: #1f2023; /* A link in text. */
   /* Lines: Edges, dividers and the focus ring. */
-  --color-border: #1111111f; /* Dividers and the edges of cards. */
-  --color-border-strong: #858585; /* An edge that must be seen, such as a field or a checkbox. */
-  --color-focus: var(--color-magenta-600); /* The keyboard focus ring. */
+  --color-border: #1f20231f; /* Dividers and the edges of cards. */
+  --color-border-strong: #85888f; /* An edge that must be seen, such as a field or a checkbox. */
+  --color-focus: #1f2023; /* The keyboard focus ring. */
   /* Accent: The brand color: primary actions and what is selected. */
-  --color-accent: #111111; /* The primary button, a checked control, the active item. */
+  --color-accent: #2b2d31; /* Graphite, for what you can click or what is on: the main button, switches, sliders. Never for what is only selected. */
   --color-on-accent: #ffffff; /* Text and icons on the accent fill. */
   /* Status: What went wrong, what went well, what to watch and what to know. */
   --color-danger: #b3322a; /* Errors and destructive actions: a solid fill, such as a badge or a bar. */
@@ -117,15 +118,19 @@
   --color-magenta-600: #c60090;
   --color-highlighter-400: #c3de00;
   --color-pencil-500: #3075fe;
-  --color-ink: #111111; /* Black in both modes: the face of the note, and text on the selected square of the side navigation. */
+  --color-ink: #111111; /* Black in both modes, such as the face of the note. */
   --color-paper: #ffffff;
   --color-gold: oklch(0.62 0.13 82); /* The thumbs up on the option your agent would pick. */
-  --color-on-accent-gold: oklch(0.84 0.15 88); /* The same thumbs up on the accent color, when that option is in view. */
-  --color-rail: #111111; /* The side navigation, black in light and dark. */
-  --color-on-rail: #ffffff; /* The selected square in the side navigation, and text under the pointer. */
-  --color-on-rail-muted: #b4b4b4; /* Text and icons in the side navigation. */
+  --color-on-inverse-gold: oklch(0.84 0.15 88); /* The same thumbs up on surface-inverse, when that option is in view. */
+  --color-rail: #e7e8eb; /* The side navigation, a shade away from the panels. */
+  --color-on-rail: #1f2023; /* Text in the side navigation when selected or under the pointer. */
+  --color-on-rail-muted: #575a61; /* Text and icons in the side navigation. */
   --color-design-light: #ffffff; /* Behind a light design while it is shown. */
   --color-design-dark: #181818; /* Behind a dark design while it is shown. */
+  --color-selected: #e4e6ea; /* Behind the selected row in a list or menu. */
+  --color-selected-raised: #ffffff; /* The selected tab or choice, raised from the group it is in. */
+  --color-selected-edge: #6b6f77; /* The ring around a selected choice or picture. */
+  --color-rail-selected: #ffffff; /* The selected square in the side navigation. */
   --text-rail-size: 0.75rem; /* The labels of the side navigation. The only text under 13px. */
   --rail-item-radius: 0.875rem; /* The corners of a square in the side navigation. */
   --rail-item-width: 3.75rem; /* The width of a square in the side navigation. */
@@ -138,28 +143,35 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #101010;
-  --color-surface: #1b1b1b;
-  --color-surface-sunken: #262626;
-  --color-surface-raised: #1b1b1b;
-  --color-surface-inverse: #f4f4f4;
+  --color-bg: #18191b;
+  --color-surface: #202124;
+  --color-surface-sunken: #2a2b2f;
+  --color-surface-raised: #232428;
+  --color-surface-inverse: #e8e9eb;
   --color-backdrop: #000000a6;
-  --color-skeleton: #2f2f2f;
-  --color-text: #f4f4f4;
-  --color-text-muted: #a6a6a6;
-  --color-text-inverse: #111111;
-  --color-border: #ffffff21;
-  --color-border-strong: #7d7d7d;
-  --color-focus: var(--color-magenta-300);
-  --color-accent: #f4f4f4;
-  --color-on-accent: #111111;
+  --color-skeleton: #303136;
+  --color-text: #e8e9eb;
+  --color-text-muted: #a5a7ad;
+  --color-text-inverse: #1f2023;
+  --color-border: #ffffff1f;
+  --color-border-strong: #85888f;
+  --color-focus: #e8e9eb;
+  --color-accent: #dcdee2;
+  --color-on-accent: #18191b;
   --color-danger: #a5352c;
   --color-danger-text: #ff9a90;
   --color-success: #24804e;
-  --color-success-text: #5ea17d;
+  --color-success-text: #74b896;
   --color-warning-text: oklch(0.82 0.14 70);
   --color-gold: oklch(0.84 0.15 88);
-  --color-on-accent-gold: oklch(0.62 0.13 82);
-  --color-rail: #000000;
+  --color-on-inverse-gold: oklch(0.62 0.13 82);
+  --color-rail: #1c1d20;
+  --color-on-rail: #f2f3f4;
+  --color-on-rail-muted: #a5a7ad;
+  --color-link: #e8e9eb;
+  --color-selected: #3b3d43;
+  --color-selected-raised: #5c5f67;
+  --color-selected-edge: #8b8e95;
+  --color-rail-selected: #45474d;
   --shadow-popover: 0 1px 2px #00000066, 0 18px 40px -18px #000000cc;
 }

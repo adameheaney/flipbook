@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Decision, Kind } from '../../types';
-import { Check, Focus } from '../icons';
-import { Tooltip } from '../ui';
+import { Check } from '../icons';
 import { PickMark } from './AgentsPick';
 import type { Card } from './cards';
 import { NOW, spokenCard, tagOf } from './cards';
@@ -29,10 +28,9 @@ type StripProps = {
   children: ReactNode;
   spot?: string;
   comments?: (id: string) => number;
-  spotting?: { on: boolean; set: (on: boolean) => void };
 };
 
-export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, spotting, ...look }: StripProps) {
+export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, ...look }: StripProps) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -48,14 +46,6 @@ export function Strip({ cards, at, questions, question, picked, chosen, best, wh
               {picked(q.n) && <em>{picked(q.n).toUpperCase()}</em>}
             </button>
           ))}
-          {spotting && (
-            <Tooltip text={spotting.on ? 'Show the whole design' : 'Fade all but the part in question'}>
-              <button type="button" className="fb-spot" aria-pressed={spotting.on} onClick={() => spotting.set(!spotting.on)}>
-                <Focus aria-hidden />
-                Spotlight
-              </button>
-            </Tooltip>
-          )}
         </div>
       )}
       {title && <h3>{title}</h3>}

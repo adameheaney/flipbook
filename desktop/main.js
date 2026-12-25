@@ -120,7 +120,7 @@ const ink = (color) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 < 140 ? '#c9c9c9' : '#3a3a3a';
 };
-const rail = () => (nativeTheme.shouldUseDarkColors ? '#000000' : '#111111');
+const rail = () => (nativeTheme.shouldUseDarkColors ? '#1c1d20' : '#e7e8eb');
 const paper = () => (nativeTheme.shouldUseDarkColors ? '#141414' : '#ffffff');
 
 function editMenu(contents, { isEditable, selectionText, editFlags, misspelledWord, dictionarySuggestions }) {
@@ -134,8 +134,8 @@ function editMenu(contents, { isEditable, selectionText, editFlags, misspelledWo
 }
 
 const barLook = (behind = paper()) => ({ titleBarStyle: 'hidden', titleBarOverlay: MAC ? { height: BAR } : { color: '#00000000', symbolColor: ink(behind), height: BAR } });
-const followColor = (win) => {
-  if (!MAC) win.webContents.on('did-change-theme-color', (_e, color) => color && win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink(color), height: BAR }));
+const followColor = (win, contents = win.webContents) => {
+  if (!MAC) contents.on('did-change-theme-color', (_e, color) => color && !win.isDestroyed() && win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink(color), height: BAR }));
 };
 const drawsBar = (url) => url.startsWith(`${ORIGIN}/view/`) || new URL(url).pathname === '/';
 
@@ -202,7 +202,7 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const areas = [home, ...screen.getAllDisplays().filter((d) => d.id !== home.id)].map((d) => d.workArea);
   const { maximized, ...bounds } = windowPlace(keptPlace(), areas);
   const win = new BrowserWindow({ ...bounds, show: false, title: 'Flipbook', icon: ICON, backgroundColor: rail(), ...barLook(rail()), webPreferences: SAFE });
-  const cover = coverWindow(win, ORIGIN, SAFE);
+  const cover = coverWindow(win, ORIGIN, SAFE, followColor);
   followColor(win);
   mainWindow = win;
   void cover.drawn.then(() => {

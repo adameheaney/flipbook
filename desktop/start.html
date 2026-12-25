@@ -2,21 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="theme-color" content="" />
     <title>Flipbook</title>
     <style>
-      html { --rail: #111111; height: 100%; overflow: hidden; }
-      html[data-theme='dark'] { --rail: #000000; }
+      html { --rail: #e7e8eb; --booky: #1f2023; height: 100%; overflow: hidden; }
+      html[data-theme='dark'] { --rail: #1c1d20; --booky: #f2f3f4; }
       body { height: 100%; margin: 0; -webkit-app-region: drag; user-select: none; }
       #cover { position: fixed; inset: 0; background: var(--rail); }
       .move { position: fixed; inset: calc(50% - 66px) auto auto calc(50% - 66px); width: 132px; height: 132px; transform-origin: 0 0; }
       #flippy { position: relative; width: 100%; height: 100%; opacity: 0; }
       #flippy svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-      .note { fill: #ffffff; stroke: var(--rail); stroke-width: 8; paint-order: stroke; }
+      .note { fill: var(--booky); stroke: var(--rail); stroke-width: 8; paint-order: stroke; }
       #white { transform: translate(-7.17%, 11.27%) rotate(-9deg); }
       #white .eyes { opacity: 0; }
       #pink { transform: translate(10.75%, -9.09%) rotate(5deg); }
       #pink .note { fill: #f81cb7; stroke-width: 4; paint-order: normal; }
       .eyes { fill: none; stroke: #111111; stroke-width: 7; stroke-linecap: round; }
+      #white .eyes { stroke: var(--rail); }
     </style>
   </head>
   <body>
@@ -39,6 +41,7 @@
       const kept = localStorage.getItem('flipbook.theme') ?? localStorage.getItem('studio.mode');
       const dark = kept === 'dark' || (kept !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--rail').trim();
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const [cover, across, down, flippy, white, pink, left, right] = ['cover', 'across', 'down', 'flippy', 'white', 'pink', 'left', 'right'].map((id) => document.getElementById(id));
       const TRADE = 1050;

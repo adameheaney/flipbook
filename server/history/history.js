@@ -364,14 +364,15 @@ function withoutChecks(v) {
 function withChosenNow(file, text) {
   const now = S.readJson(file, null);
   if (!now) return text;
-  const { chosen, yourNotes, ...run } = JSON.parse(text);
-  if (same(chosen, now.chosen) && same(yourNotes, now.yourNotes)) return text;
-  return JSON.stringify({ ...run, ...(now.chosen ? { chosen: now.chosen } : {}), ...(now.yourNotes ? { yourNotes: now.yourNotes } : {}) }, null, 2) + '\n';
+  const { chosen, yourNotes, combine, ...run } = JSON.parse(text);
+  if (same(chosen, now.chosen) && same(yourNotes, now.yourNotes) && same(combine, now.combine)) return text;
+  return JSON.stringify({ ...run, ...(now.chosen ? { chosen: now.chosen } : {}), ...(now.yourNotes ? { yourNotes: now.yourNotes } : {}), ...(now.combine ? { combine: now.combine } : {}) }, null, 2) + '\n';
 }
 
 function roundPrint(text) {
   try {
-    const { chosen, yourNotes, ...run } = JSON.parse(text);
+    const { chosen, yourNotes, combine, ...rest } = JSON.parse(text);
+    const run = combine?.state === 'working' ? { ...rest, combine } : rest;
     const variants = (run.variants || []).map(withoutChecks).map((v) => (['generating', 'stopped'].includes(v?.status) ? { ...v, status: 'stopped', finishedAt: 0 } : v));
     return JSON.stringify(inOrder({ ...run, variants }));
   } catch {

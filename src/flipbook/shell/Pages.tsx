@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { CaughtUp } from '../activity/CaughtUp';
 import { FIRST_ASKS, FirstAsk, type FirstKind } from '../activity/FirstAsk';
 import { firstStep, inSetup } from '../activity/steps';
@@ -11,6 +12,7 @@ import { ExploreRules } from '../direction/ExploreRules';
 import { MoodPage } from '../direction/MoodPage';
 import { RulesPage } from '../direction/RulesPage';
 import { Flip } from '../flip/Flip';
+import { roundPlace } from '../item/history';
 import type { Run } from '../../types';
 import { HelpPage, type HelpTab } from '../help/Help';
 import { SettingsPage, type SettingsTab } from '../settings/Settings';
@@ -24,6 +26,16 @@ import { Trouble } from './States';
 import { go } from './useAddress';
 
 const roundAt = ({ place, artifact }: Shown, runs: Run[]) => (place.round ? runs.find((r) => r.id === place.round && r.kind === artifact?.kind && r.name === artifact.name) : undefined);
+
+function useBackToPicks({ place }: Shown, runs: Run[]) {
+  const from = useRef(new Map<string, string>());
+  useEffect(() => {
+    for (const { id } of runs) from.current.delete(id);
+    for (const { id, combine } of runs) if (combine?.state === 'working') from.current.set(combine.into, id);
+    const picks = runs.some((r) => r.id === place.round) ? undefined : runs.find((r) => r.id === from.current.get(place.round));
+    if (picks) go(roundPlace(place, picks));
+  }, [runs]);
+}
 
 function LookFirst({ kind }: { kind: 'tokens' | Exclude<FirstKind, 'activity'> }) {
   const { setup } = useTools();
@@ -43,6 +55,7 @@ export function Main({ shown, onList }: { shown: Shown; onList?: () => void }) {
   const { place, run, artifact, lost, empty } = shown;
   const { runs, project } = useLive();
   const begin = useBegin();
+  useBackToPicks(shown, runs);
   const needs = needsLook(project!, runs);
   const linking = inSetup(begin, project!, runs);
   if (lost) return <Trouble quiet title={`${lost} isn’t here`} line={`It may have been renamed or deleted. What’s there now is in the ${ROOM_NAMES[place.room]} list.`} />;

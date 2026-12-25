@@ -5,7 +5,7 @@ import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import type { Artifact, Kind, Run, Spec } from '../../types';
 import { viewPath } from '../../viewAddress';
-import { Check, Copy, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
+import { Blend, Check, Copy, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
 import { ItemDetails } from '../item/ItemDetails';
 import { ItemHistory } from '../item/ItemHistory';
@@ -46,6 +46,7 @@ import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
 import { NewerNotice } from './NewerNotice';
+import { canCombine, combinedInto } from './picks';
 import { newerRound, restingRound } from './newer';
 import { approvedDesign, canComment, type Comment } from './pins';
 import { Pile, Room, ViewMenu } from './Stage';
@@ -197,7 +198,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     writing(drafting);
     return () => writing(false);
   }, [drafting]);
-  const commenting = canComment({ card, open, board, design, failed: Boolean(failed) });
+  const commenting = run?.combine?.state !== 'working' && !combinedInto(runs, run?.id ?? '') && canComment({ card, open, board, design, failed: Boolean(failed) });
   const drawn = card?.state === 'ready' && !failed;
   const versions = story.versions?.versions;
   const current = versions?.find((v) => v.live);
@@ -212,6 +213,23 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     });
   const labelOf = (cell: string) => (part ? playing.examples : examples).find((x) => x.id === cell)?.label ?? '';
   const tuning = (c: Card) => tuningOf(c, specOf(c), artifact, run?.id, done ? NO_TUNES : tuned);
+  const combining = run?.combine?.state === 'working' ? run.combine : null;
+  const source = run && combinedInto(runs, run.id);
+  const awaited = useRef('');
+  useEffect(() => {
+    if (combining) {
+      awaited.current = combining.into;
+      return;
+    }
+    const made = runs.find((r) => r.id === awaited.current);
+    awaited.current = '';
+    if (made?.variants.some((v) => v.status === 'ready')) go(roundPlace(place, made));
+  }, [runs]);
+  const combine = () => {
+    go(roundPlace(place, run!));
+    void act.combine((into) => (awaited.current = into));
+  };
+  const strips = combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : '';
   const chosen = (c: Card) => c.id !== NOW && (questions.length ? questions.some((q) => act.picked(q.n) === c.id) : run?.approved === c.id);
   const best = agentsPick(run, question);
 
@@ -393,7 +411,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
             setWide(false);
             requestAnimationFrame(() => document.querySelector<HTMLElement>('.fb-cards [aria-pressed="true"]')?.focus());
           }}
-          pick={open && questions.length ? (id) => {
+          pick={open && !combining && questions.length ? (id) => {
             const q = questions.find((x) => x.options.includes(id));
             if (!q) return;
             setTopic(q.n);
@@ -410,7 +428,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (
-        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count}>
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={open ? strips : ''}>
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}
@@ -457,6 +475,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     );
   }
   function openActions() {
+    const from = combining ? run : source;
+    if (from) return <><Button icon={X} busy={act.busy === 'stop'} onClick={() => act.stopCombine(from.id)}>Stop</Button><Button look="main" busy>Combining</Button></>;
     if (question) {
       const picked = act.picked(question.n);
       const all = !nextUnpicked(questions, act.picked);
@@ -467,7 +487,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       return (
         <>
           <Button onClick={(e) => pick(at, e)}>Clear pick</Button>
-          {all && <Button look="main" icon={Copy} onClick={act.copyPicks}>Copy request</Button>}
+          {all && (talk.notes.agent && canCombine(run!) ? <Button look="main" icon={Blend} busy={act.busy === 'combine'} onClick={combine}>Combine my picks</Button> : <Button look="main" icon={Copy} onClick={act.copyPicks}>Copy for your agent</Button>)}
         </>
       );
     }

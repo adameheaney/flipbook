@@ -117,6 +117,10 @@
 }
 .fb-strip > h3, .fb-situations h3 { color: var(--color-text-muted); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); }
 .fb-strip > h3 { margin-block-end: var(--gap-tight); text-align: center; }
+.fb-strip-say { margin: 0 0 var(--gap-tight); color: var(--color-text-muted); font-size: var(--text-caption-size); text-align: center; text-wrap: balance;
+
+  &:empty { display: none; }
+}
 .fb-strip-row { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: var(--gap-related); }
 .fb-where { display: flex; align-items: center; gap: var(--gap-tight); font: var(--text-label-weight) var(--text-label-size) / 1 var(--font-family-heading); white-space: nowrap; }
 .fb-act { display: flex; justify-content: flex-end; gap: var(--control-gap); }

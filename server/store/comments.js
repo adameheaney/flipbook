@@ -59,5 +59,5 @@ export const isChanging = (runId, variant) => Boolean(changingIn(runId, variant)
 
 export function refuseWhileChanging(runId, variant, more = '') {
   const now = changingIn(runId, variant);
-  if (now) throw new HttpError(409, `Variant ${now.variant.toUpperCase()} is being changed after a comment. Wait until that is done, or stop it on the comment.${more}`);
+  if (now) throw new HttpError(409, `Variant ${now.variant.toUpperCase()} is being changed by an agent Flipbook started. Wait until that is done, or stop it in Flipbook.${more}`);
 }

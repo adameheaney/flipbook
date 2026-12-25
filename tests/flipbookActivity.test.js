@@ -24,7 +24,7 @@ describe('what the Activity list says', () => {
   test('a question round counts what is left, then asks you to tell your agent', () => {
     assert.equal(roundLine(asked({})), '2 questions to settle');
     assert.equal(roundLine(asked({ 1: '1a' })), '1 question to settle');
-    assert.equal(roundLine(asked({ 1: '1a', 2: '2b' })), 'Picks ready, tell your agent');
+    assert.equal(roundLine(asked({ 1: '1a', 2: '2b' })), 'Picks ready to combine');
   });
 
   test('a drawing round says when it is made from your picks, and when the agent went quiet', () => {

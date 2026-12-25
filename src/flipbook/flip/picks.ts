@@ -13,6 +13,13 @@ export function picksIn(run: Run): AgentPick[] {
   return ids.map((variant) => ({ runId: run.id, variant, note: noteOf(run, variant) }));
 }
 
+export const canCombine = (run: Run) => {
+  const questions = questionsOf(run);
+  return questions.length > 1 && questions.every((q) => q.fidelity !== 'layout' && pickOf(run, {}, q.n));
+};
+
+export const combinedInto = (runs: Run[], id: string) => runs.find((r) => r.combine?.state === 'working' && r.combine.into === id);
+
 export const picksNow = (runs: Run[]) => waitingRounds(runs).flatMap(picksIn);
 
 export const notesRequest = (run: Pick<Run, 'kind' | 'name'>, round: number) => `Draw the next round of ${run.kind === 'tokens' ? 'tokens' : run.name} from my notes on round ${round}.`;

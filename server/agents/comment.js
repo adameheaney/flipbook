@@ -2,17 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as S from '../store.js';
-import { configDir } from '../brand.js';
 import { nounOf, isItemKind } from '../kinds.js';
 import { onWorkspaceChange } from '../workspace.js';
 import { compileWritten, dropCopy, finishAgentVariant, startCopy } from '../rounds/generate.js';
-import { BREAKS, currentFindings } from '../checks/lint.js';
 import { agentEvents } from '../mcp/agentState.js';
-import { EDITORS, agentEnv, eachMessage, oneLine } from './headless.js';
-import { codexIsFine } from './config.js';
+import { breaksOf, broken, editOnce, isAlive } from './edit.js';
+import { refuseWhileCombining } from './combine.js';
+import { oneLine } from './headless.js';
 import { commentable } from './index.js';
 import { agentFor, modelFor } from './models.js';
-import { startAgent } from './run.js';
 
 export const COMMENT_LIMIT_MS = 10 * 60 * 1000;
 const LOST_MS = 6 * COMMENT_LIMIT_MS;
@@ -23,21 +21,12 @@ const SPOT = { path: 600, tag: 40, text: 160, classes: 200, part: 80, label: 120
 
 const queue = [];
 const working = new Map();
-let configs = 0;
 
 const words = (value, most) => (typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, most) : '');
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
-
 function openVariant(runId, variant) {
   const run = S.getRun(S.checkRunId(String(runId || '')));
   const id = String(variant || '').toLowerCase();
+  refuseWhileCombining(run.id);
   if (!isItemKind(run.kind)) throw new S.HttpError(400, 'Comments are for components, scenes and app shells.');
   if (run.approved) throw new S.HttpError(409, 'That round is decided: a variant of it was approved.');
   const v = run.variants.find((x) => x.id === id);
@@ -67,7 +56,7 @@ const mineOf = (runId, id) => working.get(id) ?? queue.find((j) => j.id === id &
 
 function settleLost(runId) {
   for (const c of S.readComments(runId)) {
-    if (!S.isGoing(c) || mineOf(runId, c.id) || (c.pid !== process.pid && alive(c.pid) && Date.now() - lastAsk(c).at < LOST_MS)) continue;
+    if (!S.isGoing(c) || mineOf(runId, c.id) || (c.pid !== process.pid && isAlive(c.pid) && Date.now() - lastAsk(c).at < LOST_MS)) continue;
     if (c.state === 'working') settle(runId, c.id, 'stopped', '', c.before);
     else change(runId, c.id, (x) => Object.assign(x, { state: 'stopped' }));
   }
@@ -333,42 +322,6 @@ ${problem}
 
 Fix that and keep the change. ${RULES}`;
 
-async function runOnce(job, { id, model, session, input }) {
-  const { given } = job;
-  const { place, name, file } = commentable(id, given);
-  const editor = EDITORS[id];
-  const base = S.repoRoot() ?? job.root;
-  const config = path.resolve(configDir(), `comment-${process.pid}-${++configs}.json`);
-  const seen = { session: '', said: '', over: false, bad: false, trouble: '' };
-  fs.mkdirSync(path.dirname(config), { recursive: true });
-  fs.writeFileSync(config, '{"mcpServers":{}}\n');
-  try {
-    const at = { base, folder: path.relative(base, job.dir).replaceAll('\\', '/'), config, model, session, fine: id !== 'codex' || codexIsFine(place) };
-    const { done, stop } = (given.start ?? startAgent)(file, editor.args(at), { platform: place.platform, env: agentEnv(place.env), cwd: editor.cwd(at), limit: COMMENT_LIMIT_MS, input, onText: eachMessage((message) => editor.hear(message, seen)) });
-    job.stop = stop;
-    if (job.stopped) stop();
-    const how = await done;
-    if (how.timedOut) return { ...seen, failed: `${name} was still going after ${COMMENT_LIMIT_MS / 60000} minutes, so Flipbook stopped it.` };
-    if (!seen.over) return { ...seen, early: true, failed: seen.trouble || `${name} did not start or stopped early. Check that it opens in a terminal, then try again.` };
-    if (!how.ok || seen.bad) return { ...seen, early: true, failed: seen.said || seen.trouble || `${name} stopped before it was done.` };
-    return seen;
-  } finally {
-    fs.rmSync(config, { force: true });
-  }
-}
-
-const breaksOf = (runId, variant) => currentFindings(S.getRun(runId).variants.find((v) => v.id === variant)?.warnings).filter((w) => BREAKS.has(w.rule)).map((w) => `${w.file}: ${w.text}`);
-
-async function broken(job, had) {
-  try {
-    finishAgentVariant(job.runId, job.variant);
-    await compileWritten(job.runId, job.variant);
-  } catch (e) {
-    return e.message;
-  }
-  return breaksOf(job.runId, job.variant).filter((text) => !had.includes(text)).join('\n');
-}
-
 async function work(job) {
   let before = null;
   const here = () => job.root === S.getRoot();
@@ -392,9 +345,9 @@ async function work(job) {
     const comment = change(run.id, job.id, (c) => Object.assign(c, { state: 'working', prior: c.before && c.after ? { before: c.before, after: c.after } : undefined, before, after: undefined, model, name: now.name, ...(c.agent === id ? {} : { agent: id, session: '' }) }));
     if (!comment) return;
     const fresh = commentRequest(run, comment, { dir: job.dir, root: job.root });
-    let answer = await runOnce(job, { id, model, session: comment.session, input: comment.session ? againRequest(comment) : fresh });
+    let answer = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: comment.session, input: comment.session ? againRequest(comment) : fresh });
     const untouched = () => S.printOf(S.readFolderWhole(job.dir)) === was;
-    if (answer.early && comment.session && !job.stopped && untouched()) answer = await runOnce(job, { id, model, session: '', input: fresh });
+    if (answer.early && comment.session && !job.stopped && untouched()) answer = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: '', input: fresh });
     if (!here()) return S.writeFolderWhole(job.dir, before);
     if (job.stopped) return end('stopped');
     const kept = { session: answer.session, undone: undefined };
@@ -403,7 +356,7 @@ async function work(job) {
     openVariant(job.runId, job.variant);
     let problem = await broken(job, had);
     if (problem && answer.session && !job.stopped) {
-      const fixed = await runOnce(job, { id, model, session: answer.session, input: fixRequest(problem) });
+      const fixed = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: answer.session, input: fixRequest(problem) });
       if (!fixed.failed) {
         answer = fixed;
         problem = await broken(job, had);

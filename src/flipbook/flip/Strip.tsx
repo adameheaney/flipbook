@@ -28,9 +28,10 @@ type StripProps = {
   children: ReactNode;
   spot?: string;
   comments?: (id: string) => number;
+  say?: string;
 };
 
-export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, ...look }: StripProps) {
+export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, say, ...look }: StripProps) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -49,6 +50,7 @@ export function Strip({ cards, at, questions, question, picked, chosen, best, wh
         </div>
       )}
       {title && <h3>{title}</h3>}
+      <p className="fb-strip-say" role="status">{say}</p>
       <div className="fb-strip-row">
         <div className="fb-where">{where}</div>
         <div ref={row} className="fb-cards" role="group" aria-label={label}>

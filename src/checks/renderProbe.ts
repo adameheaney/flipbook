@@ -74,7 +74,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('blank', blankIn(doc, win, spec), 2);
     if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
     shape = shapeIn(doc, win);
-    for (const [cell, px] of overflowIn(doc, win)) wide.set(cell, px);
+    for (const [cell, px] of overflowIn(doc, win, kind === 'component')) wide.set(cell, px);
     const covered = overlapIn(doc, win);
     const cut = truncationIn(doc, win, true);
     add('truncation', cut, 3);

@@ -65,11 +65,21 @@ export type Spill = { px: number; part: string };
 
 export const spillText = (cell: string, { px, part }: Spill, tail: string) => `${cell} runs ${px}px past ${tail} (it starts at ${part})`;
 
-const clipsOf = (el: Element, stage: Element, win: Window): Rect[] => {
+const EDGELESS = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+
+function cutsOf(el: Element, stage: Element, win: Window): Rect[] {
   const out: Rect[] = [];
-  for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') out.push(rectOf(n));
+  let { position } = win.getComputedStyle(el);
+  for (let n = el.parentElement; n && n !== stage && position !== 'fixed'; n = n.parentElement) {
+    const cs = win.getComputedStyle(n);
+    if (position === 'absolute' && cs.position === 'static' && cs.transform === 'none') continue;
+    position = cs.position;
+    const { left, right, top, bottom } = rectOf(n);
+    if (cs.overflowX !== 'visible') out.push({ ...EDGELESS, left, right });
+    if (cs.overflowY !== 'visible') out.push({ ...EDGELESS, top, bottom });
+  }
   return out;
-};
+}
 
 const OUT_OF_FLOW = /^(?:absolute|fixed)$/;
 
@@ -78,12 +88,12 @@ function openLayer(el: Element, stage: Element, win: Window): Element | null {
   const layer = near && stage.contains(near) ? near : null;
   for (let n: Element | null = el; n && n !== stage; n = n.parentElement) {
     if (!OUT_OF_FLOW.test(win.getComputedStyle(n).position)) continue;
-    if (layer ? n.contains(layer) : n.querySelector(LAYER)) return layer || n;
+    if (layer ? n.contains(layer) : Array.from(n.querySelectorAll(LAYER)).some((l) => visible(l, win))) return layer || n;
   }
   return null;
 }
 
-export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
+export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<string, Spill> {
   const out = new Map<string, Spill>();
   const width = doc.documentElement.clientWidth;
   const stages = Array.from(doc.querySelectorAll('.pv-stage'));
@@ -98,9 +108,10 @@ export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
       if (box.right <= frame.right + 1.5 && box.left >= frame.left - 1.5) continue;
       const cs = win.getComputedStyle(el);
       if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'none') continue;
-      const clips = clipsOf(el, stage, win);
+      const clips: Rect[] = [];
+      for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
       const past = spills(frame, box, clips);
-      const layer = past ? openLayer(el, stage, win) : null;
+      const layer = past && sideBySide ? openLayer(el, stage, win) : null;
       const px = layer ? layerSpill(rectOf(layer), box, win.innerWidth) : past;
       if (px && !part) part = partOf(el);
       worst = Math.max(worst, px);
@@ -119,19 +130,25 @@ export function overlapIn(doc: Document, win: Window): string[] {
     for (const el of Array.from(stage.querySelectorAll<HTMLElement>(CONTROLS))) {
       if (el.closest(DISABLED) || !visible(el, win) || win.getComputedStyle(el).pointerEvents === 'none') continue;
       let cover: Element | null = null;
-      const clips = clipsOf(el, stage, win);
+      const cuts = cutsOf(el, stage, win);
+      const open = openLayer(el, stage, win);
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
-        if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, clips)) return 'none' as const;
-        const hit = doc.elementsFromPoint(x, y).find((n) => (n.closest('.pv-stage') || stage) === stage);
+        if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, cuts)) return 'none' as const;
+        const hit = doc.elementsFromPoint(x, y).find((n) => {
+          const other = n.closest('.pv-stage');
+          return !other || other === stage || !(open || n.closest(LAYER) || openLayer(n, other, win));
+        });
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');
         if (label && (label.contains(el) || (el.id && label.getAttribute('for') === el.id))) return 'self' as const;
-        const counts = stage.contains(hit) && Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed';
+        const other = hit.closest('.pv-stage');
+        const counts = other ? other !== stage || (Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed') : false;
         if (counts) cover ||= hit;
         return counts ? ('other' as const) : ('none' as const);
       });
       if (!isCovered(hits) || !cover) continue;
-      out.push(`In ${cellQ(stage)}, ${what(el)} is covered by ${what((cover as Element).closest(CONTROLS) || cover)}`);
+      const from = (cover as Element).closest('.pv-stage');
+      out.push(from && from !== stage ? `In ${cellQ(stage)}, ${what(el)} is covered by something that reaches out of ${cellQ(from)}` : `In ${cellQ(stage)}, ${what(el)} is covered by ${what((cover as Element).closest(CONTROLS) || cover)}`);
       break;
     }
   }

@@ -14,7 +14,7 @@ import { SAVED, createSaved } from './saved.js';
 import { createSource, createTrust } from './signed.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
-import { ACTUAL, ACTUAL_FACTOR, zoomAfter } from './zoom.js';
+import { ACTUAL_FACTOR, zoomAfter, zoomBy } from './zoom.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ICON = path.join(HERE, 'icon.png');
@@ -249,7 +249,7 @@ function showMain() {
 }
 
 function menu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ choose: menuAnswers.choose, reveal: () => void revealWorkspace(), actual: (win) => win?.webContents.setZoomLevel(ACTUAL), mac: MAC, dev: !app.isPackaged })));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ choose: menuAnswers.choose, reveal: () => void revealWorkspace(), zoom: (win, steps) => win?.webContents.setZoomLevel(zoomBy(win.webContents.getZoomLevel(), steps)), mac: MAC, dev: !app.isPackaged })));
   app.on('browser-window-created', (_event, win) => !MAC && win.setMenuBarVisibility(false));
 }
 

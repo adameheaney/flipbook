@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Check, History } from '../icons';
 import { addressOf, type Place } from '../shell/address';
-import { useLive } from '../shell/context';
+import { openPopover, useDoor, useLive } from '../shell/context';
 import { SideWait } from '../shell/States';
 import { More, Popover, TextLink } from '../ui';
 import { AskRound } from './AskRound';
@@ -21,11 +21,14 @@ export type HistoryProps = {
   see: (version: Version) => void;
 };
 
-export const HistoryMenu = (props: HistoryProps) => (
-  <Popover label="History" text={props.text} icon={History} wide>
-    {(close) => <Timeline {...props} close={close} />}
-  </Popover>
-);
+export function HistoryMenu(props: HistoryProps) {
+  useDoor('history', () => openPopover('History')?.showPopover());
+  return (
+    <Popover label="History" text={props.text} icon={History} wide>
+      {(close) => <Timeline {...props} close={close} />}
+    </Popover>
+  );
+}
 
 function Timeline({ story, place, run, version, none, picks, face, see, close }: HistoryProps & { close: () => void }) {
   const { runs } = useLive();

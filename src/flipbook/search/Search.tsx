@@ -1,15 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Bell, Compass, Copy, Frame, History, ListChecks, Moon, Redo2, RefreshCw, Search as Glass, Sun, SwatchBook, Undo2 } from '../icons';
+import { Bell, Compass, Copy, Frame, History, Laptop, ListChecks, Monitor, Moon, Plus, Redo2, RefreshCw, Search as Glass, Send, Smartphone, Sun, SwatchBook, Tablet, Undo2 } from '../icons';
 import { useCopy, useLive, useTools } from '../shell/context';
+import type { Shown } from '../shell/places';
 import { inWords, type HistoryNow } from '../shell/undoing';
 import { goToToken } from '../tokens/landing';
 import { Kbd, Modal, moveTo, type Icon } from '../ui';
+import { featuresOf, type Feature } from './features';
 import { askHit, askText, atRest, countSaid, entriesOf, find, type Entry, type Group, type Hit } from './find';
 
 const ICONS: Record<Group, Icon> = { 'Waiting for you': Bell, Designs: Frame, Pages: Compass, Rounds: History, Tokens: SwatchBook, Rules: ListChecks, Do: Moon, 'Your agent': Copy };
+const FEATURES: Record<string, Icon> = { 'new-scene': Plus, 'new-component': Plus, 'new-rule': Plus, share: Send, versions: History, phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor, dark: Moon, light: Sun };
 
-export function Search({ onClose }: { onClose: () => void }) {
+export function Search({ shown, onFeature, onClose }: { shown: Shown | null; onFeature: (feature: Feature) => void; onClose: () => void }) {
   const { undoing, theme, sync } = useTools();
   const { project, runs, workspace } = useLive();
   const hasApp = Boolean(workspace && !workspace.current.isDefault);
@@ -42,11 +45,12 @@ export function Search({ onClose }: { onClose: () => void }) {
     ];
   }, [past, project, dark, undoing, theme, sync, hasApp]);
   const entries = useMemo(() => entriesOf(project ? { project, runs } : null), [project, runs]);
+  const features = useMemo(() => featuresOf(project ? { project, runs } : null, shown), [project, runs, shown]);
   const asked = query.trim();
   const sections = useMemo(() => {
     const doing = acts.map((a) => a.entry);
-    return asked ? [...find([...entries, ...doing], asked), askHit(asked)] : atRest(entries, doing);
-  }, [entries, acts, asked]);
+    return asked ? [...find([...entries, ...doing, ...features], asked), askHit(asked)] : atRest(entries, doing);
+  }, [entries, acts, features, asked]);
   const hits = sections.flatMap((s) => s.hits);
   const on = Math.min(at, hits.length - 1);
   useEffect(() => {
@@ -58,6 +62,8 @@ export function Search({ onClose }: { onClose: () => void }) {
     if (hit.id === 'ask') return void copy(askText(asked));
     if (hit.token) return goToToken(hit.token);
     if (hit.href) return void (window.location.hash = hit.href);
+    const feature = features.find((f) => f.id === hit.id);
+    if (feature) return onFeature(feature);
     acts.find((a) => a.entry.id === hit.id)?.run();
   };
   const keys = (e: KeyboardEvent) => {
@@ -81,7 +87,7 @@ export function Search({ onClose }: { onClose: () => void }) {
     <Modal open className="fb-search" label="Search" onClose={onClose}>
       <div className="fb-search-ask">
         <Glass aria-hidden />
-        <input ref={input} type="text" role="combobox" aria-label="Search" aria-expanded aria-controls={id} aria-autocomplete="list" aria-activedescendant={hits.length ? `${id}-${on}` : undefined} placeholder="Find a design, a token, a page" autoComplete="off" spellCheck={false} value={query} onKeyDown={keys} onChange={(e) => {
+        <input ref={input} type="text" role="combobox" aria-label="Search" aria-expanded aria-controls={id} aria-autocomplete="list" aria-activedescendant={hits.length ? `${id}-${on}` : undefined} placeholder="Find a design, a page, or something to do" autoComplete="off" spellCheck={false} value={query} onKeyDown={keys} onChange={(e) => {
           setQuery(e.target.value);
           setAt(0);
         }} />
@@ -95,7 +101,7 @@ export function Search({ onClose }: { onClose: () => void }) {
             <h3 aria-hidden>{title}</h3>
             {rows.map((hit) => {
               const mine = ++n;
-              const Face = acts.find((a) => a.entry.id === hit.id)?.icon ?? ICONS[hit.group];
+              const Face = acts.find((a) => a.entry.id === hit.id)?.icon ?? FEATURES[hit.id.replace('feature:', '')] ?? ICONS[hit.group];
               return (
                 <div key={hit.id} id={`${id}-${mine}`} role="option" aria-selected={mine === on} className="fb-search-hit" onPointerMove={() => mine !== on && setAt(mine)} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(hit)}>
                   <Face aria-hidden />

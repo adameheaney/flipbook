@@ -22,7 +22,7 @@ import type { Version } from '../../versions';
 import { useStory, type Story } from '../item/useStory';
 import { placeOf, placeOfRound, type Place } from '../shell/address';
 import { directionsAsk } from '../shell/asks';
-import { useCopy, useLive, useShortcuts, useTools } from '../shell/context';
+import { useCopy, useDoor, useLive, useShortcuts, useTools } from '../shell/context';
 import { PageHead } from '../shell/Page';
 import { roundName, spoken, waitingRounds } from '../shell/places';
 import { MainWait, Trouble, Sheets } from '../shell/States';
@@ -151,6 +151,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const at = card?.id ?? '';
   const several = cards.length > 1 && Boolean(run);
   const [wide, setWide] = useState(false);
+  useDoor('one', () => setWide(false));
   const board = wide && several;
   const [aim, setAim] = useState<Aim>(null);
   const point = (to: string, how: 'fit' | 'center' = 'fit') => setAim((a) => ({ to, how, n: (a?.n ?? 0) + 1 }));

@@ -6,12 +6,12 @@ import { niceName } from '../tokens/sheets.ts';
 
 export type Group = 'Waiting for you' | 'Designs' | 'Pages' | 'Rounds' | 'Tokens' | 'Rules' | 'Do' | 'Your agent';
 export type Hit = { id: string; group: Group; label: string; note: string; href?: string; token?: string };
-export type Entry = Hit & { more: string; parts?: string[] };
+export type Entry = Hit & { more: string; parts?: string[]; aside?: boolean };
 
 const NOUNS: Record<Kind, string> = { page: 'Scene', component: 'Component', shell: 'App shell' };
 const ALSO: Record<string, string> = {
   activity: 'home inbox waiting review start', scenes: 'pages screens', components: 'system parts library', shells: 'system frame layout navigation',
-  tokens: 'system colors type fonts spacing motion foundations', product: 'direction audience voice', brief: 'direction look feel', rules: 'direction standards', mood: 'direction pins inspiration references',
+  tokens: 'system colors type fonts spacing motion foundations brand logo contrast readable accessibility', product: 'direction audience voice', brief: 'direction look feel brand logo', rules: 'direction standards', mood: 'direction pins inspiration references brand logo',
   how: 'help', told: 'help prompt instructions tools', fix: 'help broken problem error stopped', words: 'help glossary', keys: 'help shortcuts keyboard',
   agent: 'settings connect mcp claude codex antigravity', app: 'settings theme dark light checks', space: 'settings folder storage clean up disk',
 };
@@ -62,12 +62,14 @@ function score(entry: Entry, words: string[]): number {
   const note = entry.note.toLowerCase();
   const more = `${entry.more} ${low(...(entry.parts ?? []))}`;
   let total = 0;
+  if (entry.aside && !words.some((w) => label.includes(w) || more.includes(w))) return 0;
   for (const w of words) {
     const at = label.indexOf(w);
     if (label === w) total += 120;
     else if (at === 0) total += 100;
     else if (at > 0 && !/[\p{L}\p{N}]/u.test(label[at - 1])) total += 70;
     else if (at > 0) total += 40;
+    else if (entry.group === 'Do' && more.split(/\s+/).includes(w)) total += 30;
     else if (note.includes(w)) total += 25;
     else if (more.includes(w)) total += 10;
     else return 0;
@@ -82,6 +84,8 @@ const whyNot = (entry: Entry, words: string[]) => {
 };
 
 export const MOST = 5;
+const NAMED = 70;
+const DESIGNS: Group[] = ['Designs', 'Waiting for you'];
 export type Section = { title: Group; hits: Hit[] };
 
 export function find(entries: Entry[], query: string): Section[] {
@@ -91,13 +95,15 @@ export function find(entries: Entry[], query: string): Section[] {
   for (const e of entries) {
     const s = score(e, words);
     if (s <= 0) continue;
-    const { more: _more, parts: _parts, ...hit } = e;
+    const hit: Hit = { id: e.id, group: e.group, label: e.label, note: e.note, ...(e.href === undefined ? {} : { href: e.href }), ...(e.token === undefined ? {} : { token: e.token }) };
     const list = groups.get(e.group) ?? [];
     groups.set(e.group, [...list, { hit: { ...hit, note: whyNot(e, words) }, score: s }]);
   }
-  return [...groups]
-    .map(([title, list]) => ({ title, list: list.sort((a, b) => b.score - a.score).slice(0, MOST) }))
-    .sort((a, b) => b.list[0].score - a.list[0].score)
+  const sorted = [...groups].map(([title, list]) => ({ title, list: list.sort((a, b) => b.score - a.score).slice(0, MOST) }));
+  const design = Math.max(0, ...sorted.filter((s) => DESIGNS.includes(s.title)).map((s) => s.list[0].score));
+  const rank = ({ title, list }: (typeof sorted)[number]) => (title === 'Do' && design >= NAMED - 1 ? Math.min(list[0].score, design - 1) : list[0].score);
+  return sorted
+    .sort((a, b) => rank(b) - rank(a))
     .map(({ title, list }) => ({ title, hits: list.map((x) => x.hit) }));
 }
 

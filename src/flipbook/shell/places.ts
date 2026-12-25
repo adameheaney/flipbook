@@ -37,7 +37,7 @@ export function roundLine(run: Run, quiet = false): string {
   const done = ready(run).length;
   const drawing = count(run, 'generating');
   const broken = count(run, 'error') + count(run, 'stopped');
-  if (run.approved) return `You approved ${approvedName(run)}`;
+  if (run.approved) return `Approved ${approvedName(run)}`;
   if (drawing && quiet) return done ? `${done} ready, then your agent went quiet` : 'Your agent went quiet';
   if (drawing) return done ? `${done} ready, ${drawing} still being drawn` : 'Your agent is drawing';
   if (broken) return done ? `${done} ready, ${broken} never finished` : 'It never finished';

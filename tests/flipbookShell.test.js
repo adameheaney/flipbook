@@ -123,7 +123,7 @@ describe('what a place shows', () => {
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('ready')])), '2 directions to choose from');
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('stopped')])), '1 ready, 1 never finished');
     assert.equal(roundLine(run('x', 'A', [v('ready')], { decisions: [{ n: 1, options: ['a'] }, { n: 2, options: ['b'] }] })), '2 questions to settle');
-    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'You approved Front page');
+    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'Approved Front page');
   });
 
   test('a room goes back to where you were, unless that is gone', () => {

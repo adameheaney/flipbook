@@ -30,7 +30,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 - **Undo and redo.** Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) take back and repeat the changes you make in Flipbook. Most changes also show a message with **Undo**. The cross on a message closes it. Your agent's changes are not on this list: ask it to take them back. See [Undo and Redo](workspaces.md#undo-and-redo).
 - **Comments are the exception.** A [comment on an element](#comments-on-an-element) starts your agent by itself, for that one change.
 - **Copy buttons.** Flipbook cannot write in your agent's chat, so buttons such as **Copy for your agent** copy a request for you to paste there. The message that follows shows what was copied, and **See all** opens the whole text when it is long.
-- **Your agent sees what you have open.** Flipbook tells it which design you are looking at, what you picked and noted, and what you tuned. It can also open a page for you. When it starts a round, a message says so, with **Open** unless Activity is already showing it. Messages show at the top, clear of a round's options and buttons.
+- **Your agent sees what you have open.** Flipbook tells it which design you are looking at, what you picked and noted, and what you tuned. It can also open a page for you. When it starts a round, a message says so, with **Open** unless Activity is already showing it. Messages show at the bottom right: over the side panel when it is open, otherwise above the options and buttons at the bottom.
 
 ### Keys
 

@@ -8,6 +8,7 @@ import { FLIPBOOK_DIR } from './setup.js';
 import { isNewer } from '../desktop/update.js';
 import { FILES, notesFor, setVersion } from '../scripts/release.mjs';
 import { VERSIONS } from '../site/changelog/versions.ts';
+import { LINKS, PROMPT } from '../site/release.ts';
 
 const read = (root, file) => fs.readFileSync(path.join(root, file), 'utf8');
 const named = (root) => FILES.flatMap((file) => {
@@ -64,4 +65,10 @@ test('the release notes carry the words of the changelog', () => {
   assert.ok(!notes.includes('<!--'));
   assert.throws(() => notesFor('0.3.0', template, [entry]), /no entry/);
   assert.ok(VERSIONS[0].groups.every((g) => g.items.every((x) => notesFor(VERSIONS[0].id, template).includes(x))));
+});
+
+test('the README offers the same downloads and prompt for agents as the website', () => {
+  const readme = read(FLIPBOOK_DIR, 'README.md').replaceAll('\r\n', '\n');
+  for (const link of Object.values(LINKS)) assert.ok(readme.includes(`](${link})`), link);
+  assert.ok(readme.includes(`\n${PROMPT}\n`));
 });

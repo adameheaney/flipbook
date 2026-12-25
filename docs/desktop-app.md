@@ -1,8 +1,14 @@
 # The desktop app
 
-Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. You build it, and its installer, from a checkout: there is no download yet. It says when a newer version is out, but does not install it itself ([Updates](#updates)). Back to the [README](../README.md).
+Flipbook as an app of its own, in Electron, for Windows, Mac and Linux. **It is a beta:** expect rough edges, and changes between versions. Only the Windows app has been used by a person; the others were only started by an automatic check. It shows the same screens as the browser version and runs the same server, but opens no network port. It says when a newer version is out, but does not install it itself ([Updates](#updates)). Back to the [README](../README.md).
 
 ## Get it
+
+Download the installer for your computer from the [README](../README.md#get-flipbook) and open it. [The installers](#the-installers) says what each one does.
+
+### Build it yourself
+
+You need Node.js 22.12 or newer.
 
 ```
 npm install                      # in the Flipbook folder
@@ -11,7 +17,7 @@ cd desktop && npm install
 npm run pack                     # writes the app to a folder in desktop/dist/, such as Flipbook-win32-x64/
 ```
 
-`npm start` in `desktop/` runs it from the checkout instead. To update it, pull, then run `npm run build` and `npm run pack` again with the app closed.
+`npm start` in `desktop/` runs it from the checkout instead. To update a copy you built, pull, then run `npm run build` and `npm run pack` again with the app closed.
 
 ## The installers
 

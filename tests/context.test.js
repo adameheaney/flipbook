@@ -292,7 +292,7 @@ describe('prompts', () => {
     assert.match(both, /are in components\/Tile\/ in the workspace\. Each variant's folder starts with the picked design below, not this one\./);
     assert.equal((both.match(/already in each variant's folder/g) || []).length, 1, 'only the pick is said to be in the folders');
     const current = buildPrompt({ kind: 'component', name: 'Tile', brief: 'Warmer', count: 1, fromCurrent: true });
-    assert.match(current, /are already in each variant's folder: read them there and edit what the request changes\./);
+    assert.match(current, /are already in each variant's folder: read them there and change what the request asks for with plain edits, never a script\./);
     assert.doesNotMatch(current, /--- spec\.json ---/, 'its spec is in the folders, not pasted');
     assert.match(current, /Its files \(Tile\.tsx \(\d+ lines?\), spec\.json\) are already/);
     assert.match(DESIGN_FORMAT, /In a decision round, write and finish 1A first: Flipbook copies it into every other option's empty folder, where each option changes only its own part\./);

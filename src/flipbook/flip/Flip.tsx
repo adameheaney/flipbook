@@ -5,7 +5,7 @@ import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import type { Artifact, Kind, Run, Spec } from '../../types';
 import { viewPath } from '../../viewAddress';
-import { Blend, Check, Copy, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
+import { ArrowRight, Blend, Check, Copy, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
 import { ItemDetails } from '../item/ItemDetails';
 import { ItemHistory } from '../item/ItemHistory';
@@ -511,7 +511,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     return (
       <>
         {use}
-        {artifact && <Button look={next || newer ? 'plain' : 'main'} onClick={() => go({ ...placeOfRound(run!), round: '' })}>Open {spoken(name)}</Button>}
+        {artifact && <Button icon={ArrowRight} onClick={() => go({ ...placeOfRound(run!), round: '' })}>Open {spoken(name)}</Button>}
         {next && <Button look="main" onClick={() => go(placeOf('activity', { round: next.id }))}>Next: {roundName(next)}</Button>}
       </>
     );

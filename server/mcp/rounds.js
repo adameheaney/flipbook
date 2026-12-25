@@ -259,6 +259,9 @@ const brokenElsewhere = (files) => {
   return `It cannot be drawn yet: ${names.join(', ')} ${names.length === 1 ? 'does' : 'do'} not compile (${files.join(', ')}). That is outside this variant, so writing it again does not fix it; the design draws once ${names.length === 1 ? 'that compiles' : 'those compile'}.`;
 };
 
+const MOST_CHANGES = 12;
+export const changesWords = (changes = []) => (changes.length > MOST_CHANGES ? { changes: `${changes.length} token values change, as tokens.json in its folder says.` } : { changes });
+
 function writeTokensVariant(runId, variant, args) {
   if (args.reply !== undefined) return fail(`flipbook_write_variant takes no reply: write tokens.json (and showcase.txt) in the variant's folder, ${folderWord(S.variantDir(runId, variant))}, then call it with runId and variant.`);
   finishTokenVariant(runId, variant, { notes: args.notes, plan: args.plan });
@@ -268,7 +271,7 @@ function writeTokensVariant(runId, variant, args) {
     runId,
     variant,
     status: v?.status,
-    changes: v?.changes || [],
+    ...changesWords(v?.changes),
     showcase: (derived.showcase || []).map(entryLine),
     ...(v?.error ? { error: v.error } : {}),
     ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : {}),

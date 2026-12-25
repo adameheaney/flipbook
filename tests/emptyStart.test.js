@@ -293,7 +293,20 @@ describe('review: building rounds after the workspace has tokens', () => {
     assert.ok(wrote.found.some((l) => /^Specimen sheet, dark: color\.text-muted on color\.surface is 2\.\d:1/.test(l)));
     assert.match(wrote.next, /measured its text contrast/);
     const out = jsonOf(await callTool('flipbook_checks', { runId: run.id }));
-    assert.ok(out.variants[0].findings.some((f) => f.theme === 'light' && f.fg === 'color.text-muted' && f.bg === 'color.surface' && f.ratio === 2.8));
+    assert.ok(out.variants[0].found.some((l) => /^Specimen sheet, light: color\.text-muted on color\.surface is 2\.8:1/.test(l)));
+    assert.equal(out.variants[0].findings, undefined, 'the words say it once');
+  });
+
+  test('a whole token set is counted, not repeated, on the write and in flipbook_checks', async () => {
+    const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
+    const set = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`color.step.${i}`, { $value: '#101012', $type: 'color' }]));
+    putTokens(run.id, 'a', { set });
+    const wrote = jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a', notes: 'Steps.' }));
+    assert.equal(wrote.changes, '13 token values change, as tokens.json in its folder says.');
+    assert.equal(jsonOf(await callTool('flipbook_checks', { runId: run.id })).variants[0].changes, wrote.changes);
+    delete set['color.step.12'];
+    putTokens(run.id, 'a', { set });
+    assert.equal(jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a' })).changes.length, 12);
   });
 
   test('an empty showcase is the same as leaving it out', () => {

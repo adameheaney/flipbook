@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addExample, canSave, dropExample, editExample, heldStates, optionsOf, ownStates, partExamples, playWith, playedOf, savedProps, usersOf, withOption, withState, wordsOf } from '../src/flipbook/item/play.ts';
+import { fitsInRow, addExample, canSave, dropExample, editExample, heldStates, optionsOf, ownStates, partExamples, playWith, playedOf, savedProps, usersOf, withOption, withState, wordsOf } from '../src/flipbook/item/play.ts';
 import { newsOf } from '../src/flipbook/item/linked.ts';
 import { COMPARE, comparedCards, inBoth } from '../src/flipbook/item/compare.ts';
 import { addressOf, itemPlace, parsePlace } from '../src/flipbook/shell/address.ts';
@@ -119,4 +119,10 @@ test('a linked design is compared with the version it was built from, on the exa
   assert.deepEqual(inBoth(of('a'), of('z')).map((x) => x.id), ['a']);
   const place = { ...itemPlace('page', 'Orders'), version: COMPARE };
   assert.deepEqual(parsePlace(addressOf(place)), { place, unknown: '' });
+});
+
+test('an option is shown as tabs only when they fit beside its name', () => {
+  assert.equal(fitsInRow('Type', ['Button', 'Submit', 'Reset']), true);
+  assert.equal(fitsInRow('Image status', ['Loading', 'Loaded', 'Error']), false);
+  assert.equal(fitsInRow('Kind', ['Primary', 'Secondary', 'Plain', 'Destructive']), false);
 });

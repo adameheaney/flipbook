@@ -181,6 +181,23 @@ describe('a tokens round on an empty workspace builds the set', () => {
     assert.equal(bg.dark, '#101012');
   });
 
+  test('setting a font that is not installed says so', async () => {
+    const out = jsonOf(await callTool('flipbook_set_tokens', { patch: { fonts: [{ family: 'Nowhere', package: '@fontsource/nowhere' }] } }));
+    assert.match(out.fontsMissing, /^Nowhere: the package @fontsource\/nowhere is not installed\./);
+  });
+
+  test('approving the first look keeps the fonts that were listed before', async () => {
+    const fonts = [{ family: 'Inter Variable', package: '@fontsource-variable/inter', file: 'index.css' }];
+    await callTool('flipbook_set_tokens', { patch: { fonts } });
+    const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
+    assert.equal(S.getRun(run.id).building, true);
+    T.writeTokenVariant(run.id, 'a', reply(BUILT));
+    await T.approveTokenVariant(run.id, 'a');
+    assert.deepEqual(S.getTokens().fonts, fonts);
+    assert.match(fs.readFileSync(path.join(ROOT, 'tokens.css'), 'utf8'), /@fontsource-variable\/inter/);
+    assert.ok(S.getTokens().flat.some((t) => t.path === 'color.bg'));
+  });
+
   test('a dark value needs the token in "set"', () => {
     const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
     assert.throws(() => T.writeTokenVariant(run.id, 'a', reply({ set: BUILT.set, dark: { 'color.surface': '#000' } })), /no "\$value"/);

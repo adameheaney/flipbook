@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkedFonts, fontEntry, fontFile, fontPackageDir, fontsOf } from '../server/fonts.js';
+import { checkedFonts, fontEntry, fontFile, fontPackageDir, fontsNotFound, fontsOf } from '../server/fonts.js';
 import { tokensCss } from '../server/store.js';
 
 function repoWith(files) {
@@ -112,4 +112,21 @@ test('a past tokens version loads its own fonts from its own address', () => {
   assert.equal(fontFile('at/v3/package/@fontsource/old/index.css', where), fs.realpathSync.native(path.join(repo, 'node_modules/@fontsource/old/index.css')));
   assert.equal(fontFile('at/v4/package/@fontsource/old/index.css', where), null);
   assert.equal(fontFile('at/latest/package/@fontsource/old/index.css', where), null);
+});
+
+test('the fonts that cannot be found are named, with what is missing', () => {
+  const repo = repoWith({
+    'node_modules/@fontsource-variable/fraunces/package.json': '{}',
+    'node_modules/@fontsource-variable/fraunces/index.css': '@font-face {}',
+    '.flipbook/node_modules/@fontsource/lost/package.json': '{}',
+    '.flipbook/node_modules/@fontsource/lost/index.css': '@font-face {}',
+    'src/fonts/brand.woff2': 'x',
+  });
+  const found = { family: 'Fraunces Variable', package: '@fontsource-variable/fraunces', file: 'index.css' };
+  assert.deepEqual(fontsNotFound([found, BRAND], repo), []);
+  assert.deepEqual(fontsNotFound([{ family: 'Lost', package: '@fontsource/lost', file: 'index.css' }, { ...found, file: '900.css' }, { ...BRAND, src: ['src/fonts/gone.woff2'] }], repo), [
+    'Lost: the package @fontsource/lost is not installed',
+    'Fraunces Variable: @fontsource-variable/fraunces has no 900.css',
+    'Brand Sans: there is no src/fonts/gone.woff2',
+  ]);
 });

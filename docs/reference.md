@@ -113,7 +113,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         hard to read, options.ts what a round's option changes, colors.ts the colors to try and what goes with a new accent. direction/ is what the agent goes by: DocPage
                         edits product.md and design-brief.md part by part (parts.ts what is asked and where an answer goes,
                         markdown.ts what is drawn), RulesPage and ExploreRules the rules (rules.ts), MoodPage and ExploreIdeas
-                        the mood board and the built-in and own ideas (ideas.ts), Earlier the kept versions. shell/kept.ts holds
+                        the mood board and the built-in and own ideas (ideas.ts) and the sites to look on (sites.ts), Earlier the kept versions. shell/kept.ts holds
                         what those screens read once and read again when a file changes, shell/drafts.ts what you were writing
                         (in the browser tab, per workspace), and writeOver.ts saves a file only over the text it was based on.
                         ui/failed.ts is what a failed save says, with Try again when Flipbook did not answer.
@@ -162,6 +162,10 @@ package.json "files"    What `npm pack` puts in the package: bin/, dist/, server
                         is not in "files" or a package not in "dependencies".
 desktop/                The desktop app, in Electron: desktop-app.md lists its files.
 site/                   Flipbook's own website, with scripts/build-site.mjs: website.md says how it works.
+scripts/check-sites.mjs  `npm run sites:check`: opens the full page addresses named in server/directions/siteData.js (the Sites
+                        tab; not API addresses or ones with a word to fill in), and names the dead ones, those to look at
+                        by hand and the sites last checked over 180 days ago. Run it before a release; it is not part of
+                        `npm run check`, since it needs the web. After reading a site again, set its `checked` day.
 scripts/release.mjs     Sets a new version and writes the notes of a release: releases.md.
 scripts/sign.mjs        Makes the signing keys, and signs releases and news, with signing.mjs. Only for Flipbook's maker: releases.md.
 scripts/flipbook-mcp.mjs  A stdio bridge to /mcp, for MCP clients that only start programs (some versions of Codex connect this way).
@@ -315,6 +319,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     flavors.js          Directions: the built-in flavors, libraries, references and patterns (flavorData.js,
                         libraryData.js, referenceData.js, patternData.js), your own, the cap of 3, and spreading them
                         over a round's variants.
+    siteData.js         The sites outside Flipbook to look on, for the Sites tab and flipbook_guide topic "sites".
   checks/               The linter, the rendered checks and the rules.
     tokenContrast.js    Measures text contrast from token values, for a tokens round with no showcase.
     browser.js          Finds the Edge or Chrome on the machine, starts it with no window and closes it.

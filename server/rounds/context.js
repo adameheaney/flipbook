@@ -278,7 +278,7 @@ export function propsSection(components) {
   };
 }
 
-function workSection(kind, { components, scenes, product, repo, bare }) {
+function workSection(kind, { components, scenes, product, repo, bare, layoutOnly }) {
   const wide = isWide(kind);
   const own = [bare ? '' : 'its tokens', components ? 'its approved components' : '', wide && scenes ? 'the way its approved scenes lay out a page' : ''].filter(Boolean);
   const goal = `The design should look like it belongs to this product${own.length ? ': ' : ''}${own.length > 2 ? `${own.slice(0, -1).join(', ')} and ${own.at(-1)}` : own.join(' and ')}. The Demo's content is in the product's own words${product ? ' (the product description above says what they are)' : ''}, never placeholder text.`;
@@ -289,6 +289,7 @@ function workSection(kind, { components, scenes, product, repo, bare }) {
   if (wide && scenes) steps.push('Look at the approved scenes for how pages in this product are laid out: each one\'s code is in pages/<Name>/ in the workspace.');
   const values = !bare ? '' : components ? 'Values are plain CSS: take them from the approved designs where they have one that fits.' : 'Values are plain CSS, yours to choose.';
   steps.push(components ? `Build on the approved components unless the request asks for something experimental, or a direction for this round steers elsewhere.${repo ? ' Where none fits, use the app\'s own.' : ''} Draw a part yourself only where no component fits${repo ? ' and the app has none' : ''}, or the request asks to experiment. ${values || 'Every value still comes from the tokens.'}` : values || 'Every value comes from the tokens.');
+  if (!layoutOnly) steps.push('When the request wants an effect or art the workspace lacks, such as a gradient, a shader, dithering or an illustration, look for it first: flipbook_guide topic "sites" lists where.');
   return `## How to work\n${goal}\n${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}`;
 }
 
@@ -371,7 +372,7 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
 
   const scenes = isWide(kind) ? approvedIndex('page', kind === 'page' ? name : undefined) : [];
   const shells = isWide(kind) ? approvedIndex('shell', kind === 'shell' ? name : undefined) : [];
-  add(workSection(kind, { components: approved.length > 0, scenes: scenes.length > 0, product: Boolean(own), repo: appReady(), bare }));
+  add(workSection(kind, { components: approved.length > 0, scenes: scenes.length > 0, product: Boolean(own), repo: appReady(), bare, layoutOnly: Boolean(asked?.every((d) => d.fidelity === 'layout')) }));
   if (replaces?.file && S.repoRoot()) add(`## The app's ${kind === 'page' ? 'view' : 'component'} this redesigns\n${kind === 'page' ? `${name} is drawn from ${replaces.file} (export ${replaces.export}). Once approved, the scene shows this design instead.` : `${name} takes the place of ${replaces.file} (export ${replaces.export}) in Flipbook once approved.`} Each variant's folder starts with that file's code (its stand-in's, when it has one), its imports turned into "@app/...": when the file holds more, cut it down to ${name}. Keep every prop the app passes to it, so the pages that use it still work, and take data as props instead of fetching it. Style it the way the app does, with its own classes${bare ? '' : ', and tokens for new values'}. ${kind === 'page' ? 'The Demo and spec.json are the scene\'s own: change them where the props change.' : 'Write the Demo, and fill in spec.json, which starts empty.'}`);
   if (current?.spec.builtInApp && S.repoRoot()) add(`## The app has this page\nIt was built in the app's ${current.spec.builtInApp.file} and may have changed since. Read that file before you design, or find where it moved: the approved design is only how it started.`);
   const guide = designGuideSection();

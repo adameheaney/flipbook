@@ -20,6 +20,7 @@ export type Library = { type: 'library'; id: string; name: string; link?: string
 export type Reference = { type: 'reference'; id: string; name: string; link?: string; kind: 'system' | 'app'; group: string; platforms: string; mode: DirectionMode; line: string; guidance: string; refs?: DirectionLink[] };
 export type Pattern = { type: 'pattern'; id: string; name: string; uses: string[]; line: string; guidance: string; preview?: string; refs?: DirectionLink[] };
 export type OwnDirection = { type: 'library' | 'reference' | 'pattern'; id: string; name: string; link: string; line: string; guidance: string; group: 'Yours'; own: true };
+export type Site = { id: string; name: string; needs: string[]; line: string; link: string; cost: string; terms: string; look: string; setup?: { kind: 'MCP' | 'skill'; how: string; needs: string }; hand?: boolean; ask: string; checked: string };
 export type Catalog = {
   groups: string[];
   flavors: Flavor[];
@@ -28,6 +29,7 @@ export type Catalog = {
   libraries: { kinds: { id: string; name: string }[]; list: Library[]; own: OwnDirection[] };
   references: { groups: string[]; list: Reference[]; own: OwnDirection[] };
   patterns: { uses: string[]; list: Pattern[]; own: OwnDirection[] };
+  sites: { needs: string[]; list: Site[] };
 };
 
 export type Entry =

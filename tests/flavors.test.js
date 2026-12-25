@@ -294,7 +294,7 @@ describe('patterns', () => {
     assert.equal(c.patterns.list.length, PATTERNS.length);
     assert.ok(c.patterns.list.every((p) => p.type === 'pattern' && p.uses.every((u) => PATTERN_USES.includes(u))));
     assert.deepEqual(c.patterns.own, []);
-    assert.deepEqual(Object.keys(c), ['groups', 'flavors', 'own', 'libraries', 'references', 'patterns', 'max']);
+    assert.deepEqual(Object.keys(c), ['groups', 'flavors', 'own', 'libraries', 'references', 'patterns', 'sites', 'max']);
     assert.equal(F.findDirection('Page drop').id, 'page-drop');
     assert.deepEqual(F.recordFlavors(['editorial', 'page-drop']), [{ id: 'editorial', name: 'Editorial' }, { id: 'page-drop', name: drop.name, type: 'pattern' }]);
   });

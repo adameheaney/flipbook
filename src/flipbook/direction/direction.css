@@ -178,6 +178,11 @@
 .fb-out { display: inline-flex; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
 .fb-out svg { flex: none; width: 13px; height: 13px; translate: 0 2px; }
 .fb-out:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); border-radius: var(--control-radius-inner); }
+.fb-site-out { display: inline-flex; align-items: center; gap: 6px; align-self: start; margin-block-start: 10px; padding: 4px var(--inset-sm); border-radius: var(--control-radius-inner); color: var(--color-text); font-size: var(--text-caption-size); font-weight: 600; text-decoration: none; }
+.fb-site-out:hover { background: var(--color-surface-sunken); }
+.fb-site-out:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
+.fb-site-out svg { width: 14px; height: 14px; }
+.fb-checked { color: var(--color-text-muted); font-size: var(--text-caption-size); }
 .fb-pin-image { display: grid; justify-items: center; gap: var(--gap-related); padding: var(--inset-lg); border-radius: var(--control-radius); background: var(--color-surface-sunken); }
 .fb-pin-image .fb-btn { background-color: var(--color-surface); }
 .fb-pin-image[data-over] { box-shadow: inset 0 0 0 3px var(--color-accent); }

@@ -233,14 +233,17 @@ What your agent goes by in every round.
 
 **Mood board** is what the product should feel like. **Add your own** takes a picture, a title, a link and what you like about it; you can also drop or paste a picture or a link on the page. Open a pin to change it, or take it off with its cross. Your agent can pin things too, when you ask. If `board.json` or a pin in it can't be read, the page says what is wrong, and **Copy for your agent** asks for a fix.
 
-**Explore ideas**, from the mood board, has four kinds of idea:
+**Explore ideas**, from the mood board, has four kinds of idea, and a list of places to look:
 
 - [**Flavors**](flavors.md): whole looks.
 - [**Libraries**](libraries.md): component libraries to learn from.
 - [**References**](references.md): products and design systems worth borrowing from.
 - [**Patterns**](patterns.md): ways of moving. The picture plays while you point at it.
+- **Sites**: places outside Flipbook, such as 21st.dev, Craftwork and Mobbin, for components, gradients and shaders, picture effects, illustrations, icons, fonts, real app screens and skills for your agent.
 
-Filter by group, or search all four at once. Open an idea to read what your agent is told about it, **Add to your board**, or **Copy for your agent** to use it in the next round. **One of your own** adds an idea you write, which you can edit and delete later. The pictures of libraries are screenshots kept with Flipbook, and a reference shows its first letter; Flipbook fetches nothing from their sites.
+Filter by group, or search all of them at once. Open an idea to read what your agent is told about it, **Add to your board**, or **Copy for your agent** to use it in the next round. **One of your own** adds an idea you write, which you can edit and delete later. The pictures of libraries are screenshots kept with Flipbook, and a reference shows its first letter; Flipbook fetches nothing from their sites.
+
+A site has **Open**, which opens it in your browser. Click its card for what it costs, how you may use what you find, and the day that was last checked. There, **Copy for your agent** asks it to look on that site and show you what it finds as options (or, for a site you use by hand, copies a request to add what you made to), and **Copy MCP setup** or **Copy skill setup**, where a site has one, asks it to add that. **Use something you found**, on the Sites tab, takes a link, code or a prompt you paste and copies a request for a round built from it. Your agent reads the same list when you ask for something the workspace lacks, such as a dithering effect, so you need not name a site ([Finding things on other sites](use-your-own-agent.md#finding-things-on-other-sites)).
 
 ## Help
 

@@ -16,9 +16,9 @@ import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
 import { canShoot } from '../host.js';
 
-export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files in a folder it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
+export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
 
-Start with flipbook_overview. If its workspace is another app's, open yours (flipbook_open_workspace). Read the workspace with your own tools; write a variant's files in the folder flipbook_start_round gives, then call flipbook_write_variant. Edit product.md and design-brief.md only from the person's words. Use tokens if any, and approved components unless asked to experiment. Offer options, say which you would pick, approve only when asked. Approved is the deliverable; build it in the app only when asked, then flipbook_library (built). Undo is the person's: take back your change with the reverse change. Clear Needs review only after you saw the render, never in bulk. Dismiss rounds you abandon; deleting an item is the person's. flipbook_guide has the formats.`;
+Start with flipbook_overview. If its workspace is another app's, open yours (flipbook_open_workspace). Read its files; write a variant's files in the folder flipbook_start_round gives, then call flipbook_write_variant. Edit product.md and design-brief.md only from the person's words. Use tokens if any, and approved components unless asked to experiment. Offer options, say which you would pick, approve only when asked. Approved is the deliverable; build it in the app only when asked, then flipbook_library (built). Undo is the person's: take back your change with the reverse change. Clear Needs review only after you saw the render, never in bulk. Dismiss rounds you abandon; deleting an item is the person's. flipbook_guide has the formats, and sites for effects and art.`;
 
 const DECISIONS = {
   type: 'array',
@@ -106,8 +106,8 @@ export const TOOLS = [
   {
     name: 'flipbook_guide',
     title: 'Flipbook reference',
-    description: 'topic "designer" (default): writing a variant; "app": the connected app\'s components; "tokens"; "flavors", "libraries", "references", "patterns": directions (ids narrow); "rules"; "roles": token names; "approved": designs (ids: names); "screenshots"; "guide": the design guide; "formats": files.',
-    inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references" or "patterns": only these. With "approved": the names of the designs.' } } },
+    description: 'topic "designer" (default): writing a variant; "app": the connected app\'s components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": where to find art; "rules"; "roles": token names; "approved": designs (ids: names); "screenshots"; "guide": the design guide; "formats": files.',
+    inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "sites", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'sites', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references", "patterns" or "sites": only these. With "approved": the names of the designs.' } } },
     annotations: { readOnlyHint: true },
     run: guide,
   },

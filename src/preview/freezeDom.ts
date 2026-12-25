@@ -43,7 +43,7 @@ function copyCanvas(from: HTMLCanvasElement, to: HTMLCanvasElement) {
   }
 }
 
-export type Snapshot = { html: string; tags: string[]; kept: [number, Kept][] };
+export type Snapshot = { html: string; shape: string[]; kept: [number, Kept][] };
 export type Frozen = { place: () => void; snapshot: () => Snapshot | null };
 
 const UNCOPIABLE = 'iframe, video, audio, object, embed';
@@ -74,8 +74,9 @@ function settle(later: [Element, Kept][]) {
   }
 }
 
-const tagsOf = (els: Element[]) => els.map((el) => el.tagName);
-const sameTags = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
+type Nested = { tagName: string; children: ArrayLike<Nested> };
+export const shapeOf = (nodes: ArrayLike<Nested>, depth = 0): string[] => Array.from(nodes).flatMap((node) => [`${depth} ${node.tagName}`, ...shapeOf(node.children, depth + 1)]);
+export const sameShape = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
 
 function parsed(doc: Document, html: string): Element[] {
   const holder = doc.createElement('template');
@@ -109,9 +110,9 @@ export function freezeCopy(container: Element): Frozen | null {
     if (canvas) return null;
     try {
       const html = copies.map((node) => node.outerHTML).join('');
-      const tags = tagsOf(to);
-      if (!sameTags(tags, tagsOf(flat(parsed(container.ownerDocument, html))))) return null;
-      return { html, tags, kept: keptAt.map(([i, kept]) => [i, { ...kept }]) };
+      const shape = shapeOf(copies);
+      if (!sameShape(shape, shapeOf(parsed(container.ownerDocument, html)))) return null;
+      return { html, shape, kept: keptAt.map(([i, kept]) => [i, { ...kept }]) };
     } catch {
       return null;
     }
@@ -125,7 +126,7 @@ export function freezeCopy(container: Element): Frozen | null {
   };
 }
 
-export const snapshotBytes = (snap: Snapshot): number => snap.html.length * 2 + snap.tags.length * 16 + snap.kept.length * 64;
+export const snapshotBytes = (snap: Snapshot): number => snap.html.length * 2 + snap.shape.length * 16 + snap.kept.length * 64;
 
 export function placeSnapshot(container: Element, snap: Snapshot): (() => void) | null {
   let nodes: Element[];
@@ -134,8 +135,8 @@ export function placeSnapshot(container: Element, snap: Snapshot): (() => void) 
   } catch {
     return null;
   }
+  if (!sameShape(shapeOf(nodes), snap.shape)) return null;
   const all = flat(nodes);
-  if (!sameTags(tagsOf(all), snap.tags)) return null;
   const later: [Element, Kept][] = [];
   for (const [i, kept] of snap.kept) {
     const copy = all[i];

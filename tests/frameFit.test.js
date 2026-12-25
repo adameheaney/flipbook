@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cropFrame, fillFrame, frameOn, frameThumb, HIGH_MAX, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, THUMB_SCREEN, viewOf } from '../src/preview/frameFit.ts';
+import { cropFrame, fillFrame, frameLook, frameOn, frameThumb, HIGH_MAX, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, THUMB_SCREEN, viewOf } from '../src/preview/frameFit.ts';
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 const BENCH = screenFor(1092);
@@ -259,4 +259,31 @@ test('a device wider than the bench is drawn smaller, and a narrower one in its 
   assert.equal(cropFrame(1092, frameOn(phone, draws(phone, 90, 36))).window.x, 351);
   const laptop = startFraming(screenFor(720, 1440));
   assert.equal(cropFrame(720, frameOn(laptop, draws(laptop, 1412, 900))).boxHeight, 450);
+});
+
+test('a shrunk design a person can use is zoomed, so its own menus open where they belong, and it keeps its exact width', () => {
+  for (const density of [1, 1.25, 1.5, 1.75, 2]) {
+    for (const width of [768, 1440, 1920]) {
+      for (let room = 238; room < width; room += 17) {
+        const placed = fillFrame({ box: { w: room, h: 700 }, device: width });
+        const { zoom, inlineSize } = frameLook(placed, false, density);
+        assert.ok(Math.abs(inlineSize * zoom - room) < 1e-6, `${width} fills its ${room}`);
+        const pixels = Math.ceil(room * density - 0.001);
+        assert.ok(Math.abs(pixels / (zoom * density) - width) < 1e-6, `${width} in ${room} at ${density} still sees ${width}`);
+      }
+    }
+  }
+});
+
+test('a zoomed design is moved in its own pixels, and one that is not shrunk is only moved', () => {
+  const placed = { width: 1440, height: 900, scale: 0.5, x: 10, y: -20 };
+  assert.deepEqual(frameLook(placed, false), { zoom: 0.5, inlineSize: 1440, transform: 'translate(20px, -40px)' });
+  assert.deepEqual(frameLook({ ...placed, scale: 1 }, false), { transform: 'translate(10px, -20px) scale(1)', transformOrigin: '0 0' });
+  assert.deepEqual(frameLook({ ...placed, scale: 1, x: 0, y: 0 }, false), {});
+});
+
+test('a picture of a design nobody can click keeps its text exactly as it wraps at full size', () => {
+  const placed = thumbFrame({ w: 288, h: 180 }, startFraming(THUMB_SCREEN));
+  assert.equal(frameLook(placed, true).zoom, undefined);
+  assert.match(frameLook(placed, true).transform, /scale\(0\.184\)$/);
 });

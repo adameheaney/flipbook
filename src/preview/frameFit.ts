@@ -127,6 +127,15 @@ export function thumbFrame(box: Size, f: Framing): Placed {
   return { width: view.w, height: view.h, scale, x: box.w / 2 - ((rect.left + rect.right) / 2) * scale, y: box.h / 2 - ((rect.top + rect.bottom) / 2) * scale };
 }
 
+export type FrameLook = { zoom?: number; inlineSize?: number; transform?: string; transformOrigin?: string };
+
+export function frameLook({ width, scale, x, y }: Placed, passive: boolean, density = 1): FrameLook {
+  if (passive || !width || scale >= 1) return scale < 1 || x || y ? { transform: `translate(${x}px, ${y}px) scale(${scale})`, transformOrigin: '0 0' } : {};
+  const drawn = Math.max(1, Math.round(width * scale));
+  const zoom = Math.ceil(drawn * density - 0.001) / (width * density);
+  return { zoom, inlineSize: drawn / zoom, ...(x || y ? { transform: `translate(${x / zoom}px, ${y / zoom}px)` } : null) };
+}
+
 export type Cropped = Placed & { boxHeight: number; window: { x: number; y: number; w: number; h: number }; cut: string };
 
 export function cropFrame(boxWidth: number, f: Framing, least = 0): Cropped {

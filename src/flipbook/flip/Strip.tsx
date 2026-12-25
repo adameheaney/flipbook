@@ -28,7 +28,7 @@ type StripProps = {
   children: ReactNode;
   spot?: string;
   comments?: (id: string) => number;
-  say?: string;
+  say?: ReactNode;
 };
 
 export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, say, ...look }: StripProps) {

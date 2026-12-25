@@ -10,7 +10,8 @@ import { addComment } from '../server/agents/comment.js';
 import { setSelection } from '../server/mcp/agentState.js';
 import { dismissRun } from '../server/rounds/generate.js';
 import { openWorkspace } from '../server/workspace.js';
-import { canCombine, combinedInto } from '../src/flipbook/flip/picks.ts';
+import { noAgent, rowOf } from '../src/flipbook/agents/connect.ts';
+import { canCombine, combinedInto, whyCopied } from '../src/flipbook/flip/picks.ts';
 import { roundLine } from '../src/flipbook/shell/places.ts';
 
 const home = path.join(TMP, 'home-combine');
@@ -183,6 +184,36 @@ describe('combining picks', () => {
     settleLostCombines();
     assert.equal(source().combine.state, 'working');
     assert.throws(start, /being combined already/);
+  });
+
+  test('an agent connected through another copy of Flipbook will do, one that is turned off or another program will not', async () => {
+    const entry = (flipbook) => fs.writeFileSync(configFile('claude-code', { home, env: {} }), JSON.stringify({ mcpServers: { flipbook } }));
+    const other = { command: '/old/Flipbook', args: ['/old/resources/flipbook-connector.mjs'], env: {} };
+    entry(other);
+    start();
+    assert.equal(ran.length, 1);
+    await stopCombine({ runId: RUN });
+    entry({ ...other, disabled: true });
+    assert.throws(start, /No connected agent/);
+    entry({ command: 'npx', args: ['something-else'] });
+    assert.throws(start, /No connected agent/);
+  });
+
+  test('a missing agent is said, and only then', () => {
+    const row = { id: 'claude-code', name: 'Claude Code', installed: true, connected: false, heard: 0 };
+    const now = (agent, heard = 0) => ({ agents: [{ ...row, ...agent }], status: { client: null, heard, connected: false } });
+    assert.equal(noAgent(null), false);
+    assert.equal(noAgent(now({})), true);
+    assert.equal(noAgent(now({}, 5)), false);
+    assert.equal(noAgent(now({ connected: true })), false);
+    assert.equal(noAgent(now({ comments: true })), false);
+    assert.match(rowOf({ ...row, comments: true }, undefined, false).line, /another copy of Flipbook/);
+    assert.equal(whyCopied(source(), true), '');
+    assert.equal(whyCopied(source(), false), 'agent');
+    makeRound({ chosen: { 1: '1a' } });
+    assert.equal(whyCopied(source(), false), '');
+    makeRound({ decisions: [{ n: 1, name: 'Header', fidelity: 'layout', options: ['1a', '1b'] }, { n: 2, name: 'List', fidelity: 'design', options: ['2a', '2b'] }] });
+    assert.equal(whyCopied(source(), true), 'layout');
   });
 
   test('stopping it leaves the picks as they were', async () => {

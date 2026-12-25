@@ -65,6 +65,7 @@ function look(id, place) {
   const entry = readEntry(id, place.name, place);
   const here = place.connector ? sameConnector(entry, place.connector, place.platform) : Boolean(entry?.url) && sameAddress(entry.url, place.address);
   const connected = here && !entry.off;
+  const known = connected || Boolean(entry && !entry.off && isFlipbookEntry(entry));
   const theirs = Boolean(entry) && !here && !isFlipbookEntry(entry);
   const other = entry?.url && !here ? safeAddress(entry.url) : null;
   const own = programText(id, found, place.platform);
@@ -79,7 +80,7 @@ function look(id, place) {
       installed: Boolean(found),
       connected,
       ...(connected && found && LINKS.has(id) && (id !== 'codex' || codexIsFine(place)) ? { links: true } : {}),
-      ...(connected && found && COMMENTS.has(id) ? { comments: true } : {}),
+      ...(known && found && COMMENTS.has(id) ? { comments: true } : {}),
       ...(here && entry.off ? { turnedOff: true } : {}),
       ...(other ? { otherAddress: other } : {}),
       ...(theirs ? { replaces: entry.url ? 'address' : 'program' } : {}),
@@ -116,7 +117,7 @@ function installed(id, given) {
 function startable(id, given, can) {
   const { place, now } = installed(id, given);
   if (!can.has(id)) throw new S.HttpError(400, `Flipbook cannot start ${NAMES[id]} by itself yet. Copy the request into its chat instead.`);
-  if (!now.agent.connected) throw new S.HttpError(409, `${NAMES[id]} is not connected to this Flipbook. Connect it first.`);
+  if (can === COMMENTS ? !now.agent.comments : !now.agent.connected) throw new S.HttpError(409, `${NAMES[id]} is not connected to this Flipbook. Connect it first.`);
   return { place, name: NAMES[id], file: now.found.file };
 }
 

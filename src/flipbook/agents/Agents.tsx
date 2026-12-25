@@ -11,14 +11,14 @@ import { SITES, anyConnected, anyInstalled, connectorText, rowOf, type Agent, ty
 const FACES: Record<AgentId, Icon> = { 'claude-code': Asterisk, codex: SquareTerminal, antigravity: Orbit };
 const EVERY = 4000;
 
-export function useAgents(on = true) {
+export function useAgents(on = true, often = true) {
   const { agents, live } = useTools();
   const now = useSyncExternalStore(agents.subscribe, agents.get);
   useEffect(() => {
     if (!on) return;
     const look = () => void (document.visibilityState === 'visible' && agents.load());
     void agents.load();
-    const every = setInterval(look, EVERY);
+    const every = often ? setInterval(look, EVERY) : undefined;
     const off = live.onAgent(({ status, link }) => void ((status || link) && look()));
     window.addEventListener('focus', look);
     return () => {
@@ -26,7 +26,7 @@ export function useAgents(on = true) {
       off();
       window.removeEventListener('focus', look);
     };
-  }, [agents, live, on]);
+  }, [agents, live, on, often]);
   return now;
 }
 

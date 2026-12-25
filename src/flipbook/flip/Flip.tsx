@@ -28,7 +28,7 @@ import { roundName, spoken, waitingRounds } from '../shell/places';
 import { MainWait, Trouble, Sheets } from '../shell/States';
 import { go } from '../shell/useAddress';
 import { useAnswer } from '../shell/useAnswer';
-import { Button, Dialog, IconButton } from '../ui';
+import { Button, Dialog, IconButton, TextLink } from '../ui';
 import { Approved } from './Approved';
 import { Board } from './Board';
 import { NOW, agentsPick, askFor, cardsOf, examplesOf, firstCard, inQuestion, isAgentsPick, isDone, nextLeft, nextUnpicked, othersReady, questionsOf, recordTitle, roundsOfItem, stepCard, type Card } from './cards';
@@ -46,7 +46,7 @@ import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
 import { NewerNotice } from './NewerNotice';
-import { canCombine, combinedInto } from './picks';
+import { canCombine, combinedInto, whyCopied } from './picks';
 import { newerRound, restingRound } from './newer';
 import { approvedDesign, canComment, type Comment } from './pins';
 import { Pile, Room, ViewMenu } from './Stage';
@@ -229,7 +229,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     go(roundPlace(place, run!));
     void act.combine((into) => (awaited.current = into));
   };
-  const strips = combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : '';
+  const why = run && talk.notes.known ? whyCopied(run, Boolean(talk.notes.agent)) : '';
+  const strips = combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : why === 'layout' ? 'One of your picks is a layout, so your agent designs it in full from its own chat.' : why === 'agent' ? <>Flipbook can combine these for you with Claude Code or Codex. <TextLink onClick={() => go(placeOf('settings', { tab: 'agent' }))}>Connect one</TextLink></> : '';
   const chosen = (c: Card) => c.id !== NOW && (questions.length ? questions.some((q) => act.picked(q.n) === c.id) : run?.approved === c.id);
   const best = agentsPick(run, question);
 

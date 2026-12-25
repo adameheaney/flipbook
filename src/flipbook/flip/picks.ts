@@ -18,6 +18,12 @@ export const canCombine = (run: Run) => {
   return questions.length > 1 && questions.every((q) => q.fidelity !== 'layout' && pickOf(run, {}, q.n));
 };
 
+export function whyCopied(run: Run, agent: boolean): '' | 'layout' | 'agent' {
+  const questions = questionsOf(run);
+  if (questions.length < 2 || questions.some((q) => !pickOf(run, {}, q.n))) return '';
+  return questions.some((q) => q.fidelity === 'layout') ? 'layout' : agent ? '' : 'agent';
+}
+
 export const combinedInto = (runs: Run[], id: string) => runs.find((r) => r.combine?.state === 'working' && r.combine.into === id);
 
 export const picksNow = (runs: Run[]) => waitingRounds(runs).flatMap(picksIn);

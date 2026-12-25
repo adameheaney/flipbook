@@ -247,28 +247,25 @@
 }
 @starting-style {
   .fb-dialog[open] { opacity: 0; transform: translateY(8px); }
-  .fb-toast { opacity: 0; transform: translateY(-8px); }
+  .fb-toast { opacity: 0; transform: translateY(8px); }
 }
 .fb-dialog, .fb-toast { transition: opacity var(--motion-duration-enter), transform var(--motion-duration-enter) var(--motion-easing-enter); }
 
 .fb-toasts {
-  --fb-toast-top: calc(env(titlebar-area-height, 36px) + var(--gap-related));
   position: fixed;
   z-index: var(--layer-toast);
-  inset: var(--fb-toast-top) 0 auto;
+  inset: auto 0 0 auto;
   display: grid;
-  justify-items: center;
-  padding-inline: var(--inset-md);
+  justify-items: end;
+  max-width: 100%;
+  padding: var(--inset-md);
   pointer-events: none;
 }
-@supports (top: anchor(bottom)) {
-  .fb-toasts {
-    top: calc(anchor(--fb-head bottom, env(titlebar-area-height, 36px)) + var(--gap-related));
-    right: anchor(--fb-main right, 0px);
-    left: anchor(--fb-main left, 0px);
-  }
+@supports (bottom: anchor(top)) {
+  .fb-toasts { bottom: anchor(--fb-foot top, 0px); }
+  body:has(.fb-room > .fb-side) .fb-toasts { bottom: 0; left: anchor(--fb-side left, 0px); }
 }
-.fb-dialog > .fb-toasts { inset: var(--fb-toast-top) 0 auto; gap: 0; padding: 0 var(--inset-md); }
+.fb-dialog > .fb-toasts { inset: auto 0 0 auto; gap: 0; padding: var(--inset-md); }
 .fb-toast-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fb-toast {
   display: flex;
@@ -283,7 +280,7 @@
 
   &[data-bad] { background: var(--color-danger); color: var(--color-on-danger); }
   & > svg { flex: none; width: var(--control-icon-md); height: var(--control-icon-md); }
-  &[data-gone] { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+  &[data-gone] { opacity: 0; transform: translateY(8px); pointer-events: none; }
   & button { display: flex; align-items: center; gap: var(--control-gap); white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
   & button:hover { text-decoration-thickness: 2px; }
   & button:focus-visible { outline-color: currentColor; }

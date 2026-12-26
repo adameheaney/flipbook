@@ -37,6 +37,8 @@ import { Coming, useComing } from './Coming';
 import { NotesOn, useNotes, type Followed } from './Comments';
 import { useCrashes, useFailure } from './Cover';
 import { Earlier } from './Earlier';
+import { UseAnyway } from './UseAnyway';
+import { versionTrouble } from './failures';
 import { fixAsk, foundInShell, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
@@ -191,7 +193,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
   const { on: rules, rest, all: found } = withRules(card, [...foundOn(card, checks), ...(card ? foundInShell(kind, card, specOf(card), artifacts) : [])], ruled?.rules ?? null);
   const failed = useFailure(card?.dir ?? '');
-  const crashed = useCrashes(card?.dir ?? '').has(example);
+  const crashes = useCrashes(card?.dir ?? '');
+  const crashed = crashes.has(example);
   const design = approvedDesign(run, artifact);
   const talk = useNotes({ round: run?.id ?? '', can: open || Boolean(design), design, follow: wants ? landing?.comment : undefined, begun });
   const drafting = Boolean(design && talk.notes.draft);
@@ -204,6 +207,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const versions = story.versions?.versions;
   const current = versions?.find((v) => v.live);
   const earlierOne = run?.approved && at === run.approved && !isCurrent(card!, artifact, run.id) ? versions?.find((v) => !v.live && v.source.type === 'approved' && v.source.run === run.id && v.source.variant === at) : undefined;
+  const trouble = versionTrouble(name, failed, crashes, examples);
+  const [warning, setWarning] = useState(false);
   const { busy, doing, back, undoStep } = useDoing(story.again);
   const again = (v: Version) =>
     doing('again', async () => {
@@ -510,10 +515,11 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     return card!.away && <>{bin(card!)}{card!.state === 'ready' && <Button icon={RotateCcw} busy={act.busy === 'approve'} onClick={() => void approve(card!, true)}>Use this instead</Button>}</>;
   }
   function recordActions() {
-    const use = earlierOne && <Button icon={RotateCcw} busy={busy === 'again'} onClick={() => again(earlierOne)}>Use this again</Button>;
+    const use = earlierOne && <Button icon={RotateCcw} busy={busy === 'again'} onClick={() => (trouble.broken ? setWarning(true) : void again(earlierOne))}>{trouble.broken ? 'Use it anyway' : 'Use this again'}</Button>;
     return (
       <>
         {use}
+        {earlierOne && <UseAnyway version={earlierOne} kind={kind} name={name} trouble={trouble} asking={warning ? 'all' : ''} close={() => setWarning(false)} use={() => void again(earlierOne)} />}
         {artifact && <Button icon={ArrowRight} onClick={() => go({ ...placeOfRound(run!), round: '' })}>Open {spoken(name)}</Button>}
         {next && <Button look="main" onClick={() => go(placeOf('activity', { round: next.id }))}>Next: {roundName(next)}</Button>}
       </>

@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Menu, X } from '../icons';
 import { placeOf } from './address';
 import { useLive, useShortcuts, useTools } from './context';
 import { hexOf, inDesktop } from './desktop';
-import { isTyping } from './shortcuts';
+import { isTyping, pressTurn } from './shortcuts';
 import { go } from './useAddress';
 import type { News } from './news';
 import { UpdateButton } from './UpdateButton';
@@ -39,7 +39,11 @@ function MenuButton({ plain }: { plain: boolean }) {
   const { undoing, toasts } = useTools();
   const [open, setOpen] = useState(false);
   const closing = useRef(false);
-  const inText = (way: 'undo' | 'redo') => (plain || isTyping(document.activeElement) ? void document.execCommand(way) : void undoing[way]());
+  const inText = (way: 'undo' | 'redo') => {
+    const box = document.activeElement;
+    if (!plain && !isTyping(box)) return void undoing[way]();
+    if (!isTyping(box) || !pressTurn(box!, way)) document.execCommand(way);
+  };
   const runs: Record<string, () => void> = {
     undo: () => inText('undo'),
     redo: () => inText('redo'),

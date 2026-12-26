@@ -249,7 +249,7 @@ function rollBack({ dirs, ids, before, texts, stamps }) {
     for (const side of [(c) => c.before === null, (c) => c.before !== null]) {
       for (const [rel, change] of Object.entries(undo).filter(([, c]) => side(c))) {
         try {
-          write({ [rel]: change }, 'before', { finish: false });
+          write({ [rel]: change }, 'before', { stop: false });
         } catch {
           left.push(rel);
         }
@@ -406,14 +406,14 @@ function writeRuns(runs = {}, side) {
 
 const runOfFile = (rel) => /^runs\/([a-z0-9-]+)\/run\.json$/.exec(rel)?.[1];
 
-function finishRound(root, id, text) {
+function finishRound(root, id, text, stop) {
   const dir = path.join(root, 'runs', id);
   if (text === null) fs.rmSync(dir, { recursive: true, force: true });
   else {
     const run = JSON.parse(text);
     const variants = (run.variants || []).filter((v) => S.VARIANT_ID_RE.test(v?.id));
     for (const v of variants) fs.mkdirSync(path.join(dir, v.id), { recursive: true });
-    const writing = variants.filter((v) => v.status === 'generating');
+    const writing = variants.filter((v) => stop && v.status === 'generating');
     for (const v of writing) Object.assign(v, { status: 'stopped', finishedAt: Date.now() });
     if (writing.length) S.saveStoredRun(run);
   }
@@ -427,7 +427,7 @@ function dropChecksLeftIn(folder) {
   if (left.length === 1 && left[0] === 'checks.json') fs.rmSync(path.join(folder, 'checks.json'), { force: true });
 }
 
-function write(changes, side, { finish = true } = {}) {
+function write(changes, side, { stop = true } = {}) {
   const root = S.getRoot();
   for (const [rel, change] of Object.entries(changes)) {
     const file = path.join(root, rel);
@@ -444,7 +444,7 @@ function write(changes, side, { finish = true } = {}) {
     }
     if (rel === 'product.md' || rel === 'design-brief.md' || rel === 'design-guide.md') S.noteMarkdown(file);
   }
-  if (finish) for (const [rel, change] of Object.entries(changes)) if (runOfFile(rel)) finishRound(root, runOfFile(rel), change[side]);
+  for (const [rel, change] of Object.entries(changes)) if (runOfFile(rel)) finishRound(root, runOfFile(rel), change[side], stop);
   S.compileTokens();
 }
 

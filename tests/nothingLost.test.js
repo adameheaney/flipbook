@@ -421,8 +421,13 @@ test('versions kept in the old way are only moved once all of them can be read',
     letGo();
     for (const n of [1, 2]) assert.equal(text(`versions/components/Good/v${n}/Good.tsx`), `old ${n}`);
   }
+  fs.rmSync = (file, ...rest) => {
+    if (matches(/v1$/, file)) throw broken('EBUSY', file);
+    return real.rmSync(file, ...rest);
+  };
   assert.deepEqual(V.readIndex('component', 'Good').versions.map((v) => V.filesOf(v)['Good.tsx']), ['old 1', 'old 2']);
-  assert.equal(fs.existsSync(at('versions/components/Good/v1')), false);
+  letGo();
+  assert.equal(fs.existsSync(at('versions/components/Good/v2')), false);
   assert.deepEqual(V.readIndex('component', 'Good').versions.map((v) => V.filesOf(v)['Good.tsx']), ['old 1', 'old 2']);
 });
 

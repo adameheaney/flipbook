@@ -236,7 +236,13 @@ export function readIndex(kind, name) {
     v.files = store(files);
   });
   S.writeJson(indexFile(kind, name), index);
-  for (const { dir } of old) fs.rmSync(dir, { recursive: true, force: true });
+  for (const { dir } of old) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      continue;
+    }
+  }
   S.forget();
   return index;
 }

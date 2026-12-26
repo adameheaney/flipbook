@@ -4,7 +4,7 @@ import * as S from '../store.js';
 import { ITEM_KINDS, kindOfDir } from '../kinds.js';
 import { fontsOf } from '../fonts.js';
 import { removeInside } from '../paths.js';
-import { refuseDamaged, VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { indexFile, refuseDamaged, VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, inWords, telling, sameCode, without } from './changes.js';
 import { maybeKept, add, runOf, requestOf, approvedLabel, sync } from './sync.js';
 import { personExamples, withMarks } from '../rounds/personExamples.js';
@@ -86,6 +86,7 @@ export function list(kind, name) {
     refuseDamaged(kind, name);
     const before = maybeKept(kind, name);
     if (before) S.refuseUnreadable(before, S.isVersions);
+    if (exists(indexFile(kind, name))) throw new S.HttpError(409, 'Flipbook could not open the files of an earlier version. Another program may hold them. Try again in a moment.');
   }
   const versions = index ? shown(index) : [];
   if (isItem(kind)) {

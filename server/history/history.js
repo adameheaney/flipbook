@@ -249,7 +249,7 @@ function rollBack({ dirs, ids, before, texts, stamps }) {
     for (const side of [(c) => c.before === null, (c) => c.before !== null]) {
       for (const [rel, change] of Object.entries(undo).filter(([, c]) => side(c))) {
         try {
-          write({ [rel]: change }, 'before');
+          write({ [rel]: change }, 'before', { finish: false });
         } catch {
           left.push(rel);
         }
@@ -427,7 +427,7 @@ function dropChecksLeftIn(folder) {
   if (left.length === 1 && left[0] === 'checks.json') fs.rmSync(path.join(folder, 'checks.json'), { force: true });
 }
 
-function write(changes, side) {
+function write(changes, side, { finish = true } = {}) {
   const root = S.getRoot();
   for (const [rel, change] of Object.entries(changes)) {
     const file = path.join(root, rel);
@@ -444,7 +444,7 @@ function write(changes, side) {
     }
     if (rel === 'product.md' || rel === 'design-brief.md' || rel === 'design-guide.md') S.noteMarkdown(file);
   }
-  for (const [rel, change] of Object.entries(changes)) if (runOfFile(rel)) finishRound(root, runOfFile(rel), change[side]);
+  if (finish) for (const [rel, change] of Object.entries(changes)) if (runOfFile(rel)) finishRound(root, runOfFile(rel), change[side]);
   S.compileTokens();
 }
 

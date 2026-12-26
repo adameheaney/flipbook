@@ -408,13 +408,30 @@ test('a list cut short before its names still holds a new one back, and says whi
   assert.equal(V.list('component', 'Good').versions.length, 2);
 });
 
-test('a version kept in the old way is only moved once all of it can be read', () => {
+test('versions kept in the old way are only moved once all of them can be read', () => {
   component('Good');
-  put(rel, JSON.stringify({ names: ['Good'], head: 'v1', versions: [{ id: 'v1', n: 1, at: '2020-01-01T00:00:00.000Z', hash: 'x' }] }));
-  put('versions/components/Good/v1/Good.tsx', 'old');
-  holdRead(/v1\/Good\.tsx$/);
-  assert.equal(V.readIndex('component', 'Good'), null);
-  letGo();
-  assert.equal(text('versions/components/Good/v1/Good.tsx'), 'old');
-  assert.ok(V.readIndex('component', 'Good').versions[0].files['Good.tsx']);
+  const version = (n) => ({ id: `v${n}`, n, at: '2020-01-01T00:00:00.000Z', hash: `x${n}` });
+  put(rel, JSON.stringify({ names: ['Good'], head: 'v2', versions: [version(1), version(2)] }));
+  for (const n of [1, 2]) put(`versions/components/Good/v${n}/Good.tsx`, `old ${n}`);
+  put('versions/components/Good/v1/more/note.txt', 'x');
+  for (const held of [1, 2]) {
+    holdRead(new RegExp(`v${held}/Good\\.tsx$`));
+    assert.equal(V.readIndex('component', 'Good'), null);
+    assert.throws(() => V.list('component', 'Good'), { status: 409, message: /earlier version/ });
+    letGo();
+    for (const n of [1, 2]) assert.equal(text(`versions/components/Good/v${n}/Good.tsx`), `old ${n}`);
+  }
+  assert.deepEqual(V.readIndex('component', 'Good').versions.map((v) => V.filesOf(v)['Good.tsx']), ['old 1', 'old 2']);
+  assert.equal(fs.existsSync(at('versions/components/Good/v1')), false);
+  assert.deepEqual(V.readIndex('component', 'Good').versions.map((v) => V.filesOf(v)['Good.tsx']), ['old 1', 'old 2']);
+});
+
+test('the log is put right byte for byte, whatever else is in it', async () => {
+  fs.writeFileSync(at('decisions.jsonl'), Buffer.concat([Buffer.from([0xff, 0xfe, 10]), Buffer.from('{"action":"é"}\n')]));
+  const was = fs.readFileSync(at('decisions.jsonl'));
+  await assert.rejects(H.atomically(async () => {
+    S.logDecision({ action: 'größer' });
+    throw new Error('no');
+  }), /no/);
+  assert.deepEqual(fs.readFileSync(at('decisions.jsonl')), was);
 });

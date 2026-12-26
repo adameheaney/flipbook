@@ -27,7 +27,7 @@ import { designGuide, setDesignGuideOn, copyDesignGuideToWorkspace } from './rou
 import { createEvents, syncCompiledTokens } from './watch.js';
 import { nounOf } from './kinds.js';
 import { quietRounds } from './mcp/quiet.js';
-import { getAgentStatus, heardChecker, noteChecked, setAgentEvents, setSelection } from './mcp/agentState.js';
+import { agentEvents, getAgentStatus, heardChecker, noteChecked, setAgentEvents, setSelection } from './mcp/agentState.js';
 import { readBody } from './http.js';
 import { serveFont } from './fonts.js';
 import { fontsAt } from './versions.js';
@@ -120,6 +120,11 @@ class Json {
   constructor(text) {
     this.text = text;
   }
+}
+
+function tellMarks({ marked, ...answer }) {
+  if (marked) agentEvents()?.broadcast({ topics: ['artifacts'] });
+  return answer;
 }
 
 let lastTag = { text: '', etag: '' };
@@ -289,7 +294,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/checks':
       noteChecked();
       dueKnown = null;
-      return recordChecks(body);
+      return tellMarks(recordChecks(body));
     case 'GET /api/checks': {
       const kind = S.checkKind(q.kind);
       const name = S.checkName(q.name);

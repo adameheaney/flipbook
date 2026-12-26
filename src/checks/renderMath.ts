@@ -1,3 +1,4 @@
+import { shortHash } from '../hash.ts';
 import type { Rect } from '../preview/rects.ts';
 
 export type Rule = 'overflow' | 'overlap' | 'truncation' | 'clipped' | 'render-error' | 'blank';
@@ -310,9 +311,16 @@ export function pendingChecks(runs: RunLike[], taken: Set<string>, tokensHash: s
   return newest.filter((j) => j.imported || design.includes(j));
 }
 
-export type Checked = { findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number> };
+export type Checked = { findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number>; look?: string };
+
+export function lookKey(seen: string[][]): string {
+  if (seen.some((lines) => !lines.length)) return '';
+  const lines = seen.flat();
+  return `${lines.length.toString(36)}-${shortHash(lines.join('\n'))}`;
+}
 
 export function checksBody(job: CheckJob, found: Checked) {
   return { runId: job.runId, variant: job.variant, writes: job.writes, findings: found.findings, shape: found.shape, contentWidths: found.contentWidths, tokens: job.tokens, ...(job.landed ? { kind: job.landed.kind, name: job.landed.name } : {}) };
 }
 
+export const withoutAddress = (line: string, address: string) => (address ? line.replaceAll(address, '') : line).replace(/([?&])v=[^"'()&|\s]*/g, '$1');

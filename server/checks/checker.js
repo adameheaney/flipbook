@@ -156,6 +156,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
   return {
     tick,
     ready,
+    redraws: (design) => usable() && ![...left.keys()].some((key) => held(key) && designOf(key) === design),
     running: () => Boolean(session?.heardAt) && !session.stopping,
     changed: () => {
       dirty = true;
@@ -190,6 +191,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
 export function runChecker(browser = {}) {
   const checker = makeChecker(browser);
   setChecker(checker);
+  S.setRedraws(checker.redraws);
   let timer = null;
   const kill = () => checker.close();
   return {
@@ -207,6 +209,7 @@ export function runChecker(browser = {}) {
       process.off('exit', kill);
       checker.close();
       setChecker(null);
+      S.setRedraws(null);
     },
   };
 }

@@ -32,8 +32,10 @@ export function isOpenTokenRound(run: Run, runs: Run[]): boolean {
 
 export const openTokenRounds = (runs: Run[]) => runs.filter((r) => isOpenTokenRound(r, runs));
 
-export function staleLine(stale: StaleReason[]): string {
+export function staleLine(stale: StaleReason[], spoken = (name: string) => name): string {
   if (!stale.length) return '';
-  return stale.length === 1 ? stale[0].text : `${stale[0].text}, and ${plural(stale.length - 1, 'more change')}`;
+  const [first] = stale;
+  const said = first.type === 'component' ? first.text.replace(`Component ${first.id}`, spoken(first.id)) : first.text;
+  return stale.length === 1 ? said : `${said}, and ${plural(stale.length - 1, 'more change')}`;
 }
 

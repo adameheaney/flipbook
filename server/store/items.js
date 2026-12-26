@@ -7,6 +7,7 @@ import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from 
 import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
 import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash } from './files.js';
 import { standardsFor, standardHash } from './rules.js';
+import { approvedWith, componentHashes, dependenciesOf, drawnRecord, partsChangedUnder, partsOf } from './drawn.js';
 import { logDecision } from './log.js';
 import { personSpec, withoutMarks } from '../rounds/personExamples.js';
 
@@ -46,7 +47,7 @@ export function shellIndex() {
     if (!hashes.has(name)) hashes.set(name, hash(`${codeHash(readCode(path.join(base, name)))}\n${JSON.stringify(byName.get(name)?.spec.slots || [])}`));
     return hashes.get(name);
   };
-  return { byName, defaultName, hashOf };
+  return { byName, defaultName, hashOf, componentHash: componentHashes() };
 }
 
 export function shellFor(spec, index = shellIndex()) {
@@ -104,11 +105,12 @@ export function stampFor(kind, files, spec = {}, name = '') {
   for (const n of Object.keys(tokens)) if (inDark[n] !== tokens[n]) dark[n] = inDark[n];
   const standards = Object.fromEntries(standardsFor(kind, name).map((s) => [s.id, standardHash(s)]));
   const shell = shellStamp(kind, spec, shellIndex());
+  const components = kind === 'page' ? partsOf(dependenciesOf(files)) : {};
   const standIns = repoRoot() ? standInsUsed(files, { app: repoRoot(), root: getRoot() }) : {};
-  return { ...(Object.keys(standIns).length ? { standIns } : {}), tokens, ...(Object.keys(dark).length ? { dark } : {}), standards, ...(shell ? { shell } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
+  return { ...(Object.keys(standIns).length ? { standIns } : {}), tokens, ...(Object.keys(dark).length ? { dark } : {}), standards, ...(shell ? { shell } : {}), ...(Object.keys(components).length ? { components } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
 }
 
-function staleReasons(kind, spec, shells = null) {
+function staleReasons(kind, name, spec, shells = null) {
   const built = spec.builtAgainst;
   if (!built || spec.builtInApp) return [];
   const reasons = [];
@@ -139,12 +141,18 @@ function staleReasons(kind, spec, shells = null) {
     reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}` });
   }
   if (kind === 'page') {
+    const index = shells || shellIndex();
     const was = built.shell || null;
-    const now = shellStamp(kind, spec, shells || shellIndex());
+    const now = shellStamp(kind, spec, index);
     if (was && now && was.name === now.name && was.hash !== now.hash) reasons.push({ type: 'shell', id: now.name, text: `App shell ${now.name} changed` });
     else if (was && now && was.name !== now.name) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}, not ${was.name}` });
     else if (was && !now) reasons.push({ type: 'shell', id: was.name, text: `No longer drawn in app shell ${was.name}` });
     else if (!was && now) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}` });
+    if (!spec.link) {
+      const { names, sure } = partsChangedUnder(name, built, index.componentHash);
+      const said = (part) => (!index.componentHash(part) ? 'is gone, and this scene uses it' : sure ? 'changed, and this scene uses it' : 'changed, and this scene may look different');
+      reasons.unshift(...names.map((part) => ({ type: 'component', id: part, text: `Component ${part} ${said(part)}` })));
+    }
   }
   return reasons;
 }
@@ -154,7 +162,7 @@ export function getArtifact(kind, name, shells, { shared = false } = {}) {
   const spec = (shared ? readJsonShared : readJson)(path.join(dir, 'spec.json'), null);
   if (!spec) throw new HttpError(404, `${name} not found.`);
   const hasCode = Boolean(readText(path.join(dir, `${name}.tsx`)));
-  return { kind, name, dir: `${KIND_DIR[kind]}/${name}`, spec, hasCode, imported: spec.imported || undefined, stale: hasCode ? staleReasons(kind, spec, shells) : [] };
+  return { kind, name, dir: `${KIND_DIR[kind]}/${name}`, spec, hasCode, imported: spec.imported || undefined, stale: hasCode ? staleReasons(kind, name, spec, shells) : [] };
 }
 
 export function listArtifacts() {
@@ -222,7 +230,8 @@ export function markReviewed(kind, name, { by } = {}) {
   const art = getArtifact(kind, name);
   const stamp = stampFor(kind, readCode(artifactDir(kind, name)), art.spec, name);
   const was = art.spec.builtAgainst;
-  const before = was && art.stale.length ? withoutBefore(was) : was?.before;
+  const { base } = kind === 'page' && was ? approvedWith(was.components, drawnRecord(name)) : {};
+  const before = was && art.stale.length ? { ...withoutBefore(was), ...(base ? { components: base } : {}) } : was?.before;
   saveSpec(kind, name, { ...art.spec, builtAgainst: { ...stamp, ...(before ? { before } : {}) } });
   logDecision({ action: 'reviewed', kind, name, cleared: art.stale.map((r) => r.text), ...(by ? { by } : {}) });
 }
@@ -233,8 +242,8 @@ export function reopenReview(kind, name, { by, said } = {}) {
   const before = art.spec.builtAgainst?.before;
   if (!before) throw new HttpError(409, `${name} has no mark to put back: it was not marked reviewed since it was last approved.`);
   const spec = { ...art.spec, builtAgainst: before };
-  const reasons = staleReasons(kind, spec);
-  if (!reasons.length) throw new HttpError(409, `${name} has nothing to review against the tokens and shell as they are now, so there is no mark to put back.`);
+  const reasons = staleReasons(kind, name, spec);
+  if (!reasons.length) throw new HttpError(409, `${name} has nothing to review against the tokens, components and shell as they are now, so there is no mark to put back.`);
   saveSpec(kind, name, spec);
   logDecision({ action: 'review-reopened', kind, name, reasons: reasons.map((r) => r.text), ...(by ? { by } : {}), ...(said ? { said } : {}) });
   return reasons;

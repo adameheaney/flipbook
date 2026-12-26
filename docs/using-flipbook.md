@@ -60,7 +60,7 @@ Setup fills the window the first time Flipbook starts, and when you choose **Sta
 1. **Your agent.** Claude Code, Codex and Antigravity are listed, with whether each is on this computer. **Connect** adds Flipbook to that agent's own settings; then open a new chat with it. **Use a different agent** shows what to add to any other MCP client. Flipbook is unusable until an agent is connected, and this step says so until one is; you can skip it and connect one later in Settings.
 2. **Your product.** Its name, and what it is and who it is for. A new product gets its own folder, and **Change** picks where. The words go into `product.md`.
 3. **The feeling.** Pick up to three flavors, which go on your mood board. **Deal six more** shows others.
-4. **First look.** Copy the request for three looks and paste it in your agent's chat. The looks appear here as they are drawn. **Approve** makes one your tokens; **None of these** dismisses them.
+4. **First look.** Copy the request for three looks and paste it in your agent's chat. The looks appear here as they are drawn. **Approve** makes one your tokens; **None of these** dismisses them. When your agent approves one for you, setup closes by itself.
 
 **Bring an app I have** has three:
 

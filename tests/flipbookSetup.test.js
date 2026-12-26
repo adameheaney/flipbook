@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { anyConnected, anyInstalled, lastHeard, rowOf } from '../src/flipbook/agents/connect.ts';
 import { BEGIN, createSetup, firstStart, isMaking, lastOpen, staysOpen, stepOf } from '../src/flipbook/setup/begin.ts';
 import { foundLine, slugHint, trailOf, whyNotApp } from '../src/flipbook/setup/folders.ts';
-import { QUIET, askForLooks, linkAt, linkedLine, lookOf, lookRound, needsLook, phaseOf } from '../src/flipbook/setup/look.ts';
+import { QUIET, askForLooks, linkAt, linkedLine, lookOf, lookRound, lookSettled, needsLook, phaseOf } from '../src/flipbook/setup/look.ts';
 import { introOf, withIntro } from '../src/flipbook/setup/product.ts';
 import { folderSlug } from '../server/folderSlug.js';
 
@@ -72,6 +72,15 @@ describe('the first look', () => {
     assert.equal(needsLook(project({ tokens: { flat } }), []), false);
     assert.equal(needsLook(project({ tokens: { flat: [], broken: true } }), []), false);
     assert.equal(needsLook(project({ artifacts: [{}] }), []), false);
+  });
+
+  test('it is settled when your agent approved it, and setup closes', () => {
+    const at = { ...BEGIN, full: true, path: 'new', step: 4 };
+    assert.equal(lookSettled(at, false, false), true);
+    assert.equal(lookSettled(at, false, true), false, 'no look yet');
+    assert.equal(lookSettled(at, true, false), false, 'the workspace is not made yet');
+    assert.equal(lookSettled({ ...at, step: 3 }, false, false), false, 'still choosing the feeling');
+    assert.equal(lookSettled({ ...at, path: 'app' }, false, false), false);
   });
 
   test('nothing waits before the agent was heard after you asked', () => {

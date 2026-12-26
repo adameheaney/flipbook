@@ -74,8 +74,8 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('blank', blankIn(doc, win, spec), 2);
     if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
     shape = shapeIn(doc, win);
-    for (const [cell, px] of overflowIn(doc, win)) wide.set(cell, px);
-    const covered = overlapIn(doc, win);
+    for (const [cell, px] of overflowIn(doc, win, kind === 'component')) wide.set(cell, px);
+    const covered = overlapIn(doc, win, kind === 'component');
     const cut = truncationIn(doc, win, true);
     add('truncation', cut, 3);
     const clipped = clippedIn(doc, win);
@@ -84,7 +84,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     frame.style.inlineSize = `${NARROW[kind]}px`;
     await sleep(350);
     for (const [cell, px] of overflowIn(doc, win)) if (!wide.has(cell)) narrow.set(cell, px);
-    add('overlap', [...new Set([...covered, ...overlapIn(doc, win)])], 3);
+    add('overlap', [...new Set([...covered, ...overlapIn(doc, win, kind === 'component')])], 3);
     add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
     add('overflow', squeezedIn(doc, win).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);

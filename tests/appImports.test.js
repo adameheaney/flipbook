@@ -745,6 +745,48 @@ test('the frontend package is the only one with React and a bundler, and never a
   }
 });
 
+test('a root app with workspaces and no config file is still the app, and shared tooling is not', () => {
+  const home = () => frontendHome(ROOT) && path.basename(frontendHome(ROOT));
+  const root = (tool) => put('package.json', JSON.stringify({ workspaces: ['packages/*'], dependencies: { react: '19' }, devDependencies: { [tool]: '1' } }));
+  const moved = path.join(APP, 'src-away');
+  const clear = (...files) => files.forEach((at) => fs.rmSync(path.join(APP, at), { recursive: true, force: true }));
+  fs.renameSync(path.join(APP, 'src'), moved);
+  try {
+    put('packages/docs/package.json', '{ "dependencies": { "react": "19" } }');
+    put('packages/docs/vite.config.ts', '');
+    for (const tool of ['react-scripts', 'next', 'vite', 'esbuild']) {
+      root(tool);
+      assert.equal(home(), 'docs', `${tool} shared from a root without code`);
+    }
+    put('src/server.ts', '');
+    assert.equal(home(), 'docs', 'a server at the root, built with esbuild');
+    root('next');
+    assert.equal(home(), null, 'an app tool with code at the root');
+    clear('src');
+    put('src/web/package.json', '{ "name": "web" }');
+    assert.equal(home(), 'docs', 'a src folder of packages is not the code of the root');
+    root('react-scripts');
+    put('src/App.js', '');
+    assert.equal(home(), null, 'a package file inside src does not hide the code beside it');
+    clear('src');
+    put('app/package.json', '{ "name": "app" }');
+    assert.equal(home(), 'docs', 'an app folder that is a package is not the code of the root');
+    clear('app');
+    root('vite');
+    put('src/main.tsx', '');
+    assert.equal(home(), null, 'a bundler with a React entry at the root');
+    clear('src');
+    put('index.html', '<div id="root"></div>');
+    assert.equal(home(), null, 'a bundler with a page at the root');
+    root('typescript');
+    assert.equal(home(), 'docs', 'nothing at the root builds an app');
+  } finally {
+    clear('src', 'app', 'packages', 'index.html');
+    fs.renameSync(moved, path.join(APP, 'src'));
+    put('package.json', '{ "name": "live-app" }');
+  }
+});
+
 test('a picture named with new URL and import.meta.url is found', async () => {
   put('src/ui/anchor.svg', icon());
   put('src/ui/Pictured.tsx', "const at = new URL('./anchor.svg', import.meta.url).href;\nexport const Pictured = () => <img src={at} />;\n");

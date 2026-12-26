@@ -583,6 +583,35 @@ test('an svg is a component without a query when the app\'s bundler makes it one
   ]) assert.match(await drawnWith(config, code), /^<p><img/, Object.keys(config)[0]);
 });
 
+test('a svgr setting that keeps pictures, or names a folder, leaves the other svgs pictures', async () => {
+  for (const [at, folder] of [['src/ui/anchor.svg', 'ui'], ['src/icons/anchor.svg', 'icons']]) put(at, icon()) ?? put(`src/${folder}/Mark.tsx`, "import Anchor from './anchor.svg';\nexport const Mark = () => <p>{typeof Anchor === 'string' ? <img src={Anchor} /> : <Anchor />}</p>;\n");
+  const draws = (folder) => `import { Mark } from '@app/src/${folder}/Mark';\nexport default () => <Mark />;\n`;
+  const vite = (options) => ({ 'vite.config.ts': `import path from 'node:path';\nimport svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr(${options})] };\n` });
+  const webpack = (rule) => ({ 'webpack.config.js': `const path = require('path');\nmodule.exports = { module: { rules: [{ ${rule}, use: ['@svgr/webpack'] }] } };\n` });
+  const picture = /^<p><img/;
+  const component = /^<p><svg/;
+  for (const options of ["{ exportAsDefault: false, include: '**/*.svg' }", "{ include: '**/*.svg', exportAsDefault: false }", "{ include: '**/*.svg', svgrOptions: { exportType: 'named' } }"]) assert.match(await drawnWith(vite(options), draws('ui')), picture, options);
+  for (const config of [
+    vite("{ include: 'src/icons/**/*.svg' }"),
+    vite("{ include: ['src/icons/*.svg', 'src/other/*.svg'] }"),
+    vite("{ include: /icons\\/.*\\.svg$/ }"),
+    vite("{ include: '**/*.svg', exclude: '**/ui/**' }"),
+    vite("{ include: path.resolve(__dirname, 'src/icons/*.svg') }"),
+    webpack("test: /\\.svg$/, include: path.resolve(__dirname, 'src/icons')"),
+    webpack("test: /\\.svg$/, include: [path.join(__dirname, 'src', 'icons')]"),
+    webpack("test: /\\.svg$/, exclude: /src\\/ui/"),
+    webpack("test: /icons\\/[a-z]+\\.svg$/"),
+    { 'next.config.mjs': "export default { turbopack: { rules: { 'src/icons/*.svg': { loaders: ['@svgr/webpack'], as: '*.js' } } } };\n" },
+    { 'webpack.config.js': "const path = require('path');\nmodule.exports = { module: { rules: [{ include: path.resolve('src/icons'), rules: [{ test: /\\.svg$/, use: ['@svgr/webpack'] }] }] } };\n" },
+  ]) {
+    const said = Object.values(config)[0];
+    assert.match(await drawnWith(config, draws('ui')), picture, said);
+    assert.match(await drawnWith(config, draws('icons')), component, said);
+  }
+  for (const rule of ['test: /\\.svg$/, include: ICONS', 'test: /\\.svg$/, exclude: LOGOS', 'test: /^(([a-z])+.)+\\.svg$/']) assert.match(await drawnWith(webpack(rule), draws('icons')), picture, `${rule}: what cannot be told stays a picture`);
+  assert.match(await drawnWith(webpack('test: /\\.svg$/, exclude: /node_modules/'), draws('icons')), component);
+});
+
 test('an svg with a comment, single quotes and aria attributes becomes a component as it is', async () => {
   put('src/ui/odd.svg', "<?xml version='1.0'?>\n<!-- <svg> by hand -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4' aria-hidden='true' stroke-width='2'><circle r='2'/></svg>\n");
   assert.equal(await shown("import Odd from '@app/src/ui/odd.svg?react';\nexport default () => <Odd />;\n"), '<svg viewBox="0 0 4 4" aria-hidden="true" stroke-width="2"><circle r=\'2\'/></svg>');
@@ -633,6 +662,11 @@ test('the frontend package is the only one with React and a bundler, and never a
     fs.rmSync(path.join(ROOT, 'app', 'config.json'));
     fs.rmSync(path.join(APP, 'apps', 'admin'), { recursive: true });
     put('package.json', react);
+    assert.equal(home(), null, 'a root with React is the app, whatever bundles it');
+    put('pnpm-workspace.yaml', 'packages: ["apps/*"]\n');
+    assert.equal(home(), 'shop');
+    fs.rmSync(path.join(APP, 'pnpm-workspace.yaml'));
+    put('package.json', '{ "workspaces": ["apps/*"], "dependencies": { "react": "19" } }');
     put('vite.config.ts', '');
     assert.equal(home(), null, 'the app at the root is the frontend itself');
   } finally {

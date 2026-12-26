@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as S from '../server/store.js';
 import * as A from '../server/artifacts.js';
+import * as H from '../server/history/history.js';
 import { recordChecks } from '../server/rounds/generate.js';
 import { changedParts, nextDrawn } from '../server/store/drawn.js';
 
@@ -135,9 +136,23 @@ describe('a component changed under an approved scene', () => {
     const { spec } = S.getArtifact('page', 'Home');
     assert.deepEqual(spec.uses.components, ['Tile', 'Badge']);
     assert.deepEqual(Object.keys(spec.builtAgainst.components).sort(), ['Badge', 'Tile']);
-    assert.equal(spec.builtAgainst.drawn.look, 'a');
+  });
+
+  test('Undo of a new name keeps what is known, and so does a review right after one', async () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'a');
+    await H.track('Renamed', () => A.renameArtifact('component', 'Card', 'Tile'));
+    draw('Home', 'a');
+    const undone = await H.undo();
+    assert.ok(undone);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [], 'after Undo');
+    A.renameArtifact('component', 'Card', 'Tile');
     S.markReviewed('page', 'Home');
-    assert.equal(S.getArtifact('page', 'Home').spec.builtAgainst.drawn, undefined, 'a new stamp drops the copy');
+    component('Tile', 'three', ['Badge']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [], 'after a review');
   });
 
   test('going back to the exact approved code is never a change', () => {

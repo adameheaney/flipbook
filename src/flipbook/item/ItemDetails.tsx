@@ -2,15 +2,15 @@ import type { ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
-import { staleLine } from '../../status';
+import { whatChanged } from '../whatChanged';
+import { ChangeLines, Exact } from '../shell/PlainLines';
 import { Blend, Check } from '../icons';
-import { addressOf, itemPlace } from '../shell/address';
+import { COMPARE, addressOf, itemPlace } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
 import { useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Menu, Switch, TextLink } from '../ui';
 import { go } from '../shell/useAddress';
-import { COMPARE } from './compare';
 import { usersOf } from './play';
 import { shellRows, type ShellRow } from './shellChoice';
 import { useDoing } from './useDoing';
@@ -51,11 +51,12 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
       {now && artifact.stale.length > 0 && (
         <section>
           <h3>Worth another look</h3>
-          <p>{staleLine(artifact.stale)}</p>
+          <ChangeLines changes={whatChanged(artifact.stale)} />
           <div className="fb-side-do">
             <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
             <ForAgent onClick={() => void toAgent(lookAgainAsk([artifact]))} />
           </div>
+          <Exact lines={artifact.stale.map((r) => r.text)} />
         </section>
       )}
       <AboutIt noun={NOUNS[kind]} filled={filled}>

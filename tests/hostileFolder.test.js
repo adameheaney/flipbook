@@ -39,14 +39,17 @@ afterEach(() => {
   assert.equal(fs.readFileSync(path.join(outside, 'v7', 'keep.txt'), 'utf8'), 'mine');
 });
 
-test('a version whose id is a path is ignored, and so is one whose files are', () => {
+test('a list with a version whose id or files are a path is not used at all', () => {
   const hash = 'a'.repeat(64);
   put(inside(`versions/blobs/${hash}.tsx`), 'bad');
-  put(inside('versions/tokens/index.json'), { head: 'v1', versions: [{ id: '../../../../victim', n: 1 }, { id: 'v2', n: 2, files: { '../../../../../../victim/out.tsx': hash } }, { id: 'v3', n: 3, files: { 'tokens.json': '../../../../victim/keep' } }] });
-  W.openWorkspace(dir);
-  V.syncAll();
-  assert.deepEqual(V.readIndex('tokens').versions.filter((v) => !v.files?.['tokens.json'] || v.id.includes('.')), []);
-  assert.ok(!JSON.stringify(V.readIndex('tokens')).includes('victim'));
+  for (const version of [{ id: '../../../../victim', n: 1 }, { id: 'v2', n: 2, files: { '../../../../../../victim/out.tsx': hash } }, { id: 'v3', n: 3, files: { 'tokens.json': '../../../../victim/keep' } }]) {
+    put(inside('versions/tokens/index.json'), { head: 'v1', versions: [version] });
+    S.forget();
+    W.openWorkspace(dir);
+    V.syncAll();
+    assert.equal(V.readIndex('tokens'), null);
+    assert.throws(() => V.restore('tokens', 'tokens', 'v1'), { status: 409 });
+  }
   assert.equal(fs.existsSync(path.join(outside, 'out.tsx')), false);
 });
 

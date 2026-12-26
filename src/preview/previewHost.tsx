@@ -7,13 +7,13 @@ import previewCss from '../../preview/preview.css?inline';
 import { installPseudoStates, markFocus, clearFocus } from '../../preview/pseudo';
 import { layerProps, stageClasses, focusWanted, changedFromOutside, echoedProp, plainValues, pseudosOf, stageKey, forceKey, overrideKey, type Force } from './previewLayers';
 import { harnessTheme } from './previewTheme';
-import { holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
+import { copyRule, hearRules, holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
 import { createDrawQueue } from './drawQueue';
 import { isWide, kindOfDirPath, layoutKind } from '../kinds';
 import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
 import { createThumbCache, looseKey, sameRoom, thumbKey, type Room } from './thumbCache';
 import { guardClipboard } from '../clipboardGuard';
-import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type LoadFailure } from './loadProblem';
+import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type Crash, type LoadFailure } from './loadProblem';
 import { COMPILED_EVENT, DesignProblem, filesOfEvent, needsReload } from './compiledDesign';
 import { causeOf, forgetCompiled, importDesign, loadSource, mergeStyles, signsOf, type LoadedStyle } from './designLoader';
 import { designRoom } from './designRoom';
@@ -22,10 +22,12 @@ import { keepInside } from './keepInside';
 import type { Mounted, MountHost, MountOptions } from './mountOptions';
 import { spotlightIn } from './spotlight';
 import { thumbFit } from './thumbFit';
+import { CUE_MOST_MS, entranceIn } from './entrance';
 import { trackTimers } from './framePage';
 import { guardNetwork } from './networkGuard';
 import { reduceMotion, whileReduced } from './stillMotion';
 import { followPageLook, themeOf, watchTheme } from './pageLook';
+import { plainReactError } from './reactErrors';
 
 guardNetwork(window);
 
@@ -97,6 +99,9 @@ const lookKey = (opts: MountOptions, state: string, root: string) =>
 const runtimeStyles = () => Array.from(document.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el, i) => ({ el, id: `runtime:${i}`, text: sheetText(el) }));
 type Runtime = ReturnType<typeof runtimeStyles>;
 
+const ahead = new WeakSet<HTMLStyleElement>();
+let behind = false;
+
 function syncStyles(entry: Entry, runtime: Runtime) {
   if (!entry.ready) return;
   const wanted = new Map<string, string>();
@@ -111,7 +116,7 @@ function syncStyles(entry: Entry, runtime: Runtime) {
       el.remove();
       changed = true;
     } else {
-      if (el.textContent !== wanted.get(id)) {
+      if (ahead.delete(el) || el.textContent !== wanted.get(id)) {
         el.textContent = wanted.get(id)!;
         changed = true;
       }
@@ -133,22 +138,41 @@ let runtimeSeen = '';
 function syncAll(only?: Entry) {
   const runtime = runtimeStyles();
   for (const r of runtime) if (r.el.media !== 'not all') r.el.media = 'not all';
-  runtimeSeen = runtime.map((r) => r.text.length).join(',');
+  const now = runtime.map((r) => r.text.length).join(',');
+  if (now !== runtimeSeen) behind = true;
+  runtimeSeen = now;
   if (only) syncStyles(only, runtime);
-  else for (const entry of mounted) syncStyles(entry, runtime);
+  else {
+    behind = false;
+    for (const entry of mounted) syncStyles(entry, runtime);
+  }
 }
 const RUNTIME_POLL_MS = 400;
 setInterval(() => {
   if (!mounted.size || !document.head.querySelector(RUNTIME_STYLES)) return;
-  if (runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
+  if (behind || runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
 }, RUNTIME_POLL_MS);
-new MutationObserver((records) => {
-  if (queued || !records.some(touchesRuntimeStyle)) return;
+const syncSoon = () => {
+  if (queued) return;
   queued = true;
   queueMicrotask(() => {
     queued = false;
     syncAll();
   });
+};
+hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => {
+  const place = Array.from(document.head.querySelectorAll(RUNTIME_STYLES)).indexOf(sheet.ownerNode as Element);
+  if (place < 0) return;
+  for (const entry of mounted) {
+    if (!entry.ready) continue;
+    const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="runtime:${place}"]`);
+    behind = true;
+    if (!copy) syncSoon();
+    else if (copyRule(sheet, copy.sheet, rule, at)) ahead.add(copy);
+  }
+});
+new MutationObserver((records) => {
+  if (records.some(touchesRuntimeStyle)) syncSoon();
 }).observe(document.head, { childList: true, subtree: true, characterData: true });
 
 const DRAW_LATE_MS = 100;
@@ -183,17 +207,28 @@ const dropPseudo = (doc: Document) => {
   pseudoOff.delete(doc);
 };
 
-class Boundary extends Component<{ children: ReactNode }, { error: string }> {
+type BoundaryProps = { example: string; tell?: (crash: Crash) => void; children: ReactNode };
+class Boundary extends Component<BoundaryProps, { error: string }> {
   state = { error: '' };
   static getDerivedStateFromError(e: unknown) {
-    return { error: String((e as Error)?.message || e) };
+    return { error: plainReactError(String((e as Error)?.message || e || 'Error')) };
+  }
+  componentDidMount() {
+    this.tell();
+  }
+  componentDidUpdate(before: BoundaryProps) {
+    if (this.state.error && before.children !== this.props.children) this.setState({ error: '' });
+    else this.tell();
+  }
+  tell() {
+    this.props.tell?.({ example: this.props.example, said: this.state.error });
   }
   render() {
     return this.state.error ? <div className="pv-error">{this.state.error}</div> : this.props.children;
   }
 }
 
-function Stage({ Demo, state, base, override, force }: { Demo: ComponentType<any>; state?: State; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force }) {
+function Stage({ Demo, state, base, override, force, example = '', tell }: { example?: string; tell?: (crash: Crash) => void; Demo: ComponentType<any>; state?: State; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force }) {
   const pseudo = state?.via?.pseudo;
   const { on: focusOn, named } = focusWanted(pseudo, state?.via?.focus, force);
   const ref = useRef<HTMLDivElement>(null);
@@ -253,12 +288,12 @@ function Stage({ Demo, state, base, override, force }: { Demo: ComponentType<any
   );
   return (
     <div ref={ref} className={stageClasses(pseudo, force)} data-id={state?.id} data-shell={frame && !('slot' in frame) ? '' : undefined}>
-      <Boundary>{drawn}</Boundary>
+      <Boundary example={example} tell={tell}>{drawn}</Boundary>
     </div>
   );
 }
 
-type Live = { current: string | undefined; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force };
+type Live = { take?: number; current: string | undefined; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force };
 
 type Store = { get: () => Live; set: (change: Partial<Live>) => void; subscribe: (fn: () => void) => () => void };
 function createStore(initial: Live): Store {
@@ -277,8 +312,8 @@ function createStore(initial: Live): Store {
   };
 }
 
-function App({ Demo, spec, mode, store, fresh, restart }: { Demo: ComponentType<any>; spec: Spec; mode: 'grid' | 'single'; store: Store; fresh?: boolean; restart?: boolean }) {
-  const { current, base, override, force } = useSyncExternalStore(store.subscribe, store.get);
+function App({ Demo, spec, mode, store, fresh, restart, tell }: { tell?: (crash: Crash) => void; Demo: ComponentType<any>; spec: Spec; mode: 'grid' | 'single'; store: Store; fresh?: boolean; restart?: boolean }) {
+  const { take = 0, current, base, override, force } = useSyncExternalStore(store.subscribe, store.get);
   const states = spec.states?.length ? spec.states : [{ id: 'default', label: 'Default' }];
   const examples = (Array.isArray(spec.examples) ? spec.examples : []).filter((e) => e && typeof e.id === 'string' && !states.some((s) => s.id === e.id)).map(asState);
 
@@ -287,7 +322,7 @@ function App({ Demo, spec, mode, store, fresh, restart }: { Demo: ComponentType<
     const own = stageKey(state.id, examples.includes(state), Boolean(restart));
     return (
       <div className="pv-single" data-kind={layoutKind(spec.kind)}>
-        <Stage key={fresh ? `${current}` : own} Demo={Demo} base={base} override={override} force={force} state={state} />
+        <Stage key={`${fresh ? current : own}|${take}`} Demo={Demo} base={base} override={override} force={force} state={state} example={current} tell={tell} />
       </div>
     );
   }
@@ -378,10 +413,14 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let framedNow = Boolean(opts.framed);
   host.wait(true);
   let shown = false;
+  let cueLate = 0;
   const show = () => {
     if (shown || dead) return;
     shown = true;
-    host.wait(false);
+    const moves = opts.plays === 'cued' && Boolean(entrance?.plays());
+    if (moves) cueLate = win.setTimeout(cue, CUE_MOST_MS);
+    else cue();
+    host.wait(false, moves);
   };
   let tokensReady = false;
   const tokensIn = packed ? Promise.resolve() : new Promise<void>((done) => {
@@ -396,12 +435,28 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const room = designRoom(host, opts, fit, state);
   let drew = () => {};
   const drawnOnce = new Promise<void>((done) => (drew = done));
-  Promise.all([tokensIn, drawnOnce, room.first]).then(() => win.requestAnimationFrame(() => win.requestAnimationFrame(show)));
+  Promise.all([tokensIn, drawnOnce, room.first]).then(() => {
+    const clock = entrance?.plays() ? window : win;
+    clock.requestAnimationFrame(() => clock.requestAnimationFrame(show));
+  });
   void drawnOnce.then(() => win.setTimeout(show, SHOW_MAX_MS));
 
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
   const rootEl = doc.getElementById('root')!;
   const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary);
+  let entrance = opts.plays && !opts.thumb && !opts.probe && opts.mode === 'single' ? entranceIn(win, doc, rootEl) : null;
+  const cue = () => {
+    const was = entrance;
+    const plays = was?.plays();
+    was?.stop();
+    entrance = null;
+    win.clearTimeout(cueLate);
+    if (dead || !root || !plays) return false;
+    flushSync(() => store.set({ take: 1 }));
+    was?.release();
+    room.replayed();
+    return true;
+  };
   let root: Root | null = createRoot(rootEl, { onCaughtError });
   let tree: ReactNode = null;
   let drawnAt = 0;
@@ -439,6 +494,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     drawnAt = Date.now();
     paint();
     drew();
+    entrance?.begin();
     room.watch();
     room.settle();
     freezeSoon();
@@ -463,6 +519,13 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     rootEl.inert = true;
     changes.observe(doc.body, { childList: true, subtree: true, attributes: true, characterData: true });
   }
+  let lastCrash = '';
+  const tellCrash = (crash: Crash) => {
+    const now = JSON.stringify(crash);
+    if (dead || now === lastCrash) return;
+    lastCrash = now;
+    opts.onCrash?.(crash);
+  };
   const fail = (f: LoadFailure, final = true) => {
     if (final) opts.onFail?.(f);
     draw(
@@ -530,6 +593,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     }
   };
   const drawLive = async (load: number, stale: () => boolean) => {
+    lastCrash = '';
     liveGen = stills.generation();
     let finished = () => {};
     const turn = new Promise<void>((done) => (finished = done));
@@ -578,7 +642,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       const tree = (
         <MotionConfig reducedMotion={opts.thumb ? 'always' : 'user'}>
           <FrameContext.Provider value={shellMod?.default ? { Shell: shellMod.default, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
-            <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} />
+            <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} tell={tellCrash} />
           </FrameContext.Provider>
         </MotionConfig>
       );
@@ -629,6 +693,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     if (hit.pseudo) forcePseudo(doc);
     cached = true;
     opts.onFail?.(null);
+    tellCrash({ example: opts.state || '', said: '' });
     drew();
     room.known();
     room.watch();
@@ -686,6 +751,8 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     },
     setOver,
     setSpotlight: (part) => spot?.set(part),
+    cue,
+    playing: room.playing,
     setFramed: (framed) => {
       setFramed(framed);
       framedNow = framed;
@@ -697,6 +764,8 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       reloaders.delete(reloadLive);
       leaveTurn();
       win.clearTimeout(freezeTimer);
+      win.clearTimeout(cueLate);
+      entrance?.stop();
       dropPseudo(doc);
       changes.disconnect();
       fit.stop();

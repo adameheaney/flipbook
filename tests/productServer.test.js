@@ -8,9 +8,11 @@ import * as S from '../server/store.js';
 import * as H from '../server/history/history.js';
 import * as V from '../server/versions.js';
 import { topicOf, snapshot, TOPICS, watchWorkspace } from '../server/watch.js';
-import '../server/rounds/generate.js';
+import { keepMarkdown } from '../server/rounds/generate.js';
 import { EventEmitter } from 'node:events';
 import { buildPrompt, productSection } from '../server/rounds/context.js';
+import { HOUSEKEEPING_TOOLS } from '../server/mcp/housekeeping.js';
+import { callTool } from '../server/mcp/tools.js';
 import { apiHandlers } from '../server/api.js';
 import { tokenBrief } from '../server/rounds/tokenRound.js';
 
@@ -146,6 +148,112 @@ describe('versions of the product description', () => {
     S.saveProduct(`${PRODUCT}Friendly but brief.\n`);
     S.logDecision({ action: 'product-changed' });
     assert.equal(V.list('product', 'product').versions[0].source.type, 'edit');
+  });
+});
+
+describe('versions of the design brief', () => {
+  const BRIEF = '# How it should feel\n\nInky and hand-made.\n\n## Stay away from\nBank blue\n';
+
+  test('a brief an agent emptied or rewrote on disk comes back whole, also with the tool', async () => {
+    assert.equal(V.sync('design-brief', 'design-brief'), null);
+    put('design-brief.md', BRIEF);
+    V.syncAll();
+    put('design-brief.md', '# How it should feel\n');
+    V.syncAll();
+    fs.rmSync(path.join(ROOT, 'design-brief.md'));
+    V.syncAll();
+    S.forget();
+    const kept = V.list('design-brief', 'design-brief').versions;
+    assert.deepEqual(kept.map((v) => v.n), [3, 2, 1]);
+    assert.deepEqual(kept[0].changes, ['Removes the design brief']);
+    const tool = HOUSEKEEPING_TOOLS.find((t) => t.name === 'flipbook_restore_version');
+    const out = await tool.run({ kind: 'design-brief', id: 'v1' });
+    assert.ok(!out.isError, JSON.stringify(out));
+    assert.equal(read('design-brief.md'), BRIEF);
+  });
+
+  for (const [kind, file, save, action] of [['design-brief', 'design-brief.md', S.saveDesignBrief, 'design-brief-changed'], ['product', 'product.md', S.saveProduct, 'product-changed']]) {
+    test(`a wipe of ${file} on disk right after a save in the app does not take the place of that save`, () => {
+      save('One\n');
+      V.sync(kind, kind);
+      save(BRIEF);
+      S.logDecision({ action });
+      V.sync(kind, kind);
+      put(file, '# Wiped\n');
+      S.logDecision({ action, by: 'file' });
+      const kept = V.list(kind, kind).versions;
+      assert.deepEqual(kept.map((v) => v.source.type), ['external', 'edit', 'seed']);
+      V.restore(kind, kind, 'v2');
+      assert.equal(read(file), BRIEF);
+    });
+  }
+
+  test('a version whose text is gone is refused, and the file stays', () => {
+    S.saveDesignBrief('One\n');
+    V.sync('design-brief', 'design-brief');
+    S.saveDesignBrief(BRIEF);
+    S.logDecision({ action: 'design-brief-changed' });
+    V.sync('design-brief', 'design-brief');
+    const first = V.readIndex('design-brief', 'design-brief').versions[0];
+    fs.rmSync(V.blobFile(first.files['design-brief.md'], 'design-brief.md'));
+    S.forget();
+    assert.throws(() => V.restore('design-brief', 'design-brief', 'v1'), /cannot come back whole/);
+    assert.equal(read('design-brief.md'), BRIEF);
+  });
+
+  test('an edit in the app is told apart, a named version is found, and undoing it is known', () => {
+    S.saveDesignBrief(BRIEF);
+    V.sync('design-brief', 'design-brief');
+    S.saveDesignBrief(`${BRIEF}Curly letters\n`);
+    S.logDecision({ action: 'design-brief-changed' });
+    const [now] = V.list('design-brief', 'design-brief').versions;
+    assert.equal(now.source.type, 'edit');
+    assert.equal(now.label, 'Changed the design brief: 1 line added');
+    V.label('design-brief', 'design-brief', 'v1', { star: true });
+    assert.ok(V.named().some((v) => v.kind === 'design-brief' && v.star));
+    S.saveDesignBrief(BRIEF.replace('Bank', 'Navy'));
+    S.logDecision({ action: 'undo', what: 'a change', touched: H.touchedBy({ 'design-brief.md': {} }) });
+    assert.equal(V.list('design-brief', 'design-brief').versions[0].source.type, 'undo');
+  });
+});
+
+describe('what is written on disk is kept without a change in Flipbook', () => {
+  const until = async (done) => {
+    for (let i = 0; i < 100 && !done(); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(done());
+  };
+  const texts = (kind) => (V.readIndex(kind, kind)?.versions || []).map((v) => Object.values(V.filesOf(v))[0]);
+
+  for (const [kind, file] of [['design-brief', 'design-brief.md'], ['product', 'product.md']]) {
+    test(`${file} written by one session and wiped by the next, after a tool that only reads`, async () => {
+      const stop = watchWorkspace(() => {}, { debounceMs: 20, pollEvery: 50, forcePoll: true });
+      try {
+        put(file, PRODUCT);
+        await until(() => texts(kind).length === 1);
+        await callTool('flipbook_overview', {});
+        put(file, '');
+        const out = await callTool('flipbook_start_round', { kind: 'component', name: 'Badge', brief: 'A small label.' });
+        assert.ok(!out.isError, JSON.stringify(out));
+        assert.deepEqual(texts(kind), [PRODUCT, '']);
+        V.restore(kind, kind, 'v1');
+        assert.equal(read(file), PRODUCT);
+      } finally {
+        stop();
+      }
+    });
+
+    test(`${file} that was there when the workspace opened`, () => {
+      put(file, PRODUCT);
+      keepMarkdown();
+      put(file, '');
+      V.syncAll();
+      assert.deepEqual(texts(kind), [PRODUCT, '']);
+    });
+  }
+
+  test('opening a workspace without them writes nothing', () => {
+    keepMarkdown();
+    assert.equal(exists('versions'), false);
   });
 });
 

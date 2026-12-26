@@ -93,7 +93,7 @@ function startTokensRound(args) {
     variants: ids,
     ...(picks.length ? { refines: picks.map((p) => `variant ${p.variant.toUpperCase()} of ${p.runId}`) } : {}),
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
-    next: `Choose the tokens the request means and, unless the brief says Flipbook draws its specimen sheet, a showcase, then write tokens.json (and showcase.txt) in ${ids.length === 1 ? 'the variant\'s folder' : `each of the ${ids.length} variants' folders`} (folders) and call flipbook_write_variant (runId ${run.id}, variant ${ids.join(', ')})${ids.length > 1 ? ', with the plan on the first' : ''}. Then flipbook_checks.`,
+    next: `Choose the tokens the request means and, unless the brief says Flipbook draws its specimen sheet, a showcase, then write tokens.json (and showcase.txt) in ${ids.length === 1 ? 'the variant\'s folder' : `each of the ${ids.length} variants' folders`} (folders) and call flipbook_write_variant (runId ${run.id}, variant ${ids.join(', ')})${ids.length > 1 ? ', with the plan on the first' : ''}. Then flipbook_checks, and look at each one in light and dark (view, in its answer) before you show the person.`,
     folders: Object.fromEntries(ids.map((id) => [id, folderWord(S.variantDir(run.id, id))])),
     brief: 'The next text is the brief: the product description and design brief when written, every token with its values and what it reaches, the approved items with their examples and states, and the request. How a tokens round works follows it.',
     ...(fitted.cut.length ? { leftOut: `${LEFT_OUT} ${fitted.cut.join('; ')}. Each place in the brief says how to read it.` } : {}),
@@ -190,7 +190,7 @@ export async function startRound(args) {
   }, [{ type: 'text', text: prompt }, ...(sendManual ? [{ type: 'text', text: manualText }] : [])]);
 }
 
-const roundViews = (run) => (!isItemKind(run.kind) ? [] : run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id })));
+const roundViews = (run) => run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }));
 
 const itemViews = ({ kind, name }) => (fs.existsSync(path.join(S.artifactDir(kind, name), `${name}.tsx`)) ? [viewUrl({ kind, name })] : []);
 
@@ -259,6 +259,13 @@ const brokenElsewhere = (files) => {
   return `It cannot be drawn yet: ${names.join(', ')} ${names.length === 1 ? 'does' : 'do'} not compile (${files.join(', ')}). That is outside this variant, so writing it again does not fix it; the design draws once ${names.length === 1 ? 'that compiles' : 'those compile'}.`;
 };
 
+const MOST_CHANGES = 12;
+const removals = (changes) => {
+  const gone = changes.filter((c) => /^Removes token /.test(c)).length;
+  return gone ? `, ${gone} of them ${gone === 1 ? 'a removal' : 'removals'}` : '';
+};
+export const changesWords = (changes = []) => (changes.length > MOST_CHANGES ? { changes: `${changes.length} token changes${removals(changes)}. flipbook_read with runId and variant lists each.` } : { changes });
+
 function writeTokensVariant(runId, variant, args) {
   if (args.reply !== undefined) return fail(`flipbook_write_variant takes no reply: write tokens.json (and showcase.txt) in the variant's folder, ${folderWord(S.variantDir(runId, variant))}, then call it with runId and variant.`);
   finishTokenVariant(runId, variant, { notes: args.notes, plan: args.plan });
@@ -268,10 +275,11 @@ function writeTokensVariant(runId, variant, args) {
     runId,
     variant,
     status: v?.status,
-    changes: v?.changes || [],
+    ...changesWords(v?.changes),
     showcase: (derived.showcase || []).map(entryLine),
     ...(v?.error ? { error: v.error } : {}),
-    ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : {}),
+    ...(v?.status === 'ready' ? { view: viewUrl({ kind: 'tokens', runId, variant }) } : {}),
+    ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : missingWords(S.getRun(runId), v).length ? { found: missingWords(S.getRun(runId), v) } : {}),
     next: S.getRun(runId).specimen ? SPECIMEN_NEXT : canDraw() ? 'The app draws the showcase with it and checks it now. Call flipbook_checks for what it found.' : notDrawing(),
   });
 }
@@ -284,8 +292,8 @@ export function tokenCheckWords(run, v) {
   const label = (i) => (entries[i] ? `${i + 1} (${entries[i].kind === 'page' ? 'scene' : entries[i].kind} ${entries[i].name} ${entries[i].view})` : String(i + 1));
   const c = v.tokenChecks;
   if (v.status !== 'ready') return v.error ? [`Not checked: ${v.error}`] : [`Not checked: the variant is ${v.status}.`];
-  if (!c) return run.specimen ? [...specimenContrastWords(v.specimenContrast), ...missingWords(run, v)] : ['Not checked yet.'];
-  const out = [];
+  if (!c) return run.specimen ? [...specimenContrastWords(v.specimenContrast), ...missingWords(run, v)] : ['Not checked yet.', ...missingWords(run, v)];
+  const out = missingWords(run, v);
   if (c.unchanged?.length) out.push(`It does not visibly change showcase ${c.unchanged.length === 1 ? 'entry' : 'entries'} ${c.unchanged.map(label).join(', ')}: replace ${c.unchanged.length === 1 ? 'it' : 'them'} with entries where the change shows, or leave ${c.unchanged.length === 1 ? 'it' : 'them'} if that is the point.`);
   for (const f of c.findings || []) out.push(`Entry ${label(f.entry)}, ${f.theme}: ${f.text}${f.rule ? ` (${f.rule})` : ''}`);
   if (!out.length) out.push('Every showcase entry changes and nothing failed, in light and dark.');
@@ -308,7 +316,7 @@ export async function approve(args) {
   }
   const fromCanvas = args.knobs === undefined ? tunedFor(runId, variant) : null;
   const knobs = args.knobs !== undefined ? args.knobs || {} : fromCanvas?.knobs || {};
-  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs));
+  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs), { runIds: [runId] });
   const letters = removed.map((id) => id.toUpperCase()).join(', ');
   return ok({ approved: `${run.kind} ${run.name}, variant ${variant.toUpperCase()}`, kept: designKept(run), ...learnedFrom(run), ...(tuned.length ? { tuned: `Baked in${fromCanvas ? ' the values the person tuned on the canvas' : ''}: ${tuned.join(', ')}.` } : {}), ...(carried.length ? { examples: `Flipbook kept the person's own examples, which this variant did not have as they are now: ${carried.join(', ')}. See that the design draws them.` } : {}), ...(removed.length ? { removed: `The round's other ${removed.length === 1 ? 'variant' : 'variants'} (${letters}) ${removed.length === 1 ? 'is' : 'are'} not picked, so ${removed.length === 1 ? 'it leaves' : 'they leave'} the round: it is decided. ${removed.length === 1 ? 'Its' : 'Their'} files stay until the person deletes them or runs Clean up.` } : {}) });
 }
@@ -324,14 +332,14 @@ export const SCREENS = ['home', 'tokens', 'rules'];
 export async function open(args) {
   let target;
   if (args.screen && !SCREENS.includes(String(args.screen))) return fail('screen is one of home, tokens or rules.');
-  const tokenRound = args.runId && !args.name ? S.getRun(S.checkRunId(String(args.runId))) : null;
-  if (tokenRound?.kind === 'tokens') target = { screen: 'tokens', round: tokenRound.id };
+  const run = args.runId ? S.getRun(S.checkRunId(String(args.runId))) : null;
+  if (run) target = run.kind === 'tokens' ? { screen: 'tokens', round: run.id } : { kind: run.kind, name: run.name, round: run.id };
   else if (args.screen) target = { screen: String(args.screen) };
-  else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)), ...(args.runId ? { round: S.checkRunId(String(args.runId)) } : {}) };
-  else return fail('Say what to open: kind and name (and runId for a round), the runId of a tokens round, or screen ("home", "tokens", "rules").');
+  else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)) };
+  else return fail('Say what to open: kind and name for an item, runId for a round, or screen ("home", "tokens", "rules").');
   const there = (now) => Boolean(now) && (target.screen ? now.screen === target.screen && (!target.round || now.round === target.round) : now.kind === target.kind && now.name === target.name);
   const { tabs, shown } = await openInAppConfirmed(target, there);
-  const views = target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
+  const views = run?.kind === 'tokens' ? roundViews(run) : target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
   const view = views.length ? `\nIts own page${views.length > 1 ? 's' : ''}, to see it yourself: ${views.join(' ')}` : '';
   if (!tabs) return ok(`${notOpen()}. Ask the person to ${openFlipbook()}.${view}`);
   return ok(`${shown ? 'It is showing in Flipbook.' : `Asked ${inApp() ? 'Flipbook to show it, but it did not report' : `${tabs} Flipbook tab(s) to show it, but none reported`} getting there within a few seconds. The person may need to ${reloadIt()}.`}${view}`);

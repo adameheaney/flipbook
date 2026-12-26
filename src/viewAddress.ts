@@ -51,6 +51,16 @@ export function parseViewAddress(pathname: string, search = ''): ViewAddress | n
   return out;
 }
 
+export type TokenSetAddress = { runId: string; variant: string; theme: 'light' | 'dark'; width?: number; part?: string; live: boolean };
+
+export function parseTokenSet(pathname: string, search = ''): TokenSetAddress | null {
+  if (!pathname.startsWith(VIEW_PREFIX)) return null;
+  const [section, sub, runId, variant, more] = pathname.slice(VIEW_PREFIX.length).split('/').map(decode);
+  if (section !== 'tokens' || sub !== 'round' || !runId || !variant || more) return null;
+  const q = new URLSearchParams(search);
+  return { runId, variant: variant.toLowerCase(), theme: q.get('theme') === 'dark' ? 'dark' : 'light', width: clampWidth(q.get('width')), part: q.get('state') || undefined, live: q.get('live') !== '0' };
+}
+
 export const viewDir = (a: ViewAddress) => (a.runId ? `runs/${a.runId}/${a.variant || 'a'}` : `${KINDS[a.kind].dir}/${a.name}`);
 
 const PICTURE_PREFIX = `${VIEW_PREFIX}picture/`;

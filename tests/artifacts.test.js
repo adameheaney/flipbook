@@ -176,6 +176,33 @@ describe('deleteArtifact and renameArtifact', () => {
     assert.ok(fs.existsSync(path.join(ROOT, 'components', 'Tag', 'Tag.tsx')));
   });
 
+  test('rename reads each round a few times however many designs use the component, and still refuses while one of those is being written', () => {
+    put('components/Tag/spec.json', JSON.stringify({ name: 'Tag', kind: 'component', status: 'approved' }));
+    put('components/Tag/Tag.tsx', 'export const Tag = () => null;\n');
+    const uses = "import { Tag } from '@ds/Tag/Tag';\n";
+    for (const name of ['One', 'Two', 'Three', 'Four']) {
+      put(`components/${name}/spec.json`, JSON.stringify({ name, kind: 'component', status: 'approved', uses: { components: ['Tag'] } }));
+      put(`components/${name}/${name}.tsx`, `${uses}export const ${name} = () => <Tag />;\n`);
+    }
+    put('runs/r1/a/Panel.tsx', `${uses}export const Panel = () => <Tag />;\n`);
+    S.saveRun({ id: 'r1', kind: 'component', name: 'Panel', createdAt: 'x', variants: [{ id: 'a', status: 'ready' }] });
+    const real = fs.readFileSync;
+    let reads = 0;
+    fs.readFileSync = (at, ...rest) => {
+      if (String(at).endsWith('Panel.tsx')) reads += 1;
+      return real(at, ...rest);
+    };
+    try {
+      A.renameArtifact('component', 'Tag', 'Label');
+    } finally {
+      fs.readFileSync = real;
+    }
+    assert.ok(reads <= 4, `read ${reads} times`);
+    assert.match(read('runs/r1/a/Panel.tsx'), /@ds\/Label\/Label/);
+    S.saveRun({ id: 'r2', kind: 'component', name: 'Three', createdAt: 'x', variants: [{ id: 'a', status: 'generating' }] });
+    assert.throws(() => A.renameArtifact('component', 'Label', 'Tag'), (e) => e.status === 409 && /Three is being written/.test(e.message));
+  });
+
   test('renameImportsIn and renameClassesIn', () => {
     assert.equal(A.renameImportsIn("import { Badge } from '@ds/Badge/Badge';", 'Badge', 'Pill'), "import { Pill as Badge } from '@ds/Pill/Pill';");
     assert.equal(A.renameImportsIn('import type { BadgeTone as Tone } from "@ds/Badge/Badge";', 'Badge', 'Pill'), 'import type { PillTone as Tone } from "@ds/Pill/Pill";');

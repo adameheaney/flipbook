@@ -16,7 +16,7 @@ import { flipbookOrigin, viewUrl } from './kit.js';
 import { inApp } from '../host.js';
 import { picksWithContext, withTuning, tunedWithContext } from './selection.js';
 
-const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round.';
+const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round (kind tokens for a tokens round).';
 const VIEW_ABOUT = 'Its own page: every example and state. Add theme=dark, width=<px>, state=<id> or shell=0; flipbook_guide topic "screenshots" says how.';
 
 export function roundSummary(run) {
@@ -37,7 +37,7 @@ export function roundSummary(run) {
       ...(run.plan?.find((p) => p.id === v.id)?.name ? { plan: run.plan.find((p) => p.id === v.id).name } : {}),
       ...(currentFindings(v.warnings).length ? { warnings: currentFindings(v.warnings).length } : {}),
       ...(v.status === 'ready' ? { checked: Boolean(run.kind === 'tokens' ? v.tokenChecks : v.checked) } : {}),
-      ...(!run.approved && v.status === 'ready' && isItemKind(run.kind) ? { view: viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }) } : {}),
+      ...(!run.approved && v.status === 'ready' ? { view: viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }) } : {}),
     })),
   };
 }
@@ -93,13 +93,17 @@ export function overview() {
   const all = S.listAllRuns().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runs = all.slice(0, RECENT_ROUNDS);
   const recent = new Set(runs.map((r) => r.id));
-  const openTokens = all.filter((r) => r.kind === 'tokens' && !r.approved && !recent.has(r.id));
-  const olderOpen = all.filter((r) => r.kind !== 'tokens' && !r.approved && !recent.has(r.id) && r.variants.some((v) => v.status === 'ready'));
+  const undecided = S.openRounds(all);
+  const laterOne = (r) => (r.kind === 'tokens' ? all.some((o) => o.kind === 'tokens' && o.id !== r.id && o.picks?.some((p) => p.runId === r.id)) : all.slice(0, all.indexOf(r)).some((o) => o.kind === r.kind && o.name === r.name));
+  const replaced = (r) => !r.approved && !S.isDismissed(r) && !undecided.includes(r) && laterOne(r);
+  const older = undecided.filter((r) => !recent.has(r.id));
+  const openTokens = older.filter((r) => r.kind === 'tokens');
+  const olderOpen = older.filter((r) => r.kind !== 'tokens' && r.variants.some((v) => v.status === 'ready'));
   const origin = flipbookOrigin();
   const none = inApp() ? 'no window open' : 'not open in a browser';
   const at = inApp() ? '' : ` (${origin})`;
   return {
-    workspace: { root: S.getRoot(), ...(S.repoRoot() ? { repository: S.repoRoot() } : {}) },
+    workspace: { root: S.getRoot(), ...(S.repoRoot() ? { repository: S.repoRoot() } : {}), ...(S.missingWorkspace() ? { missing: `${S.missingWorkspace()} was open before and is not there any more, so this is the sample workspace. Do not design here for that app: ask the person where it is now, or open its folder with flipbook_open_workspace.` } : {}) },
     app: `${appTabs() ? (inApp() ? 'open' : `open in ${appTabs()} tab(s)`) : `${none}: flipbook_open needs it open${at}`}${checkerReady() ? '' : '. Nothing draws designs now: see flipbook_checks'}`,
     selection: { open: sel.open, picks: picksWithContext(sel.picks.map(withTuning)), tuned: tunedWithContext(sel.tuned) },
     health: health(artifacts),
@@ -119,7 +123,7 @@ export function overview() {
     references: referenceSummary(),
     patterns: patternSummary(),
     recommendedRules: { count: RULE_CATALOG.length, more: 'flipbook_guide topic "rules" lists recommended rules; one is in force only once it is in standards.json.' },
-    recentRounds: runs.map(roundLine),
+    recentRounds: runs.map((r) => ({ ...roundLine(r), ...(replaced(r) ? { replaced: true } : {}) })),
     ...(openTokens.length ? { openTokenRounds: openTokens.map(roundLine) } : {}),
     ...(olderOpen.length ? { olderOpenRounds: olderOpen.slice(0, OLDER_OPEN_ROUNDS).map(openRoundLine) } : {}),
     ...(olderOpen.length > OLDER_OPEN_ROUNDS ? { moreOlderOpenRounds: olderOpen.length - OLDER_OPEN_ROUNDS } : {}),
@@ -203,7 +207,7 @@ function moodBoardSummary() {
   return {
     pins,
     ...(pins ? { read: `board.json${images ? ' and its images in board/' : ''}: what the person likes` } : {}),
-    pin: 'Only when the person asks. flipbook_guide topic "formats" says how',
+    pin: 'If asked: flipbook_guide "formats", ids ["board.json"]',
     ...(problems.length ? { problems: problems.slice(0, 5), ...(problems.length > 5 ? { moreProblems: problems.length - 5 } : {}) } : {}),
   };
 }

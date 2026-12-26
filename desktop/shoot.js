@@ -1,9 +1,15 @@
 import { createHash } from 'node:crypto';
 import { differ } from './differ.js';
+import { joined, sheetsOf } from './sheets.js';
 
 const LIMIT_MS = 30_000;
 const BOTH_MS = 45_000;
+const SHEET_MS = 45_000;
+const AT_ONCE = 3;
+const JOINING_MS = 3_000;
+const NO_TIME = 'There was no time left for it. Ask for it again.';
 const LOOK_MS = 120;
+const BEAT_MS = 16;
 const ARRIVING = { times: 3, limit: 2_500 };
 const SCROLLED = { times: 1, limit: 1_000 };
 
@@ -16,6 +22,13 @@ const READY = `new Promise((done) => {
 })`;
 const HEIGHT = 'Math.ceil(document.body.getBoundingClientRect().bottom + window.scrollY)';
 const scrollTo = (y) => `window.scrollTo({ top: ${y}, behavior: 'instant' }), Math.round(window.scrollY)`;
+
+async function keepAwake(page, over) {
+  while (!over() && !page.isDestroyed()) {
+    await page.capturePage({ x: 0, y: 0, width: 1, height: 1 }, { stayHidden: true }).catch(() => {});
+    await wait(BEAT_MS);
+  }
+}
 
 async function settled(page, y, { times, limit }) {
   const until = Date.now() + limit;
@@ -32,15 +45,33 @@ async function settled(page, y, { times, limit }) {
   }
 }
 
-async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, limit = LIMIT_MS) {
+let drawing = 0;
+const waiting = [];
+
+export async function inTurn(run) {
+  if (drawing < AT_ONCE) drawing++;
+  else await new Promise((resolve) => waiting.push(resolve));
+  try {
+    return await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else drawing--;
+  }
+}
+
+async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, limit = LIMIT_MS, signal = undefined) {
   const win = hiddenWindow({ width, height: piece });
   const page = win.webContents;
+  let over = false;
   let timer;
   const late = new Promise((_resolve, reject) => {
     timer = setTimeout(() => reject(new Error('The design took too long to draw.')), limit);
+    signal?.addEventListener('abort', () => reject(new Error('It is not needed any more.')), { once: true });
   });
   const take = async () => {
     await win.loadURL(`${origin}${path}`);
+    keepAwake(page, () => over);
     page.debugger.attach('1.3');
     await page.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width, height: piece, deviceScaleFactor: 1, mobile: false });
     await page.debugger.sendCommand('Emulation.setScrollbarsHidden', { hidden: true });
@@ -60,24 +91,76 @@ async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, 
   try {
     return await Promise.race([take(), late]);
   } finally {
+    over = true;
     clearTimeout(timer);
     if (!win.isDestroyed()) win.destroy();
   }
 }
 
 const encoded = (picture) => picture.toPNG().toString('base64');
+const sized = (picture, scale) => (scale === 1 ? picture : picture.resize({ width: Math.round(picture.getSize().width * scale), quality: 'best' }));
 
 export async function shootPage(hiddenWindow, origin, what) {
-  const { pictures, ...rest } = await draw(hiddenWindow, origin, what);
+  const { pictures, ...rest } = await inTurn(() => draw(hiddenWindow, origin, what));
   return { ...rest, images: pictures.map(encoded) };
+}
+
+export const sheetUntil = () => Date.now() + SHEET_MS;
+
+export async function inTime(sheet, { shots }, until) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ heights: shots.map(() => 0), errors: shots.map(() => NO_TIME), images: [], places: [] }), until + JOINING_MS - Date.now());
+  });
+  try {
+    return await Promise.race([sheet, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function sheetPages(hiddenWindow, origin, { shots, piece, until = sheetUntil() }, pictureOf) {
+  const all = shots.map(() => ({ height: 0, error: NO_TIME }));
+  await Promise.all(shots.map(({ path, width, scale }, n) => inTurn(async () => {
+    const left = until - Date.now();
+    if (left <= 1000) return;
+    const { error, height, pictures: [picture] } = await draw(hiddenWindow, origin, { path, width, from: 0, piece, pieces: 1 }, Math.min(LIMIT_MS, left)).catch((e) => ({ error: e.message, height: 0, pictures: [] }));
+    const small = picture && !error ? sized(picture, scale) : null;
+    all[n] = { height, error: error || (small ? '' : 'It is empty.'), drawn: small && { n, bits: small.toBitmap(), ...small.getSize() } };
+  })));
+  const drawn = all.map((a) => a.drawn).filter(Boolean);
+  const sheets = sheetsOf(drawn);
+  return {
+    heights: all.map((a) => a.height),
+    errors: all.map((a) => a.error),
+    images: sheets.map((s) => encoded(pictureOf(joined(s, drawn), { width: s.width, height: s.height }))),
+    places: sheets.map((s) => s.places.map((p) => drawn[p.i].n)),
+  };
 }
 
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
   const at = { width, from, piece, pieces: 1 };
-  const until = Date.now() + BOTH_MS;
-  const one = await draw(hiddenWindow, origin, { ...at, path: design });
+  let until = 0;
+  const stop = new AbortController();
+  const side = (path) => {
+    stop.signal.throwIfAborted();
+    until ||= Date.now() + BOTH_MS;
+    return draw(hiddenWindow, origin, { ...at, path }, Math.min(LIMIT_MS, until - Date.now()), stop.signal);
+  };
+  const first = inTurn(async () => {
+    let seen;
+    try {
+      seen = await side(design);
+      return seen;
+    } finally {
+      if (!seen || seen.error) stop.abort();
+    }
+  });
+  const second = inTurn(async () => side(app));
+  second.catch(() => {});
+  const one = await first;
   if (one.error) return { error: one.error, of: 'design' };
-  const two = await draw(hiddenWindow, origin, { ...at, path: app }, Math.min(LIMIT_MS, until - Date.now()));
+  const two = await second;
   if (two.error) return { error: two.error, of: 'app' };
   const heights = { design: one.height, app: two.height };
   const height = Math.min(piece, Math.max(one.height, two.height) - from);

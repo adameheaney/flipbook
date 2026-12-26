@@ -5,39 +5,15 @@ import { isCurrentFinding } from '../checks/findings.js';
 import { packageVersions, sharingLookups } from '../compile/packages.js';
 import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, usedTokenNames } from './tokens.js';
-import { KIND_DIR, NAME_RE, artifactDir } from './names.js';
+import { artifactDir } from './names.js';
+import { dependenciesOf, drawnRecord, nextDrawn, partsHash, partsLines, partsOf, sceneNow } from './drawn.js';
+import { lookOf, saveLook, sawIt } from './looks.js';
 import { shellIndex, shellStamp, listArtifacts } from './items.js';
-import { hash, forget, readJson, writeText, readCode, codeHash } from './files.js';
+import { hash, forget, readJson, writeText, readCode, drawnCodeHash } from './files.js';
 import { listAllRuns } from './runs.js';
 
 export function readChecks(kind, name) {
   return checksRecord(kind, name) || [];
-}
-
-const DS_IMPORT = /from\s*["']@ds\/(\w+)\/\w+["']/g;
-
-function dsImports(files) {
-  const out = new Set();
-  for (const [f, text] of Object.entries(files)) {
-    if (!f.endsWith('.tsx')) continue;
-    for (const m of text.matchAll(DS_IMPORT)) if (NAME_RE.test(m[1])) out.add(m[1]);
-  }
-  return [...out];
-}
-
-function dependenciesOf(files) {
-  const found = new Map();
-  const walk = (code) => {
-    for (const n of dsImports(code)) {
-      if (found.has(n)) continue;
-      const theirs = readCode(path.join(getRoot(), KIND_DIR.component, n));
-      if (!theirs[`${n}.tsx`]) continue;
-      found.set(n, theirs);
-      walk(theirs);
-    }
-  };
-  walk(files);
-  return found;
 }
 
 const tokenInputs = new Map();
@@ -50,7 +26,8 @@ function tokensInputOf(files, deps, key) {
   for (const code of deps.values()) for (const n of usedTokenNames(code)) names.add(n);
   const light = resolvedTokens();
   const values = Object.fromEntries([...names].sort().map((n) => [n, n in light ? light[n] : null]));
-  const value = hash(JSON.stringify({ light: values }));
+  const dark = resolvedTokens('dark');
+  const value = { light: hash(JSON.stringify({ light: values })), dark: hash(JSON.stringify([...names].sort().map((n) => dark[n] ?? null))) };
   if (tokenInputs.size >= MAX_TOKEN_INPUTS) tokenInputs.delete(tokenInputs.keys().next().value);
   tokenInputs.set(key, value);
   return value;
@@ -84,13 +61,15 @@ function appSourceHash(sets) {
 
 export function checkInputs(kind, name, files = readCode(artifactDir(kind, name))) {
   const deps = dependenciesOf(files);
-  const code = codeHash(files);
-  const uses = [...deps.keys()].sort().map((n) => `${n}:${codeHash(deps.get(n))}`).join('\n');
-  const against = { tokens: tokensInputOf(files, deps, `${getTokens().hash}\n${code}\n${uses}`) };
+  const code = drawnCodeHash(files);
+  const uses = partsLines(partsOf(deps));
+  const inputs = tokensInputOf(files, deps, `${getTokens().hash}\n${code}\n${uses}`);
+  const against = { tokens: inputs.light };
   if (kind === 'page') {
     const spec = readJson(path.join(artifactDir(kind, name), 'spec.json'), {}) || {};
     const shell = shellStamp(kind, spec, shellIndex());
     if (shell) against.shell = shell.hash;
+    if (deps.size) against.sees = hash(JSON.stringify([inputs.dark, spec.examples ?? null, spec.states ?? null]));
   }
   if (deps.size) against.uses = hash(uses);
   const codeOf = (set) => Object.entries(set).filter(([f]) => /\.[cm]?[jt]sx?$/.test(f)).map(([, text]) => text);
@@ -112,7 +91,7 @@ function checksStateWith(kind, name) {
   const dir = artifactDir(kind, name);
   const kept = readJson(path.join(dir, 'checks.json'), null);
   const files = readCode(dir);
-  if (!kept || !Array.isArray(kept.findings) || kept.code !== codeHash(files)) return { files, state: { checked: false, current: false, findings: [], at: null, changed: [] } };
+  if (!kept || !Array.isArray(kept.findings) || kept.code !== drawnCodeHash(files)) return { files, state: { checked: false, current: false, findings: [], at: null, changed: [] } };
   const findings = cleanFindings(kept.findings);
   const at = typeof kept.at === 'string' ? kept.at : null;
   const was = kept.against;
@@ -133,7 +112,20 @@ export function checksRecord(kind, name) {
   return state.current ? state.findings : null;
 }
 
-export function saveChecks(kind, name, findings, checked = false, against = checkInputs(kind, name)) {
+function drawnNow(kind, name, against, look) {
+  if (kind !== 'page' || look === undefined) return null;
+  const now = sceneNow(name);
+  const known = drawnRecord(name);
+  if (partsHash(now.parts) !== (against.uses ?? partsHash({}))) return known;
+  const built = readJson(path.join(artifactDir(kind, name), 'spec.json'), null)?.builtAgainst?.components;
+  const drawn = nextDrawn(known, now, { look, built, lookOf: (id) => lookOf(name, id) });
+  if (drawn) saveLook(name, drawn.last.id, look, { ...against, code: now.code }, drawn.id);
+  return drawn;
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export function saveChecks(kind, name, findings, checked = false, against = checkInputs(kind, name), look = undefined) {
   const dir = artifactDir(kind, name);
   const file = path.join(dir, 'checks.json');
   if (!findings.length && !checked) {
@@ -144,10 +136,15 @@ export function saveChecks(kind, name, findings, checked = false, against = chec
     return;
   }
   if (!fs.existsSync(path.join(dir, 'spec.json'))) throw new HttpError(404, `${name} not found.`);
-  const { code: drawn, ...inputs } = against && typeof against === 'object' && !Array.isArray(against) ? against : checkInputs(kind, name);
-  const code = codeHash(readCode(dir));
+  const { code: drawn, sees, ...inputs } = against && typeof against === 'object' && !Array.isArray(against) ? against : checkInputs(kind, name);
+  const code = drawnCodeHash(readCode(dir));
   if (typeof drawn === 'string' && drawn !== code) return { stale: true };
-  writeText(file, JSON.stringify({ code, against: inputs, at: new Date().toISOString(), findings }, null, 2) + '\n');
+  const kept = readJson(file, null);
+  const known = typeof kept?.at === 'string' && kept.code === code && same(kept.against, inputs);
+  const seen = drawnNow(kind, name, sees === undefined ? inputs : { ...inputs, sees }, look);
+  const at = known ? kept.at : new Date().toISOString();
+  const next = { code, against: inputs, at, findings, ...(seen ? { drawn: seen } : {}) };
+  if (!same(kept, next)) writeText(file, JSON.stringify(next, null, 2) + '\n');
   return { stale: false };
 }
 
@@ -158,7 +155,8 @@ function dueNow() {
   for (const a of listArtifacts()) {
     if (!a.hasCode || a.spec.status !== 'approved') continue;
     const { state, files, now } = checksStateWith(a.kind, a.name);
-    if (state.current) continue;
+    const unseen = a.kind === 'page' && !a.spec.link && Boolean(now?.uses) && !sawIt(a.name, drawnRecord(a.name)?.last.id, now, { anyInputs: Boolean(getTokens().broken) });
+    if (state.current && !unseen) continue;
     const drew = Boolean(a.spec.link) && drewBefore(state);
     out.push({ kind: a.kind, name: a.name, against: now || checkInputs(a.kind, a.name, files), ...(drew || (state.checked && !a.spec.link) ? {} : { first: true }), ...(a.spec.link ? { linked: true } : {}) });
   }

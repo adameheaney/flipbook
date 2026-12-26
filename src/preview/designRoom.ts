@@ -1,6 +1,7 @@
 import type { MountHost, MountOptions } from './mountOptions';
 import type { Extent } from './frameFit';
 import { moving, reachOf, rectOf, restingRect } from './reachDom';
+import { untilPlayed } from './entrance';
 import { anyPast, beyond, unionRects } from './rects';
 import type { ThumbFit } from './thumbFit';
 
@@ -17,12 +18,14 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   const reports = !opts.fill || Boolean(opts.thumb);
   let draw = 0;
   let used = false;
+  let pressed = false;
   let settled = false;
   let settling = 0;
   let changedAt = 0;
   let soon = 0;
   let later = 0;
   let measured = () => {};
+  const entrance = untilPlayed(doc);
   const first = new Promise<void>((done) => (measured = done));
   if (!reports) measured();
 
@@ -43,6 +46,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
 
   const look = () => {
     if (dead() || !settled || !reports || !doc.body || !win.innerWidth || !win.innerHeight) return;
+    if (!pressed && entrance.playing()) return lookLater();
     const el = doc.documentElement;
     const [stage] = stages();
     if (page() && single) {
@@ -82,6 +86,10 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       if (pads && anyPast(pads)) stage.style.padding = `${pads.top}px ${pads.right}px ${pads.bottom}px ${pads.left}px`;
     }
   };
+  const follow = () => {
+    sizes.disconnect();
+    if (doc.body) for (const el of [doc.body, ...stages()]) sizes.observe(el);
+  };
   const settle = () => {
     if (!reports) return;
     draw += 1;
@@ -96,11 +104,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
         return;
       }
       settled = true;
-      used = false;
+      used = pressed = false;
       sizes.disconnect();
       if (!single && !page() && !opts.probe) padCells();
       look();
-      if (doc.body) for (const el of [doc.body, ...stages()]) sizes.observe(el);
+      follow();
     };
     settling = win.setTimeout(wait, LOOK_MS);
   };
@@ -108,9 +116,16 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   let unwatch = () => {};
   const watch = () => {
     unwatch();
-    if (!reports || !doc.body) return;
+    if (!doc.body || (!reports && !opts.plays)) return;
     const Mutations = (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver;
+    if (!reports) {
+      const plays = new Mutations(entrance.changed);
+      plays.observe(doc.body, { childList: true, subtree: true, attributes: true });
+      unwatch = () => plays.disconnect();
+      return;
+    }
     const seen = new Mutations((records) => {
+      entrance.changed();
       if (records.some((r) => r.type === 'childList' || r.attributeName !== 'style')) {
         changedAt = Date.now();
         lookSoon();
@@ -121,7 +136,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       used = true;
       lookLater();
     };
-    const events: [string, () => void][] = opts.thumb || opts.probe ? [] : [['pointerdown', using], ['keydown', using], ['pointerover', using], ['pointerout', lookLater], ['toggle', lookSoon], ['transitionend', lookLater], ['animationend', lookLater]];
+    const pressing = () => {
+      pressed = true;
+      using();
+    };
+    const events: [string, () => void][] = opts.thumb || opts.probe ? [] : [['pointerdown', pressing], ['keydown', pressing], ['pointerover', using], ['pointerout', lookLater], ['toggle', lookSoon], ['transitionend', lookLater], ['animationend', lookLater]];
     for (const [name, fn] of events) doc.addEventListener(name, fn, true);
     win.addEventListener('resize', lookSoon);
     unwatch = () => {
@@ -137,6 +156,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     known: () => measured(),
     watch,
     settle,
+    replayed: () => {
+      entrance.start();
+      if (reports && settled) follow();
+    },
+    playing: entrance.playing,
     remeasure: () => {
       fit.leaveScreen();
       if (!settled || !used || !doc.hasFocus()) return settle();

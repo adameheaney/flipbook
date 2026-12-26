@@ -1,5 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { harnessTheme } from '../src/preview/previewTheme.ts';
 import { layerProps, pseudosOf, stageClasses, focusWanted, forceKey, changedFromOutside, plainValues, echoedProp, stageKey } from '../src/preview/previewLayers.ts';
 
 describe('layerProps', () => {
@@ -83,4 +85,14 @@ describe('changedFromOutside', () => {
     assert.equal(echoedProp('onChange'), 'value');
     assert.equal(echoedProp('onClick'), null);
   });
+});
+
+test('an app\'s own page color wins over the gray of a dark preview', () => {
+  const put = [];
+  const doc = { head: { appendChild: (el) => put.push(el.textContent) }, createElement: () => ({ textContent: '' }), documentElement: { dataset: {} } };
+  harnessTheme(doc, 'dark');
+  assert.equal(doc.documentElement.dataset.theme, 'dark');
+  const page = put.join('').split('\n').filter((line) => / body /.test(line));
+  assert.deepEqual(page, ["@layer studio-page { html[data-theme='dark'] body { background: #131314; } }"]);
+  assert.match(fs.readFileSync(new URL('../preview/preview.css', import.meta.url), 'utf8'), /^@layer studio-page \{/);
 });

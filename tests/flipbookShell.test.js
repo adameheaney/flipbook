@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TABS, addressOf, fromToday, parsePlace, placeOf, placeOfRound, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
 import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
 import { DOWN_AFTER, GATHER, createLive } from '../src/flipbook/shell/live.ts';
-import { comboOf, createShortcuts } from '../src/flipbook/shell/shortcuts.ts';
+import { comboOf, createShortcuts, pressTurn, turnOf } from '../src/flipbook/shell/shortcuts.ts';
 import { comesUpItself } from '../src/flipbook/shell/started.ts';
 import { createTheme } from '../src/flipbook/shell/theme.ts';
 import { createTeller } from '../src/flipbook/shell/teller.ts';
@@ -340,6 +340,46 @@ describe('keys', () => {
     assert.equal(comboOf(key('?', { shiftKey: true })), '?');
     assert.equal(comboOf(key('Z', { metaKey: true, shiftKey: true })), 'Ctrl+Shift+Z');
     assert.equal(comboOf(key('x')), 'X');
+  });
+
+  test('undo in a box with nothing unsaved is the undo of the app, not of the text', () => {
+    const press = (k, more = {}) => key(k, { ctrlKey: true, ...more });
+    assert.equal(turnOf(press('z'), null, '3px'), 'undo');
+    assert.equal(turnOf(press('z'), '3px', '3px'), 'undo');
+    assert.equal(turnOf(press('z'), '4px', '3px'), undefined);
+    assert.equal(turnOf(press('y'), null, '3px'), 'redo');
+    assert.equal(turnOf(press('y'), '3px', '3px'), undefined, 'text just taken back is what redo brings back');
+    assert.equal(turnOf(press('z', { shiftKey: true }), null, '3px'), 'redo');
+    assert.equal(turnOf(key('z'), null, '3px'), undefined);
+  });
+
+  test('Undo and Redo in the menu ask the box you are in first, as their keys do', () => {
+    globalThis.KeyboardEvent = class extends Event {
+      constructor(type, init) {
+        super(type, init);
+        for (const k of ['key', 'ctrlKey']) Object.defineProperty(this, k, { value: init[k] });
+        Object.assign(this, { code: '', altKey: false, shiftKey: false, metaKey: false });
+      }
+    };
+    const box = (text) => {
+      const el = new EventTarget();
+      const did = [];
+      el.addEventListener('keydown', (e) => {
+        const turn = turnOf(e, text, '3px');
+        if (turn) {
+          e.preventDefault();
+          did.push(turn);
+        }
+      });
+      return { el, did };
+    };
+    const saved = box(null);
+    assert.equal(pressTurn(saved.el, 'undo'), true);
+    assert.equal(pressTurn(saved.el, 'redo'), true);
+    assert.deepEqual(saved.did, ['undo', 'redo']);
+    const typed = box('4px');
+    assert.equal(pressTurn(typed.el, 'undo'), false, 'the text is taken back instead');
+    delete globalThis.KeyboardEvent;
   });
   test('keys rest while you type, while something covers the page, and while held down', () => {
     let covered = false;

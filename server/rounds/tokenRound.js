@@ -169,7 +169,7 @@ const isValue = (x) => typeof x === 'string' || typeof x === 'number';
 
 const PAIRED = new Set(['color', 'shadow']);
 
-function spelledOut(patch, flat) {
+export function spelledOut(patch, flat) {
   if (!isObject(patch.set)) return patch;
   const set = {};
   const dark = {};

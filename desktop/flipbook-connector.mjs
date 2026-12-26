@@ -5,7 +5,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { FROM_AGENT, greetingFile, pipePath, withScreen } from './place.js';
+import { FROM_AGENT, greetingFile, pipePath, whyNotOpened, withScreen } from './place.js';
 
 const START_MS = 45_000;
 const STEP_MS = 150;
@@ -94,7 +94,7 @@ async function reach(message) {
       opening = null;
       return answer;
     } catch (err) {
-      if (!CLOSED.has(err.code)) throw new Error(/ECONNRESET|EPIPE|socket hang up/.test(`${err.code} ${err.message}`) ? 'Flipbook closed during this call, so it may or may not have finished. Check with flipbook_overview before you repeat it.' : err.message);
+      if (!CLOSED.has(err.code)) throw new Error(/ECONNRESET|EPIPE|socket hang up/.test(`${err.code} ${err.message}`) ? 'Flipbook closed during this call, so it may or may not have finished. Check with flipbook_overview before you repeat it.' : whyNotOpened({ code: err.code, error: err.message }, pipePath()));
       session = null;
       greeted = null;
       const alone = waiting ? null : withoutFlipbook(message);

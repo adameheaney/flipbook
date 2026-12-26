@@ -44,7 +44,7 @@ A "use" example is a job the product chooses on purpose, with its "when"; an "ed
 
 On the canvas
 - Each design is drawn in a frame sized to it at rest. Menus, popovers and tooltips open over the page and never push the layout.
-- The checks render it at its own width and at 300px (390px for a scene or app shell), and a component also with a long sentence in its text: fixed parts hold, the long text gives.
+- The checks render it at its own width and in a 300px frame with 242px of room (a scene or app shell: 390px with 360px), and a component also with a long sentence in its text: fixed parts hold, the long text gives.
 - A fill within a few percent of --color-bg cannot be seen, and no check catches it.`;
 
 const SAME_SKELETON = 'Make them clearly different designs, not the same parts rearranged, and each still does everything the request names.';

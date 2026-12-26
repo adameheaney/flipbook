@@ -2,6 +2,7 @@ import { TMP } from './setup.js';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -13,12 +14,13 @@ import { ACTUAL, ACTUAL_FACTOR, zoomAfter, zoomBy } from '../desktop/zoom.js';
 import { differ } from '../desktop/differ.js';
 import { EDGE, joined, sheetsOf } from '../desktop/sheets.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
-import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, withScreen } from '../desktop/place.js';
+import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, whyNotOpened, withScreen } from '../desktop/place.js';
 import { setHost } from '../server/host.js';
 import { listAgents, connectAgent } from '../server/agents/index.js';
 import { configFile } from '../server/agents/config.js';
 import { hello, toolList } from '../server/mcp/server.js';
 import { callTool } from '../server/mcp/tools.js';
+import { startRun } from '../server/rounds/generate.js';
 import * as S from '../server/store.js';
 import * as V from '../server/versions.js';
 
@@ -65,6 +67,20 @@ test('a failed start shows the error, not a line of its stack', () => {
   assert.equal(whyItStopped('nothing useful'), 'Its server stopped.');
 });
 
+test('a config folder too deep for a socket is named when Flipbook cannot open there', async () => {
+  const pipe = path.join(TMP, 'deep'.repeat(30), 'flipbook.sock');
+  const opened = { code: 'EINVAL', error: `listen EINVAL: invalid argument ${pipe}` };
+  if (process.platform !== 'win32') {
+    fs.mkdirSync(path.dirname(pipe));
+    const [err] = await once(http.createServer().listen(pipe), 'error');
+    assert.equal(err.code, opened.code);
+  }
+  const why = whyNotOpened(opened, pipe);
+  assert.ok(why.includes(path.dirname(pipe)) && why.includes('FLIPBOOK_CONFIG_DIR'), why);
+  assert.match(whyNotOpened({ code: 'EADDRINUSE', error: 'x' }, pipe), /still closing/);
+  assert.equal(whyNotOpened({ code: 'EACCES', error: 'x' }, pipe), 'x');
+});
+
 describe('where the window opens', () => {
   test('the first time, on the main screen', () => assert.deepEqual(windowPlace(null, [SCREEN]), { ...FIRST, maximized: false }));
   test('where it was, when that is still on a screen', () => {
@@ -79,12 +95,13 @@ describe('where the window opens', () => {
 });
 
 describe('the connector an agent starts', () => {
-  const home = path.join(TMP, 'connector-home');
+  const home = path.join(TMP, 'home');
   const env = { ...process.env, FLIPBOOK_CONFIG_DIR: home };
   let server;
+  const open = () => once(server.listen(pipePath(env)), 'listening');
   const heard = [];
-  const talk = (messages) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [CONNECTOR], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const talk = (messages, given = env) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [CONNECTOR], { env: given, stdio: ['pipe', 'pipe', 'inherit'] });
     let text = '';
     child.stdout.on('data', (d) => (text += d));
     child.once('close', () => resolve(text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))));
@@ -109,6 +126,12 @@ describe('the connector an agent starts', () => {
     assert.deepEqual(by[3], {});
   });
 
+  test('says that the config folder is too deep, instead of an error code', { skip: process.platform === 'win32' && 'Windows uses a named pipe, whose name is always short' }, async () => {
+    const deep = path.join(TMP, 'deeper'.repeat(20));
+    const [{ error }] = await talk([{ id: 1, method: 'tools/call', params: { name: 'flipbook_overview' } }], { ...env, FLIPBOOK_CONFIG_DIR: deep });
+    assert.ok(error.message.includes(deep) && error.message.includes('FLIPBOOK_CONFIG_DIR'), error.message);
+  });
+
   test('greets Flipbook before the first call, and keeps the session it gets', async () => {
     server = http.createServer((req, res) => {
       let text = '';
@@ -119,7 +142,7 @@ describe('the connector an agent starts', () => {
         res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { ok: true } }));
       });
     });
-    await new Promise((resolve) => server.listen(pipePath(env), resolve));
+    await open();
     const out = await talk([HELLO]);
     assert.deepEqual(out, [{ jsonrpc: '2.0', id: 1, result: { ok: true } }]);
     assert.deepEqual(heard, [['initialize', null]]);
@@ -139,7 +162,7 @@ describe('the connector an agent starts', () => {
     send(HELLO);
     await until(1);
     assert.deepEqual(heard, []);
-    await new Promise((resolve) => server.listen(pipePath(env), resolve));
+    await open();
     send({ id: 2, method: 'tools/call', params: { name: 'a' } });
     send({ id: 3, method: 'tools/call', params: { name: 'b' } });
     await until(3);
@@ -307,6 +330,43 @@ describe('several pictures on one sheet', () => {
     });
   });
 
+  test('name the side that never stops when a design is compared with the app', async (t) => {
+    const { comparePages } = await import('../desktop/shoot.js');
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p'), toBitmap: () => Buffer.alloc(10 * 5 * 4) }) };
+    const compared = async (endless, pairs = [['/design', '/app']]) => {
+      const windows = [];
+      const open = ({ apart }) => {
+        const seen = { apart, at: '', closed: false };
+        windows.push(seen);
+        const stuck = () => windows.some((w) => w.apart === seen.apart && !w.closed && w.at.endsWith(endless));
+        const webContents = {
+          isDestroyed: () => seen.closed,
+          debugger: { attach() {}, sendCommand: async () => {} },
+          capturePage: async () => image,
+          executeJavaScript: async (code) => (stuck() ? new Promise(() => {}) : /dataset\.error/.test(code) ? '' : 5),
+        };
+        return { webContents, loadURL: async (url) => {
+          if (stuck()) return new Promise(() => {});
+          seen.at = url;
+        }, isDestroyed: () => seen.closed, destroy: () => (seen.closed = true) };
+      };
+      let answers;
+      Promise.all(pairs.map(([design, app]) => comparePages(open, 'http://x', { design, app, width: 10, from: 0, piece: 10 }, () => null).then(({ error, of }) => ({ error, of }), (e) => e.message))).then((all) => (answers = all));
+      for (let i = 0; i < 900 && !answers; i++) {
+        t.mock.timers.tick(100);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.ok(windows.every((w) => w.closed));
+      return answers;
+    };
+    const error = 'It took too long to draw. Its code may never stop.';
+    assert.deepEqual(await compared('/app'), [{ error, of: 'app' }]);
+    assert.deepEqual(await compared('/design'), [{ error, of: 'design' }]);
+    const two = await compared('/one/design', [['/one/design', '/one/app'], ['/two/design', '/two/app']]);
+    assert.deepEqual(two, [{ error, of: 'design' }, { error: undefined, of: undefined }], 'another comparison is not held up');
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });
@@ -369,6 +429,27 @@ describe('the screenshot tool', () => {
     assert.match(out.content[0].text, /5000px tall.*from: 4200/);
     assert.match(none.content[0].text, /no approved design/);
     assert.match(half.content[0].text, /both runId and variant/);
+  });
+
+  test('says that the name is missing, and which design the round is about', async () => {
+    const off = setHost({ shoot: async () => assert.fail('nothing to draw') });
+    try {
+      const ask = async (args) => {
+        const out = await callTool('flipbook_screenshot', { kind: 'component', ...args });
+        assert.ok(out.isError);
+        return out.content[0].text;
+      };
+      S.createArtifact('page', 'Returns');
+      const round = startRun({ kind: 'page', name: 'Returns', brief: 'A returns page', count: 1 });
+      assert.match(await ask({ kind: 'scene', runId: round.id, variant: 'a' }), /^name is missing\. That round is about the scene Returns: /);
+      const tokens = startRun({ kind: 'tokens', name: 'tokens', brief: 'A calmer look', count: 1 });
+      assert.equal(await ask({ runId: tokens.id, variant: 'a' }), 'That round is about tokens: pass kind "tokens" with runId and variant.');
+      assert.match(await ask({}), /^name is missing: the name of the component, scene or shell/);
+      assert.match(await ask({ runId: 'gone', variant: 'a' }), /^name is missing: /);
+      assert.match(await ask({ name: 'date picker' }), /PascalCase/, 'a wrong name still says how names are written');
+    } finally {
+      off();
+    }
   });
 
   test('compares what the app draws now with the design it was built from', async () => {

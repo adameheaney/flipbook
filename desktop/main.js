@@ -8,7 +8,7 @@ import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '
 import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { soonest } from './coverOrder.js';
-import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
+import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped, whyNotOpened } from './place.js';
 import { comparePages, inTime, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
@@ -27,6 +27,7 @@ const SAFE = { sandbox: true, contextIsolation: true, nodeIntegration: false, we
 const SEEN = { ...SAFE, zoomFactor: ACTUAL_FACTOR };
 const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
+const COMPARED = ['compared-1', 'compared-2', 'compared-3'];
 const STOP_MS = 3000;
 const PRESS_MS = 5000;
 const SHOW_BY_MS = 1000;
@@ -173,8 +174,8 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('context-menu', (_e, params) => editMenu(contents, params));
 });
 
-function hiddenWindow({ url, width = 1920, height = 1080 } = {}) {
-  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: HIDDEN, backgroundThrottling: false, disableDialogs: true } });
+function hiddenWindow({ url, width = 1920, height = 1080, apart } = {}) {
+  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: COMPARED[apart] ?? HIDDEN, backgroundThrottling: false, disableDialogs: true } });
   if (url) void win.loadURL(url).catch(() => {});
   return win;
 }
@@ -313,7 +314,7 @@ function startServer() {
         ready = true;
         return resolve(message);
       }
-      if (message.type === 'failed') return reject(new Error(message.code === 'EADDRINUSE' ? 'Another copy of Flipbook is still closing, or another program uses its connection. Wait a moment and try again.' : message.error));
+      if (message.type === 'failed') return reject(new Error(whyNotOpened(message, pipePath())));
       const job = jobs[message.type];
       if (!job) return;
       try {
@@ -399,12 +400,14 @@ async function run() {
   if (MAC && app.isPackaged && runsFromDownload(process.execPath, writable(path.dirname(process.execPath)))) return moveIn();
   watchDesigns();
   serveIn(session.defaultSession);
-  serveIn(session.fromPartition(HIDDEN));
   session.defaultSession.on('will-download', (_event, item) => {
     item.setSaveDialogOptions({ title: 'Save' });
     saved.follow(item);
   });
-  session.fromPartition(HIDDEN).on('will-download', (event) => event.preventDefault());
+  for (const name of [HIDDEN, ...COMPARED]) {
+    serveIn(session.fromPartition(name));
+    session.fromPartition(name).on('will-download', (event) => event.preventDefault());
+  }
   menu();
   if (!TRIAL) {
     const ready = new Promise((done) => {

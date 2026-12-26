@@ -194,6 +194,7 @@ describe('several pictures on one sheet', () => {
     const sheets = sheetsOf([desk, desk, desk, phone, phone, desk, { width: 390, height: 1400 }]);
     assert.deepEqual(sheets.map((s) => s.places.map((p) => [p.i, p.x, p.y])), [[[0, 0, 0], [1, 880, 0], [2, 0, 556], [5, 880, 556]], [[3, 0, 0], [4, 406, 0], [6, 812, 0]]]);
     assert.ok(sheets.every((s) => s.width <= EDGE && s.height <= EDGE));
+    assert.ok(Math.ceil(EDGE / 28) ** 2 <= 4784, 'a full sheet fits what current Claude models see unshrunk');
     assert.deepEqual(sheetsOf([{ width: 1800, height: 840 }]).map((s) => [s.width, s.height]), [[1800, 840]]);
     assert.deepEqual(sheetsOf([]), []);
   });
@@ -234,8 +235,12 @@ describe('the screenshot tool', () => {
     fs.writeFileSync(spec, JSON.stringify({ examples: [{ id: 'open' }] }));
     const wrong = [await send({ shots: [{ state: 'open' }, { state: 'opne' }] }), await send({ state: 'opne' })];
     const plain = await send({ shots: [{ state: 'default' }, { state: 'open' }] });
+    fs.writeFileSync(spec, JSON.stringify({ examples: {}, states: [{ id: 'busy' }] }));
+    const odd = [await send({ state: 'bsuy' }), await send({ shots: [{ state: 'busy' }, { state: 'busy', theme: 'dark' }] })];
+    assert.match(odd[0].content[0].text, /no example or state bsuy. It has busy/, 'a broken list does not hide a misspelled state');
+    assert.notEqual(odd[1].isError, true);
     fs.writeFileSync(spec, JSON.stringify({ examples: {}, states: 3 }));
-    assert.notEqual((await send({ shots: [{ state: 'a' }, { state: 'b' }], shell: false })).isError, true, 'an odd spec stops nothing');
+    assert.notEqual((await send({ shots: [{ state: 'default' }, { state: 'default', theme: 'dark' }] })).isError, true);
     fs.rmSync(spec);
     off();
     for (const w of wrong) assert.match(w.content[0].text, /has no example or state opne\. It has default, open\./);

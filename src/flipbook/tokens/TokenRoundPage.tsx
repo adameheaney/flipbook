@@ -11,6 +11,8 @@ import { Approved } from '../flip/Approved';
 import { Coming, useComing } from '../flip/Coming';
 import { problems } from '../flip/found';
 import { FoundMenu } from '../flip/FoundList';
+import { plainProblem } from '../../plainWords';
+import { Exact } from '../shell/PlainLines';
 import { Change } from '../flip/Change';
 import { Blank, Held, Sheet, Thumb } from '../flip/Design';
 import { Deck } from '../flip/Deck';
@@ -205,10 +207,11 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
     });
   }, [run, variant, flat]);
   const found = findingsByEntry(variant?.tokenChecks, run.showcase?.length ?? 0).filter((f) => f.findings.length);
+  const hardSays = (p: (typeof hard)[number]) => `${niceName(p.fg)} is hard to read on ${niceName(p.bg)}${p.theme === 'dark' ? ' in dark mode' : ''}.`;
   const hardLine = (p: (typeof hard)[number]) => `${niceName(p.fg)} on ${niceName(p.bg)} in ${p.theme} is ${p.ratio} to 1. Text needs 4.5.`;
   const foundLines = found.flatMap((f) => f.findings.map((x) => {
     const d = designs.find((y) => y.entry === f.entry);
-    return `${d ? `${labelOf(d)} in ${x.theme}: ` : ''}${x.text}`;
+    return { say: `${d ? `${labelOf(d)}${x.theme === 'dark' ? ', in dark mode' : ''}: ` : ''}${plainProblem(x)}`, exact: `${d ? `${labelOf(d)} in ${x.theme}: ` : ''}${x.text}` };
   }));
 
   return (
@@ -226,7 +229,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
         past={history(gone ? 'Dismissed round' : `Round ${n + 1}`)}
         found={card && (
           <FoundMenu count={hard.length + foundLines.length} title={`${problems(hard.length + foundLines.length)} with ${card.tag}`}>
-            {() => <TokenProblems hard={hard.map(hardLine)} found={foundLines} tag={card.tag} fix={tokensFixAsk(run, card, [...hard.map(hardLine), ...foundLines])} />}
+            {() => <TokenProblems hard={hard.map(hardSays)} found={foundLines.map((f) => f.say)} exact={[...hard.map(hardLine), ...foundLines.map((f) => f.exact)]} tag={card.tag} fix={tokensFixAsk(run, card, [...hard.map(hardLine), ...foundLines.map((f) => f.exact)])} />}
           </FoundMenu>
         )}
         record={done && <Approved run={run}>{recordActions()}</Approved>}
@@ -365,7 +368,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
   }
 }
 
-function TokenProblems({ hard, found, tag, fix }: { hard: string[]; found: string[]; tag: string; fix: string | null }) {
+function TokenProblems({ hard, found, exact, tag, fix }: { hard: string[]; found: string[]; exact: string[]; tag: string; fix: string | null }) {
   const toAgent = useToAgent();
   return (
     <>
@@ -382,6 +385,7 @@ function TokenProblems({ hard, found, tag, fix }: { hard: string[]; found: strin
         </section>
       ))}
       {fix && <ForAgent onClick={() => void toAgent(fix)}>{`Ask it to fix ${tag}`}</ForAgent>}
+      <Exact lines={exact} />
     </>
   );
 }

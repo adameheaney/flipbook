@@ -95,11 +95,12 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         preview/parts.html shows every basic component, in the dev server only.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it
-                        follows the files, shortcuts.ts the keys, theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
+                        follows the files, shortcuts.ts the keys, singleKeys.ts the switch for keys that work on their own,
+                        theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
                         and tuned, undoing.ts what Ctrl+Z and Ctrl+Shift+Z do (a message still on screen is undone by its own button);
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the
-                        flip's motion, view.ts the canvas's fit and zoom, look.ts the size and theme kept in the browser,
+                        flip's motion, view.ts the canvas's fit and zoom, fitting.ts how large a design is drawn on the stage and the shape of a phone, look.ts the size and theme kept in the browser,
                         useRound.ts what approving, dismissing and picking send. Deck shows one design at a time, Board all of
                         them on a Canvas, and Design draws each through src/preview/. A scene or an app shell starts over
                         each time you try it with another state; a component keeps its instance, so the change animates. Stage is the frame Flip (a round, or
@@ -306,12 +307,13 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     drawn.js, looks.js  Whether a scene looks different since a component it uses changed; how each scene last looked,
                         kept in cache/looks of the settings folder.
     runs.js, approve.js  Rounds, and the options put aside; approving a variant.
-    comments.js         runs/.comments/<round>.json, a variant's files before a comment changed them, and which
-                        variants are being changed.
+    comments.js         runs/.comments/<round>.json, a variant's files, and the token values it was drawn with, before a comment
+                        changed them, and which variants are being changed.
     log.js              decisions.jsonl.
   versions/             Versions of components, scenes, the product description, the design brief, tokens and rules: made
                         by comparing the files, stored as blobs.
     files.js            The index and blobs of each item's versions.
+    tried.js            An option of a component laid out inside the approved scenes that use it.
     changes.js          What changed between two versions, in words.
     sync.js             Comparing the files with the last version and adding one; renaming and removing.
     list.js             Listing, naming, comparing and restoring versions.
@@ -321,6 +323,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     blobs.js            The texts the undo history keeps, stored once by content in runs/.blobs/.
   rounds/               Design rounds, from the brief to approval.
     tokenRound.js       Tokens rounds: the showcase, the token patches and their checks.
+    drawnWith.js        The token values an option was drawn with, its components and app shell included, and which
+                        changed since (GET /api/runs/tokens-since?run=).
     dropped.js          Options put aside: what Clean up may remove, removing them, and refusing while a later round was
                         made from one.
     personExamples.js   The person's examples: marking them, and carrying them over when a variant is approved.
@@ -434,6 +438,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         when more than 200 did). forgetOldScan() drops the remembered scan of the app when a file
                         changed since.
     guide.js            What the agent is told about using the connected app's components.
+    next.js             Flipbook's own stand-ins for links, images, navigation and fonts of Next.js.
     files.js            The connected app's files: @app/... addresses, stand-ins, its setup in app/config.json.
     redesigns.js        Putting an approved redesign in the place of the app's own component.
     styles.js, appStyles.mjs  The app's styles, made by its own Tailwind, PostCSS or Sass in a process of their own.

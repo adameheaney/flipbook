@@ -207,7 +207,7 @@ export function setRunView(view) {
   runsBody = null;
 }
 
-export const UNSENT_VARIANT_FIELDS = ['thinking', 'shotsSent', 'preamble', 'repair', 'repairUsage', 'looked'];
+export const UNSENT_VARIANT_FIELDS = ['thinking', 'shotsSent', 'preamble', 'repair', 'repairUsage', 'looked', 'drawnWith'];
 
 function slimVariant(v) {
   if (!v || typeof v !== 'object' || !UNSENT_VARIANT_FIELDS.some((k) => k in v)) return v;

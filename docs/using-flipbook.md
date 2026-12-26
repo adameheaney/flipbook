@@ -51,12 +51,17 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | - and =, 0 | Zoom, and fit everything, with designs side by side |
 | Ctrl+Enter, Esc | Save or cancel what you are writing in Direction. Ctrl+Enter also asks for the change you wrote on a round |
 
+Turn off **Single-key shortcuts** in **Settings**, **App**, and every key that works on its own rests: letters, digits and signs such as / and =. Arrow keys, Esc, and keys with Ctrl or Alt stay. It is meant for people who speak to type, or who press keys by accident.
+
 ### With the keyboard, a screen reader or high contrast
 
+- Tab from the top shows **Skip to the page** before it reaches the bar on the left. Enter goes past the bar and the list, straight to the page. The desktop app's title bar, and a message across the top of the window, come before it. It is not there while **Show them all** is open.
 - When a button goes away with what it did, such as **Approve** or **Dismiss**, or a search result opens another page, the keyboard moves on to the page you are on.
 - Flipping to another design by key says which one shows. The room's list and the page are named regions.
 - In a high contrast (forced colors) theme, controls get outlines and what is selected gets the theme's highlight color. Color swatches keep their own colors.
+- When the computer asks for more contrast without such a theme, a ring marks the current room in the bar and the picked part of a control such as **Theme**. In light, the knob of a switch that is off gets one too.
 - In a very low window, such as at 400% zoom, a round scrolls as one page.
+- The small label of a button stays while the pointer rests on it. Esc closes it. Until it closes, a design does not notice the pointer, so that Flipbook hears when it moves away.
 
 ## Setup
 
@@ -102,6 +107,7 @@ A round is one request to your agent, with the options it drew for it. The bar a
 - **A comment** asks for a small change right now, on one element: see [Comments on an element](#comments-on-an-element). **Ask for a change** is for more than that, and waits for the next round.
 - **Your agent's pick.** A round opens on the option your agent would pick, when it said so before you opened it. A round of questions opens on the first one you have not answered; once you answered them all, it opens on your own pick for the first. A gold thumbs up beside an option's letter marks the one your agent would pick: in the bar at the bottom, in the view of **All** and in the history. With that option in view, the panel says why. A round of questions has one for each question. The mark goes once you approve an option.
 - **Still being drawn.** Options appear as your agent finishes them. **Show each one as it lands** flips to each new one. An option that went wrong or never finished has a button that copies a request to fix or finish it. When your agent goes quiet, **Copy for your agent** beside **Show each one as it lands** asks it to finish all that are left.
+- **A in your scenes.** In a round of a component, the approved scenes that use it are shown with the option in view. Click one to see it beside how it looks now, in any of its examples. It is only a look: nothing you approved changes. It draws the option without your tuning and says so when you tuned it, since approving does keep the tuning. App shells that use the component are not in it, nor are scenes built in your app. When the component stands for one of your app's own, scenes that draw parts of your app are left out too, since those parts would still show the old one.
 - **A newer round.** When the design gets a newer round while you look at this one, a notice at the top says whether it is being drawn, ready or never finished, with a button that opens it. The round you are looking at stays until you do. The notice does not show once the newest round is approved.
 
 **A round of questions** asks you to settle one to six things, such as which header or which layout. Each question has its own options: **Pick** one, and Flipbook moves on to the next question without a pick. **Spotlight**, the button left of **View** at the top, fades everything but the part in question. When every question has a pick, **Combine my picks** makes one design of them:
@@ -156,7 +162,7 @@ Without Claude Code or Codex connected, the card has **Copy for your agent** ins
 
 Opening a scene, component or app shell shows its waiting round if there is one, otherwise the approved design. The tools at the top:
 
-- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together. Designs follow Flipbook's own theme until you pick another one here, and picking the one Flipbook is in follows it again. A design system with no dark values starts in light, and a line under **Theme** says that dark may be hard to read. You can still choose it, since a design can have dark styles of its own. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
+- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together. Designs follow Flipbook's own theme until you pick another one here, and picking the one Flipbook is in follows it again. A design system with no dark values starts in light, and a line under **Theme** says that dark may be hard to read. You can still choose it, since a design can have dark styles of its own. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A scene or an app shell on a phone is 390 by 844: in a lower or narrower window all of it is drawn smaller, so you see what fits on one screen. A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
 - **Share** saves the design so you can send it to someone ([Sharing a design](#sharing-a-design)).
 - **Your rules**, a small button beside the name, shows how the design in view stands with each of your rules. When the checks found something it becomes **N problems**, with the problems first, each in one plain sentence. A rule that looks for a pattern of its own says only once that the design goes against it. **The exact text, for your agent** opens everything that was found, with names and code; a request to your agent holds the same text. From there you can jump to the example it was found in, or copy a request to fix it. Nothing here stops you from approving. Each rule is one of:
   - **Broken**, in red: Flipbook found something that does not follow it.
@@ -176,6 +182,7 @@ The side panel has what applies to the design in view, with the controls first:
 - **Tune** has the sliders and choices your agent gave the design. On a component it is folded until you open it, and Flipbook remembers which you chose. While you have tuned something, it says **Changed**. **Keep it like this** saves your tuning to the approved design. If the design's styles don't use the control, the message has **Copy for your agent** to get it fixed. On an option, approving saves it.
 - **This example**, folded in the same way, edits or deletes the example in view.
 - **Worth another look** says in plain words what changed since you approved the design, such as "The main color changed from red to green", with both colors beside it. **The exact text, for your agent** opens the exact names and values. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
+- **Changed since this was drawn**, at the top on an option that is waiting for you, says in the same way which tokens it uses, also through its approved components and app shell, have another value now. A line above **Approve** says that it may look different. Changing the tokens back takes both away, and so does your agent changing the option, also from a comment. When a comment is stopped or fails, or you choose **Put it back**, the note is as it was before the comment. Options drawn by an older version of Flipbook don't have it.
 - **Ask for a change**, on an option that is waiting for you, comes after the controls.
 
 **About this scene** (or component, or app shell), at the end, is folded until you open it:
@@ -228,7 +235,7 @@ A version draws with today's components, so an old one can stop working when the
 Once a design is built and drawn from your app, **Compare with the design** (under **In your app**, in the folded **About this scene**) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
 
 - **Flip between them** puts both in the same spot. X or an arrow key switches, so even a small shift stands out.
-- **Side by side** shows both at once, and the pages scroll together. A pane that scrolls inside a page does not follow.
+- **Side by side** shows both at once, and the pages scroll together. On **Phone** both keep the width of a phone here, but fill the height of the window. A pane that scrolls inside a page does not follow.
 - **Only the differences** lays one over the other. What is the same disappears.
 
 The design is the version you had when it was built, however much the app changed since. Delete that version and there is nothing to compare with. Both are drawn with today's tokens and today's version of the components inside them. Nothing is marked for review: a difference is often one you wanted. A scene marked **Built in your app** has no comparison, because Flipbook cannot draw the app's page.
@@ -292,7 +299,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
 - **What your agent is told**: links to everything it reads, and Flipbook's own words to it, word for word: the first instructions, the tools, the brief for any of your designs, the design guide, and how to write a design or tokens.
 - **When something's wrong**: common problems and what to do. **Report a problem** opens a form on GitHub in your browser, with your Flipbook version and kind of computer filled in. Nothing is sent until you send it there.
 - **Words**: what Flipbook means by round, option, scene and the rest.
-- **Keys**: every shortcut.
+- **Keys**: every shortcut that works now.
 
 ## Settings
 
@@ -303,6 +310,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
   - **Theme** for Flipbook itself: **Like my computer**, **Light** or **Dark**.
   - **Open on**: **Activity**, or **Where I left off**. A round you already approved in Activity does not open again by itself.
   - **Check designs in the background**: draws new designs in a hidden browser window and tells your agent what overflows or gets cut off. It uses Edge or Chrome on this computer, or the desktop app's own window, never the tab you have open. The line under it says what it is doing. See [Background checks](briefs-and-checks.md#background-checks).
+  - **Single-key shortcuts**: on unless you turn it off ([Keys](#keys)). The choice stays on this computer.
   - **News from Flipbook**, in the desktop app: turned off, Flipbook does not look for any.
 - **Workspace.**
   - **Open folder** shows the workspace in your file manager.

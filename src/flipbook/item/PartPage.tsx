@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
+import { Kbd } from '../ui';
 import { Preview } from '../../preview/Preview';
 import { designIn } from '../../designs/client';
 import type { Measured } from '../../designs/wire';
@@ -164,7 +165,7 @@ export function Situations({ card, name, tokens, vars, examples, example, tryWit
           <button key={e.id} type="button" className="fb-tile" aria-pressed={e.id === example} title={e.about || undefined} onClick={() => tryWith(e.id)}>
             <Thumb card={card} name={name} tokens={tokens} vars={vars} kind="component" example={e.id} paper={paper === 'dark' ? 'dark' : 'light'} />
             <span>
-              <kbd className="fb-kbd">{i + 1}</kbd>
+              <Kbd>{i + 1}</Kbd>
               <b>{e.label}</b>
             </span>
           </button>

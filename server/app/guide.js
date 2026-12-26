@@ -1,5 +1,6 @@
 import * as S from '../store.js';
 import { appPreview } from './files.js';
+import { nextIsReady } from './next.js';
 
 const HAND_OVER = 'Build it into the app\'s code, then call flipbook_library with action "built" and its name in ids. Flipbook then shows the app\'s own code in place of its copy, so there is one version to keep.';
 
@@ -15,7 +16,16 @@ export function appState() {
     : { connectedApp: { setup: 'not written yet', next: 'Write its setup first: flipbook_guide topic "app". Designs can then import its real React components, and flipbook_library puts its building blocks on the Components page and its frame in App shell; nothing has to be ported. A part that is not React or does not run here gets a small stand-in.' } };
 }
 
+const NEXT_BY_HAND = ' In Next.js: next/link (default: a component that draws an <a> and prevents its click), next/image (default: a component that draws an <img>), next/navigation (useRouter, usePathname, useSearchParams, useParams and whatever else the files you import use), and next/font when a file you import calls it.';
+const NEXT_READY = `
+- Next.js 13 or newer: write no stand-in for next/link, next/image, next/navigation, next/font/google or next/font/local. Flipbook has its own. A file that standIns names always goes first, and in the app's own files so does one that the app's shortcuts (tsconfig paths, bundler aliases) name. Links and the router go nowhere. status names the ones in use; tell the person.
+  - The address, unless standIns has an entry for next/navigation (that file then gives it, and has no NextPath unless you export one): in Preview, import { NextPath } from 'next/navigation' (a name only Flipbook adds) and draw <NextPath path={path}>{children}</NextPath>. It takes params too: params={{ id: '42' }}. A shell can put another one around its navigation. useSelectedLayoutSegment answers with the first part of the address.
+  - Images: an image the app imports is only its address here, so code that reads its .src or .width finds nothing. next/image draws it at its own size.
+  - Fonts: a file for next/font/local is drawn. A Google font gives its class and variable, but Flipbook does not load it: load it under its own name ('Instrument Sans') in app/fonts.css or from a package. Fonts made in a file of their own can be imported: put their variable classes in page. For fonts made in the app's layout, set the same variables on :root in app/fonts.css.
+  - Other parts that need the running app, such as next/router and next/headers, still need a stand-in of yours.`;
+
 export function appGuide() {
+  const next = nextIsReady(S.getRoot());
   const root = S.getRoot().replace(/\\/g, '/');
   return `# Designing with the connected app's real components
 A design can import any React file of the connected app: import { Button } from "@app/src/ui/Button". The path starts at the app's folder (${S.repoRoot() ? S.repoRoot().replace(/\\/g, '/') : 'none is connected'}) and uses no alias; inside the app's own files its aliases work as they do in the app. Nothing is copied, so the design always shows the app as it is now. Flipbook never changes the app, and neither do you unless the person asks for it.
@@ -58,7 +68,7 @@ export function Preview({ children, theme, path = '/' }: { children: React.React
 - theme is the one Flipbook shows now, and it changes while the preview is open. Give it to the app's theme provider when that takes a value. Leave out a provider that only writes the theme on the page (next-themes): page does that here.
 - Import the global styles and fonts the app's entry file imports: the app's own files through "@app/...", a package by its name (import '@fontsource/inter/400.css'), never through node_modules. Fonts that index.html links from the web go in a file of your own, app/fonts.css, as @import url("https://..."), imported here. Copy what index.html puts on its <html> element into page. Give the components the providers they need. Create a store or query client inside the component (useState), so two previews do not share one.
 - When the app's files load data through React Router (useFetcher, useLoaderData, a Form), a MemoryRouter is not enough: make a createMemoryRouter once (useState) for RouterProvider, with a route for every address they ask, each with a loader or action that returns sample data: { path: '/api/customers/:id', loader: () => ({ ... }) }. answers is not asked for these. Without that route the router shows "404 Not Found" in place of the design.
-- Use the router's in-memory version, never the browser one: the address belongs to Flipbook. An app that routes by the hash can keep doing so: set window.location.hash in Preview, since each preview has its own. Next.js has no router to swap: its stand-in answers instead.
+- Use the router's in-memory version, never the browser one: the address belongs to Flipbook. An app that routes by the hash can keep doing so: set window.location.hash in Preview, since each preview has its own. Next.js has no router to swap: ${next ? 'NextPath gives the address instead (below, at Next.js)' : 'its stand-in answers instead'}.
 - Every preview has a document and window of its own, so dialogs, menus and toasts open inside the design, media queries see its width, and what the app writes on its page stays there. It cannot navigate away: setting window.location to another address does nothing, and its localStorage is kept apart from Flipbook's.
 - page sets what the app puts on its <html> element in each theme: className, attributes or style. Leave it out when there is nothing. Import a generated class name from the app rather than typing it.
 - A design's demo file can pass props to Preview: export const preview = { path: '/orders/42' }. Give every scene the address of the page it draws, so that the app's navigation marks the right item.
@@ -75,14 +85,14 @@ A key is the path as the app requests it, with or without its query, and with no
 config.json (only when needed; every key is optional):
 \`\`\`json
 {
-  "standIns": { "next/navigation": "stand-ins/navigation.ts" },
+  "standIns": { "map-library": "stand-ins/map.tsx" },
   "aliases": { "assets": "src/assets" },
   "roots": ["src"],
   "define": { "process.env.API_URL": "/api" },
   "sass": { "apps/web/": { "before": "@use \\"@/styles/helpers\\" as h;", "aliases": { "@": "apps/web/src" } } }
 }
 \`\`\`
-- standIns: a file in app/ used in place of one of the app's files (above), or of a package that only works in the running app. In Next.js: next/link (default: a component that draws an <a> and prevents its click), next/image (default: a component that draws an <img>), next/navigation (useRouter, usePathname, useSearchParams, useParams and whatever else the files you import use), and next/font when a file you import calls it. Export every name those files import. A "use server" file needs none: Flipbook replaces its functions with ones that never finish.
+- standIns: a file in app/ used in place of one of the app's files (above), or of a package that only works in the running app. Export every name the app's files import from it.${next ? '' : NEXT_BY_HAND} A "use server" file needs none: Flipbook replaces its functions with ones that never finish.${next ? NEXT_READY : ''}
 - aliases and roots: import paths of the app that Flipbook does not work out by itself, from the app's folder ("@": "frontend/src"). It learns most from the app's own imports, so add one only when a file is not found.
 - package: the folder with the React app's package.json, when it is not the app's folder and Flipbook picks the wrong one of several.
 - define: values the bundler puts in the code; VITE_ variables are read from .env and .env.development of the app and of its frontend package (name it under package when several could be it), not from .env.local: name what is only there here. sass: what the bundler puts before every Sass file under a folder, only when Flipbook does not find it in the app's Vite or webpack config by itself.

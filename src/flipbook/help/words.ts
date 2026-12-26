@@ -88,7 +88,7 @@ export const WORDS: { word: string; text: string }[] = [
 ];
 
 type KeyLine = [string[], string];
-export const DESIGN_KEYS: KeyLine[] = [
+const DESIGN_KEYS: KeyLine[] = [
   [['←', '→'], 'Flip through the designs'],
   [['A', 'F'], 'Go straight to one, from A to F'],
   [['X'], 'Flip between a design and what you have now'],
@@ -99,6 +99,7 @@ export const DESIGN_KEYS: KeyLine[] = [
   [['0'], 'Fit everything'],
   [['/'], 'Find a token, on the Tokens page'],
 ];
+export const designKeys = (singles: boolean) => (singles ? DESIGN_KEYS : DESIGN_KEYS.filter(([keys]) => keys[0] === '←'));
 export const WRITE_KEYS: KeyLine[] = [
   [['Ctrl', 'Enter'], 'Save what you are writing, or ask for the change'],
   [['Esc'], 'Cancel it'],

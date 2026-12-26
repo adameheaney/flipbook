@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTipTimer } from '../src/flipbook/ui/tipTimer.ts';
+
+test('a tip waits for the pointer, and stays while the pointer goes over to it', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let open = false;
+  const tip = createTipTimer(() => (open = true), () => (open = false));
+  tip.enter();
+  t.mock.timers.tick(449);
+  assert.equal(open, false);
+  t.mock.timers.tick(1);
+  assert.equal(open, true);
+  tip.leave();
+  t.mock.timers.tick(60);
+  tip.enter();
+  t.mock.timers.tick(1000);
+  assert.equal(open, true, 'the pointer reached the tip');
+  tip.leave();
+  t.mock.timers.tick(100);
+  assert.equal(open, false);
+  tip.enter();
+  tip.leave();
+  t.mock.timers.tick(1000);
+  assert.equal(open, false, 'a pointer that only passes by opens nothing');
+  tip.focus();
+  t.mock.timers.tick(0);
+  assert.equal(open, true);
+  tip.close();
+  assert.equal(open, false, 'Escape, a press and leaving with Tab close it at once');
+});

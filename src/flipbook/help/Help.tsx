@@ -14,7 +14,7 @@ import { TryAgain } from '../shell/States';
 import { useAnswer } from '../shell/useAnswer';
 import { Button, Kbd, Menu, TextLink } from '../ui';
 import { reportLink, type About } from './report';
-import { DESIGN_KEYS, FIXES, STEPS, TOGETHER, TOLD, WORDS, WRITE_KEYS, toolsText, type AgentText, type Step } from './words';
+import { FIXES, STEPS, TOGETHER, TOLD, WORDS, WRITE_KEYS, designKeys, toolsText, type AgentText, type Step } from './words';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export type HelpTab = 'how' | 'together' | 'told' | 'fix' | 'words' | 'keys';
@@ -206,14 +206,15 @@ const KeyList = ({ list }: { list: [string[], string][] }) => (
 );
 
 function Keys({ onList }: PageProps) {
-  const { shortcuts } = useTools();
+  const { shortcuts, singleKeys } = useTools();
+  const singles = useSyncExternalStore(singleKeys.subscribe, singleKeys.get);
   const list = useSyncExternalStore(shortcuts.subscribe, shortcuts.get).filter((s) => s.label);
   return (
     <>
-      <DocHead title="Keys" line="They work anywhere, except while you type." onList={onList} />
+      <DocHead title="Keys" line={singles ? 'They work anywhere, except while you type.' : 'Keys that work on their own are off, in Settings, App. These still work.'} onList={onList} />
       <KeyList list={list.map((s) => [s.keys.replace('Escape', 'Esc').split('+'), s.label])} />
       <h2 className="fb-keys-title">While you look at a design</h2>
-      <KeyList list={DESIGN_KEYS} />
+      <KeyList list={designKeys(singles)} />
       <h2 className="fb-keys-title">While you write</h2>
       <KeyList list={WRITE_KEYS} />
     </>

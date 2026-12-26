@@ -143,7 +143,8 @@ function AgentPage({ onList }: PageProps) {
 }
 
 function AppPage({ onList }: PageProps) {
-  const { api, theme, start, news } = useTools();
+  const { api, theme, start, news, singleKeys } = useTools();
+  const singles = useSyncExternalStore(singleKeys.subscribe, singleKeys.get);
   const { on: wanted } = useSyncExternalStore(news.subscribe, news.get);
   const shade = useSyncExternalStore(theme.subscribe, theme.get);
   const opens = useSyncExternalStore(start.subscribe, start.get);
@@ -182,6 +183,9 @@ function AppPage({ onList }: PageProps) {
           <Switch label="News from Flipbook" on={wanted} onChange={news.turn} />
         </Setting>
       )}
+      <Setting title="Single-key shortcuts" line="Keys that work on their own, such as X, M and 1 to 9. Turn them off if you speak to type, or press keys by accident. Arrow keys, Esc, and keys with Ctrl or Alt stay.">
+        <Switch label="Single-key shortcuts" on={singles} onChange={singleKeys.turn} />
+      </Setting>
       <Setting title="Keyboard shortcuts" line="Every key there is.">
         <Button icon={ArrowRight} onClick={() => go(placeOf('help', { tab: 'keys' }))}>See them</Button>
       </Setting>

@@ -20,6 +20,7 @@ import { svgIsComponent } from '../app/svg.js';
 import { appSettings, appStyleText, globFolders, isAppStyle, warmStyles, stopHelpers } from '../app/styles.js';
 import { ORIGINAL, SHARED_WITH_REDESIGN, swapId, redesignOf, redesigns } from '../app/redesigns.js';
 import { escapeRe } from '../text.js';
+import { NEXT_ID, nextCode, nextPart, readyMade } from '../app/next.js';
 import { dataUrlOf, ASSET, designCss, cssText } from './css.js';
 import { forgetReals, key, inside, packageReals, realOf, within, hashOf, inPackage, readText } from './paths.js';
 import { lru } from './lru.js';
@@ -510,7 +511,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
               const [spec, query] = source.split('?');
               const beside = from && (path.isAbsolute(spec) || (appFrom && isRelative(spec))) ? path.resolve(path.dirname(from), spec) : null;
                   const near = beside && once(`file ${beside}`, () => resolveFile(beside));
-              const at = near ?? appTarget(spec, { app: appDir, root: rootOf(), setup, fromApp: appFrom });
+              const at = near ?? appTarget(nextPart(spec) ?? spec, { app: appDir, root: rootOf(), setup, fromApp: appFrom });
               if (at && (isSecret(realAt(at)) || !(inApp(at) ? inApp(realAt(at)) : within(rootOf(), at)))) return missing(source, from);
               if (at && (inApp(at) || query?.startsWith('flipbook-') || /\.module\.css$/i.test(at))) return settleApp(at, query, from);
               if (at && ownFile(at)) return ASSET.test(at) ? ASSET_ID + at : at;
@@ -524,6 +525,15 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
           if (SHARED.includes(source)) return from && !ownFile(from) ? SHARED_ID + source : { id: source, external: true };
           if (source.startsWith('\0')) return source;
           if (source.startsWith(ICON_PREFIX)) return `\0${source}`;
+          if (appDir && from && nextPart(source)) {
+            const own = byShortcut(source, from);
+            if (own) return own;
+            const next = await readyMade(source, from, { designs: ownFile(from) ? rootOf() : null, resolve: () => this.resolve(source, from, { skipSelf: true }) });
+            if (next) {
+              stampPackage(inputs, path.join(next.dir, 'package.json'));
+              return next.id;
+            }
+          }
           if (from && !ownFile(from)) return fromPackage(this, source, from, extra?.kind);
           let target = null;
           if (source === '@tokens') target = resolveFile(path.join(rootOf(), 'tokens.ts'));
@@ -545,6 +555,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
         },
       },
       async load(id) {
+        if (id.startsWith(NEXT_ID)) return { code: nextCode(id, { inputs, addStyle, inline }), moduleType: 'js' };
         if (appDir) {
           const got = await loadApp(id, { app: appDir, root: rootOf(), home, inputs, addStyle, inline, changes, once });
           if (got) return got;

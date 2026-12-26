@@ -105,18 +105,45 @@ export function shellStamp(kind, spec, index) {
   return { name: sh.name, hash: index.hashOf(sh.name) };
 }
 
-export function stampFor(kind, files, spec = {}, name = '') {
+export function tokenValues(names) {
   const resolved = resolvedTokens();
   const tokens = {};
-  for (const n of usedTokenNames(files)) if (n in resolved) tokens[n] = resolved[n];
+  for (const n of names) if (n in resolved) tokens[n] = resolved[n];
   const inDark = resolvedTokens('dark');
   const dark = {};
   for (const n of Object.keys(tokens)) if (inDark[n] !== tokens[n]) dark[n] = inDark[n];
+  return { tokens, ...(Object.keys(dark).length ? { dark } : {}) };
+}
+
+const sameValue = (a, b) => a === b || (typeof a === 'string' && typeof b === 'string' && a.startsWith('#') && a.toLowerCase() === b.toLowerCase());
+
+export function tokenChanges(had) {
+  const reasons = [];
+  const resolved = resolvedTokens();
+  const tokens = getTokens().broken ? {} : had.tokens || {};
+  for (const [name, was] of Object.entries(tokens)) {
+    if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
+    else if (!sameValue(resolved[name], was)) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}`, was, now: resolved[name] });
+  }
+  const inDark = resolvedTokens('dark');
+  for (const [name, light] of Object.entries(tokens)) {
+    if (!(name in resolved)) continue;
+    const own = Boolean(had.dark && name in had.dark);
+    const was = own ? had.dark[name] : light;
+    const now = inDark[name];
+    if (sameValue(now, was) || (!own && now === resolved[name])) continue;
+    reasons.push({ type: 'token', id: name, text: own ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}`, dark: true, ...(own ? { was } : {}), now });
+  }
+  return reasons;
+}
+
+export function stampFor(kind, files, spec = {}, name = '') {
+  const values = tokenValues(usedTokenNames(files));
   const standards = Object.fromEntries(standardsFor(kind, name).map((s) => [s.id, standardHash(s)]));
   const shell = shellStamp(kind, spec, shellIndex());
   const components = kind === 'page' ? partsOf(dependenciesOf(files)) : {};
   const standIns = repoRoot() ? standInsUsed(files, { app: repoRoot(), root: getRoot() }) : {};
-  return { ...(Object.keys(standIns).length ? { standIns } : {}), tokens, ...(Object.keys(dark).length ? { dark } : {}), standards, ...(shell ? { shell } : {}), ...(Object.keys(components).length ? { components } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
+  return { ...(Object.keys(standIns).length ? { standIns } : {}), ...values, standards, ...(shell ? { shell } : {}), ...(Object.keys(components).length ? { components } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
 }
 
 function staleReasons(kind, name, spec, shells = null) {
@@ -134,21 +161,7 @@ function staleReasons(kind, name, spec, shells = null) {
       if (now !== was && !redesigns(getRoot()).byFile.has(file.toLowerCase())) reasons.push({ type: 'app', id: file, text: now === null ? `The app no longer has ${file}, which a stand-in here copies` : `The app's own ${file} changed, so the stand-in used here may look out of date` });
     }
   }
-  const resolved = resolvedTokens();
-  const tokens = getTokens().broken ? {} : built.tokens || {};
-  for (const [name, was] of Object.entries(tokens)) {
-    if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
-    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}`, was, now: resolved[name] });
-  }
-  const inDark = resolvedTokens('dark');
-  for (const [name, light] of Object.entries(tokens)) {
-    if (!(name in resolved)) continue;
-    const had = Boolean(built.dark && name in built.dark);
-    const was = had ? built.dark[name] : light;
-    const now = inDark[name];
-    if (now === was || (!had && now === resolved[name])) continue;
-    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}`, dark: true, ...(had ? { was } : {}), now });
-  }
+  reasons.push(...tokenChanges(built));
   if (kind === 'page') {
     const index = shells || shellIndex();
     const was = built.shell || null;

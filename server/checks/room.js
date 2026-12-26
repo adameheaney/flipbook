@@ -4,7 +4,7 @@ const GB = 2 ** 30;
 export const HELPERS = 2;
 export const CORES = 8;
 export const START = { idle: 0.5, free: 5 * GB };
-export const STAY = { idle: 0.2, free: 2.5 * GB };
+export const STAY = { idle: 0.35, free: 2.5 * GB };
 
 const FRESH_MS = 10_000;
 

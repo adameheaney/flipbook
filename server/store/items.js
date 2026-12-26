@@ -150,7 +150,11 @@ function staleReasons(kind, name, spec, shells = null) {
     else if (was && now && was.name !== now.name) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}, not ${was.name}` });
     else if (was && !now) reasons.push({ type: 'shell', id: was.name, text: `No longer drawn in app shell ${was.name}` });
     else if (!was && now) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}` });
-    if (!spec.link) reasons.unshift(...partsChangedUnder(name, built, index.componentHash).map((part) => ({ type: 'component', id: part, text: index.componentHash(part) ? `Component ${part} changed, and this scene uses it` : `Component ${part} is gone, and this scene uses it` })));
+    if (!spec.link) {
+      const { names, sure } = partsChangedUnder(name, built, index.componentHash);
+      const said = (part) => (!index.componentHash(part) ? 'is gone, and this scene uses it' : sure ? 'changed, and this scene uses it' : 'changed, and this scene may look different');
+      reasons.unshift(...names.map((part) => ({ type: 'component', id: part, text: `Component ${part} ${said(part)}` })));
+    }
   }
   return reasons;
 }

@@ -35,6 +35,7 @@ const BAR = 36;
 const MAC = process.platform === 'darwin';
 
 if (app.isPackaged) for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address', 'remote-allow-origins']) app.commandLine.removeSwitch(name);
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.setName('Flipbook');
 app.setAppUserModelId('app.flipbook.desktop');
 if (process.env.FLIPBOOK_CONFIG_DIR) app.setPath('userData', path.join(configHome(), 'electron'));
@@ -273,7 +274,6 @@ async function revealWorkspace() {
 
 const checks = new Map();
 let server = null;
-let shooting = Promise.resolve();
 
 const jobs = {
   'check-open': ({ id, url }) => {
@@ -288,10 +288,10 @@ const jobs = {
   'check-close': ({ id }) => checks.get(id)?.destroy(),
   shoot: ({ what }) => {
     const pictureOf = (bits, size) => nativeImage.createFromBitmap(bits, size);
+    if (what.design) return comparePages(hiddenWindow, ORIGIN, what, pictureOf);
+    if (!what.shots) return shootPage(hiddenWindow, ORIGIN, what);
     const until = sheetUntil();
-    const mine = shooting.then(() => (what.design ? comparePages(hiddenWindow, ORIGIN, what, pictureOf) : what.shots ? sheetPages(hiddenWindow, ORIGIN, { ...what, until }, pictureOf) : shootPage(hiddenWindow, ORIGIN, what)));
-    shooting = mine.catch(() => {});
-    return what.shots ? inTime(mine, what, until) : mine;
+    return inTime(sheetPages(hiddenWindow, ORIGIN, { ...what, until }, pictureOf), what, until);
   },
 };
 

@@ -224,6 +224,8 @@ function parsePatch(input, building = false) {
       }
     }
   }
+  const untyped = building ? Object.keys(out.set || {}).filter((p) => !out.set[p].$type && !ROLES.some((r) => r.path === p)) : [];
+  if (untyped.length) throw bad(`"set" gives ${untyped.slice(0, 12).join(', ')}${untyped.length > 12 ? ` and ${untyped.length - 12} more` : ''} no type. A token that is not a standard role is written { "$value": "...", "$type": "color" } (or dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow), with a dark value in "dark".`);
   if (patch.dark !== undefined) {
     if (!isObject(patch.dark)) throw bad('"dark" in tokens.json must be an object of token paths.');
     out.dark = {};

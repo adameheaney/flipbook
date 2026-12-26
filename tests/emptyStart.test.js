@@ -312,17 +312,18 @@ describe('review: building rounds after the workspace has tokens', () => {
 
   test('a token can be a plain value or a light and dark pair, and the file stays as the agent wrote it', async () => {
     const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
-    const short = '{ "set": { "color.bg": ["#ffffff", "#101012"], "space.4": "16px", "z.dialog": 40, "color.ink.900": { "$value": "#111111", "$type": "color" } } }';
+    const short = '{ "set": { "color.bg": ["#ffffff", "#101012"], "gap.group": "16px", "layer.overlay": 40, "color.ink.900": { "$value": "#111111", "$type": "color" } } }';
     const file = path.join(S.variantDir(run.id, 'a'), 'tokens.json');
     fs.writeFileSync(file, short);
     jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a', notes: 'Short.' }));
     const { tokens } = S.getRun(run.id).variants[0];
-    assert.deepEqual(tokens.set, { 'color.bg': { $value: '#ffffff' }, 'space.4': { $value: '16px' }, 'z.dialog': { $value: '40' }, 'color.ink.900': { $value: '#111111', $type: 'color' } });
+    assert.deepEqual(tokens.set, { 'color.bg': { $value: '#ffffff' }, 'gap.group': { $value: '16px' }, 'layer.overlay': { $value: '40' }, 'color.ink.900': { $value: '#111111', $type: 'color' } });
     assert.deepEqual(tokens.dark, { 'color.bg': '#101012' });
     assert.equal(fs.readFileSync(file, 'utf8'), short);
     assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff'] } } }), /not \["light value", "dark value"\]/);
     assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff', '#000'] }, dark: { 'color.bg': '#111' } } }), /two dark values/);
     assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'font.family.sans': ['Inter Variable', 'sans-serif'] } } }), /only a color or a shadow takes/);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.blue.600': ['#1d4ed8', '#93c5fd'], 'space.x': 4, 'color.bg': '#fff' } } }), /gives color\.blue\.600, space\.x no type/);
   });
 
   test('removals are counted, and a round with a showcase names the roles left out too', () => {

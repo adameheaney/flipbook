@@ -5,10 +5,9 @@ import { blankIn, clippedIn, contrastIn, drawnIn, drawnLines, errorsIn, lookLine
 import { isWide, KINDS, kindOfDirPath } from '../kinds';
 import { whileProbing } from '../clipboardGuard';
 import { frames, mount, sleep, STAGE_MS, stopped, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
-import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, ratioText, takeCells, type Finding } from './renderMath';
+import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, lookKey, ratioText, takeCells, type Finding } from './renderMath';
 import { framedRect, moving, rectOf } from '../preview/reachDom';
 import { findingKey, plainFinding, ratioLine, sameLook, type Look, type Reading, type Seen, type Theme } from '../tokenShowcase';
-import { shortHash } from '../hash';
 import type { Kind } from '../types';
 import { filesUrl } from '../viewScreens';
 
@@ -90,7 +89,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
     add('overflow', squeezedIn(doc, win).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
-    if (target.look) look = await lookNow(grid, NATURAL[kind]);
+    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind]);
   } finally {
     grid.remove();
   }
@@ -171,6 +170,10 @@ async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame:
   const steady = async () => {
     const end = Date.now() + SETTLE_MS;
     while (Date.now() < end && moving(doc)) await sleep(50);
+    for (const a of doc.getAnimations().filter((x) => x.effect?.getComputedTiming().endTime === Infinity)) {
+      a.pause();
+      a.currentTime = 0;
+    }
     let last = stages();
     for (let i = 0; i < STEADY_READS; i++) {
       await sleep(80);
@@ -188,8 +191,7 @@ async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame:
   await sleep(160);
   seen.push(await steady());
   delete doc.documentElement.dataset.theme;
-  const lines = seen.flat();
-  return `${lines.length.toString(36)}-${shortHash(lines.join('\n'))}`;
+  return lookKey(seen);
 }
 
 async function settle(doc: Document, win: Window): Promise<void> {

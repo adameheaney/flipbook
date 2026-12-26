@@ -432,7 +432,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {part && (
             <div className="fb-beside">
               <Situations card={card} name={name} tokens={tokens} vars={tuning(card).vars} examples={playing.examples} example={example} tryWith={playing.tryWith} />
-              {open && at !== NOW && card.state === 'ready' && !card.away && <InScenes key={at} whole={!questions.length} run={run!.id} card={card} name={name} tokens={tokens} paper={single} />}
+              {open && at !== NOW && card.state === 'ready' && !card.away && <InScenes key={at} whole={!questions.length} tuned={tuning(card).changed} run={run!.id} card={card} name={name} tokens={tokens} paper={single} />}
             </div>
           )}
         </div>

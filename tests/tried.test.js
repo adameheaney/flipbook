@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../server/store.js';
 import * as St from '../server/storage.js';
+import { inScenesSaid } from '../src/flipbook/flip/found.ts';
 import { scenesWith, triedFilesAt, triedScenes } from '../server/versions/tried.js';
 
 const uses = (names) => names.map((n) => `import { ${n} } from '@ds/${n}/${n}';\n`).join('');
@@ -127,5 +128,12 @@ describe('an option of a component inside the approved scenes that use it', () =
     put(`runs/${RUN}/run.json`, { ...read0(), approved: 'a' });
     await St.cleanup();
     assert.ok(!fs.existsSync(laid));
+  });
+
+  test('says that a tuned option is shown without its tuning', () => {
+    const at = { tag: 'A', scene: 'Home', whole: true };
+    assert.equal(inScenesSaid({ ...at, tuned: false }), 'Only a look. Home changes when you approve A.');
+    assert.equal(inScenesSaid({ ...at, tuned: true }), 'Only a look. Home changes when you approve A. This shows A without your tuning, but approving keeps your tuning, so it will look different from this.');
+    assert.equal(inScenesSaid({ ...at, whole: false, tuned: true }), 'Only a look. Nothing changes. This shows A without your tuning.');
   });
 });

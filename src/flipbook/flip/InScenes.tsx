@@ -8,10 +8,11 @@ import { Button, Segments } from '../ui';
 import { Modal } from '../ui/Dialog';
 import { examplesOf, nowCard, type Card } from './cards';
 import { Thumb } from './Design';
+import { inScenesSaid } from './found';
 
 type Tried = { name: string; dir: string; mark: string };
 
-export function InScenes({ run, card, name, tokens, paper, whole }: { run: string; whole: boolean; card: Card; name: string; tokens: string; paper: 'light' | 'dark' }) {
+export function InScenes({ run, card, name, tokens, paper, whole, tuned }: { run: string; whole: boolean; tuned: boolean; card: Card; name: string; tokens: string; paper: 'light' | 'dark' }) {
   const { artifacts } = useLive().project!;
   const { data } = useAnswer<{ scenes: Tried[] }>(`versions/tried?run=${encodeURIComponent(run)}&variant=${encodeURIComponent(card.id)}`, 'runs', 'artifacts');
   const [open, setOpen] = useState('');
@@ -28,9 +29,10 @@ export function InScenes({ run, card, name, tokens, paper, whole }: { run: strin
   if (!scenes.length) return null;
   const at = scenes.find((s) => s.name === open);
   const example = at?.examples.some((e) => e.id === picked) ? picked : (at?.example ?? '');
+  const said = inScenesSaid({ tag: card.tag, scene: spoken(open), whole, tuned });
   return (
     <section className="fb-situations" aria-label={`${card.tag} in your scenes`}>
-      <h3>{`${card.tag} in your scenes`}</h3>
+      <h3>{`${card.tag} in your scenes${tuned ? ', without your tuning' : ''}`}</h3>
       <div>
         {scenes.map(({ now, tried, examples, ...s }) => (
           <button key={s.name} type="button" className="fb-tile" onClick={() => {
@@ -46,10 +48,10 @@ export function InScenes({ run, card, name, tokens, paper, whole }: { run: strin
         {at && (
           <>
             <h2>{spoken(at.name)}</h2>
-            <p>{whole ? `Only a look. ${spoken(at.name)} changes when you approve ${card.tag}.` : 'Only a look. Nothing changes.'}</p>
+            <p>{said}</p>
             {at.examples.length > 1 && <Segments label="Example" value={example} onChange={setPicked} options={at.examples.map((e) => ({ id: e.id, label: e.label }))} />}
             <div className="fb-tried-pair">
-              {[{ said: 'Now', card: at.now }, { said: `With ${card.tag}`, card: at.tried }].map((side) => (
+              {[{ said: 'Now', card: at.now }, { said: `With ${card.tag}${tuned ? ', not tuned' : ''}`, card: at.tried }].map((side) => (
                 <figure key={side.said}>
                   <Thumb key={example} name={at.name} kind={at.kind} tokens={tokens} paper={paper} example={example} card={side.card} />
                   <figcaption>{side.said}</figcaption>

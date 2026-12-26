@@ -11,9 +11,10 @@ const around = (against) => hash(JSON.stringify(Object.entries(against).sort(([a
 
 export const lookOf = (name, id) => stored(name)?.looks?.[id];
 
-export function saveLook(name, id, look, against) {
-  const { [id]: _was, ...others } = stored(name)?.looks ?? {};
-  const looks = Object.fromEntries([...Object.entries(others).slice(1 - KEPT_LOOKS), [id, look]]);
+export function saveLook(name, id, look, against, fine) {
+  const { [id]: was, ...others } = stored(name)?.looks ?? {};
+  const older = Object.entries(others);
+  const looks = Object.fromEntries([...older.filter(([k], i) => k === fine || i > older.length - KEPT_LOOKS), [id, look || was || '']]);
   writeJson(fileOf(name), { looks, seen: { id, around: around(against) } }, { compact: true });
 }
 

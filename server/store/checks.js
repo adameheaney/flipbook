@@ -9,7 +9,7 @@ import { artifactDir } from './names.js';
 import { dependenciesOf, drawnRecord, nextDrawn, partsHash, partsLines, partsOf, sceneNow } from './drawn.js';
 import { lookOf, saveLook, sawIt } from './looks.js';
 import { shellIndex, shellStamp, listArtifacts } from './items.js';
-import { hash, forget, readJson, readText, writeText, readCode, codeHash } from './files.js';
+import { hash, forget, readJson, readText, writeText, readCode, drawnCodeHash } from './files.js';
 import { listAllRuns } from './runs.js';
 
 export function readChecks(kind, name) {
@@ -61,7 +61,7 @@ function appSourceHash(sets) {
 
 export function checkInputs(kind, name, files = readCode(artifactDir(kind, name))) {
   const deps = dependenciesOf(files);
-  const code = codeHash(files);
+  const code = drawnCodeHash(files);
   const uses = partsLines(partsOf(deps));
   const inputs = tokensInputOf(files, deps, `${getTokens().hash}\n${code}\n${uses}`);
   const against = { tokens: inputs.light };
@@ -91,7 +91,7 @@ function checksStateWith(kind, name) {
   const dir = artifactDir(kind, name);
   const kept = readJson(path.join(dir, 'checks.json'), null);
   const files = readCode(dir);
-  if (!kept || !Array.isArray(kept.findings) || kept.code !== codeHash(files)) return { files, state: { checked: false, current: false, findings: [], at: null, changed: [] } };
+  if (!kept || !Array.isArray(kept.findings) || kept.code !== drawnCodeHash(files)) return { files, state: { checked: false, current: false, findings: [], at: null, changed: [] } };
   const findings = cleanFindings(kept.findings);
   const at = typeof kept.at === 'string' ? kept.at : null;
   const was = kept.against;
@@ -119,7 +119,7 @@ function drawnNow(kind, name, against, look) {
   if (partsHash(now.parts) !== (against.uses ?? partsHash({}))) return known;
   const built = readJson(path.join(artifactDir(kind, name), 'spec.json'), null)?.builtAgainst?.components;
   const drawn = nextDrawn(known, now, { look, built, lookOf: (id) => lookOf(name, id) });
-  if (drawn) saveLook(name, drawn.last.id, look, { ...against, code: now.code });
+  if (drawn) saveLook(name, drawn.last.id, look, { ...against, code: now.code }, drawn.id);
   return drawn;
 }
 
@@ -135,7 +135,7 @@ export function saveChecks(kind, name, findings, checked = false, against = chec
   }
   if (!fs.existsSync(path.join(dir, 'spec.json'))) throw new HttpError(404, `${name} not found.`);
   const { code: drawn, sees, ...inputs } = against && typeof against === 'object' && !Array.isArray(against) ? against : checkInputs(kind, name);
-  const code = codeHash(readCode(dir));
+  const code = drawnCodeHash(readCode(dir));
   if (typeof drawn === 'string' && drawn !== code) return { stale: true };
   const seen = drawnNow(kind, name, sees === undefined ? inputs : { ...inputs, sees }, look);
   const record = (at) => JSON.stringify({ code, against: inputs, at, findings, ...(seen ? { drawn: seen } : {}) }, null, 2) + '\n';

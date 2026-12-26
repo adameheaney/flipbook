@@ -282,6 +282,53 @@ describe('a component changed under an approved scene', () => {
     assert.equal(checksOf('Home'), marked);
   });
 
+  test('other line endings are not a change', () => {
+    draw('Home', 'a');
+    const committed = checksOf('Home');
+    onMachine('there');
+    for (const f of ['components/Card/Card.tsx', 'components/Badge/Badge.tsx', 'pages/Home/Home.tsx']) put(f, read(f).replaceAll('\n', '\r\n'));
+    assert.deepEqual(marks('Home'), []);
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), []);
+    assert.equal(checksOf('Home'), committed);
+  });
+
+  test('going back with one of two changed components is still compared', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    component('Badge', 'two');
+    draw('Home', 'a');
+    component('Card', 'one', ['Badge']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), [CARD]);
+  });
+
+  test('the look that was fine is never forgotten, also not when a drawing fails', () => {
+    draw('Home', 'a');
+    draw('Home', undefined);
+    for (let i = 0; i < 12; i++) {
+      component('Card', `v${i}`, ['Badge']);
+      draw('Home', `look${i}`);
+    }
+    component('Card', 'fixed', ['Badge']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('a new name right after a review keeps the look that was reviewed', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    S.markReviewed('page', 'Home');
+    A.renameArtifact('component', 'Badge', 'Pill');
+    component('Card', 'three', ['Pill']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), []);
+    component('Card', 'four', ['Pill']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [CARD]);
+  });
+
   test('a component that changed before the approved scene was first drawn is said as unknown', () => {
     component('Card', 'two', ['Badge']);
     assert.deepEqual(marks('Home'), [], 'waiting to be drawn');

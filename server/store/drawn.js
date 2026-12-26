@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { getRoot } from './root.js';
 import { KIND_DIR, NAME_RE, artifactDir } from './names.js';
-import { codeHash, hash, readCode, readJson, readJsonShared, writeJson } from './files.js';
+import { drawnCodeHash, hash, readCode, readJson, readJsonShared, writeJson } from './files.js';
 
 const DS_IMPORT = /from\s*["']@ds\/(\w+)\/\w+["']/g;
 
@@ -36,7 +36,7 @@ export function importsOf(files) {
 }
 
 export const dependenciesOf = (files) => importsOf(files).found;
-export const partsOf = (deps) => Object.fromEntries([...deps.keys()].sort().map((n) => [n, codeHash(deps.get(n))]));
+export const partsOf = (deps) => Object.fromEntries([...deps.keys()].sort().map((n) => [n, drawnCodeHash(deps.get(n))]));
 export const partsLines = (parts) => Object.keys(parts).sort().map((n) => `${n}:${parts[n]}`).join('\n');
 export const partsHash = (parts) => hash(partsLines(parts));
 
@@ -45,7 +45,7 @@ export function componentHashes() {
   return (name) => {
     if (!known.has(name)) {
       const files = readCode(componentDir(name));
-      known.set(name, files[`${name}.tsx`] ? codeHash(files) : null);
+      known.set(name, files[`${name}.tsx`] ? drawnCodeHash(files) : null);
     }
     return known.get(name);
   };
@@ -67,7 +67,7 @@ export function approvedWith(built, drawn) {
 export function sceneNow(name) {
   const files = readCode(artifactDir('page', name));
   const { found, missing } = importsOf(files);
-  return { code: codeHash(files), parts: partsOf(found), missing };
+  return { code: drawnCodeHash(files), parts: partsOf(found), missing };
 }
 
 function stillUsed(base, { parts, missing }) {
@@ -86,9 +86,9 @@ export function nextDrawn(prev, now, { look, built, lookOf }) {
   const id = (sameCode && (sameParts ? prev.last.id : partsHash(parts) === partsHash(base) && baseId)) || hash(`${code}\n${partsLines(parts)}`);
   const was = baseId && lookOf(baseId);
   const gone = Object.keys(base).some((n) => !parts[n]);
-  const approved = Object.entries(parts).every(([n, h]) => h === base[n] || h === built?.[n]);
+  const like = (known) => Object.entries(parts).every(([n, h]) => h === known?.[n]);
   const record = (from, fromId, last) => ({ of: stampOf(built), code, base: from, ...(fromId ? { id: fromId } : {}), last: { parts, id, ...last } });
-  if (!gone && (approved || (look && look === was))) return record(parts, id);
+  if (!gone && (like(base) || like(built) || (look && look === was))) return record(parts, id);
   const sure = (look && was) || (prev && !prev.last.unsure && Object.keys(base).every((n) => parts[n] === base[n] || parts[n] === prev.last.parts[n]));
   return record(base, baseId, sure ? {} : { unsure: true });
 }
@@ -98,11 +98,11 @@ const NONE = { names: [], sure: true };
 export function changedParts(built, drawn, { hashOf, now, willRedraw }) {
   const { base } = approvedWith(built, drawn);
   if (!base) return NONE;
-  const changed = Object.keys(base).filter((n) => hashOf(n) !== base[n] && !(built?.[n] && hashOf(n) === built[n])).sort();
+  const changed = Object.keys(base).filter((n) => hashOf(n) !== base[n]).sort();
   if (!changed.length) return NONE;
   const { parts, missing } = now();
   const names = changed.filter((n) => parts[n] || missing.includes(n));
-  if (!names.length) return NONE;
+  if (!names.length || (!missing.length && Object.entries(parts).every(([n, h]) => h === built?.[n]))) return NONE;
   const upToDate = Boolean(drawn) && Object.entries(drawn.last.parts).every(([n, was]) => hashOf(n) === was);
   const sure = upToDate && !drawn.last.unsure;
   if (names.some((n) => hashOf(n) === null)) return { names, sure };
@@ -115,12 +115,12 @@ export function drawnRecord(name) {
   return drawn?.base && drawn.last?.parts && drawn.last.id && typeof drawn.of === 'string' ? drawn : null;
 }
 
-export function renameDrawn(name, move, components, codeWas) {
+export function renameDrawn(name, move, components, { code: codeWas, id }) {
   const file = path.join(artifactDir('page', name), 'checks.json');
   const drawn = drawnRecord(name);
   if (!drawn) return;
-  const code = drawn.code === codeWas ? codeHash(readCode(artifactDir('page', name))) : drawn.code;
-  writeJson(file, { ...readJson(file, {}), drawn: { ...drawn, of: stampOf(components), code, base: components, last: { ...drawn.last, parts: move(drawn.last.parts) } } });
+  const code = drawn.code === codeWas ? drawnCodeHash(readCode(artifactDir('page', name))) : drawn.code;
+  writeJson(file, { ...readJson(file, {}), drawn: { of: stampOf(components), code, base: components, ...(id ? { id } : {}), last: { ...drawn.last, parts: move(drawn.last.parts) } } });
 }
 
 export const partsChangedUnder = (name, built, hashOf) =>

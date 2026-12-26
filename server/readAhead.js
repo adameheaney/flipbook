@@ -13,7 +13,9 @@ function itemFolders(root) {
 }
 
 export function readFirst() {
-  return S.readTogether(itemFolders(S.getRoot()).flatMap(({ name, dir }) => [path.join(dir, 'spec.json'), path.join(dir, `${name}.tsx`)]));
+  const root = S.getRoot();
+  const files = itemFolders(root).flatMap(({ name, dir }) => [path.join(dir, 'spec.json'), path.join(dir, `${name}.tsx`)]);
+  return S.readTogether(files, { stopped: () => S.getRoot() !== root });
 }
 
 export async function readAhead(stopped = () => false, sliceMs = SLICE_MS) {

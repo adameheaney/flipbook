@@ -1,4 +1,4 @@
-import { ROOT, put, resetRoot } from './setup.js';
+import { ROOT, TMP, put, resetRoot } from './setup.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -36,6 +36,20 @@ test('what the project needs is read first, and then nothing is read again', asy
   assert.deepEqual(value, ['export const One = () => null;\n', 'Two', null]);
   assert.equal(reads, 0);
   assert.equal(syncReads(() => S.readText(file('components/One/One.css'))).reads, 1);
+});
+
+test('a workspace you leave is not read any further', async () => {
+  for (let i = 0; i < 20; i++) put(`components/More${i}/spec.json`, { status: 'draft' });
+  const read = mock.method(fsp, 'readFile');
+  try {
+    const reading = readFirst();
+    S.setWorkspace(TMP, path.join(TMP, 'elsewhere'));
+    assert.equal(await reading, false);
+    assert.ok(read.mock.callCount() <= 8, `${read.mock.callCount()} files read`);
+  } finally {
+    read.mock.restore();
+    S.setWorkspace(null);
+  }
 });
 
 test('the list of items is the same whether its files were read ahead or not', async () => {

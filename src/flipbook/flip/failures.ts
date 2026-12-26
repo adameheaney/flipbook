@@ -1,6 +1,9 @@
 import { KINDS, kindOfDirPath } from '../../kinds.ts';
 import type { Crash, LoadFailure } from '../../preview/loadProblem.ts';
 import { VERSION_PICK } from '../../versions.ts';
+import { plainFailure } from '../../plainWords.ts';
+
+export const plainWhy = (failure: LoadFailure) => (failure.lost || failure.crashedOn !== undefined ? whyFailed(failure) : plainFailure(whyFailed(failure)));
 
 export type Failed = ReadonlyMap<string, LoadFailure>;
 export type Crashes = ReadonlyMap<string, string>;
@@ -69,7 +72,10 @@ const EARLIER = /^versions\/\.view\/([^/]+\/)[^/]+\/v(\d+)$/;
 
 export function troubleSays(title: string, dir: string, failure: LoadFailure): { title: string; line: string; where: string; said: string } {
   if (failure.options) return { title: `${title} can’t be drawn with these options`, line: 'It stops with an error with the options you chose. Other options may still work.', where: '', said: failure.details };
-  if (failure.lost || !EARLIER.test(dir)) return { title: `${title} ${failure.lost ? 'didn’t load' : 'can’t be drawn'}`, line: whyFailed(failure), where: failure.where, said: failure.details };
+  if (failure.lost || !EARLIER.test(dir)) {
+    const [line, why] = [plainWhy(failure), whyFailed(failure)];
+    return { title: `${title} ${failure.lost ? 'didn’t load' : 'can’t be drawn'}`, line, where: failure.where, said: [line === why ? '' : why, failure.details].filter(Boolean).join('\n\n') };
+  }
   const crashed = failure.crashedOn !== undefined;
   return {
     title: crashed ? 'This version can’t be drawn here anymore' : 'This version can’t be drawn anymore',

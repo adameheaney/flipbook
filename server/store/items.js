@@ -134,7 +134,7 @@ function staleReasons(kind, name, spec, shells = null) {
   const tokens = getTokens().broken ? {} : built.tokens || {};
   for (const [name, was] of Object.entries(tokens)) {
     if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
-    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}` });
+    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}`, was, now: resolved[name] });
   }
   const inDark = resolvedTokens('dark');
   for (const [name, light] of Object.entries(tokens)) {
@@ -143,7 +143,7 @@ function staleReasons(kind, name, spec, shells = null) {
     const was = had ? built.dark[name] : light;
     const now = inDark[name];
     if (now === was || (!had && now === resolved[name])) continue;
-    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}` });
+    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}`, dark: true, ...(had ? { was } : {}), now });
   }
   if (kind === 'page') {
     const index = shells || shellIndex();

@@ -18,7 +18,7 @@ const put = (rel, text) => {
   S.forget();
 };
 const run = '20260101000000-abcd';
-const real = { writeFileSync: fs.writeFileSync, readFileSync: fs.readFileSync };
+const real = { writeFileSync: fs.writeFileSync, readFileSync: fs.readFileSync, rmSync: fs.rmSync };
 const full = (file) => Object.assign(new Error(`ENOSPC: no space left on device, write '${file}'`), { code: 'ENOSPC', syscall: 'write', path: file });
 
 afterEach(() => {
@@ -103,6 +103,21 @@ describe('a file with a mistake in it', () => {
     assert.match(S.unreadableFiles()[0].error, /line 3/);
   });
 
+  test('a round of another shape is refused, and a save never replaces it', () => {
+    const was = { id: run, variants: [] };
+    put(`runs/${run}/run.json`, '{"variants":[null]}');
+    assert.throws(() => S.getStoredRun(run), { status: 409 });
+    assert.throws(() => S.saveRun(was), { status: 409 });
+    assert.equal(fs.readFileSync(at(`runs/${run}/run.json`), 'utf8'), '{"variants":[null]}');
+  });
+
+  test('restoring earlier rules over a broken file keeps its text', () => {
+    put('standards.json', '[{');
+    S.restoreStandards([]);
+    assert.equal(fs.readFileSync(at('standards.json.broken'), 'utf8'), '[{');
+    assert.deepEqual(S.getStandards(), []);
+  });
+
   test('nothing is said when every file reads', () => {
     S.createArtifact('component', 'Good', '');
     assert.deepEqual(S.unreadableFiles(), []);
@@ -133,7 +148,7 @@ describe('typing mistakes in tokens', () => {
     assert.match(p.text, /color\.text has no "\$value".*"\$vaule"/);
   });
   test('an ordinary group, empty or with a description, is fine', () => {
-    assert.deepEqual(checkTokens({ color: { $type: 'color', $description: 'x', text: { $value: '#111' } }, space: { $description: 'later' }, note: { $comment: 'x' }, same: { $ref: '#/color/text' }, size: { $custom: 1, a: { $value: '1px' } } }), []);
+    assert.deepEqual(checkTokens({ color: { $type: 'color', $description: 'x', text: { $value: '#111' } }, space: { $description: 'later' }, note: { $comment: 'x' }, same: { $ref: '#/color/text' }, theme: { $version: '1.0' }, size: { $custom: 1, a: { $value: '1px' } } }), []);
   });
   test('a color that is not a color is named, in dark too', () => {
     const said = checkTokens({ a: { $value: '#12g' }, b: { $value: '#fff', $extensions: { mode: { dark: '#12345' } } }, c: { $value: '#ffffff80' }, d: { $value: '{a}' }, e: { $value: '#0000001a 0 1px 2px' }, f: { $value: '#fff, #000' }, g: { $type: 'other', $value: '#icon' }, h: { $type: 'string', $value: '#icon' } }).map((p) => p.text);
@@ -185,5 +200,80 @@ describe('a disk that refuses a write', () => {
     fs.writeFileSync = (file, ...rest) => (/\.history/.test(String(file)) ? (() => { throw full(file); })() : real.writeFileSync(file, ...rest));
     await assert.rejects(H.track('Changed it', () => fs.promises.writeFile(at('product.md'), 'After').then(() => S.forget())), { code: 'ENOSPC' });
     assert.equal(fs.readFileSync(at('product.md'), 'utf8'), 'Before');
+  });
+
+  const truncating = (match, times = Infinity) => {
+    fs.writeFileSync = (file, ...rest) => {
+      if (!match.test(String(file).replaceAll('\\', '/')) || times-- <= 0) return real.writeFileSync(file, ...rest);
+      real.writeFileSync(file, '');
+      throw full(file);
+    };
+  };
+
+  test('a file the full disk emptied is put back, also while the folder is watched', async () => {
+    S.watching(S.getRoot(), true);
+    try {
+      put('product.md', 'Before');
+      S.forget();
+      S.readText(at('product.md'));
+      truncating(/product\.md$/, 1);
+      await assert.rejects(H.track('Changed it', async () => S.writeText(at('product.md'), 'After')), { code: 'ENOSPC' });
+      assert.equal(fs.readFileSync(at('product.md'), 'utf8'), 'Before');
+    } finally {
+      S.watching(S.getRoot(), false);
+    }
+  });
+
+  test('the Undo history outlives a full disk, and an Undo that cannot finish is taken back', async () => {
+    put('product.md', 'One');
+    put('design-brief.md', 'One');
+    await H.track('Both', async () => ['product.md', 'design-brief.md'].forEach((f) => S.writeText(at(f), 'Two')));
+    truncating(/\.history\/index/);
+    await assert.rejects(H.track('Third', async () => S.writeText(at('product.md'), 'Three')), { code: 'ENOSPC' });
+    fs.writeFileSync = real.writeFileSync;
+    assert.equal(H.history().undoLabel, 'Both');
+    truncating(/design-brief\.md$/, 1);
+    assert.throws(() => H.undo(), { code: 'ENOSPC' });
+    assert.deepEqual(['product.md', 'design-brief.md'].map((f) => fs.readFileSync(at(f), 'utf8')), ['Two', 'Two']);
+    assert.equal(H.history().undoLabel, 'Both');
+    H.undo();
+    assert.deepEqual(['product.md', 'design-brief.md'].map((f) => fs.readFileSync(at(f), 'utf8')), ['One', 'One']);
+  });
+
+  test('an old step that cannot be removed does not fail the change', async () => {
+    await H.track('First', async () => S.writeText(at('product.md'), 'First'));
+    H.undo();
+    fs.rmSync = (file, ...rest) => {
+      if (/\.history[\\/]\w+\.json$/.test(String(file))) throw Object.assign(new Error('held'), { code: 'EPERM' });
+      return real.rmSync(file, ...rest);
+    };
+    await H.track('Kept', async () => S.writeText(at('product.md'), 'Kept'));
+    assert.equal(H.history().undoLabel, 'Kept');
+    assert.equal(fs.readFileSync(at('product.md'), 'utf8'), 'Kept');
+  });
+
+  test('a file that cannot be opened stops the change before it starts, and is never removed', async () => {
+    put('components/Good/Good.tsx', 'export const Good = 1;');
+    S.forget();
+    fs.readFileSync = (file, ...rest) => {
+      if (/Good\.tsx$/.test(String(file))) throw Object.assign(new Error('held'), { code: 'EBUSY' });
+      return real.readFileSync(file, ...rest);
+    };
+    let ran = false;
+    await assert.rejects(H.track('Changed it', () => (ran = true)), { status: 409, message: /could not open Good\.tsx, so nothing was changed/ });
+    assert.equal(ran, false);
+    fs.readFileSync = real.readFileSync;
+    assert.ok(fs.existsSync(at('components/Good/Good.tsx')));
+  });
+
+  test('a design file that stays shut is named, and not written over', () => {
+    put('components/Good/spec.json', '{"name":"Good"}');
+    S.forget();
+    fs.readFileSync = (file, ...rest) => {
+      if (/Good.spec\.json$/.test(String(file))) throw Object.assign(new Error('held'), { code: 'EACCES' });
+      return real.readFileSync(file, ...rest);
+    };
+    assert.match(S.unreadableFiles().find((f) => /Good/.test(f.file)).error, /cannot be opened/);
+    assert.throws(() => S.saveSpec('component', 'Good', {}), { status: 409 });
   });
 });

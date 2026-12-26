@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { nounOf } from '../kinds.js';
 import { getRoot, HttpError } from './root.js';
-import { jsonEntry, listDir, readText } from './files.js';
+import { heldShut, jsonEntry, listDir, readText } from './files.js';
 import { KIND_DIR, NAME_RE, RUN_RE } from './names.js';
 
 export const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
@@ -37,7 +37,7 @@ function whyNot(text) {
   }
 }
 
-export const isRound = (x) => isObject(x) && Array.isArray(x.variants) && x.variants.every(isObject);
+export const isRound = (x) => isObject(x) && (x.kind === 'system' || (Array.isArray(x.variants) && x.variants.every(isObject)));
 
 function readsNow(text, sound) {
   try {
@@ -52,13 +52,14 @@ function problemIn(rel, sound = isObject) {
   const entry = jsonEntry(file);
   if (!entry || (entry.ok && sound(entry.value))) return null;
   const text = readText(file);
-  return text === null || readsNow(text, sound) ? null : { file: rel, error: whyNot(text) };
+  if (text === null) return heldShut(file) ? { file: rel, error: 'it cannot be opened. Another program may hold it, or the folder may not allow it' } : null;
+  return readsNow(text, sound) ? null : { file: rel, error: whyNot(text) };
 }
 
-export const unreadableText = ({ file, error }) => `${file} cannot be read: ${error}. Flipbook changes nothing in it until it can. Fix the mistake in the file by hand.`;
+export const unreadableText = ({ file, error }) => `${file} cannot be read: ${error}. Flipbook changes nothing in it until it can. Fix that by hand first.`;
 
-export function refuseUnreadable(rel) {
-  const problem = problemIn(rel);
+export function refuseUnreadable(rel, sound) {
+  const problem = problemIn(rel, sound);
   if (problem) throw new HttpError(409, unreadableText(problem));
 }
 

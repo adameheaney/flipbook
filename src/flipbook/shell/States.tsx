@@ -100,11 +100,11 @@ export function StopBar() {
 }
 
 export function UnreadBar({ off }: { off: string[] }) {
-  const { phase } = useLive();
+  const { phase, workspace } = useLive();
   const toAgent = useToAgent();
   const { data, load } = useAnswer<{ files: Unread[] }>('unreadable', 'tokens', 'standards', 'artifacts', 'runs', 'board');
-  const { workspace } = useLive();
-  useEffect(() => void load().catch(() => {}), [phase, workspace?.current.root]);
+  const root = workspace?.current.root;
+  useEffect(() => void (phase === 'ready' && load()), [load, phase, root]);
   const told = (data?.files ?? []).filter((f) => !off.includes(f.file));
   if (phase !== 'ready' || !told.length) return null;
   const { title, line } = unreadSays(told);

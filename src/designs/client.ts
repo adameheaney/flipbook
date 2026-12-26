@@ -230,6 +230,7 @@ function checkStuck() {
   const slept = now - lookedAt > PING_MS * 2;
   lookedAt = now;
   if (!ready) {
+    if (slept || document.hidden) lostAt &&= now;
     if (mends && lostAt && now - lostAt >= AGAIN_MS * 2) sayHeld();
     if (!mends || now - triedAt < (lostAt ? AGAIN_MS : FIRST_MS)) return;
     triedAt = now;

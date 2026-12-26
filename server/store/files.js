@@ -88,6 +88,8 @@ const remember = (cache, file, entry) => {
 };
 const missing = (cache, file) => (isWatched(file) ? remember(cache, file, { missing: true }) : cache.delete(file));
 
+const HELD_MS = 50;
+
 export function forget(file) {
   if (file === undefined) {
     textCache.clear();
@@ -163,8 +165,19 @@ export function readJson(file, fallback) {
 }
 
 export function writeText(file, text) {
-  fs.writeFileSync(file, text);
-  forget(file);
+  try {
+    fs.writeFileSync(file, text);
+  } finally {
+    forget(file);
+  }
+}
+
+const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+
+export function heldShut(file) {
+  if (readText(file) !== null || !isFile(file)) return false;
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HELD_MS);
+  return readText(file) === null && isFile(file);
 }
 
 export function writeJson(file, value, { compact = false } = {}) {

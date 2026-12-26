@@ -70,11 +70,11 @@ Flipbook watches the folder with the system's file watcher and, while it does, c
 
 ### When a file cannot be read
 
-When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a round's `run.json` has a mistake in it, Flipbook leaves out only what is in that file and keeps everything else open. A bar at the top names the file, and the line when it is known, with a button that gives your agent the words to fix it (`GET /api/unreadable`), and `flipbook_overview` lists the same files under `health.unreadable`. Flipbook changes nothing in such a file: opening its item or round, and approving a design onto it, is refused with the file's name and the mistake.
+When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a round's `run.json` has a mistake in it, Flipbook leaves out only what is in that file and keeps everything else open. A bar at the top names the file, and the line when it is known, with a button that gives your agent the words to fix it (`GET /api/unreadable`), and `flipbook_overview` lists the same files under `health.unreadable`, and `tokens.json` under `health.tokens`. Flipbook changes nothing in such a file: opening its item or round, and approving a design onto it, is refused with the file's name and the mistake. Restoring earlier tokens or rules from **Versions** does replace a broken file, and keeps its text beside it as `tokens.json.broken` or `standards.json.broken`.
 
 ### When the disk refuses a write
 
-A change that cannot be saved whole is taken back, and the answer says why in words: the disk is full, or another program holds the file. Flipbook puts each file back on its own, files that were added first, so one that cannot be put back does not stop the others; the answer then names those that could not (`rollBack` in `server/history/history.js`).
+A change that cannot be saved whole is taken back, and the answer says why in words: the disk is full, or another program holds the file. Flipbook puts each file back on its own, files that were added first, also when an Undo or a Redo cannot finish, so one that cannot be put back does not stop the others; the answer then names those that could not. A file is written over in place, so while the disk stays full, one named there can be left cut short; earlier versions of a design, the tokens and the rules are under **Versions** (`rollBack` in `server/history/history.js`).
 
 ### When the app's own files change
 

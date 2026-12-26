@@ -98,8 +98,8 @@ function liveRun(stored) {
 
 export function getStoredRun(id) {
   const run = readJson(runFile(id), null);
-  if (!isObject(run)) {
-    refuseUnreadable(runRel(id));
+  if (!isRound(run)) {
+    refuseUnreadable(runRel(id), isRound);
     throw new HttpError(404, 'Run not found.');
   }
   return { ...run, id };
@@ -111,7 +111,10 @@ export function getRun(id) {
   return liveRun(run);
 }
 
-export const saveStoredRun = (run) => writeJson(runFile(run.id), run, { compact: true });
+export function saveStoredRun(run) {
+  refuseUnreadable(runRel(run.id), isRound);
+  writeJson(runFile(run.id), run, { compact: true });
+}
 
 function keptPlan(stored, run, gone) {
   const hidden = stored.plan.filter((p) => gone.has(p?.id));
@@ -260,8 +263,8 @@ export function recoverRuns() {
   for (const id of listDir(base)) {
     if (!RUN_RE.test(id)) continue;
     const run = readJsonShared(path.join(base, id, 'run.json'), null);
-    if (!run || !Array.isArray(run.variants) || !run.variants.some((v) => v?.status === 'generating')) continue;
-    const variants = run.variants.map((v) => (v?.status === 'generating' ? { ...v, status: 'stopped', finishedAt: Date.now() } : v));
+    if (!isRound(run) || !run.variants?.some((v) => v.status === 'generating')) continue;
+    const variants = run.variants.map((v) => (v.status === 'generating' ? { ...v, status: 'stopped', finishedAt: Date.now() } : v));
     saveStoredRun({ ...run, variants, id });
   }
 }

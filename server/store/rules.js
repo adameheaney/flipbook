@@ -2,7 +2,7 @@ import path from 'node:path';
 import { ruleScopeOf } from '../kinds.js';
 import { getRoot, HttpError } from './root.js';
 import { NAME_RE } from './names.js';
-import { assertParses, hash, readJson, writeJson } from './files.js';
+import { assertParses, hash, readJson, readText, writeJson, writeText } from './files.js';
 
 const standardsFile = () => path.join(getRoot(), 'standards.json');
 export const getStandards = () => {
@@ -15,7 +15,11 @@ export function saveStandards(list) {
   writeJson(standardsFile(), normalizeStandards(list, getStandards()));
 }
 export const writeStandardsAsIs = (list) => writeJson(standardsFile(), list);
-export const restoreStandards = (list) => writeJson(standardsFile(), Array.isArray(list) ? list.map(normalizedRule) : []);
+export function restoreStandards(list) {
+  const now = readText(standardsFile());
+  if (now?.trim() && !Array.isArray(readJson(standardsFile(), null))) writeText(`${standardsFile()}.broken`, now);
+  writeJson(standardsFile(), Array.isArray(list) ? list.map(normalizedRule) : []);
+}
 export const RULE_SCOPES = ['all', 'component', 'page'];
 export const SAID_LIMIT = 300;
 export const ruleLevel = (s) => (s?.level === 'prefer' ? 'prefer' : 'must');

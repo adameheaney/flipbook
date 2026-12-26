@@ -114,7 +114,7 @@ export async function checks(args) {
   const ids = (list) => list.map((v) => v.id).join(', ');
   const older = out.filter((v) => v.checked && !v.current).map((v) => v.variant);
   const notes = [];
-  if (hung.length) notes.push(`Not checked: the page that draws the designs stopped answering or closed while it drew ${ids(hung)}. Look in the code of ${ids(hung)} for a loop that never ends or a render that sets state every time, fix it, and write it again with flipbook_write_variant. In a browser such a design holds up every other preview too.`);
+  if (hung.length) notes.push(`Not checked: the page that draws the designs stopped answering or closed while it drew ${ids(hung)}. Look in the code of ${hung.length > 1 ? 'these, starting with the one you changed last,' : ids(hung)} for a loop that never ends or a render that sets state every time, fix that, and write it again with flipbook_write_variant. In a browser such a design holds up every other preview too.`);
   if (older.length) notes.push(`What rendering found in ${older.join(', ')} predates the last change to the tokens or to the workspace's app folder.${canDraw() ? ' Call again in a moment.' : ''}`);
   if (!canDraw() && (soon.length || later.length)) notes.push(`Not rendered yet: ${ids([...soon, ...later])}. ${notDrawing()}`);
   else {

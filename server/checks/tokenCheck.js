@@ -4,7 +4,7 @@ const ONE_ALIAS = /^\{([^}]+)\}$/;
 export const MAX_PROBLEMS = 20;
 const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-const likeValue = (key) => /^\$v[a-z]{2,6}$/i.test(key) && key !== '$value';
+const likeValue = (key) => /^\$v[a-z]{2,6}$/i.test(key) && !['$value', '$version'].includes(key);
 const known = (type) => typeof type === 'string' && Boolean(type) && type !== 'other';
 const badHex = (t, value) => (t.type === 'color' || !t.type) && /^#[^\s,]*$/.test(value.trim()) && !HEX.test(value.trim());
 

@@ -18,7 +18,18 @@ function readIndex() {
   const sound = Array.isArray(index?.entries) && index.entries.every((e) => /^[a-z0-9]+$/.test(e?.id || '')) && Number.isInteger(index.at) && index.at >= -1 && index.at < index.entries.length;
   return sound ? index : { entries: [], at: -1 };
 }
-const writeIndex = (index) => S.writeJson(indexFile(), index, { compact: true });
+function writeIndex(index) {
+  const next = path.join(dir(), 'index.tmp');
+  try {
+    S.writeJson(next, index, { compact: true });
+    fs.renameSync(next, indexFile());
+  } catch (e) {
+    fs.rmSync(next, { force: true });
+    throw e;
+  } finally {
+    S.forget(indexFile());
+  }
+}
 const snapFile = (id) => path.join(dir(), `${id}.json`);
 
 function packChanges(changes) {
@@ -102,28 +113,36 @@ function readAny(file) {
 const inRound = (rel) => rel.startsWith('runs/');
 const readTracked = (root, rel) => (inRound(rel) && !TEXT.test(rel) ? readAny(path.join(root, rel)) : S.readText(path.join(root, rel)));
 
-function walk(base, rel, out) {
+const notRead = (file) => {
+  throw new S.HttpError(409, `Flipbook could not open ${path.basename(file)}, so nothing was changed. Another program may hold it. Try again in a moment.`);
+};
+
+function textOf(root, rel, onHeld) {
+  const text = readTracked(root, rel);
+  if (text !== null || !S.heldShut(path.join(root, rel))) return text ?? readTracked(root, rel);
+  onHeld(rel);
+  return null;
+}
+
+function walk(base, rel, out, onHeld) {
   for (const e of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) {
     const next = `${rel}/${e.name}`;
-    if (e.isDirectory()) walk(base, next, out);
-    else if (e.isFile() && inRound(next)) {
-      const text = readTracked(base, next);
-      if (text !== null) out[next] = text;
-    } else if (e.isFile() && TEXT.test(e.name)) {
-      const text = S.readText(path.join(base, next));
+    if (e.isDirectory()) walk(base, next, out, onHeld);
+    else if (e.isFile() && (inRound(next) || TEXT.test(e.name))) {
+      const text = textOf(base, next, onHeld);
       if (text !== null) out[next] = text;
     }
   }
 }
 
-function capture(dirs = []) {
+function capture(dirs = [], onHeld = notRead) {
   const root = S.getRoot();
   const files = {};
   for (const f of TRACKED_FILES) {
-    const text = S.readText(path.join(root, f));
+    const text = textOf(root, f, onHeld);
     if (text !== null) files[f] = text;
   }
-  for (const d of [...TRACKED_DIRS, ...dirs]) if (fs.existsSync(path.join(root, d))) walk(root, d, files);
+  for (const d of [...TRACKED_DIRS, ...dirs]) if (fs.existsSync(path.join(root, d))) walk(root, d, files, onHeld);
   return files;
 }
 
@@ -185,11 +204,11 @@ function rollBack(before, dirs, texts) {
   const left = [];
   let unknown = false;
   try {
-    const now = { ...capture(dirs), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1])) };
+    const now = { ...capture(dirs, (rel) => left.push(rel)), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1])) };
     const was = { ...before, ...texts };
     const undo = {};
     for (const rel of new Set([...Object.keys(was), ...Object.keys(now)])) {
-      if ((was[rel] ?? null) !== (now[rel] ?? null)) undo[rel] = { before: was[rel] ?? null, after: now[rel] ?? null };
+      if (!left.includes(rel) && (was[rel] ?? null) !== (now[rel] ?? null)) undo[rel] = { before: was[rel] ?? null, after: now[rel] ?? null };
     }
     for (const side of [(c) => c.before === null, (c) => c.before !== null]) {
       for (const [rel, change] of Object.entries(undo).filter(([, c]) => side(c))) {
@@ -268,12 +287,20 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
     S.writeJson(snapFile(id), step(), { compact: true });
     writeIndex(index);
   } catch (e) {
-    fs.rmSync(snapFile(id), { force: true });
+    dropStep(id);
     throw putBack(e);
   }
-  for (const gone of old) fs.rmSync(snapFile(gone), { force: true });
+  for (const gone of old) dropStep(gone);
   onStep(id);
   return out;
+}
+
+function dropStep(id) {
+  try {
+    fs.rmSync(snapFile(id), { force: true });
+  } catch {
+    return;
+  }
 }
 
 const stepRuns = (id) => S.readJson(snapFile(id), null)?.runs || {};
@@ -516,6 +543,20 @@ const state = (index) => ({
 
 export const history = () => state(readIndex());
 
+function move(index, at, snap, side) {
+  const dirs = [...new Set(Object.keys(snap.changes).map((rel) => /^runs\/[a-z0-9-]+/.exec(rel)?.[0]).filter(Boolean))];
+  const before = capture(dirs);
+  const texts = runTexts(safeIds(Object.keys(snap.runs || {})));
+  try {
+    write(snap.changes, side);
+    writeRuns(snap.runs, side);
+    index.at = at;
+    writeIndex(index);
+  } catch (e) {
+    throw failed(e, rollBack(before, dirs, texts));
+  }
+}
+
 export function undo(only = '') {
   const index = readIndex();
   const step = index.entries[index.at];
@@ -525,10 +566,7 @@ export function undo(only = '') {
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'after'), ...roundsChanged(snap, 'before', step.at)];
   if (moved.length) throw refuseOverwrite('undo', step.label, moved);
-  write(snap.changes, 'before');
-  writeRuns(snap.runs, 'before');
-  index.at -= 1;
-  writeIndex(index);
+  move(index, index.at - 1, snap, 'before');
   S.logDecision({ action: 'undo', what: step.label, touched: touchedBy(snap.changes) });
   return { ...state(index), did: step.label };
 }
@@ -541,10 +579,7 @@ export function redo() {
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'before'), ...roundsChanged(snap, 'after', step.at)];
   if (moved.length) throw refuseOverwrite('redo', step.label, moved);
-  write(snap.changes, 'after');
-  writeRuns(snap.runs, 'after');
-  index.at += 1;
-  writeIndex(index);
+  move(index, index.at + 1, snap, 'after');
   S.logDecision({ action: 'redo', what: step.label, touched: touchedBy(snap.changes) });
   return { ...state(index), did: step.label };
 }

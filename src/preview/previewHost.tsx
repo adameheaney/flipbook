@@ -136,7 +136,9 @@ let runtimeSeen = '';
 function syncAll(only?: Entry) {
   const runtime = runtimeStyles();
   for (const r of runtime) if (r.el.media !== 'not all') r.el.media = 'not all';
-  runtimeSeen = runtime.map((r) => r.text.length).join(',');
+  const now = runtime.map((r) => r.text.length).join(',');
+  if (now !== runtimeSeen) behind = true;
+  runtimeSeen = now;
   if (only) syncStyles(only, runtime);
   else {
     behind = false;

@@ -94,7 +94,8 @@ function runIdsOf(route, body) {
   return safely(() => optionRunIds(body.runId), []);
 }
 
-const BY_ITSELF = /^POST \/api\/(?:agent\/checker|checks|token-rounds\/[^/]+\/checks|load-problem|compiled|workspace\/check)$/;
+let lastShown = '';
+const BY_ITSELF = /^POST \/api\/(?:agent\/checker|agent\/selection|checks|token-rounds\/[^/]+\/checks|load-problem|compiled|workspace\/check)$/;
 
 const KEPT = {
   'PUT /api/product': { file: 'product.md', read: S.getProduct },
@@ -360,6 +361,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'GET /api/folders':
       return W.listFolders(q.path || '');
     case 'POST /api/agent/selection':
+      if (JSON.stringify(body) !== lastShown) checker.used();
+      lastShown = JSON.stringify(body);
       setSelection(body);
       return { ok: true };
     case 'POST /api/agent/checker':

@@ -30,6 +30,7 @@ export const idle = (quick = false) =>
 
 const taken = new Set<string>();
 const tries = new Map<string, number>();
+let stillWanted = new Set<string>();
 
 function tryAgain(job: CheckJob): boolean {
   const n = (tries.get(job.key) || 0) + 1;
@@ -38,7 +39,7 @@ function tryAgain(job: CheckJob): boolean {
   if (!job.imported) taken.delete(job.key);
   setTimeout(() => {
     if (job.imported) taken.delete(job.key);
-    pool.add(job);
+    if (stillWanted.has(job.key)) pool.add(job);
   }, retryDelay(n));
   return true;
 }
@@ -68,7 +69,7 @@ const clock = makeClock({ now: () => Date.now(), hidden: () => document.hidden }
 const doing = new Set<string>();
 let skipped = new Set<string>();
 let elsewhere = new Set<string>();
-const setAside = new Map<string, { at: string; job?: CheckJob; again: () => void }>();
+const setAside = new Map<string, { at: string; kind: 'variant' | 'showcase' | 'approved'; again: () => void; drop?: () => void }>();
 let askedAgainAt = 0;
 let showAfter = 0;
 const ASK_AGAIN_MS = 2_000;
@@ -147,7 +148,7 @@ function bringBack() {
 
 function leaveFor(job: CheckJob, at: string) {
   taken.delete(job.key);
-  setAside.set(job.key, { at, job, again: () => pool.add(job) });
+  setAside.set(job.key, { at, kind: 'variant', again: () => pool.add(job) });
 }
 
 async function beat() {
@@ -274,6 +275,19 @@ async function showWork() {
       if (!may || beside || ats.some((at) => skipped.has(at))) {
         done();
         if (!may || beside) putBack();
+        else {
+          const drop = () => variants.forEach((v) => shown.delete(v.key));
+          setAside.set(job.key, {
+            at: ats.find((at) => skipped.has(at))!,
+            kind: 'showcase',
+            drop,
+            again: () => {
+              drop();
+              if (!showQueue.some((j) => j.key === job.key)) showQueue.push(job);
+              void showWork();
+            },
+          });
+        }
         if (beside) showAfter = Date.now() + ASK_AGAIN_MS;
         continue;
       }
@@ -317,6 +331,11 @@ async function showWork() {
 
 export function queueTokenChecks(runs: Parameters<typeof pendingTokenChecks>[0], keys: DrawKeys, dark: boolean) {
   showCtx = { tokens: keys.tokens, dark };
+  for (const [key, { drop }] of [...setAside]) {
+    if (!drop) continue;
+    setAside.delete(key);
+    drop();
+  }
   showQueue = pendingTokenChecks(runs, shown, keys);
   if (!showQueue.length) return;
   showWork();
@@ -355,6 +374,7 @@ async function recheck(job: ApprovedJob) {
       rechecked.giveUp(job.key);
       setAside.set(job.key, {
         at,
+        kind: 'approved',
         again: () => {
           rechecked.again(job.key);
           window.dispatchEvent(new Event(CHECKS_CHANGED));
@@ -462,10 +482,10 @@ export function RenderChecks({ project }: { project: Project | null }) {
   useEffect(() => {
     if (!tokens) return;
     ctx = { tokens };
+    stillWanted = new Set(pendingChecks(runs, new Set(), tokens).map((j) => j.key));
     const jobs = pendingChecks(runs, taken, tokens);
     gate.keepOnly(new Set(jobs.map((j) => j.key)));
-    for (const [key, { job }] of [...setAside]) if (job) setAside.delete(key);
-    if (!jobs.length) return;
+    for (const [key, { kind }] of [...setAside]) if (kind === 'variant') setAside.delete(key);
     pool.set(jobs);
   }, [runs, tokens]);
   const askSince = useRef(0);

@@ -38,8 +38,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - if: always()
+      - if: always() && runner.os == 'macOS'
         shell: bash
         run: |
-          node -e "const n=require('net'),p=require('path'),o=require('os'),f=require('fs');for(const k of [80,103,104,107,108,120]){const d=f.realpathSync(o.tmpdir());const s=p.join(d,'x'.repeat(Math.max(1,k-d.length-1)));if(process.platform==='win32')break;const v=n.createServer();v.on('error',e=>console.log('SOCKET',s.length,e.code));v.listen(s,()=>{console.log('SOCKET',s.length,'ok');v.close()})}"
-          for i in $(seq 1 15); do node --test tests/watch.test.js tests/historyPerson.test.js tests/appWatch.test.js tests/desktop.test.js tests/agentsLink.test.js 2>&1 | grep -E "^ℹ (pass|fail)|^✖ " | tr '\n' ' ' | sed 's/^/REPEAT /'; echo; done
+          for i in $(seq 1 40); do node --test tests/watch.test.js > out.txt 2>&1 || sed -n '/failing tests:/,$p' out.txt; grep -E "^ℹ (pass|fail)" out.txt | tr '\n' ' ' | sed 's/^/REPEAT /'; echo; done

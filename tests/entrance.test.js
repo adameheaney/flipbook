@@ -30,6 +30,7 @@ test('what has faded or collapsed at the end of its animation is held where it i
   assert.deepEqual(held([[0, { height: 120 }], [0.9, { height: 24, ...faded }], [1, { height: 24, ...faded }]]), [100], 'one that keeps its padding');
   assert.deepEqual(held([[0, shown], [0.9, faded]], [[0, {}], [0.9, { height: 0 }]]), [999.9, 100], 'a fade and a collapse apart');
   assert.deepEqual(held([[0, shown], [0.9, faded]]), [999.9], 'one that flies away as it fades');
+  assert.deepEqual(held([[0, shown], [0.9, { height: 100, ...faded }]]), [999.9], 'one that shrinks a little on its way');
   assert.deepEqual(held([[0, { height: 0 }], [0.5, {}]]), [999.9], 'one that stays');
   assert.deepEqual(held([[0, { height: 0 }], [1, { height: 0 }]]), [999.9], 'one never seen');
 });

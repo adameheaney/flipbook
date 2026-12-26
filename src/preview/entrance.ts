@@ -5,6 +5,7 @@ type Styled = Pick<MutationRecord, 'target'>;
 const HOLD_MS = 40;
 const JUST_BEFORE_MS = 0.1;
 const LEAST_SEEN = 0.01;
+const COLLAPSED = 2;
 export const CUE_MOST_MS = 1500;
 const PLAY_MOST_MS = 1500;
 const PLAY_CALM_MS = 120;
@@ -24,7 +25,7 @@ function isGone(el: Element) {
 function holdLargest(one: Animation) {
   const el = targetOf(one);
   if (!el?.isConnected || !isGone(el)) return;
-  let best = { at: one.currentTime, size: sizeOf(el) + 1 };
+  let best = { at: one.currentTime, size: sizeOf(el) * COLLAPSED };
   const { delay = 0, activeDuration = 0, duration } = one.effect!.getComputedTiming();
   const from = Number(delay) + Number(activeDuration) - Number(duration);
   const offsets = new Set((one.effect as KeyframeEffect).getKeyframes().flatMap(({ computedOffset: at }) => [at, 1 - at]));

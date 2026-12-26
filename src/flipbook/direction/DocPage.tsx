@@ -115,7 +115,7 @@ export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
   return (
     <article ref={page} className="fb-doc" data-ground="panel">
       <DocHead title={titleIn(text) || doc.title} line={`${doc.file}. Your agent reads this before every round.`} onList={onList}>
-        {id === 'product' && <Earlier kind="product" />}
+        <Earlier key={id} kind={id === 'product' ? 'product' : 'design-brief'} />
         {parts.some((p) => p.index < 0) && <ForAgent look="main" onClick={() => void toAgent(interview)}>Have your agent interview you</ForAgent>}
       </DocHead>
       {parts.map((p, i) => {

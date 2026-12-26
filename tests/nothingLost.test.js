@@ -105,6 +105,14 @@ const twoVersions = () => {
 const blobs = () => fs.readdirSync(at('versions/blobs')).sort();
 const rel = 'versions/components/Good/index.json';
 
+test('a damaged list of versions of the design brief is named', () => {
+  put('versions/design-brief/index.json', '<<<<<<< HEAD\n{');
+  S.forget();
+  assert.equal(S.unreadableFiles().find((f) => f.file === 'versions/design-brief/index.json')?.what, 'the list of versions of the design brief');
+  fs.rmSync(path.join(ROOT, 'versions/design-brief'), { recursive: true, force: true });
+  S.forget();
+});
+
 test('a damaged list of versions is never written over, and its files are kept', async () => {
   twoVersions();
   const sound = text(rel);

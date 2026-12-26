@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { offScreen, pinnedPart, placesFixed, roomFor, slippedOff, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -290,4 +290,37 @@ test('a finding from the narrow frame says so, with the mark of its cell or with
   const { inNarrowFrame, markCell } = await import('../src/checks/renderMath.ts');
   assert.equal(inNarrowFrame('In "Default", "Long" is cut', 300), 'In "Default" in a frame 300px wide, "Long" is cut');
   assert.equal(inNarrowFrame(`In "Default"${markCell('default')}, "Long" is cut`, 300), `In "Default"${markCell('default')} in a frame 300px wide, "Long" is cut`);
+});
+
+test('what sits in a part pinned to the screen is measured against the screen', () => {
+  const stage = { at: 'static', parentElement: null };
+  const sidebar = { at: 'fixed', parentElement: stage };
+  const link = { at: 'relative', parentElement: { at: 'static', parentElement: sidebar } };
+  const own = { at: 'absolute', parentElement: stage };
+  const pinned = (el) => pinnedPart(el, stage, (n) => ({ position: n.at, transform: n.moved ?? 'none' }));
+  assert.deepEqual([sidebar, link, own, stage].map(pinned), [sidebar, sidebar, null, null]);
+  sidebar.parentElement = { at: 'static', moved: 'matrix(1, 0, 0, 1, 0, 0)', parentElement: stage };
+  assert.equal(pinned(link), null, 'a transform around it places it, not the screen');
+  sidebar.parentElement.at = 'fixed';
+  assert.equal(pinned(link), sidebar.parentElement);
+  sidebar.parentElement = stage;
+  sidebar.moved = 'matrix(1, 0, 0, 1, 5, 0)';
+  assert.equal(pinned(link), sidebar, 'its own transform does not');
+  stage.at = 'fixed';
+  assert.equal(pinned(own), null, 'only what is inside the example counts');
+
+  const box = (left, right) => ({ left, right, top: 0, bottom: 100 });
+  const frame = box(16, 284);
+  assert.deepEqual(roomFor(frame, false, 300), frame);
+  assert.equal(spills(roomFor(frame, true, 300), box(0, 300), []), 0, 'a sidebar may reach the edge of the screen');
+  assert.equal(spills(roomFor(frame, true, 300), box(0, 480), []), 180, 'a dialog wider than the screen is still found');
+  assert.deepEqual([box(-260, 0), box(300, 560), box(299, 560)].map((b) => offScreen(b, 300)), [true, true, false]);
+  assert.equal(slippedOff(box(420, 620), 420, 300), true, 'a toast that stands past the edge of a phone');
+  assert.equal(slippedOff(box(300, 560), 0, 300), false, 'a sidebar that moves out when the frame narrows');
+  assert.equal(slippedOff(box(420, 620), undefined, 300), false, 'what waited off the screen all along');
+});
+
+test('what places a fixed part', () => {
+  for (const cs of [{ transform: 'matrix(1, 0, 0, 1, 0, 0)' }, { filter: 'blur(1px)' }, { willChange: 'opacity, transform' }, { contain: 'layout style' }, { backdropFilter: 'blur(2px)' }, { transformStyle: 'preserve-3d' }, { contentVisibility: 'auto' }]) assert.equal(placesFixed(cs), true);
+  assert.equal(placesFixed({ transform: 'none', filter: 'none', willChange: 'scroll-position', contain: 'size' }), false);
 });

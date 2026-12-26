@@ -295,8 +295,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     comments.js         runs/.comments/<round>.json, a variant's files before a comment changed them, and which
                         variants are being changed.
     log.js              decisions.jsonl.
-  versions/             Versions of components, scenes, the product description, tokens and rules: made by comparing
-                        the files, stored as blobs.
+  versions/             Versions of components, scenes, the product description, the design brief, tokens and rules: made
+                        by comparing the files, stored as blobs.
     files.js            The index and blobs of each item's versions.
     changes.js          What changed between two versions, in words.
     sync.js             Comparing the files with the last version and adding one; renaming and removing.

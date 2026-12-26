@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { ITEM_KINDS } from '../kinds.js';
-import { DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { DIRS, FOUNDATIONS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, tokensUnder, inWords, summarize } from './changes.js';
 import { kebab } from '../text.js';
 import { besideAppImports } from '../appImports.js';
@@ -124,6 +124,8 @@ function namesItem(d, kind, name) {
       return kind === 'rules';
     case 'product-changed':
       return kind === 'product';
+    case 'design-brief-changed':
+      return kind === 'design-brief';
     case 'approved':
     case 'tuned':
     case 'built-in-app':
@@ -169,6 +171,7 @@ function provenance(kind, name, changes, records) {
     case 'tokens-changed':
     case 'standards-changed':
     case 'product-changed':
+    case 'design-brief-changed':
       return { label: what, source: edit() };
     case 'undo':
     case 'redo':
@@ -379,7 +382,7 @@ function syncNow(kind, name) {
 export function syncAll() {
   const mark = logMark();
   const quick = (kind, name) => syncOne(kind, name, mark, false);
-  for (const kind of ['tokens', 'rules', 'product']) {
+  for (const kind of FOUNDATIONS) {
     try {
       quick(kind, kind);
     } catch {

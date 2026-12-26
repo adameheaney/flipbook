@@ -50,7 +50,7 @@ async function handle(route, q, body, onStep) {
       return V.removeVersion(body.kind, body.name || body.kind, body.id);
     case 'POST /api/versions/restore': {
       const name = body.name || body.kind;
-      const what = V.isItem(body.kind) ? name : body.kind === 'tokens' ? 'the tokens' : body.kind === 'product' ? 'the product description' : 'the rules';
+      const what = V.isItem(body.kind) ? name : body.kind === 'tokens' ? 'the tokens' : body.kind === 'product' ? 'the product description' : body.kind === 'design-brief' ? 'the design brief' : 'the rules';
       return H.track(body.part === 'look' ? `Restored the look of an earlier version of ${what}` : `Restored an earlier version of ${what}`, () => V.restore(body.kind, name, body.id, { part: body.part === 'look' ? 'look' : 'all' }), [], { onStep });
     }
     default:

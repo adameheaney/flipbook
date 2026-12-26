@@ -11,6 +11,7 @@ import { topicOf, snapshot, TOPICS, watchWorkspace } from '../server/watch.js';
 import '../server/rounds/generate.js';
 import { EventEmitter } from 'node:events';
 import { buildPrompt, productSection } from '../server/rounds/context.js';
+import { HOUSEKEEPING_TOOLS } from '../server/mcp/housekeeping.js';
 import { apiHandlers } from '../server/api.js';
 import { tokenBrief } from '../server/rounds/tokenRound.js';
 
@@ -146,6 +147,43 @@ describe('versions of the product description', () => {
     S.saveProduct(`${PRODUCT}Friendly but brief.\n`);
     S.logDecision({ action: 'product-changed' });
     assert.equal(V.list('product', 'product').versions[0].source.type, 'edit');
+  });
+});
+
+describe('versions of the design brief', () => {
+  const BRIEF = '# How it should feel\n\nInky and hand-made.\n\n## Stay away from\nBank blue\n';
+
+  test('a brief an agent emptied or rewrote on disk comes back whole, also with the tool', async () => {
+    assert.equal(V.sync('design-brief', 'design-brief'), null);
+    put('design-brief.md', BRIEF);
+    V.syncAll();
+    put('design-brief.md', '# How it should feel\n');
+    V.syncAll();
+    fs.rmSync(path.join(ROOT, 'design-brief.md'));
+    V.syncAll();
+    S.forget();
+    const kept = V.list('design-brief', 'design-brief').versions;
+    assert.deepEqual(kept.map((v) => v.n), [3, 2, 1]);
+    assert.deepEqual(kept[0].changes, ['Removes the design brief']);
+    const tool = HOUSEKEEPING_TOOLS.find((t) => t.name === 'flipbook_restore_version');
+    const out = await tool.run({ kind: 'design-brief', id: 'v1' });
+    assert.ok(!out.isError, JSON.stringify(out));
+    assert.equal(read('design-brief.md'), BRIEF);
+  });
+
+  test('an edit in the app is told apart, a named version is found, and undoing it is known', () => {
+    S.saveDesignBrief(BRIEF);
+    V.sync('design-brief', 'design-brief');
+    S.saveDesignBrief(`${BRIEF}Curly letters\n`);
+    S.logDecision({ action: 'design-brief-changed' });
+    const [now] = V.list('design-brief', 'design-brief').versions;
+    assert.equal(now.source.type, 'edit');
+    assert.equal(now.label, 'Changed the design brief: 1 line added');
+    V.label('design-brief', 'design-brief', 'v1', { star: true });
+    assert.ok(V.named().some((v) => v.kind === 'design-brief' && v.star));
+    S.saveDesignBrief(BRIEF.replace('Bank', 'Navy'));
+    S.logDecision({ action: 'undo', what: 'a change', touched: H.touchedBy({ 'design-brief.md': {} }) });
+    assert.equal(V.list('design-brief', 'design-brief').versions[0].source.type, 'undo');
   });
 });
 

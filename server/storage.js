@@ -111,7 +111,7 @@ function staleViews() {
       else check(path.join(base, kind, e.name), indexFile);
     }
   }
-  for (const kind of ['tokens', 'rules', 'product']) check(path.join(base, kind), path.join(vbase, kind, 'index.json'));
+  for (const kind of V.FOUNDATIONS) check(path.join(base, kind), path.join(vbase, kind, 'index.json'));
   return out;
 }
 

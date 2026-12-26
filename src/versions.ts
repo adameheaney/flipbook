@@ -1,7 +1,7 @@
 import { KINDS } from './kinds.ts';
 import type { Kind } from './types';
 
-export type VersionKind = Kind | 'tokens' | 'rules' | 'product';
+export type VersionKind = Kind | 'tokens' | 'rules' | 'product' | 'design-brief';
 export type VersionSource = {
   type: 'approved' | 'edit' | 'restore' | 'undo' | 'external' | 'linked' | 'seed';
   run?: string;

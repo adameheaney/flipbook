@@ -22,6 +22,7 @@ import { tunedList } from '../../tuning';
 import { picksNow } from '../flip/picks';
 import { createTunes } from '../item/tunes';
 import { createLook, followApp } from '../flip/look';
+import { createLeftOut } from '../flip/otherLooks';
 import { modesOf } from '../tokens/contrast';
 import type { Tools } from './context';
 import { createToasts } from '../ui';
@@ -82,6 +83,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     look: createLook(localStorage, followApp({ get: theme.shown, subscribe: theme.subscribe }, { hasDark: () => modesOf(live.get().project?.tokens.flat ?? []).length > 1, subscribe: live.subscribe })),
     tunes,
     teller,
+    leftOut: createLeftOut(localStorage, () => live.get().workspace?.current.root ?? ''),
     drafts: createDrafts(sessionStorage, () => live.get().workspace?.current.root ?? ''),
     board: createKept(() => env.get('board')),
     ideas: createKept(() => env.get('flavors')),

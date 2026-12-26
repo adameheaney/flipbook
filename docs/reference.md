@@ -93,6 +93,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the
                         flip's motion, view.ts the canvas's fit and zoom, look.ts the size and theme kept in the browser,
+                        BeforeApprove and otherLooks.ts the pictures of an option on another screen and in the other theme,
                         useRound.ts what approving, dismissing and picking send. Deck shows one design at a time, Board all of
                         them on a Canvas, and Design draws each through src/preview/. A scene or an app shell starts over
                         each time you try it with another state; a component keeps its instance, so the change animates. Stage is the frame Flip (a round, or
@@ -109,7 +110,8 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         CaughtUp the page Activity opens when nothing waits, FirstAsk the page an empty Activity, Scenes, Components or App shells opens, asked.ts what was asked there and
                         whether a round has come of it, and steps.ts with FirstSteps the first steps in a linked app, and missing.ts with NextSteps what the design system still
                         needs. shell/quiet.ts asks
-                        `GET /api/runs/quiet`, while something is being drawn, which rounds went quiet. tokens/ is the token
+                        `GET /api/runs/quiet`, while something is being drawn, which rounds went quiet, and `GET /api/runs/tokens-since`
+                        which tokens changed after a waiting option was drawn (server/rounds/drawnWith.js). tokens/ is the token
                         sheets and token rounds: sheets.ts what is on each sheet, edits.ts what an edit, rename or delete does
                         to the file, useEdits.ts when an edit is a draft and when it is saved, contrast.ts the pairs that are
                         hard to read, options.ts what a round's option changes, colors.ts the colors to try, what goes with a new accent and the fix for text that is hard to read. direction/ is what the agent goes by: DocPage

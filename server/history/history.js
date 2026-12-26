@@ -223,7 +223,7 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
   const after = capture(dirs);
   const changes = {};
   for (const rel of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (before[rel] !== after[rel]) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
+    if (before[rel] !== after[rel] && plain(before[rel] ?? null) !== plain(after[rel] ?? null)) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
   }
   const runs = {};
   for (const id of ids) {
@@ -350,7 +350,7 @@ function write(changes, side) {
   S.compileTokens();
 }
 
-const plain = (text) => (text === null ? null : text.replace(/^﻿/, '').replace(/\r\n/g, '\n'));
+const plain = (text) => (text === null ? null : text.replace(/^﻿/, '').replace(/\r+\n/g, '\n'));
 
 const inOrder = (value) => (Array.isArray(value) ? value.map(inOrder) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, inOrder(value[k])])) : value);
 

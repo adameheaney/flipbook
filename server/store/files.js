@@ -274,7 +274,7 @@ const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, t
 export const earlierCodeHashes = (dir, files = readCode(dir)) => [codeHash(withWindowsEndings(files)), codeHash(codeAsStored(dir, files))];
 
 export function isCodeOf(dir, stored, files = readCode(dir)) {
-  if (codeHash(files) === stored) return true;
+  if ([files, withWindowsEndings(files)].some((code) => codeHash(code) === stored)) return true;
   const raw = codeAsStored(dir, files);
   return codeHash(raw) === stored && codeHash(plainCode(raw)) === codeHash(files);
 }

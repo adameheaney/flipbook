@@ -83,7 +83,7 @@ describe('a workspace Git checked out with Windows line endings', () => {
 
   test('a variant an earlier Flipbook finished with them can still be approved, and an edited one not', () => {
     const id = '20260101000000-bbbb';
-    const code = { 'Card.tsx': `import './Card.css';\r\nexport const Card = () => <b />;\r\n`, 'Card.css': '.ds-card { color: red; }\n', 'Card.demo.tsx': `import { Card } from './Card';\r\nexport default Card;\r\n` };
+    const code = { 'Card.tsx': `import './Card.css';\r\nexport const Card = () => <b />;\r\n`, 'Card.css': '.ds-card { color: red; }\r\n', 'Card.demo.tsx': `import { Card } from './Card';\r\nexport default Card;\r\n` };
     for (const [f, text] of Object.entries(code)) put(`runs/${id}/a/${f}`, text);
     put(`runs/${id}/a/spec.json`, { name: 'Card', kind: 'component', examples: [], states: [] });
     put(`runs/${id}/run.json`, { id, kind: 'component', name: 'Card', brief: 'x', picks: [], createdAt: new Date().toISOString(), variants: [{ id: 'a', status: 'ready', codeHash: S.codeHash(code) }] });
@@ -91,6 +91,8 @@ describe('a workspace Git checked out with Windows line endings', () => {
     S.forget();
     assert.throws(() => S.approveVariant(id, 'a'), /changed in its folder/);
     put(`runs/${id}/a/Card.css`, code['Card.css']);
+    S.forget();
+    for (const f of Object.keys(code)) put(`runs/${id}/a/${f}`, code[f].replaceAll('\r\n', '\n'));
     S.forget();
     S.approveVariant(id, 'a');
     assert.match(read('components/Card/Card.tsx'), /<b \/>/);
@@ -157,6 +159,20 @@ describe('a workspace Git checked out with Windows line endings', () => {
     assert.equal(read('product.md'), product);
     await H.redo();
     assert.equal(read('components/Card/Card.css'), '.ds-card { color: red; }\n');
+  });
+
+  test('a save that changes only line endings is no step, and Redo stays', async () => {
+    await H.track('A change', () => S.saveProduct('# Another shop\n'));
+    await H.undo();
+    checkedOutOnWindows();
+    await H.track('Saved', () => S.saveProduct('# Shop\n\nSells things.\n'));
+    assert.equal(H.history().canUndo, false);
+    await H.redo();
+    assert.equal(read('product.md'), '# Another shop\n');
+    put('product.md', '# Another shop\r\r\n');
+    S.forget();
+    await H.undo();
+    assert.equal(S.getProduct(), '# Shop\n\nSells things.\n');
   });
 
   test('an app shell many scenes are compared with is read once in a listing, and may be gone', () => {

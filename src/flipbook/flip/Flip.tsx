@@ -268,7 +268,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     still();
     if (!next) return;
     setTopic(q);
-    choose(act.picked(q) || firstCard(inQuestion(cards, next).filter((c) => c.id !== NOW), undefined));
+    choose(act.picked(q) || firstCard(inQuestion(cards, next).filter((c) => c.id !== NOW), run));
     if (board) point(`q${q}`);
   };
   const pick = (id: string, e: MouseEvent) => {

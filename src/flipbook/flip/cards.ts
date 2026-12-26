@@ -79,7 +79,7 @@ export const inQuestion = (cards: Card[], q: Decision | undefined) => (q ? cards
 export function firstCard(cards: Card[], run: Run | undefined): string {
   if (run?.approved && cards.some((c) => c.id === run.approved)) return run.approved;
   const mine = cards.filter((c) => c.id !== NOW && !c.away);
-  return (mine.find((c) => c.state === 'ready') ?? mine[0] ?? cards[0])?.id ?? '';
+  return (mine.find((c) => c.state === 'ready' && isAgentsPick(run, c.id)) ?? mine.find((c) => c.state === 'ready') ?? mine[0] ?? cards[0])?.id ?? '';
 }
 
 const ALL_LIVE = 8;

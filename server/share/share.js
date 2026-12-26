@@ -151,7 +151,7 @@ function selfContained(pack, missing) {
   };
   const letters = lettersIn([JSON.stringify(pack.sources), ...Object.values(pack.modules)]);
   syncCompiledTokens();
-  const tokens = inlineFonts(S.readText(path.join(S.getRoot(), 'tokens.css')) ?? '', { fonts: S.getTokens().fonts, repo: S.repoRoot() }, letters);
+  const tokens = inlineFonts(S.tokensOverApp(S.readText(path.join(S.getRoot(), 'tokens.css')) ?? ''), { fonts: S.getTokens().fonts, repo: S.repoRoot() }, letters);
   return {
     tokens: plain(tokens),
     sources: JSON.parse(plain(JSON.stringify(pack.sources))),

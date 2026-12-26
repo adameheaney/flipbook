@@ -449,7 +449,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
       }
       if (req.url.startsWith('/api/tokens.css')) {
         syncCompiledTokens();
-        const css = S.readText(path.join(S.getRoot(), 'tokens.css')) ?? '';
+        const css = S.tokensOverApp(S.readText(path.join(S.getRoot(), 'tokens.css')) ?? '');
         const v = new URL(req.url, 'http://localhost').searchParams.get('v') || '';
         const current = S.getTokens().hash;
         const etag = `"${S.hash(css)}"`;

@@ -65,7 +65,7 @@ export function versionsMiddleware() {
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/api/versions/tokens.css') {
       try {
-        const css = V.tokensCssAt(url.searchParams.get('id'));
+        const css = S.tokensOverApp(V.tokensCssAt(url.searchParams.get('id')));
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/css');
         res.setHeader('Cache-Control', 'private, max-age=3600');

@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -65,6 +65,18 @@ export type Spill = { px: number; part: string };
 
 export const spillText = (cell: string, { px, part }: Spill, tail: string) => `${cell} runs ${px}px past ${tail} (it starts at ${part})`;
 
+function cutsOf(el: Element, stage: Element, win: Window): Rect[] {
+  const out: Rect[] = [];
+  let { position } = win.getComputedStyle(el);
+  for (let n = el.parentElement; n && n !== stage && position !== 'fixed'; n = n.parentElement) {
+    const cs = win.getComputedStyle(n);
+    if (position === 'absolute' && cs.position === 'static' && cs.transform === 'none') continue;
+    position = cs.position;
+    out.push(scrollCut(rectOf(n), cs));
+  }
+  return out;
+}
+
 export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
   const out = new Map<string, Spill>();
   const width = doc.documentElement.clientWidth;
@@ -100,8 +112,9 @@ export function overlapIn(doc: Document, win: Window): string[] {
     for (const el of Array.from(stage.querySelectorAll<HTMLElement>(CONTROLS))) {
       if (el.closest(DISABLED) || !visible(el, win) || win.getComputedStyle(el).pointerEvents === 'none') continue;
       let cover: Element | null = null;
+      const cuts = cutsOf(el, stage, win);
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
-        if (x < 0 || y < 0 || x >= width || y >= height) return 'none' as const;
+        if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, cuts)) return 'none' as const;
         const hit = doc.elementFromPoint(x, y);
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');

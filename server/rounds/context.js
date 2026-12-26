@@ -17,10 +17,10 @@ import { appReady } from '../app/guide.js';
 import { productTitle } from '../workspace.js';
 
 export const DESIGN_FORMAT = `How to write a variant
-Each variant has its own folder in the workspace, runs/<round>/<variant>/, which flipbook_start_round gives. Write its files there, then call flipbook_write_variant: Flipbook checks the folder, lints and compiles it, marks the variant ready and answers with what it found. After any later change, call it again. A revision's folders start with the design it revises, so edit only what the request changes. In a decision round, write and finish 1A first: Flipbook copies it into every other option's empty folder, where each option changes only its own part. The folder holds these files and other .tsx or .css files named with letters, digits and dots, nothing else:
+Each variant has its own folder in the workspace, runs/<round>/<variant>/, which flipbook_start_round gives. Write its files there, then call flipbook_write_variant: Flipbook checks the folder, lints and compiles it, marks it ready and answers with what it found. After any later change, call it again. A revision's folders start with the design it revises: edit only what the request changes. In a decision round, write and finish 1A first: Flipbook copies it into every other option's empty folder, where each option changes only its own part. The folder holds these files and other .tsx or .css files named with letters, digits and dots, nothing else:
 
-- <Name>.tsx: a React function component in TypeScript, a named export <Name> with an exported Props type. It may import any package installed for the workspace (react, react-dom, motion/react, lucide-react always; flipbook_guide "formats" covers adding one and preview limits), approved components and their parts (import { Card, CardTitle } from "@ds/Card/Card") and motionTokens from "@tokens". Use an approved component for what it already covers, unless the request asks to experiment, and change one only through its props and the values they offer. Mark the main parts with data-part="<kebab-name>" so the person can point at one.
-- <Name>.css: plain CSS that <Name>.tsx imports as './<Name>.css', or none of it applies; an empty one need not be imported. Classes start with "ds-" plus the kebab-case name, written in full: native nesting works, the Sass form "&__part" matches nothing. Every value is one of the workspace's tokens, if any, as var(--token). Hover, focus-visible and active are CSS pseudo-classes, not Motion props: the canvas forces them to show them side by side. For a missing token, use the closest; never invent one.
+- <Name>.tsx: a React function component in TypeScript, a named export <Name> with an exported Props type. It may import any package installed for the workspace (react, react-dom, motion/react, lucide-react always; flipbook_guide topic "formats", ids ["Packages"], covers adding one and preview limits), approved components and their parts (import { Card, CardTitle } from "@ds/Card/Card") and motionTokens from "@tokens". Use an approved component for what it already covers, unless the request asks to experiment, and change one only through its props and the values they offer. Mark the main parts with data-part="<kebab-name>" so the person can point at one.
+- <Name>.css: plain CSS that <Name>.tsx imports as './<Name>.css', or none of it applies. Classes start with "ds-" plus the kebab-case name, written in full: native nesting works, the Sass form "&__part" matches nothing. Every value is one of the workspace's tokens, if any, as var(--token). Hover, focus-visible and active are CSS pseudo-classes, not Motion props: the canvas forces them to show them side by side. For a missing token, use the closest; never invent one.
 - <Name>.demo.tsx: default-exports Demo(props), which renders the design once with realistic content and spreads props onto it. It keeps interactive state (open, checked, value) seeded from its props and passes the callbacks on, so a click works. A scene's Demo renders only its page: Flipbook draws the app shell around it. A shell's Demo renders the shell and passes children into its content region.
 - spec.json: what the canvas shows, written whole. For example:
 {
@@ -39,7 +39,7 @@ Each variant has its own folder in the workspace, runs/<round>/<variant>/, which
   "transitions": [{ "from": "default", "to": "hover", "trigger": "Pointer enters", "motion": "The fill deepens a step.", "duration": "motion-duration-fast", "easing": "motion-easing-standard", "properties": ["background-color"] }],
   "knobs": [{ "id": "speed", "label": "Speed", "description": "How fast it moves.", "type": "range", "min": 100, "max": 600, "step": 50, "unit": "ms", "default": 200 }]
 }
-A "use" example is a job the product chooses on purpose, with its "when"; an "edge" example is a content extreme, with a "note". Keep any marked "by": "person". States are what one instance becomes in use; always include "default". A size or density is a prop, never an example or a state of its own. A knob is a --knob-<id> custom property declared once in the root rule, which the person tunes on the canvas. "props" lists the props its own type declares, not className, style, id, aria-*, data-* or props of an element or another component. Flipbook fills "uses" from the @ds imports of its .tsx files (not the demo), so leave it out. An app shell also lists its "slots"; a scene in a shell sets "shell": { "props": { ... } }. flipbook_guide topic "formats" has every field.
+A "use" example is a job the product chooses on purpose, with its "when"; an "edge" example is a content extreme, with a "note". Keep any marked "by": "person". States are what one instance becomes in use; always include "default". A size or density is a prop, never an example or a state of its own. A knob is a --knob-<id> custom property declared once in the root rule, which the person tunes on the canvas. "props" lists the props its own type declares, not className, style, id, aria-*, data-* or props of an element or another component. Flipbook fills "uses" from the @ds imports of its .tsx files (not the demo), so leave it out. An app shell also lists its "slots"; a scene in a shell sets "shell": { "props": { ... } }. flipbook_guide topic "formats", ids ["spec.json"], has every field.
 - notes, an argument of flipbook_write_variant: one line shown on the variant's card, "<Title>: what it is and when to pick it, in one sentence." <Title> is two or three words that set this variant apart, never the item's name.
 
 On the canvas
@@ -547,8 +547,7 @@ export function applyTokensPatch(current, patch) {
   const set = patch.set && typeof patch.set === 'object' && !Array.isArray(patch.set) ? patch.set : {};
   for (const [p, token] of Object.entries(set)) {
     const keys = keysOf(p);
-    if (!token || typeof token !== 'object' || Array.isArray(token)) throw new Error(`The tokens.json patch sets ${p} to something that is not a token.`);
-    checkTokenShape(p, token);
+    if (!token || typeof token !== 'object' || Array.isArray(token)) throw new Error(`The tokens.json patch sets ${p} to something that is not a token. Give it as { "$value": "...", "$type": "color" }, with its dark value in "dark".`);
     let node = out;
     for (const [i, k] of keys.slice(0, -1).entries()) {
       if (node[k] === undefined) node[k] = {};
@@ -560,6 +559,7 @@ export function applyTokensPatch(current, patch) {
     }
     const last = keys.at(-1);
     const was = node[last];
+    checkTokenShape(p, token, 'value', token.$type ?? (isToken(was) ? was.$type : undefined) ?? roleOf(p)?.type);
     if (isToken(was)) node[last] = { ...('$description' in token ? S.withFrom(was, S.fromOf(was)) : was), ...token };
     else if (was === undefined) {
       if (!('$value' in token)) throw new Error(`The tokens.json patch adds ${p} without a "$value".`);
@@ -586,7 +586,9 @@ export function applyTokensPatch(current, patch) {
     const last = keys.at(-1);
     if (!node || !isToken(node[last])) throw new Error(`The tokens.json patch gives a dark value to ${p}, which is not a token.`);
     if (value !== null && typeof value !== 'string') throw new Error(`The tokens.json patch gives ${p} a dark value that is not text.`);
-    node[last] = S.withDark(node[last], value || '');
+    if (value !== null && !value.trim()) throw new Error(`The tokens.json patch gives ${p} an empty dark value. Give the value, or null to clear it.`);
+    if (value !== null) checkTokenShape(p, { $value: value }, 'dark value', node[last].$type ?? roleOf(p)?.type);
+    node[last] = S.withDark(node[last], value ?? '');
   }
   const from = patch.from && typeof patch.from === 'object' && !Array.isArray(patch.from) ? patch.from : {};
   for (const [p, value] of Object.entries(from)) {
@@ -630,11 +632,11 @@ const WRONG_SHAPE = {
   cubicBezier: (v) => COLORISH.test(v) || LENGTHISH.test(v),
 };
 
-function checkTokenShape(p, token) {
+function checkTokenShape(p, token, value, type) {
   if (token.$type !== undefined && !TOKEN_TYPES.has(token.$type)) throw new Error(`The tokens.json patch gives ${p} the type "${token.$type}", which is not a token type. Use one of: ${[...TOKEN_TYPES].join(', ')}.`);
-  const wrong = WRONG_SHAPE[token.$type];
+  const wrong = WRONG_SHAPE[type];
   const v = typeof token.$value === 'string' ? token.$value.trim() : undefined;
-  if (wrong && v !== undefined && !/[{}]/.test(v) && wrong(v)) throw new Error(`The tokens.json patch gives ${p} the value "${v.slice(0, 60)}", which is not a ${token.$type}.`);
+  if (wrong && v !== undefined && !/[{}]/.test(v) && wrong(v)) throw new Error(`The tokens.json patch gives ${p} the ${value} "${v.slice(0, 60)}", which is not a ${type}.`);
 }
 
 function pruneEmptyGroups(node) {
@@ -665,19 +667,19 @@ function approvedRowNames(spec = {}, name = '') {
 }
 
 export const TOKEN_FORMAT = `Write each variant in its folder (flipbook_start_round gives them), then call flipbook_write_variant with notes. tokens.json:
-{ "set": { "color.success": { "$value": "{color.green.700}" } }, "dark": { "color.success": "{color.green.500}" } }
+{ "set": { "color.success": ["{color.green.700}", "{color.green.500}"], "radius.control": "8px" } }
 showcase.txt, only to set the round's showcase:
 component Toast success: the success tone on its own surface
 component Badge success: small text on a tint, where contrast is tightest`;
 
 export const TOKEN_RULES = `- A variant is a set of changes to existing tokens. Flipbook draws each one on a showcase beside the tokens as they are, in light and dark, and nothing changes until the person approves one.
 - Work out which tokens the request means. It may be several: a role, its hover, the text on it, and their dark values.
-- Change only the "$value" and dark value of tokens that exist, pointing a role at a palette step ("{color.green.700}") where one fits. flipbook_set_tokens adds a missing role. A round on a workspace with no tokens builds the whole set instead, as its brief says.
+- Change only the value and dark value of tokens that exist, pointing a role at a palette step ("{color.green.700}") where one fits. flipbook_set_tokens adds a missing role. A round on a workspace with no tokens builds the whole set instead, as its brief says.
 - Make variants differ in a way the person can see and name.
 - Choose one showcase of 2 to 8 approved examples, where the difference shows most and is riskiest, for every variant: write showcase.txt with the first, since a changed showcase replaces it for all of them and clears their checks. With no approved design, Flipbook draws a specimen sheet instead: flipbook_checks then measures the contrast of the sheet's text from the token values.
 - Keep text at 4.5:1 against what is behind it (3:1 when large), in light and dark.`;
 
-export const TOKEN_FORMAT_NOTES = `- tokens.json is a JSON patch: "set" by token path with each new "$value", "dark" by token path with each dark value (null removes it). Leave out what does not change.
+export const TOKEN_FORMAT_NOTES = `- tokens.json is a JSON patch: "set" by token path with each new value, or ["light", "dark"] for a color or shadow; "dark" changes only a dark value (null removes it). Leave out what stays.
 - showcase.txt has one line per entry: the kind (component, scene or shell), the item name and the id of one of its examples or states (the brief lists them), separated by spaces, then a colon and why it is there. Leave it out, or the same, to keep the round's showcase.
 - notes, an argument of flipbook_write_variant: what the variant changes and what to look at, in one sentence.`;
 

@@ -1,6 +1,7 @@
 import './setup.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
@@ -34,4 +35,15 @@ test("the packed server holds all of Flipbook's modules, leaves packages out, an
     for (const [, rel] of file.code.matchAll(/new URL\("(\.[^"]+)", import\.meta\.url\)/g)) assert.ok(fs.existsSync(fileURLToPath(new URL(rel, pathToFileURL(path.join(DESKTOP, file.fileName))))), rel);
   }
   assert.ok(files.flatMap((f) => f.moduleIds).some((id) => id.replaceAll('\\', '/').endsWith('server/packagePaths.js')));
+});
+
+test('packing through a linked folder, as the temporary folder is on a Mac, gives the same server', async () => {
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'linked-')), 'flipbook');
+  fs.symlinkSync(PROJECT, link, 'junction');
+  try {
+    const code = async (root) => (await bundled(root)).map((f) => [f.fileName, f.code]);
+    assert.deepEqual(await code(link), await code(PROJECT));
+  } finally {
+    fs.unlinkSync(link);
+  }
 });

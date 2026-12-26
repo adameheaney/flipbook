@@ -29,7 +29,8 @@ export function keepPlace(code, file, dir) {
   return out;
 }
 
-export async function bundled(root) {
+export async function bundled(folder) {
+  const root = fs.realpathSync.native(folder);
   const dir = path.join(root, 'desktop');
   const entry = path.join(dir, 'server.js');
   const bundle = await rolldown({

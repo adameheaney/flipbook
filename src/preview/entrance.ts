@@ -4,11 +4,34 @@ type Styled = Pick<MutationRecord, 'target'>;
 
 const HOLD_MS = 40;
 const JUST_BEFORE_MS = 0.1;
+const LEAST_SEEN = 0.01;
 export const CUE_MOST_MS = 1500;
 const PLAY_MOST_MS = 1500;
 const PLAY_CALM_MS = 120;
 
 const targetOf = (one: Animation) => (one.effect as KeyframeEffect | null)?.target;
+
+function seenSize(el: Element) {
+  const { width, height } = el.getBoundingClientRect();
+  const style = el.ownerDocument.defaultView!.getComputedStyle(el);
+  return Number(style.opacity) < LEAST_SEEN || style.visibility === 'hidden' || Math.min(width, height) < 1 ? 0 : width * height;
+}
+
+function holdWhereSeen(one: Animation) {
+  const el = targetOf(one);
+  if (!el?.isConnected || seenSize(el)) return;
+  let best = { at: one.currentTime, size: 0 };
+  const { delay = 0, activeDuration = 0, duration } = one.effect!.getComputedTiming();
+  const from = Number(delay) + Number(activeDuration) - Number(duration);
+  const offsets = new Set((one.effect as KeyframeEffect).getKeyframes().flatMap(({ computedOffset: at }) => [at, 1 - at]));
+  for (const offset of [...offsets].sort((a, b) => b - a)) {
+    const at = Math.max(0, from + Number(duration) * offset - (offset === 1 ? JUST_BEFORE_MS : 0));
+    one.currentTime = at;
+    const size = seenSize(el);
+    if (size > best.size) best = { at, size };
+  }
+  one.currentTime = best.at;
+}
 
 export function holdAtEnd(doc: Pick<Document, 'getAnimations' | 'timeline'>): Animation[] {
   const held: Animation[] = [];
@@ -20,6 +43,7 @@ export function holdAtEnd(doc: Pick<Document, 'getAnimations' | 'timeline'>): An
     one.currentTime = Math.max(0, end - JUST_BEFORE_MS);
     held.push(one);
   }
+  held.forEach(holdWhereSeen);
   return held;
 }
 

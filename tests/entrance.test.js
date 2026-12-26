@@ -15,6 +15,28 @@ test('a hidden design is held as its entrance leaves it, and what never ends is 
   assert.deepEqual(holdAtEnd(page(animation(0.01))), [], 'one that reduced motion cut short is over by itself');
 });
 
+test('what is gone at the end of its animation is held at the keyframe where it is largest', () => {
+  const toast = (sizes, more = {}) => {
+    const [delay, duration] = [200, 1000];
+    let one;
+    const el = {
+      isConnected: true,
+      closest: () => null,
+      getBoundingClientRect: () => ({ width: 100, height: sizes.findLast(([at]) => one.currentTime >= delay + duration * at)?.[1] ?? 0 }),
+      ownerDocument: { defaultView: { getComputedStyle: () => ({ opacity: '1', visibility: 'visible', ...more }) } },
+    };
+    one = animation(1200, { effect: { target: el, getComputedTiming: () => ({ endTime: 1200, delay, duration, activeDuration: duration }), getKeyframes: () => sizes.map(([at]) => ({ computedOffset: at })) } });
+    return one;
+  };
+  const collapses = toast([[0, 0], [0.1, 120], [0.85, 120], [0.95, 0], [1, 0]]);
+  const stays = toast([[0, 0], [1, 120]]);
+  stays.effect.target.getBoundingClientRect = () => ({ width: 100, height: 120 });
+  const never = toast([[0, 0], [1, 0]]);
+  const unseen = toast([[0, 120], [1, 120]], { opacity: '0.0003' });
+  assert.equal(holdAtEnd(page(collapses, stays, never, unseen)).length, 4);
+  assert.deepEqual([collapses, stays, never, unseen].map((one) => Math.round(one.currentTime * 10) / 10), [1100, 1199.9, 1199.9, 1199.9]);
+});
+
 test('styles set once are not an entrance, and styles set again on the same element are', () => {
   const styles = stylesMove();
   const [a, b] = [{}, {}];
@@ -74,7 +96,7 @@ test('a replayed entrance is measured once it is over, and a design that never r
 });
 
 test('Flipbook\'s own spotlight is not held, and what was held outside the design plays again from its start', () => {
-  const target = (more = {}) => ({ isConnected: true, closest: () => null, ...more });
+  const target = (more = {}) => ({ isConnected: true, closest: () => null, getBoundingClientRect: () => ({ width: 10, height: 10 }), ownerDocument: { defaultView: { getComputedStyle: () => ({ opacity: '1' }) } }, ...more });
   const on = (end, el) => animation(end, { effect: { target: el, getComputedTiming: () => ({ endTime: end }) }, play() { this.playState = 'running'; } });
   const [veil, body, gone] = [on(180, target({ closest: () => ({}) })), on(600, target()), on(600, target({ isConnected: false }))];
   const held = holdAtEnd(page(veil, body, gone));

@@ -7,7 +7,7 @@ import previewCss from '../../preview/preview.css?inline';
 import { installPseudoStates, markFocus, clearFocus } from '../../preview/pseudo';
 import { layerProps, stageClasses, focusWanted, changedFromOutside, echoedProp, plainValues, pseudosOf, stageKey, forceKey, overrideKey, type Force } from './previewLayers';
 import { harnessTheme } from './previewTheme';
-import { holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
+import { copyRule, hearRules, holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
 import { createDrawQueue } from './drawQueue';
 import { isWide, kindOfDirPath, layoutKind } from '../kinds';
 import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
@@ -97,6 +97,9 @@ const lookKey = (opts: MountOptions, state: string, root: string) =>
 const runtimeStyles = () => Array.from(document.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el, i) => ({ el, id: `runtime:${i}`, text: sheetText(el) }));
 type Runtime = ReturnType<typeof runtimeStyles>;
 
+const ahead = new WeakSet<HTMLStyleElement>();
+let behind = false;
+
 function syncStyles(entry: Entry, runtime: Runtime) {
   if (!entry.ready) return;
   const wanted = new Map<string, string>();
@@ -111,7 +114,7 @@ function syncStyles(entry: Entry, runtime: Runtime) {
       el.remove();
       changed = true;
     } else {
-      if (el.textContent !== wanted.get(id)) {
+      if (ahead.delete(el) || el.textContent !== wanted.get(id)) {
         el.textContent = wanted.get(id)!;
         changed = true;
       }
@@ -133,22 +136,41 @@ let runtimeSeen = '';
 function syncAll(only?: Entry) {
   const runtime = runtimeStyles();
   for (const r of runtime) if (r.el.media !== 'not all') r.el.media = 'not all';
-  runtimeSeen = runtime.map((r) => r.text.length).join(',');
+  const now = runtime.map((r) => r.text.length).join(',');
+  if (now !== runtimeSeen) behind = true;
+  runtimeSeen = now;
   if (only) syncStyles(only, runtime);
-  else for (const entry of mounted) syncStyles(entry, runtime);
+  else {
+    behind = false;
+    for (const entry of mounted) syncStyles(entry, runtime);
+  }
 }
 const RUNTIME_POLL_MS = 400;
 setInterval(() => {
   if (!mounted.size || !document.head.querySelector(RUNTIME_STYLES)) return;
-  if (runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
+  if (behind || runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
 }, RUNTIME_POLL_MS);
-new MutationObserver((records) => {
-  if (queued || !records.some(touchesRuntimeStyle)) return;
+const syncSoon = () => {
+  if (queued) return;
   queued = true;
   queueMicrotask(() => {
     queued = false;
     syncAll();
   });
+};
+hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => {
+  const place = Array.from(document.head.querySelectorAll(RUNTIME_STYLES)).indexOf(sheet.ownerNode as Element);
+  if (place < 0) return;
+  for (const entry of mounted) {
+    if (!entry.ready) continue;
+    const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="runtime:${place}"]`);
+    behind = true;
+    if (!copy) syncSoon();
+    else if (copyRule(sheet, copy.sheet, rule, at)) ahead.add(copy);
+  }
+});
+new MutationObserver((records) => {
+  if (records.some(touchesRuntimeStyle)) syncSoon();
 }).observe(document.head, { childList: true, subtree: true, characterData: true });
 
 const DRAW_LATE_MS = 100;

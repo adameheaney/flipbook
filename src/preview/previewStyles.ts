@@ -46,6 +46,27 @@ export function holdStyles(doc: HeldDoc, before: { el: HTMLStyleElement; text: s
   });
 }
 
+type RuleSheet = { ownerNode?: unknown; cssRules: { length: number }; insertRule: (rule: string, index?: number) => number };
+
+export function hearRules(proto: RuleSheet, heard: (sheet: RuleSheet, rule: string, at: number) => void) {
+  const { insertRule } = proto;
+  proto.insertRule = function (this: RuleSheet, rule, index) {
+    const at = insertRule.call(this, rule, index);
+    if (isRuntimeStyle(this.ownerNode as Node | null)) heard(this, rule, at);
+    return at;
+  };
+}
+
+export function copyRule(from: RuleSheet, to: RuleSheet | null | undefined, rule: string, at: number): boolean {
+  if (!to || to.cssRules.length !== from.cssRules.length - 1) return false;
+  try {
+    to.insertRule(rule, at);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function touchesRuntimeStyle(record: Pick<MutationRecord, 'target' | 'addedNodes' | 'removedNodes'>): boolean {
   if (isRuntimeStyle(record.target) || isRuntimeStyle(record.target.parentNode)) return true;
   for (const n of Array.from(record.addedNodes)) if (isRuntimeStyle(n)) return true;

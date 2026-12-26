@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN, lookKey } from '../src/checks/renderMath.ts';
+import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN, lookKey } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -82,6 +82,7 @@ describe('frames', () => {
     assert.equal(spills(frame, box, [{ left: 20, top: 0, right: 500, bottom: 20 }]), 214);
     assert.equal(spills(frame, { left: 20, top: 0, right: 100, bottom: 20 }, []), 0);
   });
+
 });
 
 describe('overlap', () => {
@@ -94,6 +95,25 @@ describe('overlap', () => {
     assert.equal(isCovered(['other', 'self', 'self']), false);
     assert.equal(isCovered(['self', 'other', 'other']), false);
     assert.equal(isCovered(['none', 'none', 'none']), false);
+  });
+  test('a control scrolled out of the box that holds it is out of sight, not covered', () => {
+    const list = { left: 10, top: 100, right: 210, bottom: 300 };
+    assert.equal(isCutOff(100, 80, [list]), true);
+    assert.equal(isCutOff(100, 200, [list]), false);
+    assert.equal(isCutOff(100, 200, [list, { left: 0, top: 0, right: 50, bottom: 400 }]), true);
+    assert.equal(isCutOff(100, 80, []), false);
+  });
+  test('only a box that scrolls puts a control out of sight: what hidden or clip cuts off can never be reached', () => {
+    const list = { left: 10, top: 100, right: 210, bottom: 300 };
+    const cut = (x, y, overflowX, overflowY) => isCutOff(x, y, [scrollCut(list, { overflowX, overflowY })]);
+    for (const on of ['auto', 'scroll']) {
+      assert.equal(cut(100, 320, 'hidden', on), true);
+      assert.equal(cut(220, 200, on, 'hidden'), true);
+    }
+    for (const off of ['hidden', 'clip', 'visible']) {
+      assert.equal(cut(100, 320, 'auto', off), false);
+      assert.equal(cut(220, 200, off, 'auto'), false);
+    }
   });
 });
 

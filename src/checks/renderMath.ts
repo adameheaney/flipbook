@@ -103,6 +103,16 @@ export function samplePoints(box: Rect): [number, number][] {
   ];
 }
 
+const SCROLLS = new Set(['auto', 'scroll']);
+
+export function scrollCut(box: Rect, { overflowX, overflowY }: { overflowX: string; overflowY: string }): Rect {
+  const across = SCROLLS.has(overflowX);
+  const down = SCROLLS.has(overflowY);
+  return { left: across ? box.left : -Infinity, right: across ? box.right : Infinity, top: down ? box.top : -Infinity, bottom: down ? box.bottom : Infinity };
+}
+
+export const isCutOff = (x: number, y: number, clips: Rect[]): boolean => clips.some((c) => x < c.left || x > c.right || y < c.top || y > c.bottom);
+
 export function isCovered(hits: ('self' | 'other' | 'none')[]): boolean {
   return hits[0] === 'other' && hits.filter((h) => h === 'other').length >= 2;
 }

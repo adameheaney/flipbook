@@ -259,6 +259,13 @@ const brokenElsewhere = (files) => {
   return `It cannot be drawn yet: ${names.join(', ')} ${names.length === 1 ? 'does' : 'do'} not compile (${files.join(', ')}). That is outside this variant, so writing it again does not fix it; the design draws once ${names.length === 1 ? 'that compiles' : 'those compile'}.`;
 };
 
+const MOST_CHANGES = 12;
+const removals = (changes) => {
+  const gone = changes.filter((c) => /^Removes token /.test(c)).length;
+  return gone ? `, ${gone} of them ${gone === 1 ? 'a removal' : 'removals'}` : '';
+};
+export const changesWords = (changes = []) => (changes.length > MOST_CHANGES ? { changes: `${changes.length} token changes${removals(changes)}. flipbook_read with runId and variant lists each.` } : { changes });
+
 function writeTokensVariant(runId, variant, args) {
   if (args.reply !== undefined) return fail(`flipbook_write_variant takes no reply: write tokens.json (and showcase.txt) in the variant's folder, ${folderWord(S.variantDir(runId, variant))}, then call it with runId and variant.`);
   finishTokenVariant(runId, variant, { notes: args.notes, plan: args.plan });
@@ -268,10 +275,10 @@ function writeTokensVariant(runId, variant, args) {
     runId,
     variant,
     status: v?.status,
-    changes: v?.changes || [],
+    ...changesWords(v?.changes),
     showcase: (derived.showcase || []).map(entryLine),
     ...(v?.error ? { error: v.error } : {}),
-    ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : {}),
+    ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : missingWords(S.getRun(runId), v).length ? { found: missingWords(S.getRun(runId), v) } : {}),
     next: S.getRun(runId).specimen ? SPECIMEN_NEXT : canDraw() ? 'The app draws the showcase with it and checks it now. Call flipbook_checks for what it found.' : notDrawing(),
   });
 }
@@ -284,8 +291,8 @@ export function tokenCheckWords(run, v) {
   const label = (i) => (entries[i] ? `${i + 1} (${entries[i].kind === 'page' ? 'scene' : entries[i].kind} ${entries[i].name} ${entries[i].view})` : String(i + 1));
   const c = v.tokenChecks;
   if (v.status !== 'ready') return v.error ? [`Not checked: ${v.error}`] : [`Not checked: the variant is ${v.status}.`];
-  if (!c) return run.specimen ? [...specimenContrastWords(v.specimenContrast), ...missingWords(run, v)] : ['Not checked yet.'];
-  const out = [];
+  if (!c) return run.specimen ? [...specimenContrastWords(v.specimenContrast), ...missingWords(run, v)] : ['Not checked yet.', ...missingWords(run, v)];
+  const out = missingWords(run, v);
   if (c.unchanged?.length) out.push(`It does not visibly change showcase ${c.unchanged.length === 1 ? 'entry' : 'entries'} ${c.unchanged.map(label).join(', ')}: replace ${c.unchanged.length === 1 ? 'it' : 'them'} with entries where the change shows, or leave ${c.unchanged.length === 1 ? 'it' : 'them'} if that is the point.`);
   for (const f of c.findings || []) out.push(`Entry ${label(f.entry)}, ${f.theme}: ${f.text}${f.rule ? ` (${f.rule})` : ''}`);
   if (!out.length) out.push('Every showcase entry changes and nothing failed, in light and dark.');

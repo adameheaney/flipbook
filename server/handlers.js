@@ -15,6 +15,7 @@ import { onWorkspaceChange } from './workspace.js';
 import { readAhead, readFirst } from './readAhead.js';
 
 const READ_AHEAD_MS = 1000;
+const READ_BY_MS = 15_000;
 
 export { packageVersion };
 
@@ -38,8 +39,11 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
   const readSoon = () => {
     const mine = ++round;
     clearTimeout(reading);
-    reading = setTimeout(() => void readAhead(() => mine !== round).catch(() => {}), READ_AHEAD_MS);
-    reading.unref();
+    return new Promise((done) => {
+      reading = setTimeout(() => void readAhead(() => mine !== round).catch(() => {}).finally(done), READ_AHEAD_MS);
+      reading.unref();
+      setTimeout(done, READ_BY_MS).unref();
+    });
   };
   const unfollow = onWorkspaceChange(() => {
     itemsRead = readItems();
@@ -61,9 +65,8 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
       return step();
     },
     listening(address) {
-      api.listening(address);
+      api.listening(address, readSoon());
       shared.warm();
-      readSoon();
     },
     compiler,
     close() {

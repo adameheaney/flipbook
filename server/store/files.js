@@ -115,13 +115,16 @@ export function forgetTree(dir) {
   forget(dir);
 }
 
+const plainLines = (text) => text.replace(/\r+\n/g, '\n');
+export const readPlain = (file) => plainLines(fs.readFileSync(file, 'utf8'));
+
 export function readText(file) {
   const found = cachedEntry(textCache, file);
   if (found.missing) return null;
   if ('text' in found) return found.text;
   let text;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = readPlain(file);
   } catch (e) {
     if (e.code === 'ENOENT') missing(textCache, file);
     else textCache.delete(file);
@@ -136,7 +139,7 @@ export function jsonEntry(file) {
   if ('ok' in found) return found;
   let text;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = readPlain(file);
   } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'EISDIR') {
       missing(jsonCache, file);
@@ -169,7 +172,7 @@ async function readSoon(file) {
   const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
   if (!wants.text && !wants.json) return;
   const began = edits;
-  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
+  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: plainLines(read) }), (e) => ({ code: e.code }));
   if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
   if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, { ...asText, text });
   if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, text);
@@ -329,3 +332,10 @@ export function assertParses(file) {
 
 export const drawnCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')])));
 export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));
+export const windowsCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')])));
+
+export function isCodeOf(dir, stored) {
+  const files = readCode(dir);
+  if (codeHash(files) === stored) return true;
+  return codeHash(Object.fromEntries(Object.keys(files).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]))) === stored;
+}

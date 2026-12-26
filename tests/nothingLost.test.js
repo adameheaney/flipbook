@@ -109,7 +109,7 @@ test('a damaged list of versions of the design brief is named', () => {
   put('versions/design-brief/index.json', '<<<<<<< HEAD\n{');
   S.forget();
   assert.equal(S.unreadableFiles().find((f) => f.file === 'versions/design-brief/index.json')?.what, 'the list of versions of the design brief');
-  fs.rmSync(path.join(ROOT, 'versions/design-brief'), { recursive: true, force: true });
+  fs.rmSync(path.join(S.getRoot(), 'versions/design-brief'), { recursive: true, force: true });
   S.forget();
 });
 

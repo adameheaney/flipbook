@@ -1,9 +1,10 @@
 import { ROOT, put, read, resetRoot } from './setup.js';
-import { beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../server/store.js';
+import * as H from '../server/history/history.js';
 import * as V from '../server/versions.js';
 import * as A from '../server/artifacts.js';
 import { finishAgentVariant } from '../server/rounds/generate.js';
@@ -82,7 +83,7 @@ describe('a workspace Git checked out with Windows line endings', () => {
 
   test('a variant an earlier Flipbook finished with them can still be approved, and an edited one not', () => {
     const id = '20260101000000-bbbb';
-    const code = { 'Card.tsx': `import './Card.css';\r\nexport const Card = () => <b />;\r\n`, 'Card.css': '.ds-card { color: red; }\n', 'Card.demo.tsx': `import { Card } from './Card';\r\nexport default Card;\r\n` };
+    const code = { 'Card.tsx': `import './Card.css';\r\nexport const Card = () => <b />;\r\n`, 'Card.css': '.ds-card { color: red; }\r\n', 'Card.demo.tsx': `import { Card } from './Card';\r\nexport default Card;\r\n` };
     for (const [f, text] of Object.entries(code)) put(`runs/${id}/a/${f}`, text);
     put(`runs/${id}/a/spec.json`, { name: 'Card', kind: 'component', examples: [], states: [] });
     put(`runs/${id}/run.json`, { id, kind: 'component', name: 'Card', brief: 'x', picks: [], createdAt: new Date().toISOString(), variants: [{ id: 'a', status: 'ready', codeHash: S.codeHash(code) }] });
@@ -90,6 +91,8 @@ describe('a workspace Git checked out with Windows line endings', () => {
     S.forget();
     assert.throws(() => S.approveVariant(id, 'a'), /changed in its folder/);
     put(`runs/${id}/a/Card.css`, code['Card.css']);
+    S.forget();
+    for (const f of Object.keys(code)) put(`runs/${id}/a/${f}`, code[f].replaceAll('\r\n', '\n'));
     S.forget();
     S.approveVariant(id, 'a');
     assert.match(read('components/Card/Card.tsx'), /<b \/>/);
@@ -141,6 +144,55 @@ describe('a workspace Git checked out with Windows line endings', () => {
       assert.deepEqual(S.getArtifact('page', 'Home').stale, []);
     });
   }
+
+  test('Undo gives back the very text that was there, Windows line endings included', async () => {
+    checkedOutOnWindows();
+    const css = read('components/Card/Card.css');
+    const product = read('product.md');
+    assert.match(css, /\r\n/);
+    await H.track('A change', () => {
+      S.writeText(path.join(ROOT, 'components/Card/Card.css'), '.ds-card { color: red; }\n');
+      S.saveProduct('# Another shop\n');
+    });
+    await H.undo();
+    assert.equal(read('components/Card/Card.css'), css);
+    assert.equal(read('product.md'), product);
+    await H.redo();
+    assert.equal(read('components/Card/Card.css'), '.ds-card { color: red; }\n');
+  });
+
+  test('a save that changes only line endings is no step, and Redo stays', async () => {
+    await H.track('A change', () => S.saveProduct('# Another shop\n'));
+    await H.undo();
+    checkedOutOnWindows();
+    await H.track('Saved', () => S.saveProduct('# Shop\n\nSells things.\n'));
+    assert.equal(H.history().canUndo, false);
+    await H.redo();
+    assert.equal(read('product.md'), '# Another shop\n');
+    put('product.md', '# Another shop\r\r\n');
+    S.forget();
+    await H.undo();
+    assert.equal(S.getProduct(), '# Shop\n\nSells things.\n');
+  });
+
+  test('an app shell many scenes are compared with is read once in a listing, and may be gone', () => {
+    put('shells/Frame/Frame.tsx', 'export const Frame = ({ children }: any) => <div>{children}</div>;\n');
+    put('shells/Frame/spec.json', { name: 'Frame', kind: 'shell', status: 'approved', default: true });
+    S.forget();
+    const index = S.shellIndex();
+    fs.rmSync(path.join(ROOT, 'shells/Frame/Frame.tsx'));
+    S.forget();
+    assert.equal(index.isHashOf('Frame', 'another'), false);
+    const read = mock.method(fs, 'readFileSync');
+    const stat = mock.method(fs, 'statSync');
+    try {
+      for (let i = 0; i < 50; i++) index.isHashOf('Frame', 'another');
+      assert.equal(read.mock.callCount() + stat.mock.callCount(), 0);
+    } finally {
+      read.mock.restore();
+      stat.mock.restore();
+    }
+  });
 
   test('a doubled return is one line ending', () => {
     put('components/Card/Card.css', '.ds-card {\r\r\n  color: red;\r\r\n}\r\n');

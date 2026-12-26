@@ -1,3 +1,4 @@
+import { wakeOnChange } from './clock';
 import { shownDesigns } from './startClock';
 import { announceCompiled } from '../preview/compiledDesign';
 import { untilFilled } from '../preview/filled';
@@ -10,7 +11,7 @@ import { comboOf } from '../flipbook/shell/shortcuts';
 import { appOrigin } from './address';
 import { plainValue, unpackOverride, type FromDesigns, type Look, type Measured, type Mounting, type Settled, type ToDesigns } from './wire';
 
-type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwatch: () => void; watching?: boolean; rest?: Measured; pointing: ReturnType<typeof pointingIn> };
+type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwake: () => void; unwatch: () => void; watching?: boolean; rest?: Measured; pointing: ReturnType<typeof pointingIn> };
 
 const FIND_MS = 5_000;
 const DRAW_MS = 25_000;
@@ -182,8 +183,9 @@ async function mount(id: number, name: string, away: number, { override, ...opts
   const win = await findFrame(id, name);
   if (dropped.delete(id)) return;
   if (!win) return post({ t: 'fail', id, failure: { headline: `${opts.name} can't be drawn: its frame did not open. Reload to try again.`, where: '', details: '', check: 'The frame of a design did not open', lost: true } });
+  here.get(id)?.unwake();
   here.get(id)?.pointing.stop();
-  const one = { id, win, doc: win.document, away, stop: new AbortController(), unwatch: () => {} } as unknown as Here;
+  const one = { id, win, doc: win.document, away, stop: new AbortController(), unwake: () => {}, unwatch: () => {} } as unknown as Here;
   one.mounted = mountPreview(
     {
       win,
@@ -203,6 +205,7 @@ async function mount(id: number, name: string, away: number, { override, ...opts
   one.pointing = pointingIn(win, one.doc, { pointed: (seen) => post({ t: 'pointed', id, seen }), tracked: (seen) => post({ t: 'tracked', id, seen }) });
   here.set(id, one);
   shownDesigns.set(id, one);
+  one.unwake = wakeOnChange(win as Window & typeof globalThis, one.doc);
   forwardKeys(id, one.doc);
   let told = 0;
   one.doc.addEventListener('scroll', () => {
@@ -245,6 +248,7 @@ function hear(message: ToDesigns) {
       here.delete(message.id);
       shownDesigns.delete(message.id);
       one.unwatch();
+      one.unwake();
       one.pointing.stop();
       return one.mounted.destroy();
     }

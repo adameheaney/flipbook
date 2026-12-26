@@ -37,14 +37,22 @@ export function oncePerRefresh(clock: Clock, report: (e: unknown) => void = (e) 
 
 export type Shown = { win: Clock; doc: Pick<Document, 'getElementsByTagName'> };
 
+const woken = new WeakMap<Clock, number>();
+
+function wake(win: Clock) {
+  const before = woken.get(win);
+  if (before !== undefined) win.cancelAnimationFrame(before);
+  woken.set(win, win.requestAnimationFrame(() => {}));
+}
+
 export function canvasWaker(shown: () => Iterable<Shown>) {
-  const woken = new WeakMap<Clock, number>();
   return () => {
-    for (const { win, doc } of shown()) {
-      if (!doc.getElementsByTagName('canvas').length) continue;
-      const before = woken.get(win);
-      if (before !== undefined) win.cancelAnimationFrame(before);
-      woken.set(win, win.requestAnimationFrame(() => {}));
-    }
+    for (const { win, doc } of shown()) if (doc.getElementsByTagName('canvas').length) wake(win);
   };
+}
+
+export function wakeOnChange(win: Clock & { MutationObserver: typeof MutationObserver }, doc: Node) {
+  const changes = new win.MutationObserver(() => wake(win));
+  changes.observe(doc, { subtree: true, childList: true, attributes: true, characterData: true });
+  return () => changes.disconnect();
 }

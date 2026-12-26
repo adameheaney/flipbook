@@ -468,6 +468,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
         const url = new URL(req.url, 'http://localhost');
         const body = req.method === 'GET' ? {} : await readBody(req);
         const route = `${req.method} ${url.pathname}`;
+        if (HISTORY_LABELS[route] || route === 'POST /api/agent/selection') checker.used();
         const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
         send(res, 200, HISTORY_LABELS[route] ? await tracked(route, body, run, res) : await run(), req);
       } catch (e) {

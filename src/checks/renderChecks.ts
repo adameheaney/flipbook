@@ -67,6 +67,7 @@ const SAMPLE_LIMIT_MS = 6_000;
 const clock = makeClock({ now: () => Date.now(), hidden: () => document.hidden });
 const doing = new Set<string>();
 let skipped = new Set<string>();
+let elsewhere = new Set<string>();
 let told: { state: TabState | ''; at: number; busy?: boolean } = { state: '', at: 0 };
 let checkerId = 'none';
 let yielding = false;
@@ -89,8 +90,9 @@ async function tellServer(): Promise<boolean> {
   const busy = busyChecking();
   told = { state, at: Date.now(), busy };
   try {
-    const answer = await withinLimit(() => api<{ othersInView?: boolean; due?: boolean; skip?: string[] }>('POST', TELL_URL, { id: checkerId, busy, doing: [...doing] }), TELL_LIMIT_MS);
+    const answer = await withinLimit(() => api<{ othersInView?: boolean; due?: boolean; skip?: string[]; elsewhere?: string[] }>('POST', TELL_URL, { id: checkerId, busy, doing: [...doing] }), TELL_LIMIT_MS);
     skipped = new Set(answer.skip ?? []);
+    elsewhere = new Set(answer.elsewhere ?? []);
     const yielded = yielding;
     yielding = answer.othersInView === true;
     if (yielded && !yielding) setTimeout(() => resume(false), 0);
@@ -151,6 +153,7 @@ async function check(job: CheckJob) {
   doing.add(at);
   try {
     if (!(await mayRun(job.key))) return hold(job);
+    if (elsewhere.has(at)) return void taken.delete(job.key);
     if (!skipped.has(at)) await draw(job);
   } finally {
     doing.delete(at);
@@ -246,9 +249,10 @@ async function showWork() {
       const done = () => ats.forEach((at) => doing.delete(at));
       ats.forEach((at) => doing.add(at));
       const may = await mayRun(job.key);
-      if (!may || ats.some((at) => skipped.has(at))) {
+      const beside = ats.some((at) => elsewhere.has(at));
+      if (!may || beside || ats.some((at) => skipped.has(at))) {
         done();
-        if (!may) putBack();
+        if (!may || beside) putBack();
         continue;
       }
       const watch = clock.watch();
@@ -322,6 +326,7 @@ async function recheck(job: ApprovedJob) {
   doing.add(at);
   try {
     await tellServer();
+    if (elsewhere.has(at)) return rechecked.release(job.key);
     if (skipped.has(at)) return rechecked.giveUp(job.key);
     await redraw(job);
   } finally {
@@ -394,7 +399,7 @@ async function recheckWork() {
       going.add(run);
       if (job.linked && !triedBefore(job)) continue;
       await run;
-      if (!job.first) await gap();
+      if (!job.first && !elsewhere.has(`${job.kind}/${job.name}`)) await gap();
     }
     await Promise.all(going);
   } finally {

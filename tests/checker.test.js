@@ -6,19 +6,21 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { TMP, put, resetRoot } from './setup.js';
 import * as S from '../server/store.js';
-import { STUCK_MS, FIRST_WORD_MS, IDLE_MS, LEFT_MS, RETRY_MS, SILENT_MS, checkKeys, makeChecker } from '../server/checks/checker.js';
+import { STUCK_MS, FIRST_WORD_MS, HELP_AGAIN_MS, HELP_FROM, IDLE_MS, LEFT_MS, RETRY_MS, SILENT_MS, UNUSED_MS, checkKeys, makeChecker } from '../server/checks/checker.js';
+import { CORES, HELPERS, START, STAY, makeRoom } from '../server/checks/room.js';
 import { browserEnv, browserPaths, findBrowser, ownerOf, sweepProfiles } from '../server/checks/browser.js';
 import { canDraw, setChecker } from '../server/mcp/agentState.js';
 
 const A_WHILE = 4_000;
 
-function setup({ keys = ['a'], open } = {}) {
+function setup({ keys = ['a'], open, room = null } = {}) {
   const world = { at: 1_000_000, keys, on: true, bin: 'edge', opened: [], closed: 0, up: true };
   const checker = makeChecker({
     keys: () => world.keys,
     on: () => world.on,
     find: () => world.bin,
     now: () => world.at,
+    room,
     lastCheck: () => world.checked || 0,
     open:
       open ||
@@ -252,4 +254,115 @@ test('what waits follows the tokens and the app folder, and a checked variant do
   assert.notEqual(S.checkBasis(), S.getTokens().hash);
   S.saveRun({ ...run, variants: [{ ...run.variants[0], checked: true, checkedTokens: S.checkBasis() }] });
   assert.deepEqual(checkKeys(), []);
+});
+
+const many = (n) => Array.from({ length: n }, (_, i) => `r1/v${i}/0@x`);
+
+async function helped(n = HELP_FROM) {
+  const world = { roomy: true, stay: true };
+  const it = setup({ keys: many(n), room: { look: () => {}, toStart: () => world.roomy, toStay: () => world.stay } });
+  const idOf = (i) => it.world.opened[i].searchParams.get('id');
+  const from = (i, doing = []) => it.checker.heard({ id: idOf(i), busy: true, doing });
+  await it.after(0);
+  from(0);
+  await it.after(1);
+  await it.after(1);
+  return { ...it, room: world, from };
+}
+
+test('more browsers help with a long queue, and each design is drawn by one of them', async () => {
+  const { world, after, from } = await helped();
+  assert.equal(world.opened.length, 1 + HELPERS);
+  assert.deepEqual(from(0, ['r1/v0']).elsewhere, []);
+  assert.deepEqual(from(1, ['r1/v0']).elsewhere, ['r1/v0']);
+  assert.deepEqual(from(1, ['r1/v1']).elsewhere, []);
+  assert.deepEqual(from(0, ['r1/v1']).elsewhere, ['r1/v1']);
+  await after(1);
+  assert.equal(world.opened.length, 1 + HELPERS);
+});
+
+test('a short queue, or a busy computer, gets one browser', async () => {
+  assert.equal((await helped(HELP_FROM - 1)).world.opened.length, 1);
+  const full = setup({ keys: many(HELP_FROM), room: { look: () => {}, toStart: () => false, toStay: () => true } });
+  await full.start();
+  full.say(true);
+  await full.after(1);
+  await full.after(1);
+  assert.equal(full.world.opened.length, 1);
+});
+
+test('the helpers leave when Flipbook is used, after the design they are on, and come back later', async () => {
+  const { world, checker, after, from } = await helped();
+  from(1, ['r1/v1']);
+  from(2);
+  checker.used();
+  await after(1);
+  assert.equal(world.closed, 1, 'the one with nothing to finish');
+  const said = from(1, ['r1/v1']);
+  assert.equal(said.othersInView, true);
+  assert.deepEqual(said.elsewhere, []);
+  assert.deepEqual(from(1, ['r1/v2']).elsewhere, ['r1/v2'], 'it starts no other');
+  await after(1);
+  assert.equal(world.closed, 2);
+  assert.equal(from(0).othersInView, false, 'the first one goes on');
+  await after(UNUSED_MS);
+  from(0);
+  assert.equal(world.opened.length, 1 + HELPERS);
+  await after(HELP_AGAIN_MS);
+  assert.equal(world.opened.length, 1 + 2 * HELPERS);
+});
+
+test('a helper that hangs is closed and only its design is set aside', async () => {
+  const { world, after, from, checker } = await helped();
+  from(1, ['r1/v1']);
+  for (let i = 0; i < 7; i++) {
+    from(0);
+    from(2);
+    await after(10_000);
+  }
+  assert.equal(world.closed, 1);
+  assert.deepEqual(from(0).skip, ['r1/v1']);
+  assert.equal(checker.ready(), true);
+});
+
+test('the first browser does not give up while a helper is still drawing', async () => {
+  const { world, checker, after, from } = await helped();
+  for (let i = 0; i < 12; i++) {
+    from(1, ['r1/v0']);
+    from(2, ['r1/v1']);
+    checker.heard({ id: world.opened[0].searchParams.get('id'), busy: false });
+    await after(10_000);
+  }
+  assert.equal(world.closed, 0);
+});
+
+test('closing Flipbook closes every browser', async () => {
+  const { world, checker } = await helped();
+  checker.close();
+  assert.equal(world.closed, 1 + HELPERS);
+});
+
+test('there is room only on a computer with cores and memory to spare', () => {
+  const seen = { idle: 0, busy: 0, free: START.free, cores: CORES };
+  const room = makeRoom({ cpus: () => [{ times: { user: seen.busy, nice: 0, sys: 0, idle: seen.idle, irq: 0 } }], free: () => seen.free, cores: () => seen.cores });
+  const pass = (idle, busy) => {
+    seen.idle += idle;
+    seen.busy += busy;
+    room.look();
+  };
+  room.look();
+  assert.equal(room.toStart(), false, 'nothing is known yet');
+  pass(80, 20);
+  assert.equal(room.toStart(), true);
+  seen.cores = CORES - 1;
+  assert.equal(room.toStart(), false);
+  seen.cores = CORES;
+  pass(30, 70);
+  assert.equal(room.toStart(), false);
+  assert.equal(room.toStay(), true);
+  pass(5, 95);
+  assert.equal(room.toStay(), false);
+  pass(80, 20);
+  seen.free = STAY.free - 1;
+  assert.equal(room.toStay(), false);
 });

@@ -300,6 +300,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
   versions/             Versions of components, scenes, the product description, tokens and rules: made by comparing
                         the files, stored as blobs.
     files.js            The index and blobs of each item's versions.
+    tried.js            An option of a component laid out inside the approved scenes that use it.
     changes.js          What changed between two versions, in words.
     sync.js             Comparing the files with the last version and adding one; renaming and removing.
     list.js             Listing, naming, comparing and restoring versions.

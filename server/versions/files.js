@@ -104,15 +104,18 @@ export function filesOf(version) {
   return out;
 }
 
+export function ignoreViews() {
+  const ignore = path.join(base(), '.gitignore');
+  if (exists(ignore)) return;
+  fs.mkdirSync(base(), { recursive: true });
+  fs.writeFileSync(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
+}
+
 export function materialize(kind, name, version) {
   const dir = versionDir(kind, name, version.id);
   const stamp = JSON.stringify(version.files || {});
   if (S.readText(path.join(dir, '.manifest')) === stamp) return dir;
-  const ignore = path.join(base(), '.gitignore');
-  if (!exists(ignore)) {
-    fs.mkdirSync(base(), { recursive: true });
-    fs.writeFileSync(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
-  }
+  ignoreViews();
   if (!staysIn(S.getRoot(), dir)) throw new S.HttpError(409, `${dir} leads outside the workspace, so this version was not laid out. Remove the link and try again.`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });

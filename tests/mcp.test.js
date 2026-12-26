@@ -115,6 +115,20 @@ describe('the tools', () => {
     assert.deepEqual(run.variants.map((v) => v.status), ['generating', 'generating']);
   });
 
+  test('flipbook_start_round names the approved scenes that show each option of a component', async () => {
+    put('components/Stub/Stub.tsx', 'export const Stub = () => <i />;\n');
+    put('components/Stub/spec.json', { name: 'Stub', kind: 'component', status: 'approved' });
+    put('pages/Door/Door.tsx', "import { Stub } from '@ds/Stub/Stub';\nexport const Door = () => <Stub />;\n");
+    put('pages/Door/spec.json', { name: 'Door', kind: 'page', status: 'approved' });
+    const stub = await call('flipbook_start_round', { kind: 'component', name: 'Stub', brief: 'Bigger.', count: 1, fromCurrent: true });
+    const door = await call('flipbook_start_round', { kind: 'page', name: 'Door', brief: 'Bigger.', count: 1, fromCurrent: true });
+    const said = textOf(stub);
+    assert.match(said, /inside the approved scenes that use Stub[^"]*: Door\. Start no scene round/);
+    assert.doesNotMatch(textOf(door), /inScenes/);
+    for (const r of [stub, door]) fs.rmSync(path.join(ROOT, 'runs', jsonOf(r).runId), { recursive: true });
+    for (const d of ['components/Stub', 'pages/Door']) fs.rmSync(path.join(ROOT, d), { recursive: true });
+  });
+
   test('flipbook_start_round takes flavors, refuses requirements, and always sends how to write a variant', async () => {
     const overview = jsonOf(await call('flipbook_overview'));
     const flavors = Object.values(overview.flavors.groups).flat();

@@ -42,6 +42,7 @@ import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemCheck
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
 import { goingSaid } from './going';
+import { InScenes } from './InScenes';
 import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
 import { About, Side, TryIt } from './Side';
@@ -428,7 +429,12 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       ) : (
         <div className="fb-solo">
           <NotesOn notes={talk.notes}><Pile {...shown} cards={strip} at={at} example={example} epoch={epoch} part={question?.part} spotOn={spotOn} others={(id) => othersReady(strip, id)} ask={(c) => askFor(run, c, name, quiet)} varsOf={(c) => tuning(c).vars} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} /></NotesOn>
-          {part && <Situations card={card} name={name} tokens={tokens} vars={tuning(card).vars} examples={playing.examples} example={example} tryWith={playing.tryWith} />}
+          {part && (
+            <div className="fb-beside">
+              <Situations card={card} name={name} tokens={tokens} vars={tuning(card).vars} examples={playing.examples} example={example} tryWith={playing.tryWith} />
+              {open && at !== NOW && card.state === 'ready' && !card.away && <InScenes key={at} run={run!.id} card={card} name={name} tokens={tokens} paper={single} />}
+            </div>
+          )}
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (

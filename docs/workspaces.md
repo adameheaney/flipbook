@@ -42,7 +42,7 @@ A step keeps the text of each file it changed, before and after. Undo writes the
 | Versions | Every earlier look, each file kept once (`versions/`) |
 | Rounds | The variants your agent wrote, with the ones you did not pick or dismissed (`runs/`) |
 | Undo history | The last 40 changes you made in Flipbook (`runs/.history/` and the texts it keeps in `runs/.blobs/`) |
-| Scratch | Version previews, rebuilt when needed (`versions/.view/`), and files older versions of Flipbook left with rounds |
+| Scratch | Version previews, and component options laid out inside your scenes, both rebuilt when needed (`versions/.view/`), and files older versions of Flipbook left with rounds |
 
 A file that is hard-linked into several places is counted once. The dialog lists what would be removed and how much each frees, before anything is removed:
 
@@ -52,7 +52,7 @@ A file that is hard-linked into several places is counted once. The dialog lists
 - dismissed rounds, on the same terms,
 - stored pieces nothing uses any more (`runs/.blobs/`),
 - version files no version uses (`versions/blobs/`),
-- outdated version previews (`versions/.view/`),
+- outdated version previews, and options laid out in scenes for a round that is decided (`versions/.view/`),
 - leftover undo steps (step files the undo list no longer names, left by a crash),
 - mood board images no pin uses (`board/`), once they are an hour old: an image whose pin you removed, or one you added and never pinned. An image a pin names in `board.json`, or in any step Undo still keeps, stays, and so does every image while `board.json` does not read. Other files you put in `board/` are left alone.
 

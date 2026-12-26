@@ -1,0 +1,96 @@
+import { put, read, resetRoot, ROOT } from './setup.js';
+import { beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as S from '../server/store.js';
+import * as St from '../server/storage.js';
+import { scenesWith, triedFilesAt, triedScenes } from '../server/versions/tried.js';
+
+const uses = (names) => names.map((n) => `import { ${n} } from '@ds/${n}/${n}';\n`).join('');
+const component = (name, imports = []) => {
+  put(`components/${name}/${name}.tsx`, `${uses(imports)}export const ${name} = () => <i>now</i>;\n`);
+  put(`components/${name}/spec.json`, { name, kind: 'component', status: 'approved' });
+};
+const scene = (name, imports, status = 'approved') => {
+  put(`pages/${name}/${name}.tsx`, `import './${name}.css';\n${uses(imports)}export const ${name} = () => <main />;\n`);
+  put(`pages/${name}/${name}.css`, '.home { color: red; }\n');
+  put(`pages/${name}/photo.png`, 'picture');
+  put(`pages/${name}/spec.json`, { name, kind: 'page', status });
+};
+const RUN = '20261226120000-card';
+const option = (text = 'option', status = 'ready') => {
+  put(`runs/${RUN}/run.json`, { id: RUN, kind: 'component', name: 'Card', brief: 'x', createdAt: '2026-12-26T12:00:00.000Z', variants: [{ id: 'a', status }] });
+  put(`runs/${RUN}/a/Card.tsx`, `${uses(['Badge'])}export const Card = () => <b>${text}</b>;\n`);
+  put(`runs/${RUN}/a/spec.json`, { name: 'Card', kind: 'component' });
+};
+const read0 = () => JSON.parse(read(`runs/${RUN}/run.json`));
+const file = (dir, f) => fs.readFileSync(path.join(ROOT, dir, f), 'utf8');
+
+describe('an option of a component inside the approved scenes that use it', () => {
+  beforeEach(() => {
+    resetRoot();
+    component('Badge');
+    component('Card', ['Badge']);
+    component('CardList', ['Card', 'Badge']);
+    scene('Home', ['Card', 'Badge']);
+    scene('Week', ['CardList']);
+    scene('Plain', ['Badge']);
+    scene('Draft', ['Card'], 'draft');
+    option();
+  });
+
+  test('lists approved scenes, also through another component', () => {
+    assert.deepEqual(scenesWith('Card').sort(), ['Home', 'Week']);
+    assert.deepEqual(triedScenes(RUN, 'a').scenes.map((s) => s.name).sort(), ['Home', 'Week']);
+    assert.deepEqual(scenesWith('Nothing'), []);
+  });
+
+  test('lays a scene out with the option, and leaves everything approved as it is', () => {
+    const before = file('pages/Home', 'Home.tsx');
+    const { dir } = triedScenes(RUN, 'a').scenes.find((s) => s.name === 'Home');
+    assert.match(file(dir, 'Home.tsx'), /from '\.\.\/\.\.\/components\/Card\/Card'/);
+    assert.match(file(dir, 'Home.tsx'), /from '@ds\/Badge\/Badge'/);
+    assert.equal(file(dir, 'photo.png'), 'picture');
+    assert.match(file(`${dir}/../../components/Card`, 'Card.tsx'), /option/);
+    assert.equal(file('pages/Home', 'Home.tsx'), before);
+    assert.match(file('components/Card', 'Card.tsx'), /now/);
+    assert.equal(triedFilesAt(dir).spec.name, 'Home');
+    assert.match(file('versions', '.gitignore'), /\.view\//);
+  });
+
+  test('reaches the option through a component in between', () => {
+    const { dir } = triedScenes(RUN, 'a').scenes.find((s) => s.name === 'Week');
+    assert.match(file(dir, 'Week.tsx'), /from '\.\.\/\.\.\/components\/CardList\/CardList'/);
+    assert.match(file(`${dir}/../../components/CardList`, 'CardList.tsx'), /from '\.\.\/\.\.\/components\/Card\/Card'/);
+  });
+
+  test('is laid out again only when something changed', () => {
+    const marks = () => Object.fromEntries(triedScenes(RUN, 'a').scenes.map((s) => [s.name, s.mark]));
+    const first = marks();
+    const at = fs.statSync(path.join(ROOT, triedScenes(RUN, 'a').scenes[0].dir, '.manifest')).mtimeMs;
+    assert.deepEqual(marks(), first);
+    assert.equal(fs.statSync(path.join(ROOT, triedScenes(RUN, 'a').scenes[0].dir, '.manifest')).mtimeMs, at);
+    option('another option');
+    assert.notEqual(marks().Home, first.Home);
+  });
+
+  test('refuses what is not an option of a component, and other folders', () => {
+    assert.throws(() => triedScenes(RUN, 'z'), /not an option/);
+    assert.throws(() => triedFilesAt(`versions/.view/tried/${RUN}/a/pages/Plain`), /does not use/);
+    assert.equal(triedFilesAt('versions/.view/pages/Home/v1'), null);
+    assert.equal(triedFilesAt(`versions/.view/tried/${RUN}/a/pages/../../../../../pages/Home`), null);
+    option('x', 'generating');
+    assert.deepEqual(triedScenes(RUN, 'a').scenes, []);
+  });
+
+  test('Clean up removes it once the round is decided', async () => {
+    const laid = path.join(ROOT, 'versions/.view/tried', RUN);
+    triedScenes(RUN, 'a');
+    await St.cleanup();
+    assert.ok(fs.existsSync(laid));
+    put(`runs/${RUN}/run.json`, { ...read0(), approved: 'a' });
+    await St.cleanup();
+    assert.ok(!fs.existsSync(laid));
+  });
+});

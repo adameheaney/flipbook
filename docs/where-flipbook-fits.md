@@ -17,7 +17,7 @@ Flipbook is for one person and their agent, on their own machine. Others can rea
 - **Options, not one answer.** A design round gives one to four variants, each drawn live in every example and state, side by side. Your agent says which one it would pick, and why. You approve one, or ask it to refine one or combine two.
 - **Directions to choose from.** **Explore ideas** has flavors (design directions), free component libraries rebuilt in your tokens, references and motion patterns, each one a request away. A tokens round tries different sets of token changes (colors, type, spacing) on your approved designs (or on a sample, before you have any), and nothing changes until you approve one.
 - **Cohesion that holds.** Everything is built from your tokens (once you have some) and rules, and every new design is asked to build on what you already approved. Change a token and the approved designs that use it are listed in Activity under **Worth another look**. Rules can carry a check, and the linter shows which designs break them.
-- **Nothing is lost.** Every look a design, the tokens, the rules or the product description has had is kept as a version, and you can go back to any of them.
+- **Nothing is lost.** Every look a design, the tokens, the rules, the product description or the design brief has had is kept as a version, and you can go back to any of them.
 
 ## How it fits together
 

@@ -70,6 +70,7 @@ export function changesBetween(kind, name, before, after) {
   if (kind === 'tokens') return tokenChanges(before['tokens.json'], after['tokens.json']);
   if (kind === 'rules') return ruleChanges(before['standards.json'], after['standards.json']);
   if (kind === 'product') return S.productChangeLines(before['product.md'], after['product.md']);
+  if (kind === 'design-brief') return S.designBriefChangeLines(before['design-brief.md'], after['design-brief.md']);
   return itemChanges(before, after, name);
 }
 

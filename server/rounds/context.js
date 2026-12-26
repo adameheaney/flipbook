@@ -17,7 +17,7 @@ import { appReady } from '../app/guide.js';
 import { productTitle } from '../workspace.js';
 
 export const DESIGN_FORMAT = `How to write a variant
-Each variant has its own folder in the workspace, runs/<round>/<variant>/, which flipbook_start_round gives. Write its files there, then call flipbook_write_variant: Flipbook checks the folder, lints and compiles it, marks the variant ready and answers with what it found. After any later change, call it again. A revision's folders start with the design it revises, so edit only what the request changes. In a decision round, write and finish 1A first: Flipbook copies it into every other option's empty folder, where each option changes only its own part. The folder holds these files and other .tsx or .css files named with letters, digits and dots, nothing else:
+Each variant has its own folder in the workspace, runs/<round>/<variant>/, which flipbook_start_round gives. Write its files there, then call flipbook_write_variant: Flipbook checks the folder, lints and compiles it, marks the variant ready and answers with what it found. Finish one variant before you write the next. After any later change, call it again. A revision's folders start with the design it revises, so edit only what the request changes. In a decision round, write and finish 1A first: Flipbook copies it into every other option's empty folder, where each option changes only its own part. The folder holds these files and other .tsx or .css files named with letters, digits and dots, nothing else:
 
 - <Name>.tsx: a React function component in TypeScript, a named export <Name> with an exported Props type. It may import any package installed for the workspace (react, react-dom, motion/react, lucide-react always; flipbook_guide "formats" covers adding one and preview limits), approved components and their parts (import { Card, CardTitle } from "@ds/Card/Card") and motionTokens from "@tokens". Use an approved component for what it already covers, unless the request asks to experiment, and change one only through its props and the values they offer. Mark the main parts with data-part="<kebab-name>" so the person can point at one.
 - <Name>.css: plain CSS that <Name>.tsx imports as './<Name>.css', or none of it applies; an empty one need not be imported. Classes start with "ds-" plus the kebab-case name, written in full: native nesting works, the Sass form "&__part" matches nothing. Every value is one of the workspace's tokens, if any, as var(--token). Hover, focus-visible and active are CSS pseudo-classes, not Motion props: the canvas forces them to show them side by side. For a missing token, use the closest; never invent one.
@@ -441,8 +441,8 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
   if (instruction?.trim()) add(`## Instruction for this round\n${instruction.trim()}`);
   const allIds = asked ? asked.flatMap(optionIds) : [];
   const after = 'then call flipbook_write_variant, and again after each change.';
-  if (asked) add(`Now write the ${allIds.length} options of "${name}", ${allIds.join(', ')}: write each one's files in its folder, ${after}`);
-  else add(count > 1 ? `Now write the ${count} variants of "${name}": write each one's files in its folder, ${after}` : `Now write "${name}": write its files in its folder, ${after}`);
+  if (asked) add(`Now write the ${allIds.length} options of "${name}", ${allIds.join(', ')}, one at a time: its files in its folder, then flipbook_write_variant, before you write the next. Call it again after each change.`);
+  else add(count > 1 ? `Now write the ${count} variants of "${name}" one at a time: its files in its folder, then flipbook_write_variant, before you write the next. Call it again after each change.` : `Now write "${name}": write its files in its folder, ${after}`);
   return parts;
 }
 

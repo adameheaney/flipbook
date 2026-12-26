@@ -164,7 +164,7 @@ describe('prompts', () => {
     const three = buildPrompt({ kind: 'component', name: 'Chip', brief: 'Make it', count: 3 });
     assert.doesNotMatch(three, /Reply now|=== VARIANT|in this one reply/);
     assert.match(three, /Pass the plan, a line "A: Name: idea\. Leads with: axis\." per variant \([^)]*\), with the first flipbook_write_variant, and recommend the one you would pick with the last\./);
-    assert.match(three, /Now write the 3 variants of "Chip": write each one's files in its folder, then call flipbook_write_variant, and again after each change\.$/);
+    assert.match(three, /Now write the 3 variants of "Chip" one at a time: its files in its folder, then flipbook_write_variant, before you write the next\. Call it again after each change\.$/);
     const one = buildPrompt({ kind: 'component', name: 'Chip', brief: 'Make it', count: 1 });
     assert.match(one, /Now write "Chip": write its files in its folder, then call flipbook_write_variant, and again after each change\.$/);
   });
@@ -212,7 +212,7 @@ describe('prompts', () => {
     assert.match(p, /a line "1A: Name: idea\. Leads with: axis\." per option/);
     assert.match(p, /pass recommend, a list of \{ variant, why \}: the option you would pick in each decision\./);
     assert.match(p, /the person picks one option per decision in Flipbook\. When they ask, combine the picks in a new round: flipbook_start_round with picks/);
-    assert.match(p, /Now write the 7 options of "Orders", 1A, 1B, 1C, 2A, 2B, 3A, 3B: write each one's files in its folder, then call flipbook_write_variant, and again after each change\.$/);
+    assert.match(p, /Now write the 7 options of "Orders", 1A, 1B, 1C, 2A, 2B, 3A, 3B, one at a time: its files in its folder, then flipbook_write_variant, before you write the next\. Call it again after each change\.$/);
   });
 
   test('a decision round that revises the current design makes it the base', () => {
@@ -231,7 +231,7 @@ describe('prompts', () => {
     assert.match(p, /## Variants\nWrite 3 variants, A, B, C\. Make them clearly different designs, not the same parts rearranged, and each still does everything the request names\. Pass the plan, a line "A: Name: idea\. Leads with: axis\." per variant \(layout, density, emphasis, color role, shape, motion or type scale\), with the first flipbook_write_variant, and recommend the one you would pick with the last\./);
     assert.doesNotMatch(p, /## Decisions|data-part="<part>"/);
     assert.equal(p, buildPrompt({ kind: 'component', name: 'Chip', brief: 'Make it', count: 3, decisions: [] }));
-    assert.match(p, /Now write the 3 variants of "Chip": write each one's files in its folder, then call flipbook_write_variant, and again after each change\.$/);
+    assert.match(p, /Now write the 3 variants of "Chip" one at a time: its files in its folder, then flipbook_write_variant, before you write the next\. Call it again after each change\.$/);
   });
 
   test('designNote drops where an imported token came from and keeps what it is for', async () => {

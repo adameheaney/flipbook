@@ -150,7 +150,7 @@ export const TOOLS = [
   {
     name: 'flipbook_write_variant',
     title: 'Finish a variant',
-    description: "Call after writing a variant's files in its folder (flipbook_start_round gives the folders): Flipbook checks the folder, lints, compiles and marks it ready. Call again after each change. Pass plan with the first variant and, in a round of two or more, recommend with the last.",
+    description: "Call as soon as a variant's files are in its folder (flipbook_start_round gives the folders), before you write the next: Flipbook checks, lints and compiles it and shows it to the person. Call again after each change. Pass plan with the first variant and, in a round of two or more, recommend with the last.",
     inputSchema: {
       type: 'object',
       required: ['runId', 'variant'],

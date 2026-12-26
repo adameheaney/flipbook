@@ -143,6 +143,8 @@ const NATIVE_OPEN = 'dialog[open], :popover-open:not([data-spotlight])';
 const OTHER_OPEN = '[role="dialog"], [role="alertdialog"], [role="menu"], [aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]';
 const somethingOpen = (doc: Document) => Boolean(doc.querySelector(NATIVE_OPEN)) || Array.from(doc.querySelectorAll(OTHER_OPEN)).some((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
 
+const ESCAPE = { key: 'Escape', code: 'Escape', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, repeat: false };
+
 function forwardKeys(id: number, doc: Document) {
   let open = false;
   doc.addEventListener('keydown', (e) => {
@@ -185,7 +187,7 @@ async function mount(id: number, name: string, away: number, { override, ...opts
     },
   );
   one.doc = win.document;
-  one.pointing = pointingIn(win, one.doc, { pointed: (seen) => post({ t: 'pointed', id, seen }), tracked: (seen) => post({ t: 'tracked', id, seen }) });
+  one.pointing = pointingIn(win, one.doc, { pointed: (seen) => post({ t: 'pointed', id, seen }), tracked: (seen) => post({ t: 'tracked', id, seen }), left: () => post({ t: 'key', id, press: ESCAPE }) });
   here.set(id, one);
   shownDesigns.set(id, one);
   one.unwake = wakeOnChange(win as Window & typeof globalThis, one.doc);

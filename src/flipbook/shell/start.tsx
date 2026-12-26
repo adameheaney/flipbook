@@ -17,6 +17,7 @@ import '../settings/settings.css';
 import '../help/help.css';
 import '../search/search.css';
 import '../sync/sync.css';
+import './forced.css';
 import { createSync } from '../sync/syncing';
 import { tunedList } from '../../tuning';
 import { picksNow } from '../flip/picks';

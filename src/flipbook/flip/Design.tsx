@@ -205,7 +205,7 @@ export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetPro
   useEffect(() => {
     if (waiting || failed || !drawing.tried.current) return;
     drawing.tried.current = false;
-    if (document.activeElement === document.body) box.current?.focus();
+    if (document.activeElement?.matches('body, .fb-main')) box.current?.focus();
   }, [waiting, failed]);
   return (
     <div ref={box} tabIndex={-1} className="fb-sheet" data-paper={paper} data-waiting={waiting || Boolean(failed) || undefined} data-placing={(small && !placed) || undefined}>

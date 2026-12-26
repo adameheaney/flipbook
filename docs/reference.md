@@ -93,7 +93,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         preview/parts.html shows every basic component, in the dev server only.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it
-                        follows the files, shortcuts.ts the keys, theme.ts light and dark, teller.ts what the agent hears is open, picked
+                        follows the files, shortcuts.ts the keys, theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
                         and tuned, undoing.ts what Ctrl+Z and Ctrl+Shift+Z do (a message still on screen is undone by its own button);
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the

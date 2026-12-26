@@ -245,7 +245,9 @@ describe('truncated and clipped content', () => {
     assert.equal(hiddenShare(clip, { left: 240, top: 0, right: 300, bottom: 40 }), 1);
   });
   test('text stacked about a word to a line in a narrow column is squeezed; a short label or a normal paragraph is not', () => {
-    assert.equal(isSqueezed(120, 6, 32, 7, widthOfDesign([120], 300)), false);
+    assert.equal(isSqueezed(120, 6, 32, 7, widthOfDesign([120], 300, 472)), true, 'a design that shrank with the frame leaves room beside it');
+    assert.equal(isSqueezed(120, 6, 32, 7, widthOfDesign([120], 300, 120)), false, 'a design of a fixed width has none to give');
+    assert.equal(isSqueezed(204, 5, 40, 6, widthOfDesign([268], 300, 1140)), false, 'a headline that fills a padded card as wide as the frame');
     assert.equal(isSqueezed(120, 6, 32, 7, widthOfDesign([120, 160], 300)), true);
     assert.deepEqual([widthOfDesign([0], 300), widthOfDesign([], 300)], [300, 300]);
     assert.equal(isSqueezed(62, 9, 13, 11), true);

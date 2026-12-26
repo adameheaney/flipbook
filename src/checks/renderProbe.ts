@@ -1,7 +1,7 @@
 import type { Measured, ShapeEl } from '../bentoTypes';
 import { NOT_RENDERED } from './checkHealth';
 import { DEFAULT_DEVICE, DEVICE_WIDTHS } from '../devices';
-import { blankIn, clippedIn, contrastIn, drawnIn, errorsIn, lookLines, overflowIn, overlapIn, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
+import { blankIn, clippedIn, contrastIn, designWidths, drawnIn, errorsIn, lookLines, overflowIn, overlapIn, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
 import { isWide, KINDS, kindOfDirPath } from '../kinds';
 import { whileProbing } from '../clipboardGuard';
 import { frames, mount, sleep, STAGE_MS, stopped, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
@@ -79,7 +79,8 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     const cut = truncationIn(doc, win, true);
     add('truncation', cut, 3);
     const clipped = clippedIn(doc, win);
-    const squeezedWide = squeezedIn(doc, win, true);
+    const squeezedWide = squeezedIn(doc, win);
+    const inWide = designWidths(doc, win);
     add('overflow', squeezedWide, 2);
     frame.style.inlineSize = `${NARROW[kind]}px`;
     await sleep(350);
@@ -87,7 +88,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('overlap', [...new Set([...covered, ...overlapIn(doc, win)])], 3);
     add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
-    add('overflow', squeezedIn(doc, win).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
+    add('overflow', squeezedIn(doc, win, inWide).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
   } finally {
     grid.remove();
   }

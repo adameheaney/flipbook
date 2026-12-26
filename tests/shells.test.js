@@ -217,9 +217,9 @@ describe('the shell a scene is in is the person\'s choice', () => {
     assert.deepEqual(S.keptShell(undefined, { props: { title: 'New' } }), { props: { title: 'New' } });
     assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, undefined), { name: 'Main', props: { title: 'Old' } });
     assert.deepEqual(S.keptShell(undefined, { name: 'Main', props: {} }), undefined);
-    assert.equal(S.keptShell(undefined, 'none'), 'none');
-    assert.equal(S.keptShell({ status: 'approved' }, 'none'), undefined, 'the person moved it to the default shell');
-    assert.deepEqual(S.keptShell({ shell: { name: 'Main', props: { title: 'Old' } } }, 'none'), { name: 'Main', props: { title: 'Old' } });
+    assert.equal(S.keptShell(undefined, 'none', true), 'none');
+    assert.equal(S.keptShell(undefined, 'none'), undefined, 'the person moved it to the default shell');
+    assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, 'none', true), { name: 'Main', props: { title: 'Old' } });
   });
 
   test('a round of a sign-in page with no shell is previewed with no shell', () => {

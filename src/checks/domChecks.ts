@@ -416,12 +416,14 @@ export function clippedIn(doc: Document, win: Window): string[] {
   return out;
 }
 
-function designWidth(stage: Element, win: Window): number {
+function designWidth(stage: Element, win: Window, inWide?: number): number {
   const roots = Array.from(stage.children).filter((c) => visible(c as HTMLElement, win));
-  return widthOfDesign(roots.map((c) => c.getBoundingClientRect().width), stage.getBoundingClientRect().width);
+  return widthOfDesign(roots.map((c) => c.getBoundingClientRect().width), stage.getBoundingClientRect().width, inWide);
 }
 
-export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
+export const designWidths = (doc: Document, win: Window) => new Map(Array.from(doc.querySelectorAll('.pv-stage'), (stage) => [stage, designWidth(stage, win)]));
+
+export function squeezedIn(doc: Document, win: Window, inWide?: Map<Element, number>): string[] {
   const out: string[] = [];
   for (const stage of Array.from(doc.querySelectorAll('.pv-stage'))) {
     for (const el of Array.from(stage.querySelectorAll<HTMLElement>('*'))) {
@@ -431,8 +433,8 @@ export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
       const size = parseFloat(cs.fontSize) || 14;
       const line = parseFloat(cs.lineHeight) || size * 1.4;
       const box = el.getBoundingClientRect();
-      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length, designWidth(stage, win))) continue;
-      out.push(`In ${cellQ(stage)}${wide ? '' : ' in a narrow frame'}, ${quoted(own)} is squeezed into a column ${Math.round(box.width)}px wide, about a word to a line: let what sits beside it (an action, a button, a meta column) move below the text when the width runs out`);
+      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length, designWidth(stage, win, inWide?.get(stage)))) continue;
+      out.push(`In ${cellQ(stage)}${inWide ? ' in a narrow frame' : ''}, ${quoted(own)} is squeezed into a column ${Math.round(box.width)}px wide, about a word to a line: let what sits beside it (an action, a button, a meta column) move below the text when the width runs out`);
       break;
     }
   }

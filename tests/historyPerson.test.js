@@ -1,4 +1,4 @@
-import { ROOT, read, resetRoot } from './setup.js';
+import { ROOT, read, resetRoot, wait } from './setup.js';
 import { test, describe, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -172,6 +172,7 @@ describe('undoing a rename after the round moved on', () => {
   test('Redo does not take an item away from under a round the agent started since', async () => {
     const id = await round();
     assert.equal((await api('POST', '/api/dismiss', { runId: id })).status, 200);
+    await wait(5);
     const next = await round();
     assert.equal(await step('undo'), 'ok');
     assert.match(await step('redo'), new RegExp(`^409 .*${next}`));

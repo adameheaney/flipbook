@@ -9,6 +9,8 @@ import * as W from '../server/workspace.js';
 import { EventEmitter } from 'node:events';
 import { topicOf, syncCompiledTokens, snapshot, watchWorkspace, createEvents, namesRoot, TOPICS } from '../server/watch.js';
 
+const settled = () => wait(500);
+
 function recorder() {
   const events = [];
   let waiter = null;
@@ -102,9 +104,10 @@ for (const forcePoll of [false, true]) {
   describe(`watchWorkspace (${forcePoll ? 'polling fallback' : 'fs.watch'})`, () => {
     let stop;
     let rec;
-    before(() => {
+    before(async () => {
       resetRoot();
       S.compileTokens();
+      await settled();
     });
     beforeEach(async () => {
       rec = recorder();
@@ -244,9 +247,11 @@ describe('watchWorkspace follows a workspace switch', () => {
     try {
       W.openWorkspace(repo);
       assert.deepEqual(await rec.next(), [...TOPICS].sort());
+      await settled();
+      const heard = rec.events.length;
       put('standards.json', []);
       await wait(500);
-      assert.equal(rec.events.length, 1, 'the old root is no longer watched');
+      assert.equal(rec.events.length, heard, 'the old root is no longer watched');
       fs.writeFileSync(path.join(repo, '.flipbook', 'standards.json'), '[]\n');
       assert.deepEqual(await rec.next(), ['standards']);
     } finally {
@@ -259,6 +264,7 @@ describe('watchWorkspace follows a workspace switch', () => {
 describe('createEvents (GET /api/events)', () => {
   test('streams { topics } as Server-Sent Events and drops a client that disconnects', async () => {
     resetRoot();
+    await settled();
     const events = createEvents();
     const server = http.createServer((req, res) => events.serve(req, res));
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -396,6 +402,7 @@ describe('the store cache while the watcher reports changes', () => {
   test('with the real watcher: a hand edit is read fresh by the time the app is told', async () => {
     resetRoot();
     S.createArtifact('component', 'Chip', 'Before.');
+    await settled();
     const rec = recorder();
     const stop = watchWorkspace(rec.notify);
     try {

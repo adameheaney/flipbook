@@ -92,9 +92,10 @@ describe('where the window opens', () => {
 });
 
 describe('the connector an agent starts', () => {
-  const home = path.join(TMP, 'connector-home');
+  const home = path.join(TMP, 'home');
   const env = { ...process.env, FLIPBOOK_CONFIG_DIR: home };
   let server;
+  const open = () => once(server.listen(pipePath(env)), 'listening');
   const heard = [];
   const talk = (messages) => new Promise((resolve) => {
     const child = spawn(process.execPath, [CONNECTOR], { env, stdio: ['pipe', 'pipe', 'inherit'] });
@@ -132,7 +133,7 @@ describe('the connector an agent starts', () => {
         res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { ok: true } }));
       });
     });
-    await new Promise((resolve) => server.listen(pipePath(env), resolve));
+    await open();
     const out = await talk([HELLO]);
     assert.deepEqual(out, [{ jsonrpc: '2.0', id: 1, result: { ok: true } }]);
     assert.deepEqual(heard, [['initialize', null]]);
@@ -152,7 +153,7 @@ describe('the connector an agent starts', () => {
     send(HELLO);
     await until(1);
     assert.deepEqual(heard, []);
-    await new Promise((resolve) => server.listen(pipePath(env), resolve));
+    await open();
     send({ id: 2, method: 'tools/call', params: { name: 'a' } });
     send({ id: 3, method: 'tools/call', params: { name: 'b' } });
     await until(3);

@@ -65,7 +65,8 @@ export function cardsOf(run: Run | undefined, artifact: Artifact | undefined, pa
 export function putAside(run: Run, last: Variant[], past: Variant[] | null): Variant[] {
   if (past) return past;
   const here = new Set(run.variants.map((v) => v.id));
-  return last.filter((v) => !here.has(v.id)).map((v) => ({ ...v, left: v.left ?? (run.approved ? 'unpicked' : 'dismissed') }));
+  const once = new Map(last.filter((v) => !here.has(v.id)).map((v) => [v.id, v]));
+  return [...once.values()].map((v) => ({ ...v, left: v.left ?? (run.approved ? 'unpicked' : 'dismissed') }));
 }
 
 export function questionsOf(run: Run | undefined): Decision[] {

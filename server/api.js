@@ -23,6 +23,7 @@ import { ruleEffects, rulesOn } from './checks/ruleEffect.js';
 import { ruleCatalog } from './checks/ruleCatalog.js';
 import { activityList, activityCall } from './mcp/agentLog.js';
 import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds } from './rounds/generate.js';
+import { tokensSince } from './rounds/drawnWith.js';
 import { designGuide, setDesignGuideOn, copyDesignGuideToWorkspace } from './rounds/designGuide.js';
 import { createEvents, syncCompiledTokens } from './watch.js';
 import { nounOf } from './kinds.js';
@@ -257,6 +258,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       return { ok: true };
     case 'GET /api/runs/quiet':
       return { quiet: quietRounds(S.listAllRuns().filter((r) => !S.isChanging(r.id)), S.getRoot()) };
+    case 'GET /api/runs/tokens-since':
+      return { since: q.run ? tokensSince(S.getRun(S.checkRunId(q.run))) : {} };
     case 'GET /api/runs/past':
       return S.pastOptions();
     case 'POST /api/approve/again':

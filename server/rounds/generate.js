@@ -10,6 +10,7 @@ import { startTokenRound } from './tokenRound.js';
 import { pickDir, VERSION_PICK } from '../versions.js';
 import { homeProblem, madeBefore, refuseDismissed, refusePicked, removeRound, removeVariants } from './dropped.js';
 import { deleteArtifact } from '../artifacts.js';
+import { drawnWith } from './drawnWith.js';
 import { shapeOf, nearDuplicates } from '../checks/variantShape.js';
 import { cleanPick, tunedKnobs, carryKnobs, carryNote } from './knobCarry.js';
 import { cleanCells } from '../useCases.js';
@@ -573,7 +574,7 @@ function storeVariant(run, v, result, { again, keepWords }) {
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), drawnWith: drawnWith(result.files, result.spec.uses.components), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }

@@ -5,9 +5,13 @@ import { NAME_RE } from './names.js';
 import { assertParses, hash, readJson, writeJson } from './files.js';
 
 const standardsFile = () => path.join(getRoot(), 'standards.json');
-export const getStandards = () => readJson(standardsFile(), []);
+export const getStandards = () => {
+  const list = readJson(standardsFile(), []);
+  return Array.isArray(list) ? list : [];
+};
 export function saveStandards(list) {
   assertParses(standardsFile());
+  if (!Array.isArray(readJson(standardsFile(), []))) throw new HttpError(409, 'standards.json is not a list of rules, so Flipbook changes nothing in it. Fix it by hand first.');
   writeJson(standardsFile(), normalizeStandards(list, getStandards()));
 }
 export const writeStandardsAsIs = (list) => writeJson(standardsFile(), list);

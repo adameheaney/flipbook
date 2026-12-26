@@ -8,6 +8,7 @@ import * as H from '../server/history/history.js';
 import { health } from '../server/overview.js';
 import { checkTokens } from '../server/checks/tokenCheck.js';
 import { saidOf } from '../server/diskErrors.js';
+import { overview } from '../server/mcp/overview.js';
 import { fixAsk, unreadSays } from '../src/flipbook/shell/unread.ts';
 
 const at = (rel) => path.join(S.getRoot(), ...rel.split('/'));
@@ -17,7 +18,7 @@ const put = (rel, text) => {
   S.forget();
 };
 const run = '20260101000000-abcd';
-const real = { writeFileSync: fs.writeFileSync, appendFileSync: fs.appendFileSync };
+const real = { writeFileSync: fs.writeFileSync, readFileSync: fs.readFileSync };
 const full = (file) => Object.assign(new Error(`ENOSPC: no space left on device, write '${file}'`), { code: 'ENOSPC', syscall: 'write', path: file });
 
 afterEach(() => {
@@ -55,6 +56,53 @@ describe('a file with a mistake in it', () => {
     assert.equal(S.unreadableFiles()[0].what, 'the rules');
   });
 
+  test('rules of another shape are named, not used, and not written over', () => {
+    for (const text of ['{}', 'null', '"x"']) {
+      put('standards.json', text);
+      assert.deepEqual(S.getStandards(), []);
+      assert.equal(overview().health.unreadable.files.length, 1);
+      assert.throws(() => S.saveStandards([]), { status: 409 });
+      assert.equal(fs.readFileSync(at('standards.json'), 'utf8'), text);
+    }
+  });
+
+  test('a round or a board of another shape is named, an empty board is not', () => {
+    put(`runs/${run}/run.json`, '{"variants":[null]}');
+    put('board.json', '{"pins":{}}');
+    assert.deepEqual(S.unreadableFiles().map((f) => f.file), ['board.json', `runs/${run}/run.json`]);
+    put('board.json', '');
+    assert.equal(S.unreadableFiles().length, 1);
+    fs.rmSync(at('board.json'));
+  });
+
+  test('a file that was locked for a moment is not called broken', () => {
+    put('components/Good/spec.json', '{"name":"Good"}');
+    S.watching(S.getRoot(), true);
+    fs.readFileSync = (file, ...rest) => {
+      fs.readFileSync = real.readFileSync;
+      throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+    };
+    try {
+      assert.deepEqual(S.unreadableFiles(), []);
+      assert.equal(S.getArtifact('component', 'Good').name, 'Good');
+    } finally {
+      S.watching(S.getRoot(), false);
+    }
+  });
+
+  test('no writer goes over a design file that cannot be read', () => {
+    put('components/Bad/spec.json', '{');
+    assert.throws(() => S.saveSpec('component', 'Bad', {}), { status: 409 });
+    assert.equal(fs.readFileSync(at('components/Bad/spec.json'), 'utf8'), '{');
+  });
+
+  test('the line is found even when the error gives none', () => {
+    put('components/Bad/spec.json', '{\n  "a": "x, }",\n  "status": approved\n}');
+    assert.match(S.unreadableFiles()[0].error, /line 3/);
+    put('components/Bad/spec.json', '{\n  "a":\n}');
+    assert.match(S.unreadableFiles()[0].error, /line 3/);
+  });
+
   test('nothing is said when every file reads', () => {
     S.createArtifact('component', 'Good', '');
     assert.deepEqual(S.unreadableFiles(), []);
@@ -85,10 +133,10 @@ describe('typing mistakes in tokens', () => {
     assert.match(p.text, /color\.text has no "\$value".*"\$vaule"/);
   });
   test('an ordinary group, empty or with a description, is fine', () => {
-    assert.deepEqual(checkTokens({ color: { $type: 'color', $description: 'x', text: { $value: '#111' } }, space: { $description: 'later' }, size: { $custom: 1, a: { $value: '1px' } } }), []);
+    assert.deepEqual(checkTokens({ color: { $type: 'color', $description: 'x', text: { $value: '#111' } }, space: { $description: 'later' }, note: { $comment: 'x' }, same: { $ref: '#/color/text' }, size: { $custom: 1, a: { $value: '1px' } } }), []);
   });
   test('a color that is not a color is named, in dark too', () => {
-    const said = checkTokens({ a: { $value: '#12g' }, b: { $value: '#fff', $extensions: { mode: { dark: '#12345' } } }, c: { $value: '#ffffff80' }, d: { $value: '{a}' } }).map((p) => p.text);
+    const said = checkTokens({ a: { $value: '#12g' }, b: { $value: '#fff', $extensions: { mode: { dark: '#12345' } } }, c: { $value: '#ffffff80' }, d: { $value: '{a}' }, e: { $value: '#0000001a 0 1px 2px' }, f: { $value: '#fff, #000' }, g: { $type: 'other', $value: '#icon' }, h: { $type: 'string', $value: '#icon' } }).map((p) => p.text);
     assert.equal(said.length, 2);
     assert.match(said[0], /^a is #12g, which is not a color/);
     assert.match(said[1], /^b is #12345 in dark/);
@@ -130,5 +178,12 @@ describe('a disk that refuses a write', () => {
     assert.equal(fs.readFileSync(at('components/Good/Good.css'), 'utf8'), '.good {}');
     assert.equal(fs.existsSync(at('components/Good/spec.json')), true);
     assert.match(saidOf(e), /disk is full.*could not be put back either: components\/Good\/Good\.tsx\.$/);
+  });
+
+  test('a change whose Undo step cannot be saved is taken back too', async () => {
+    put('product.md', 'Before');
+    fs.writeFileSync = (file, ...rest) => (/\.history/.test(String(file)) ? (() => { throw full(file); })() : real.writeFileSync(file, ...rest));
+    await assert.rejects(H.track('Changed it', () => fs.promises.writeFile(at('product.md'), 'After').then(() => S.forget())), { code: 'ENOSPC' });
+    assert.equal(fs.readFileSync(at('product.md'), 'utf8'), 'Before');
   });
 });

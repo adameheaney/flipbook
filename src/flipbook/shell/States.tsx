@@ -4,6 +4,7 @@ import { Copy, RefreshCw } from '../icons';
 import { Button, Field, Note } from '../ui';
 import { useCopy, useLive, useTools } from './context';
 import { ForAgent, useToAgent } from './ForAgent';
+import { useAnswer } from './useAnswer';
 import { fixAsk, unreadSays, type Unread } from './unread';
 
 const START = 'npm start';
@@ -99,16 +100,12 @@ export function StopBar() {
 }
 
 export function UnreadBar({ off }: { off: string[] }) {
-  const { api } = useTools();
-  const { phase, project, runs } = useLive();
+  const { phase } = useLive();
   const toAgent = useToAgent();
-  const [files, setFiles] = useState<Unread[]>([]);
-  useEffect(() => {
-    let here = true;
-    if (phase === 'ready') void api.get<{ files: Unread[] }>('unreadable').then((a) => here && setFiles(a.files), () => {});
-    return () => void (here = false);
-  }, [api, phase, project, runs]);
-  const told = files.filter((f) => !off.includes(f.file));
+  const { data, load } = useAnswer<{ files: Unread[] }>('unreadable', 'tokens', 'standards', 'artifacts', 'runs', 'board');
+  const { workspace } = useLive();
+  useEffect(() => void load().catch(() => {}), [phase, workspace?.current.root]);
+  const told = (data?.files ?? []).filter((f) => !off.includes(f.file));
   if (phase !== 'ready' || !told.length) return null;
   const { title, line } = unreadSays(told);
   return (

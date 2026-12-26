@@ -37,7 +37,7 @@ export function shellIndex() {
   for (const name of listDir(base)) {
     if (!NAME_RE.test(name)) continue;
     const spec = readJson(path.join(base, name, 'spec.json'), null);
-    if (!spec) continue;
+    if (!isObject(spec)) continue;
     byName.set(name, { spec, hasCode: Boolean(readText(path.join(base, name, `${name}.tsx`))) });
   }
   const names = [...byName.keys()];
@@ -187,6 +187,7 @@ export function itemHomes(name) {
 }
 
 export function saveSpec(kind, name, spec) {
+  refuseUnreadable(specRel(kind, name));
   writeJson(path.join(artifactDir(kind, name), 'spec.json'), { ...spec, name, kind });
 }
 

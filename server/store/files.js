@@ -135,6 +135,10 @@ export function jsonEntry(file) {
       return null;
     }
   }
+  if (text === undefined) {
+    jsonCache.delete(file);
+    return { ok: false };
+  }
   const was = jsonCache.get(file);
   const kept = found.settled === false && text !== undefined ? { ...found, text } : found;
   if (was?.text !== undefined && was.text === text) return remember(jsonCache, file, { ...kept, ok: was.ok, value: was.value, load: was.load });

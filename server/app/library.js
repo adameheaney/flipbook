@@ -319,6 +319,11 @@ async function planned({ ids = [], shell = '', exclude = [], settle = false, rep
     if (i % 4 === 3) await pause();
     const kind = e.item?.kind ?? (e.kind === 'shell' || named(e, frame) ? 'shell' : 'component');
     const name = e.item?.name ?? itemName(e.component.name);
+    const broken = S.unreadableSpec(kind, name);
+    if (broken) {
+      kept.push(`${name}: ${S.unreadableText(broken)}`);
+      continue;
+    }
     if (!e.item && taken.has(name.toLowerCase())) {
       out.clashes.push({ name, file: e.component.file });
       kept.push(`${name}: Flipbook already has a design with that name, so the app's ${e.component.file} was left out`);

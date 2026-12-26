@@ -70,7 +70,7 @@ Flipbook watches the folder with the system's file watcher and, while it does, c
 
 ### When a file cannot be read
 
-When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a round's `run.json` has a mistake in it or is empty, Flipbook leaves out only what is in that file and keeps everything else open. A bar at the top names the file and the line, with a button that gives your agent the words to fix it (`GET /api/unreadable`), and `flipbook_overview` lists the same files under `health.unreadable`. Flipbook changes nothing in such a file: opening its item or round, and approving a design onto it, is refused with the file's name and the mistake.
+When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a round's `run.json` has a mistake in it, Flipbook leaves out only what is in that file and keeps everything else open. A bar at the top names the file, and the line when it is known, with a button that gives your agent the words to fix it (`GET /api/unreadable`), and `flipbook_overview` lists the same files under `health.unreadable`. Flipbook changes nothing in such a file: opening its item or round, and approving a design onto it, is refused with the file's name and the mistake.
 
 ### When the disk refuses a write
 

@@ -183,6 +183,7 @@ const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-
 
 function rollBack(before, dirs, texts) {
   const left = [];
+  let unknown = false;
   try {
     const now = { ...capture(dirs), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1])) };
     const was = { ...before, ...texts };
@@ -200,9 +201,16 @@ function rollBack(before, dirs, texts) {
       }
     }
   } catch {
-    left.push('the files of the change');
+    unknown = true;
   }
-  return left.filter((rel) => !rel.includes('.') || readTracked(S.getRoot(), rel) !== (before[rel] ?? texts[rel] ?? null));
+  const missed = left.filter((rel) => readTracked(S.getRoot(), rel) !== (before[rel] ?? texts[rel] ?? null));
+  if (unknown) missed.push('the files of the change');
+  try {
+    S.compileTokens();
+  } catch {
+    missed.push('tokens.css');
+  }
+  return missed;
 }
 
 function failed(e, left) {
@@ -228,11 +236,12 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
   const texts = runTexts(ids);
   const marksBefore = Object.fromEntries(ids.map((id) => [id, marksOf(id)]));
   const homesBefore = Object.fromEntries(safeIds(runDirs).map((id) => [id, homeOf(id)]));
+  const putBack = (e) => failed(e, rollBack(before, dirs, texts));
   let out;
   try {
     out = await action();
   } catch (e) {
-    throw failed(e, rollBack(before, dirs, texts));
+    throw putBack(e);
   }
   const after = capture(dirs);
   const changes = {};
@@ -249,15 +258,20 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
   if (!Object.keys(changes).length && !Object.keys(runs).length) return out;
   const homes = Object.fromEntries(Object.entries(homesBefore).filter(([id, home]) => home && changes[runFile(id)]?.after === null));
   const index = readIndex();
-  for (const gone of index.entries.splice(index.at + 1)) fs.rmSync(snapFile(gone.id), { force: true });
+  const old = index.entries.splice(index.at + 1).map((e) => e.id);
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  S.writeJson(snapFile(id), { v: 2, refs: packChanges(changes), ...(Object.keys(runs).length ? { runs } : {}), ...(Object.keys(homes).length ? { homes } : {}) }, { compact: true });
+  const step = () => ({ v: 2, refs: packChanges(changes), ...(Object.keys(runs).length ? { runs } : {}), ...(Object.keys(homes).length ? { homes } : {}) });
   index.entries.push({ id, label, at: new Date().toISOString() });
-  const evicted = [];
-  while (index.entries.length > MAX) evicted.push(index.entries.shift().id);
-  for (const gone of evicted) fs.rmSync(snapFile(gone), { force: true });
+  while (index.entries.length > MAX) old.push(index.entries.shift().id);
   index.at = index.entries.length - 1;
-  writeIndex(index);
+  try {
+    S.writeJson(snapFile(id), step(), { compact: true });
+    writeIndex(index);
+  } catch (e) {
+    fs.rmSync(snapFile(id), { force: true });
+    throw putBack(e);
+  }
+  for (const gone of old) fs.rmSync(snapFile(gone), { force: true });
   onStep(id);
   return out;
 }

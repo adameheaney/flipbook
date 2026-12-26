@@ -332,10 +332,14 @@ export function assertParses(file) {
 
 export const drawnCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')])));
 export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));
-export const windowsCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')])));
+const withWindowsEndings = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')]));
+const codeAsStored = (dir, files) => Object.fromEntries(Object.keys(files).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
+const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replace(/\r+\n/g, '\n')]));
 
-export function isCodeOf(dir, stored) {
-  const files = readCode(dir);
+export const earlierCodeHashes = (dir, files = readCode(dir)) => [codeHash(withWindowsEndings(files)), codeHash(codeAsStored(dir, files))];
+
+export function isCodeOf(dir, stored, files = readCode(dir)) {
   if (codeHash(files) === stored) return true;
-  return codeHash(Object.fromEntries(Object.keys(files).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]))) === stored;
+  const raw = codeAsStored(dir, files);
+  return codeHash(raw) === stored && codeHash(plainCode(raw)) === codeHash(files);
 }

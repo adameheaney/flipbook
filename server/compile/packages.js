@@ -78,9 +78,10 @@ const BUNDLERS = ['vite', 'webpack', '@rsbuild/core', '@rspack/core', 'parcel', 
 const PAGES = ['index.html', 'public/index.html', 'src/index.html', ...['main', 'index', 'App'].flatMap((name) => [`src/${name}.tsx`, `src/${name}.jsx`])];
 const isPackage = (dir) => fs.existsSync(path.join(dir, 'package.json'));
 const CODE_DEPTH = 5;
+const IS_CODE = /\.(?:[cm]?[jt]sx?|astro|mdx|vue|svelte)$/i;
 const holdsCode = (dir, depth = CODE_DEPTH) => {
   try {
-    return !isPackage(dir) && (fs.readdirSync(dir).some((name) => /\.[jt]sx?$/.test(name)) || (depth > 1 && !foldersIn(dir).some(isPackage) && foldersIn(dir).some((inside) => holdsCode(inside, depth - 1))));
+    return !isPackage(dir) && (fs.readdirSync(dir).some((name) => IS_CODE.test(name)) || (depth > 1 && !foldersIn(dir).some(isPackage) && foldersIn(dir).some((inside) => holdsCode(inside, depth - 1))));
   } catch {
     return false;
   }

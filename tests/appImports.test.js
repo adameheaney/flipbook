@@ -769,6 +769,11 @@ test('a root app with workspaces and no config file is still the app, and shared
     assert.equal(home(), 'docs', 'nor with a script beside them');
     put('pages/readme.md', '# Notes');
     assert.equal(home(), 'docs', 'a folder of text alone is not code');
+    for (const page of ['index.astro', 'notes.mdx', 'Cart.vue', 'Cart.svelte', 'api.mjs']) {
+      put(`pages/shop/${page}`, '');
+      assert.equal(home(), null, `${page} is code`);
+      clear('pages/shop');
+    }
     put('pages/shop/orders/index.tsx', '');
     assert.equal(home(), null, 'code further down is');
     clear('pages');

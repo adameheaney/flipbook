@@ -22,7 +22,7 @@ import { tunedList } from '../../tuning';
 import { picksNow } from '../flip/picks';
 import { createTunes } from '../item/tunes';
 import { createLook, followApp } from '../flip/look';
-import { createLeftOut } from '../flip/otherLooks';
+import { createLeftOut, wantedAgain } from '../flip/otherLooks';
 import { modesOf } from '../tokens/contrast';
 import type { Tools } from './context';
 import { createToasts } from '../ui';
@@ -101,6 +101,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     news: createNews(localStorage),
     theme,
   };
+  wantedAgain(tools.look, tools.leftOut);
   new MutationObserver(tools.theme.putBack).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const tellKeys = () => setDesignKeys(tools.shortcuts.get().map((s) => s.keys));
   tools.shortcuts.subscribe(tellKeys);

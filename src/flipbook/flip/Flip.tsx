@@ -194,7 +194,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
   const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
   const { on: rules, rest, all: found } = withRules(card, foundOn(card, checks), ruled?.rules ?? null);
-  const changedSince = useAnswer<{ since: Record<string, TokenChange[]> }>(`runs/tokens-since?run=${encodeURIComponent(open ? run!.id : '')}`, 'tokens', 'runs').data?.since;
+  const changedSince = useAnswer<{ since: Record<string, TokenChange[]> }>(`runs/tokens-since?run=${encodeURIComponent(run?.id ?? '')}`, 'tokens', 'runs').data?.since;
   const failed = useFailure(card?.dir ?? '');
   const crashes = useCrashes(card?.dir ?? '');
   const crashed = crashes.has(example);
@@ -444,7 +444,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (
-        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={since.length ? `Your tokens changed after ${card.tag} was drawn, so it may look different now.` : open ? strips : ''}>
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={open && strips && strips !== '\u00a0' ? strips : since.length ? `Your tokens changed after ${card.tag} was drawn, so it may look different now.` : open ? strips : ''}>
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}

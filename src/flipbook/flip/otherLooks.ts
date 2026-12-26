@@ -13,7 +13,8 @@ export function otherLooks({ kind, width, paper, dark, without }: { kind: Kind; 
   const other: Single | '' = paper === 'both' || (paper === 'light' && !dark) ? '' : same === 'dark' ? 'light' : 'dark';
   if (!isWide(kind)) return other ? [{ place: '', width, paper: other, label: viewSays({ paper: other }).text }] : [];
   const small = width === WIDTHS.phone;
-  const looks: [Place, Single | ''][] = [['phone', small ? other : same], ['laptop', small ? same : other]];
+  const laptop = small || (!other && width !== WIDTHS.laptop) ? same : other;
+  const looks: [Place, Single | ''][] = [['phone', small ? other : same], ['laptop', laptop]];
   return looks.flatMap(([place, theme]) => (theme && !without.includes(place) ? [{ place, width: WIDTHS[place], paper: theme, label: viewSays({ paper: theme, width: WIDTHS[place] }).text }] : []));
 }
 
@@ -55,4 +56,15 @@ export function createLeftOut(store: Pick<Storage, 'getItem' | 'setItem'>, root:
     },
   };
 }
+
+export function wantedAgain(look: { get: () => { scene: number }; subscribe: (fn: () => void) => unknown }, out: { set: (place: Place, out: boolean) => void }) {
+  let was = look.get().scene;
+  look.subscribe(() => {
+    const now = look.get().scene;
+    if (now === was) return;
+    was = now;
+    for (const place of ['phone', 'laptop'] as const) if (WIDTHS[place] === now) out.set(place, false);
+  });
+}
+
 export type LeftOut = ReturnType<typeof createLeftOut>;

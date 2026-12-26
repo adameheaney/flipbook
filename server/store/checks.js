@@ -25,7 +25,7 @@ function dsImports(files) {
   return [...out];
 }
 
-function dependenciesOf(files) {
+export function dependenciesOf(files) {
   const found = new Map();
   const walk = (code) => {
     for (const n of dsImports(code)) {

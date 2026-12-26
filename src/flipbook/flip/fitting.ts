@@ -8,10 +8,10 @@ const SCROLLBAR = 24;
 type Size = { w: number; h: number };
 
 export const growIn = (room: Size, { w, h }: Size) => (w && h ? Math.max(1, Math.min(GROW, (room.w * 0.6) / w, (room.h * 0.6) / h)) : 1);
-export function deckFit(width: number, tall: number, both: boolean): { maxInlineSize: number; maxBlockSize?: number; aspectRatio?: string } | undefined {
+export function deckFit(width: number, tall: number, both: boolean): { maxInlineSize: number | string; maxBlockSize?: number; aspectRatio?: string } | undefined {
   if (!width || width >= 1000) return undefined;
   const wide = both ? width * 2 + BETWEEN : width;
-  return tall && width < PHONE ? { maxInlineSize: wide, maxBlockSize: tall, aspectRatio: `${wide} / ${tall}` } : { maxInlineSize: wide };
+  return tall && width < PHONE ? { maxInlineSize: `min(${wide}px, 100% - 2 * var(--page-padding))`, maxBlockSize: tall, aspectRatio: `${wide} / ${tall}` } : { maxInlineSize: wide };
 }
 
 export const cutOff = (room: number, zoom: number, wide: number) => wide + EDGES > room / zoom + 1;

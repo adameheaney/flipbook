@@ -46,7 +46,10 @@ export function Thumb(p: Drawn & { spot?: string; part?: string; width?: number 
   const { box, near } = useNear();
   const { card, kind, name, example, paper, spot, part, vars } = p;
   const unloaded = useFailure(card.dir);
-  const crashed = useCrashes(card.dir).has(example);
+  const small = p.width !== undefined;
+  const [ownCrash, setOwnCrash] = useState({ example: '', said: '' });
+  const known = useCrashes(card.dir).has(example);
+  const crashed = small ? Boolean(ownCrash.said) && ownCrash.example === example : known;
   const failed = unloaded || crashed;
   const turn = useTurn(card.dir);
   const drawn = versionOf(p, p.width === undefined ? 'thumb' : `thumb${p.width}`);
@@ -76,7 +79,7 @@ export function Thumb(p: Drawn & { spot?: string; part?: string; width?: number 
                     if (f) setLayers((l) => layerFails(l, place, version));
                     if (version === now.wanted) failures.set(card.dir, f);
                   }}
-                  onCrash={(crash) => version === now.wanted && failures.crash(card.dir, crash)}
+                  onCrash={(crash) => version === now.wanted && (small ? setOwnCrash(crash) : failures.crash(card.dir, crash))}
                 />
               </div>
             ))}

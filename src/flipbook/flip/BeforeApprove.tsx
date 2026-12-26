@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import type { Kind } from '../../types';
 import { plural } from '../../names';
 import { X } from '../icons';
@@ -8,7 +8,7 @@ import { niceName } from '../tokens/sheets';
 import { IconButton } from '../ui';
 import type { Card } from './cards';
 import { Thumb } from './Design';
-import { WIDTHS, mainFirst, otherLooks, type Place, type TokenChange } from './otherLooks';
+import { mainFirst, otherLooks, type Place, type TokenChange } from './otherLooks';
 
 type LooksProps = { card: Card; kind: Kind; name: string; tokens: string; example: string; vars: Record<string, string>; ownDark?: boolean };
 const SAYS: Record<Place, string> = { phone: 'phones', laptop: 'laptops' };
@@ -20,22 +20,24 @@ export function Elsewhere({ ownDark, ...p }: LooksProps) {
   const without = useSyncExternalStore(leftOut.subscribe, leftOut.get);
   const part = p.kind === 'component';
   const width = part ? look.part : look.scene;
-  useEffect(() => {
-    for (const place of ['phone', 'laptop'] as const) if (!part && width === WIDTHS[place]) leftOut.set(place, false);
-  }, [width, part, leftOut]);
+  const box = useRef<HTMLDivElement>(null);
+  const away = (place: Place) => {
+    leftOut.set(place, true);
+    requestAnimationFrame(() => box.current?.querySelector('button')?.focus());
+  };
   const others = otherLooks({ kind: p.kind, width, paper: look.paper, dark: ownDark || modesOf(project?.tokens.flat ?? []).length > 1, without });
   if (!others.length) return null;
   return (
     <section>
       <h3>How it looks elsewhere</h3>
-      <div className="fb-elsewhere">
+      <div ref={box} className="fb-elsewhere">
         {others.map((o) => (
           <div key={o.label} data-place={o.place || undefined}>
             <button type="button" aria-label={`Look at it: ${o.label}`} onClick={() => looks.set(part ? { paper: o.paper } : { scene: o.width, ...(o.paper !== look.paper && look.paper !== 'both' && { paper: o.paper }) })}>
               <Thumb {...p} paper={o.paper} width={o.width} />
               <span>{o.label}</span>
             </button>
-            {o.place && <IconButton label={`Not made for ${SAYS[o.place]}`} icon={X} onClick={() => leftOut.set(o.place as Place, true)} />}
+            {o.place && <IconButton label={`Not made for ${SAYS[o.place]}`} icon={X} onClick={() => away(o.place as Place)} />}
           </div>
         ))}
       </div>

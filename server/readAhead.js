@@ -34,3 +34,31 @@ export async function readAhead(stopped = () => false, sliceMs = SLICE_MS) {
   }
   return S.readTogether(files, { atOnce: AT_ONCE, stopped: over });
 }
+
+export function readingSoon({ read = readAhead, waitMs = 1000, byMs = 15_000 } = {}) {
+  let round = 0;
+  let timer = null;
+  let settle = () => {};
+  let last = Promise.resolve();
+  return {
+    again() {
+      const mine = ++round;
+      const before = settle;
+      clearTimeout(timer);
+      last = new Promise((done) => {
+        settle = done;
+        timer = setTimeout(() => void read(() => mine !== round).catch(() => {}).finally(done), waitMs);
+        timer.unref();
+        setTimeout(done, byMs).unref();
+      });
+      before();
+    },
+    async done() {
+      for (let seen = null; seen !== last; ) await (seen = last);
+    },
+    close() {
+      clearTimeout(timer);
+      round += 1;
+    },
+  };
+}

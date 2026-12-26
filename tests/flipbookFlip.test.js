@@ -56,6 +56,8 @@ test('an option that just left the round stays, put aside, until the server list
   assert.deepEqual(left(run({ variants: last.slice(1) })), [['a', 'dismissed']]);
   assert.deepEqual(left(run({ approved: 'b', variants: [last[1]] })), [['a', 'unpicked'], ['c', 'unpicked']]);
   assert.deepEqual(left(run({ variants: last.slice(1) }), []), []);
+  const twice = [...last, ...last.map((v) => ({ ...v, left: 'dismissed' }))];
+  assert.deepEqual(putAside(run({ variants: [] }), twice, null).map((v) => v.id), last.map((v) => v.id), 'an option seen both live and put aside is one card');
 });
 
 test('a card takes its name from the notes, then the plan', () => {
@@ -71,6 +73,17 @@ test('it opens on the first option that is ready, and never on a dismissed one',
   assert.equal(firstCard(cardsOf(r, item(), [{ id: 'a', status: 'ready', left: 'dismissed' }]), r), 'c');
   assert.equal(firstCard(cardsOf(run({ variants: [{ id: 'a', status: 'generating' }] }), item()), run()), 'a');
   assert.equal(firstCard([], undefined), '');
+});
+
+test('it opens on the option your agent would pick, once that one is ready', () => {
+  const would = { recommend: { variant: 'b', why: 'It reads best.' } };
+  const opens = (more) => firstCard(cardsOf(run({ ...would, ...more }), item()), run({ ...would, ...more }));
+  assert.equal(opens({}), 'b');
+  assert.equal(opens({ approved: 'c' }), 'c');
+  assert.equal(opens({ variants: [{ id: 'a', status: 'ready' }, { id: 'b', status: 'generating' }, { id: 'c', status: 'ready' }] }), 'a');
+  const asks = run({ variants: ['1a', '1b', '2a', '2b'].map((id) => ({ id, status: 'ready' })), decisions: [{ n: 1, name: 'Top', fidelity: 'design', options: ['1a', '1b'] }, { n: 2, name: 'List', fidelity: 'design', options: ['2a', '2b'] }], recommends: { 2: { variant: '2b', why: 'It is calmer.' } } });
+  const [one, two] = questionsOf(asks).map((q) => firstCard(inQuestion(cardsOf(asks, undefined), q), asks));
+  assert.deepEqual([one, two], ['1a', '2b']);
 });
 
 test('after a dismissal the next option still standing is shown', () => {

@@ -1,5 +1,5 @@
 import type { Extent, Framing } from './frameFit';
-import type { LoadFailure } from './loadProblem';
+import type { Crash, LoadFailure } from './loadProblem';
 import type { Force } from './previewLayers';
 import type { Theme } from '../types';
 
@@ -36,5 +36,6 @@ export type MountOptions = {
   over?: Framing['over'];
   onSize: (seen: Extent) => void;
   onFail?: (failure: LoadFailure | null) => void;
+  onCrash?: (crash: Crash) => void;
 };
 export type Mounted = { setState: (id: string) => void; setProps: (props: Record<string, unknown>) => void; setOverride: (override: Record<string, unknown>) => void; setForce: (force: Force) => void; setVars: (vars: Record<string, string>) => void; setFramed: (framed: boolean) => void; setOver: (over: Framing['over']) => void; setSpotlight: (part: string) => void; cue: () => boolean; playing: () => boolean; destroy: () => void };

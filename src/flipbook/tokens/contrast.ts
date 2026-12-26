@@ -32,6 +32,10 @@ export const worseThan = (before: HardPair[], after: HardPair[]) =>
   }));
 
 export const modesOf = (flat: Token[]): Mode[] => (flat.some((t) => t.dark !== undefined) ? ['light', 'dark'] : ['light']);
+export function darkNote(flat: Token[]): string {
+  if (modesOf(flat).length > 1) return '';
+  return flat.length ? 'Your tokens have no dark colors yet, so dark may be hard to read.' : 'You have no tokens, so dark is only what a design does itself.';
+}
 
 export function hardIn(flat: Token[], paint: Paint = hexOf, only = ''): HardIn[] {
   const { resolve, resolveDark } = tokenIndex(flat);

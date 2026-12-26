@@ -1,4 +1,5 @@
 import * as S from '../store.js';
+import { fontsNotFound } from '../fonts.js';
 import { atomically } from '../history/history.js';
 import { saidOf } from '../diskErrors.js';
 import { WHY_LIMIT } from '../rounds/recommend.js';
@@ -90,8 +91,8 @@ async function setTokens(args, { job } = {}) {
     raw = applyTokensPatch(before.raw, merged?.patch ?? patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
   if (before.broken && !S.flattenTokens(raw).length) return fail('Nothing was changed. This file has no tokens. tokens.json does not parse, so read its text, and send the whole file with what it holds.');
-  const lost = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
-  if (lost.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(lost)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
+  const leavesOut = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
+  if (leavesOut.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(leavesOut)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
   await atomically(() => {
     S.saveTokens(raw, { replaceBroken: whole });
     S.logDecision({ action: 'tokens-changed', note: String(args.note || '').slice(0, 300) });
@@ -106,7 +107,10 @@ async function setTokens(args, { job } = {}) {
   for (const t of now) if ((t.from || []).join(', ') !== (oldNames.get(t.path) || '')) lines.push(t.from ? `Token ${t.name} stands for ${t.from.join(', ')}` : `Token ${t.name} no longer stands for a repository name`);
   const fonts = S.getTokens().fonts;
   if (JSON.stringify(fonts) !== JSON.stringify(before.fonts)) lines.push(`Fonts the preview loads: ${fonts.map((f) => f.family).join(', ') || 'none'}`);
-  return ok({ changed: lines, ...theirsStay(merged?.differs ?? []), ...reviewAnswer('token'), ...(before.broken ? { kept: `tokens.json did not parse, so its text was copied to ${S.BROKEN_TOKENS} in the workspace folder before it was replaced. Tell the person, in case they want something from it.` } : {}) });
+  const repo = S.repoRoot();
+  const lost = 'fonts' in (args.patch ?? {}) || whole ? fontsNotFound(fonts, repo) : [];
+  const fontsMissing = lost.length ? `${lost.join('; ')}. Until that is fixed, designs draw in the next typeface of the stack.${repo && fontsNotFound(fonts.filter((f) => f.package), repo).length ? ` A package belongs in the app's own node_modules (install it in ${repo}, not in ${S.DS_DIR}).` : ''}` : '';
+  return ok({ changed: lines, ...(fontsMissing ? { fontsMissing } : {}), ...theirsStay(merged?.differs ?? []), ...reviewAnswer('token'), ...(before.broken ? { kept: `tokens.json did not parse, so its text was copied to ${S.BROKEN_TOKENS} in the workspace folder before it was replaced. Tell the person, in case they want something from it.` } : {}) });
 }
 
 const RECOMMEND = { type: 'object', required: ['variant', 'why'], properties: { variant: VARIANT, why: { type: 'string' } } };
@@ -254,7 +258,7 @@ export const TOOLS = [
   {
     name: 'flipbook_open',
     title: 'Open in Flipbook',
-    description: "Show an item, a round or a screen in the person's Flipbook.",
+    description: "Show an item (kind and name), a round (runId) or a screen in the person's Flipbook.",
     inputSchema: { type: 'object', properties: { kind: KIND, name: NAME, runId: RUN, screen: str('home, tokens or rules', { enum: SCREENS }) } },
     run: open,
   },

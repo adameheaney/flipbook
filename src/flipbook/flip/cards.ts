@@ -65,7 +65,8 @@ export function cardsOf(run: Run | undefined, artifact: Artifact | undefined, pa
 export function putAside(run: Run, last: Variant[], past: Variant[] | null): Variant[] {
   if (past) return past;
   const here = new Set(run.variants.map((v) => v.id));
-  return last.filter((v) => !here.has(v.id)).map((v) => ({ ...v, left: v.left ?? (run.approved ? 'unpicked' : 'dismissed') }));
+  const once = new Map(last.filter((v) => !here.has(v.id)).map((v) => [v.id, v]));
+  return [...once.values()].map((v) => ({ ...v, left: v.left ?? (run.approved ? 'unpicked' : 'dismissed') }));
 }
 
 export function questionsOf(run: Run | undefined): Decision[] {
@@ -79,7 +80,7 @@ export const inQuestion = (cards: Card[], q: Decision | undefined) => (q ? cards
 export function firstCard(cards: Card[], run: Run | undefined): string {
   if (run?.approved && cards.some((c) => c.id === run.approved)) return run.approved;
   const mine = cards.filter((c) => c.id !== NOW && !c.away);
-  return (mine.find((c) => c.state === 'ready') ?? mine[0] ?? cards[0])?.id ?? '';
+  return (mine.find((c) => c.state === 'ready' && isAgentsPick(run, c.id)) ?? mine.find((c) => c.state === 'ready') ?? mine[0] ?? cards[0])?.id ?? '';
 }
 
 const ALL_LIVE = 8;

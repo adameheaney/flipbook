@@ -1,6 +1,6 @@
 import { REACTIONS, type Reaction } from '../../preview/pseudo.ts';
 import type { Extent, Framing } from '../preview/frameFit';
-import type { LoadFailure } from '../preview/loadProblem';
+import type { Crash, LoadFailure } from '../preview/loadProblem';
 import type { Force } from '../preview/previewLayers';
 import type { Rect } from '../preview/rects';
 import type { Theme } from '../types';
@@ -59,6 +59,7 @@ export type FromDesigns =
   | { t: 'shown'; id: number; moves: boolean }
   | { t: 'drawing'; id: number; on: boolean }
   | { t: 'fail'; id: number; failure: LoadFailure | null }
+  | { t: 'crash'; id: number; crash: Crash }
   | { t: 'report'; id: number; name: string; value: unknown }
   | { t: 'measured'; id: number; seen: Measured }
   | { t: 'pointed'; id: number; seen: Pointed }
@@ -93,6 +94,12 @@ export function readFailure(raw: unknown): LoadFailure | null {
   if (!raw || typeof raw !== 'object') return null;
   const f = raw as Record<string, unknown>;
   return { headline: words(f.headline, 500), where: words(f.where, 500), details: words(f.details, 8000), check: words(f.check, 8000), ...(f.lost === true ? { lost: true } : {}) };
+}
+
+export function readCrash(raw: unknown): Crash | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  return { example: words(c.example, 200), said: words(c.said, 2000) };
 }
 
 function readRect(raw: unknown): Rect | null {

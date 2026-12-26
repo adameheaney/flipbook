@@ -30,7 +30,8 @@ src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
                         reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
                         and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
-                        entrance.ts plays a design's entrance once it can be seen).
+                        entrance.ts plays a design's entrance once it can be seen,
+                        reactErrors.ts puts React's shortened errors into words).
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and
@@ -94,7 +95,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         preview/parts.html shows every basic component, in the dev server only.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it
-                        follows the files, shortcuts.ts the keys, theme.ts light and dark, teller.ts what the agent hears is open, picked
+                        follows the files, shortcuts.ts the keys, theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
                         and tuned, undoing.ts what Ctrl+Z and Ctrl+Shift+Z do (a message still on screen is undone by its own button);
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the

@@ -284,6 +284,7 @@ describe('the tools', () => {
     assert.ok(round.includes(`http://127.0.0.1:5199/view/components/Ticket/round/${runId}/a`), round);
     assert.ok(!round.includes(`/round/${runId}/b`), 'a variant not written yet has no page');
     assert.ok(!round.includes('/view/scenes/'), round);
+    assert.equal(textOf(await call('flipbook_open', { runId })), round, 'its runId alone is enough');
     const item = textOf(await call('flipbook_open', { kind: 'component', name: 'Ticket' }));
     assert.ok(!item.includes('/view/'), `no approved code yet, so no page: ${item}`);
   });

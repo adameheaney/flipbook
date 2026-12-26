@@ -128,3 +128,25 @@ export function boxIn(rect: Rect, view: View): Rect {
   const within = (n: number, most: number) => Math.min(most, Math.max(0, n));
   return { left: within(rect.left, view.w), top: within(rect.top, view.h), right: within(rect.right, view.w), bottom: within(rect.bottom, view.h) };
 }
+
+export const STEP_KEYS = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'];
+
+const within = <E extends Elem>(el: E, outer: E) => {
+  for (let at: Elem | null = el.parentElement; at; at = at.parentElement) if (at === outer) return true;
+  return false;
+};
+
+export function stepFrom<E extends Elem>(list: E[], at: E | null, key: string): E | null {
+  const i = at ? list.indexOf(at) : -1;
+  if (i < 0) return list[0] ?? null;
+  const next = list[i + 1];
+  if (key === 'ArrowRight') return next ?? list[i];
+  if (key === 'ArrowLeft') return list[i - 1] ?? list[i];
+  if (key === 'ArrowDown') return next && within(next, list[i]) ? next : list[i];
+  return list.slice(0, i).findLast((el) => within(list[i], el)) ?? list[i];
+}
+
+export const spokenSpot = (el: Elem, label: string) => {
+  const said = label || textOf(el);
+  return said ? `${tagOf(el)}, ${said.slice(0, 80)}` : tagOf(el);
+};

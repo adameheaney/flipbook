@@ -14,7 +14,7 @@ import { cutOff, growIn, nextWide, zoomToFit, type Wide } from './fitting';
 import { setReacts } from '../item/reacts';
 import { firstLayer, layerFails, layerWaits, layersOf, nextLayers, type Layers } from './layers';
 import { Pins } from './Comments';
-import { Cover, useDrawing, useFailure, useTurn } from './Cover';
+import { Cover, useCrashes, useDrawing, useFailure, useTurn } from './Cover';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export type Drawn = { card: Card; name: string; kind: Kind; tokens: string; example: string; paper: 'light' | 'dark'; vars?: Record<string, string>; played?: Played };
@@ -64,7 +64,9 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
   const { failures } = useTools();
   const { box, near, seen, blank } = useNear(true);
   const { card, kind, name, example, paper, spot, part, vars } = p;
-  const failed = useFailure(card.dir);
+  const unloaded = useFailure(card.dir);
+  const crashed = useCrashes(card.dir).has(example);
+  const failed = unloaded || crashed;
   const turn = useTurn(card.dir);
   const drawn = versionOf(p, 'thumb');
   const place = `${card.dir}|${name}|${paper}|${Boolean(spot)}|${turn}`;
@@ -107,6 +109,7 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
                     if (f) setLayers((l) => layerFails(l, place, version));
                     if (version === now.wanted) failures.set(card.dir, f);
                   }}
+                  onCrash={(crash) => version === now.wanted && failures.crash(card.dir, crash)}
                 />
               </div>
             ))}
@@ -159,7 +162,7 @@ type SheetProps = Drawn & { width: number; epoch: number; spot?: string; part?: 
 export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetProps) {
   const { card, name, kind, example, paper, vars, played } = p;
   const box = useRef<HTMLDivElement>(null);
-  const drawing = useDrawing(card.dir);
+  const drawing = useDrawing(card.dir, name, example, played?.override);
   const { waiting, failed } = drawing;
   const small = kind === 'component' && !width;
   const room = useRoom(box);
@@ -202,13 +205,13 @@ export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetPro
   useEffect(() => {
     if (waiting || failed || !drawing.tried.current) return;
     drawing.tried.current = false;
-    if (document.activeElement === document.body) box.current?.focus();
+    if (document.activeElement?.matches('body, .fb-main')) box.current?.focus();
   }, [waiting, failed]);
   return (
     <div ref={box} tabIndex={-1} className="fb-sheet" data-paper={paper} data-waiting={waiting || Boolean(failed) || undefined} data-placing={(small && !placed) || undefined}>
       <Cover name={name} dir={card.dir} drawing={drawing} />
       <div inert={Boolean(failed)} style={small ? { zoom } : undefined}>
-        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={versionOf(p, 'sheet')} theme={paper} fill restart={isWide(kind)} plays={small ? 'cued' : 'shown'} spotlight={spot} vars={vars} override={played?.override} force={played?.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} />
+        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={versionOf(p, 'sheet')} theme={paper} fill restart={isWide(kind)} plays={small ? 'cued' : 'shown'} spotlight={spot} vars={vars} override={played?.override} force={played?.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
       </div>
       <Pins card={card} name={name} example={example} paper={paper} width={width} waiting={waiting} failed={Boolean(failed)} box={box} drawn={`${epoch}|${drawing.turn}|${placed}|${wide.w}|${grow}`} />
     </div>

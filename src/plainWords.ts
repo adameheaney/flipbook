@@ -110,12 +110,17 @@ const PLAIN: Record<string, Teller> = {
   'demo-failed': () => 'Flipbook could not make an example of this from your app’s code.',
   'demo-incomplete': () => 'The example of this is missing some content, so it may look empty or wrong.',
   'port-unreadable': () => `This design ${CANNOT}: there is a mistake in its code.`,
+  'page-states': (t) => {
+    const missing = [[/loading/, 'while it loads'], [/empty/, 'when it is empty'], [/error/, 'when something goes wrong']].flatMap(([test, words]) => ((test as RegExp).test(t) ? [words as string] : []));
+    return `No example shows how this looks ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} or ${missing.at(-1)}` : (missing[0] ?? 'in every state')}.`;
+  },
   'portal-inline': () => 'A menu or dialog in here opens inside the design, so its edge may be cut off.',
 };
 
 export const PLAIN_RULES = Object.keys(PLAIN);
 
 function whole(rule: string, text: string): string {
+  if (rule === 'page-states') return text;
   if (/^It (?!could|did)/.test(text)) return text.replace(/^It /, '"Default" ');
   const bare = ['overlap', 'clipped', 'truncation'].includes(rule) ? !/^In "/.test(text) : rule === 'overflow' && new RegExp(`^${PART} is squeezed`).test(text);
   return bare ? `In "Default", ${text.replace(/^(The|A|Content) /, (x) => x.toLowerCase())}` : text;
@@ -130,6 +135,14 @@ export function plainProblem({ rule, text }: Said): string {
   const more = Number(/ \(and (\d+) more like it\)$/.exec(text)?.[1] ?? 0);
   const say = PLAIN[rule](whole(rule, text.replace(/ \(and \d+ more like it\)$/, '')));
   return more ? `${say} The same happens ${more === 1 ? 'once more' : `${more} more times`}.` : say;
+}
+
+type UnderRule = { text: string; rule?: string; cells?: string[] };
+
+export function underRule<T extends UnderRule>(found: T[]): { found: T; say: string }[] {
+  const own = found.filter((f) => !f.rule || f.rule.startsWith('rule:'));
+  const rest = found.filter((f) => !own.includes(f)).map((f) => ({ found: f, say: plainProblem({ rule: f.rule!, text: f.text }) }));
+  return own.length ? [{ found: own[0], say: `This design goes against it${own.length > 1 ? ' in more than one way' : ''}.` }, ...rest] : rest;
 }
 
 export function plainFailure(why: string): string {
@@ -162,11 +175,14 @@ export function colorWord(value: string): string {
   const chroma = max - min;
   if (light > 0.97) return 'white';
   if (light < 0.07) return 'black';
-  if (chroma < 0.08) return light > 0.8 ? 'light gray' : light < 0.3 ? 'dark gray' : 'gray';
-  const turn = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+  const turn = !chroma ? 0 : max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
   const hue = (turn * 60 + 360) % 360;
+  const cool = hue > 195 && hue <= 260;
+  const strength = chroma / (1 - Math.abs(2 * light - 1));
+  const slate = cool && ((chroma < 0.16 && strength < 0.35) || (chroma < 0.12 && light < 0.15));
+  if (chroma < 0.08 ? !(cool && strength > 0.6) : slate) return light > 0.8 ? 'light gray' : light < 0.3 ? 'dark gray' : 'gray';
   const name = COLOR_NAMES.find(([to]) => hue <= to)![1];
-  if (name === 'orange' && (light < 0.42 || chroma < 0.45) && light < 0.8) return light < 0.2 ? 'dark brown' : light > 0.6 ? 'light brown' : 'brown';
+  if (name === 'orange' && (light < 0.36 || chroma < 0.5) && light < 0.8) return light < 0.2 ? 'dark brown' : light > 0.6 ? 'light brown' : 'brown';
   if (name === 'red' && light > 0.72) return 'pink';
   return light > 0.82 ? `light ${name}` : light < 0.24 ? `dark ${name}` : name;
 }

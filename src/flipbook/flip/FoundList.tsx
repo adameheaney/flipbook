@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Check, ListChecks, MessageSquareText, Minus, TriangleAlert } from '../icons';
 import { Popover, TextLink } from '../ui';
 import type { Found } from './cards';
-import { plainProblem } from '../../plainWords';
+import { plainProblem, underRule } from '../../plainWords';
 import { Exact } from '../shell/PlainLines';
 import { problems, type RuleOn } from './found';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
@@ -37,7 +37,7 @@ function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
               <TriangleAlert aria-hidden />
               <div>
                 <b>{r.title}</b>
-                {r.found.map((f) => <Line key={f.text} f={f} say="This design goes against it." {...to} />)}
+                {underRule(r.found).map(({ found: f, say }) => <Line key={f.text} f={f} say={say} {...to} />)}
                 {r.said && <p>Your agent says: {r.said}</p>}
               </div>
             </li>

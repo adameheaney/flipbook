@@ -55,12 +55,14 @@ function otherLine({ type, id, text }: StaleReason): string {
 }
 
 const reach = (id: string) => (id === 'color-accent' ? 0 : id.split('-').length);
-const family = (value: string | undefined) => colorWord(value ?? '').replace(/^(dark|light) /, '');
+const family = (value: string | undefined) => colorWord(value ?? '').replace(/^(dark|light) /, '').replace('brown', 'orange');
 const SHADES = /^-(hover|pressed|active|soft)$/;
+
+const related = (id: string, lead: string) => id === lead || id.startsWith(`${lead}-`) || (lead === 'color-accent' && id === 'color-focus');
 
 function follows(r: StaleReason, l: StaleReason): boolean {
   if (r.was === undefined || r.now === undefined || l.was === undefined || !isColor(r)) return false;
-  if (l.was === r.was && l.now === r.now) return Boolean(r.dark) === Boolean(l.dark) || l.id === r.id;
+  if (related(r.id, l.id) && l.was === r.was && l.now === r.now) return Boolean(r.dark) === Boolean(l.dark) || l.id === r.id;
   if (l.id !== r.id && Boolean(r.dark) !== Boolean(l.dark)) return false;
   const own = l.id === r.id || (r.id.startsWith(l.id) && SHADES.test(r.id.slice(l.id.length)));
   return own && Boolean(family(r.was) && family(r.now)) && family(r.was) !== family(r.now) && family(l.was) === family(r.was) && family(l.now) === family(r.now);
@@ -74,6 +76,7 @@ export function whatChanged(stale: StaleReason[]): Change[] {
     const lead = leads.find(({ r: l }) => follows(r, l));
     if (lead) {
       lead.change.exact.push(r.text);
+      if (lead.r.id === r.id) leads.push({ r, change: lead.change });
       continue;
     }
     const colors = isColor(r) && r.now !== undefined;

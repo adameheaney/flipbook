@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { colorWord, plainFailure, plainProblem, PLAIN_RULES } from '../src/plainWords.ts';
+import { colorWord, plainFailure, plainProblem, PLAIN_RULES, underRule } from '../src/plainWords.ts';
 import { plainToken, sharedChanges, whatChanged, whyLook } from '../src/flipbook/whatChanged.ts';
 import { whyFailed } from '../src/flipbook/flip/failures.ts';
 import { describeLoadFailure } from '../src/preview/loadProblem.ts';
@@ -85,9 +85,25 @@ describe('one plain sentence for every problem', () => {
   });
 });
 
+describe('problems under one of your rules', () => {
+  test('each says what is wrong, a missing state too, and only a pattern of the rule gets the general line', () => {
+    const cutShort = (name) => ({ rule: 'truncation', text: `In "Full" in a frame 390px wide, "${name}" is cut to "Co": fewer than three characters can be read. Give it room` });
+    const states = { rule: 'page-states', text: 'It shows no loading, empty, error state' };
+    const pattern = (text) => ({ rule: 'rule:own', text: `Breaks the rule "Own": ${text}` });
+    assert.deepEqual(underRule([cutShort('Alto'), cutShort('Bass'), states]).map((x) => x.say), [
+      '“Alto” is cut so short in “Full” on a phone that you can’t read it.',
+      '“Bass” is cut so short in “Full” on a phone that you can’t read it.',
+      'No example shows how this looks while it loads, when it is empty or when something goes wrong.',
+    ]);
+    assert.equal(underRule([{ ...states, text: 'It shows no empty state' }])[0].say, 'No example shows how this looks when it is empty.');
+    assert.deepEqual(underRule([pattern('200ms'), pattern('300ms')]).map((x) => x.say), ['This design goes against it in more than one way.']);
+    assert.deepEqual(underRule([pattern('200ms')]).map((x) => x.say), ['This design goes against it.']);
+  });
+});
+
 describe('what changed under an approved design', () => {
   const token = (id, was, now, more = {}) => ({ type: 'token', id, was, now, text: `Token --${id} changed`, ...more });
-  const green = [token('color-accent', '#b3160c', '#14551b'), token('color-accent-hover', '#8f1009', '#0e4013'), token('button-bg', '#b3160c', '#14551b')];
+  const green = [token('color-accent', '#b3160c', '#14551b'), token('color-accent-hover', '#8f1009', '#0e4013'), token('color-focus', '#b3160c', '#14551b')];
   const lines = (stale) => whatChanged(stale).map((c) => c.line);
 
   test('a color, by its job and in words, once for what follows it', () => {
@@ -145,5 +161,36 @@ describe('what changed under an approved design', () => {
   test('colors in words', () => {
     const words = { '#fff': 'white', '#000000': 'black', '#808080': 'gray', '#ffd84a': 'yellow', '#2563eb': 'blue', '#7c3aed': 'purple', '#7a4a1e': 'brown', '#14551b': 'dark green', '#fde2e2': 'pink', '#d2b48c': 'light brown', '#00000080': '', 'rgb(20, 160, 60)': 'green', '#0d9488': 'teal', 'var(--x)': '' };
     for (const [value, word] of Object.entries(words)) assert.equal(colorWord(value), word, value);
+  });
+
+  test('the common grays, blues, browns and oranges are called what people call them', () => {
+    const words = {
+      gray: ['#6b7280', '#4b5563', '#64748b', '#475569', '#9ca3af', '#94a3b8', '#71717a', '#78716c'],
+      'dark gray': ['#374151', '#1f2937', '#111827', '#334155', '#1e293b', '#0f172a'],
+      'light gray': ['#d1d5db', '#cbd5e1', '#e5e7eb', '#e2e8f0'],
+      blue: ['#3b82f6', '#1d4ed8', '#5f7a99', '#1e3a8a'],
+      'light blue': ['#dbeafe', '#e0f2fe'],
+      'dark blue': ['#0a1a3f', '#172554'],
+      orange: ['#c2410c', '#ea580c', '#f97316', '#fdba74'],
+      brown: ['#8b4513', '#a0522d', '#92400e'],
+      'dark brown': ['#3b2a1a'],
+      'dark green': ['#14321f'],
+    };
+    for (const [word, values] of Object.entries(words)) for (const value of values) assert.equal(colorWord(value), word, value);
+  });
+
+  test('unrelated tokens that change between the same two colors are each counted', () => {
+    const same = (id) => token(id, '#b3160c', '#14551b');
+    assert.equal(whyLook([same('color-danger'), same('color-link')]), 'The danger color changed from red to dark green, and 1 more change');
+    assert.equal(whyLook([same('color-accent'), same('color-focus'), same('color-accent-text')]), 'The main color changed from red to dark green');
+    assert.equal(whatChanged([same('color-accent'), same('color-link')]).length, 2);
+    assert.equal(whatChanged([same('color-accent'), same('button-bg')]).length, 2);
+  });
+
+  test('what follows the main color stays in its line: a brown shade of orange, and its dark values', () => {
+    assert.deepEqual(lines([token('color-accent', '#2563eb', '#c2410c'), token('color-accent-hover', '#1d4ed8', '#9a3412')]), ['The main color changed from blue to orange.']);
+    const both = ['color-accent', 'color-focus'].flatMap((id) => [token(id, '#b3160c', '#14551b'), token(id, '#f04438', '#3fbf5f', { dark: true })]);
+    assert.deepEqual(lines(both), ['The main color changed from red to dark green.']);
+    assert.equal(whatChanged([...both, token('color-link', '#f04438', '#3fbf5f', { dark: true })]).length, 2);
   });
 });

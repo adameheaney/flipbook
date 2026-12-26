@@ -73,12 +73,29 @@ const textIn = (file) => {
   }
 };
 const hasWorkspaces = (dir) => Boolean(jsonIn(path.join(dir, 'package.json')).workspaces) || /^packages\s*:/m.test(textIn(path.join(dir, 'pnpm-workspace.yaml')));
+const APP_TOOLS = ['react-scripts', 'react-app-rewired', '@craco/craco', 'next', 'gatsby', 'astro', '@react-router/dev', '@remix-run/dev', '@tanstack/react-start', 'expo'];
+const BUNDLERS = ['vite', 'webpack', '@rsbuild/core', '@rspack/core', 'parcel', 'esbuild', 'rollup'];
+const PAGES = ['index.html', 'public/index.html', 'src/index.html', ...['main', 'index', 'App'].flatMap((name) => [`src/${name}.tsx`, `src/${name}.jsx`])];
+const isPackage = (dir) => fs.existsSync(path.join(dir, 'package.json'));
+const holdsCode = (dir) => {
+  try {
+    return !isPackage(dir) && (fs.readdirSync(dir).some((name) => /\.[jt]sx?$/.test(name)) || !foldersIn(dir).some(isPackage));
+  } catch {
+    return false;
+  }
+};
+const buildsAnApp = (dir) => {
+  const { dependencies, devDependencies } = jsonIn(path.join(dir, 'package.json'));
+  const lists = (names) => names.some((name) => name in { ...dependencies, ...devDependencies });
+  if (lists(APP_TOOLS) && ['src', 'app', 'pages'].some((name) => holdsCode(path.join(dir, name)))) return true;
+  return lists([...APP_TOOLS, ...BUNDLERS]) && PAGES.some((file) => fs.existsSync(path.join(dir, file)));
+};
 export function frontendHome(root) {
   const at = path.resolve(root);
   if (path.basename(at) !== DS_DIR) return null;
   if (jsonIn(path.join(at, 'app', 'config.json')).package) return frontendFolders(root)[0] ?? null;
   const app = path.dirname(at);
-  if (usesReact(app) && (hasBundler(app) || !hasWorkspaces(app))) return null;
+  if (usesReact(app) && (hasBundler(app) || !hasWorkspaces(app) || buildsAnApp(app))) return null;
   const near = foldersIn(app);
   const found = [...near, ...near.flatMap(foldersIn)].filter((dir) => hasBundler(dir) && usesReact(dir));
   return found.length === 1 ? found[0] : null;

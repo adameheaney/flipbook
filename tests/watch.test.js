@@ -247,9 +247,11 @@ describe('watchWorkspace follows a workspace switch', () => {
     try {
       W.openWorkspace(repo);
       assert.deepEqual(await rec.next(), [...TOPICS].sort());
+      await settled();
+      const heard = rec.events.length;
       put('standards.json', []);
       await wait(500);
-      assert.equal(rec.events.length, 1, 'the old root is no longer watched');
+      assert.equal(rec.events.length, heard, 'the old root is no longer watched');
       fs.writeFileSync(path.join(repo, '.flipbook', 'standards.json'), '[]\n');
       assert.deepEqual(await rec.next(), ['standards']);
     } finally {

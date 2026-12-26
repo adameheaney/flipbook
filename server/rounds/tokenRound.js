@@ -183,7 +183,9 @@ export function spelledOut(patch, flat) {
       dark[p] = String(token[1]);
     } else set[p] = isValue(token) ? { $value: token } : token;
   }
-  const both = Object.keys(dark).length && (patch.dark === undefined || isObject(patch.dark)) ? { ...dark, ...patch.dark } : patch.dark;
+  const none = patch.dark === undefined || patch.dark === null;
+  if (Object.keys(dark).length && !none && !isObject(patch.dark)) throw bad('"dark" in tokens.json must be an object of token paths.');
+  const both = Object.keys(dark).length ? { ...dark, ...patch.dark } : patch.dark;
   return { ...patch, set, ...(both === undefined ? {} : { dark: both }) };
 }
 

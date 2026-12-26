@@ -409,12 +409,15 @@ describe('the tools', () => {
     jsonOf(await send({ set: { 'color.bg': '#f5f5f5' } }));
     assert.deepEqual([at('color.bg').$value, S.darkOf(at('color.bg'))], ['#f5f5f5', '#101012'], 'a value alone leaves the dark value');
     const kept = read('tokens.json');
-    for (const [set, why] of [[{ 'color.blue.950': ['#1d4ed8', '#93c5fd'], 'space.x': 4 }, /adds color\.blue\.950, space\.x as a value alone.*\$type/], [{ 'layer.overlay': ['1', '2'] }, /only a color or a shadow/]]) {
+    for (const [set, why] of [[{ 'color.blue.950': ['#1d4ed8', '#93c5fd'], 'space.x': 4 }, /adds color\.blue\.950, space\.x as a value alone.*\$type/], [{ 'layer.overlay': ['1', '2'] }, /only a color or a shadow/], [{ 'color.bg': '16px' }, /not a color/], [{ 'color.bg': ' ' }, /empty value/], [{ 'color-bg': ['#fff', '#000'] }, /adds color-bg as a value alone/]]) {
       const out = await send({ set });
       assert.equal(out.isError, true);
       assert.match(textOf(out), why);
     }
+    assert.equal((await send({ set: { 'color.bg': ['#fff', '#000'] }, dark: [] })).isError, true, 'never a light value saved without its dark one');
     assert.equal(read('tokens.json'), kept);
+    jsonOf(await send({ set: { 'color.bg': ['#fff', '#000'] }, dark: null }));
+    assert.equal(S.darkOf(at('color.bg')), '#000');
     put('tokens.json', before);
   });
 

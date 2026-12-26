@@ -3,7 +3,7 @@ import { atomically } from '../history/history.js';
 import { WHY_LIMIT } from '../rounds/recommend.js';
 import { applyTokensPatch } from '../rounds/context.js';
 import { spelledOut } from '../rounds/tokenRound.js';
-import { roleOf } from '../tokenRoles.js';
+import { ROLES } from '../tokenRoles.js';
 import { HOUSEKEEPING_TOOLS, reviewAnswer } from './housekeeping.js';
 import { mergeTokens, noteDiffers, noteWrote } from '../app/merge.js';
 import { openFor } from './agentWorkspace.js';
@@ -45,9 +45,16 @@ const theirsStay = (differs) => (differs.length ? { keptTheirs: `${differs.lengt
 
 function plainForms(patch, flat) {
   const short = (token) => Array.isArray(token) || typeof token === 'string' || typeof token === 'number';
-  const untyped = Object.entries(patch.set && typeof patch.set === 'object' ? patch.set : {}).filter(([p, token]) => short(token) && !roleOf(p) && !flat.some((t) => t.path === p)).map(([p]) => p);
+  const typeOf = (p) => flat.find((t) => t.path === p)?.type ?? ROLES.find((r) => r.path === p)?.type;
+  const alone = Object.entries(patch.set && typeof patch.set === 'object' ? patch.set : {}).filter(([, token]) => short(token)).map(([p]) => p);
+  const untyped = alone.filter((p) => !typeOf(p));
   if (untyped.length) throw new Error(`The tokens.json patch adds ${untyped.slice(0, 12).join(', ')}${untyped.length > 12 ? ` and ${untyped.length - 12} more` : ''} as a value alone, and Flipbook does not know the type of a new token that is not a standard role. Give it as { "$value": "...", "$type": "color" }, with its dark value in "dark".`);
-  return spelledOut(patch, flat);
+  const out = spelledOut(patch, flat);
+  for (const p of alone) {
+    if (!String(out.set[p].$value).trim()) throw new Error(`The tokens.json patch gives ${p} an empty value.`);
+    if (typeOf(p) !== 'other') out.set[p] = { ...out.set[p], $type: typeOf(p) };
+  }
+  return out;
 }
 
 async function setTokens(args, { job } = {}) {

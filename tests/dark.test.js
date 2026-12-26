@@ -84,8 +84,8 @@ describe('stale detection covers both modes', () => {
     chip();
     put('tokens.json', { ...DARK_TOKENS, color: { ...DARK_TOKENS.color, neutral: { 900: { $value: '#000000', $type: 'color' } }, accent: { ...DARK_TOKENS.color.accent, $extensions: dark('#93c5fd') } } });
     assert.deepEqual(stale(), [
-      { type: 'token', id: 'color-accent', text: 'Token --color-accent changed in dark from #60a5fa to #93c5fd' },
-      { type: 'token', id: 'color-bg', text: 'Token --color-bg changed in dark from #17171a to #000000' },
+      { type: 'token', id: 'color-accent', text: 'Token --color-accent changed in dark from #60a5fa to #93c5fd', dark: true, was: '#60a5fa', now: '#93c5fd' },
+      { type: 'token', id: 'color-bg', text: 'Token --color-bg changed in dark from #17171a to #000000', dark: true, was: '#17171a', now: '#000000' },
     ]);
   });
   test('giving dark values to a workspace that had none says so, once per token used', () => {

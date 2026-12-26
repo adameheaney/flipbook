@@ -8,7 +8,7 @@ import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '
 import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
-import { comparePages, sheetPages, sheetUntil, shootPage } from './shoot.js';
+import { comparePages, inTime, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
 import { SAVED, createSaved } from './saved.js';
@@ -291,7 +291,7 @@ const jobs = {
     const until = sheetUntil();
     const mine = shooting.then(() => (what.design ? comparePages(hiddenWindow, ORIGIN, what, pictureOf) : what.shots ? sheetPages(hiddenWindow, ORIGIN, { ...what, until }, pictureOf) : shootPage(hiddenWindow, ORIGIN, what)));
     shooting = mine.catch(() => {});
-    return mine;
+    return what.shots ? inTime(mine, what, until) : mine;
   },
 };
 

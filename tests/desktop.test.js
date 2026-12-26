@@ -206,6 +206,14 @@ describe('several pictures on one sheet', () => {
     assert.ok(out.errors.every((e) => /no time left/.test(e)));
   });
 
+  test('answer in time even while an earlier picture is still being drawn', async () => {
+    const { inTime } = await import('../desktop/shoot.js');
+    const what = { shots: [{}, {}] };
+    const late = await inTime(new Promise(() => {}), what, Date.now() - 3_000);
+    assert.deepEqual([late.images, late.errors.length], [[], 2]);
+    assert.equal(await inTime(Promise.resolve('done'), what, Date.now() + 1_000), 'done');
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });
@@ -226,6 +234,8 @@ describe('the screenshot tool', () => {
     fs.writeFileSync(spec, JSON.stringify({ examples: [{ id: 'open' }] }));
     const wrong = [await send({ shots: [{ state: 'open' }, { state: 'opne' }] }), await send({ state: 'opne' })];
     const plain = await send({ shots: [{ state: 'default' }, { state: 'open' }] });
+    fs.writeFileSync(spec, JSON.stringify({ examples: {}, states: 3 }));
+    assert.notEqual((await send({ shots: [{ state: 'a' }, { state: 'b' }], shell: false })).isError, true, 'an odd spec stops nothing');
     fs.rmSync(spec);
     off();
     for (const w of wrong) assert.match(w.content[0].text, /has no example or state opne\. It has default, open\./);

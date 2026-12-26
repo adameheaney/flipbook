@@ -6,6 +6,8 @@ const LIMIT_MS = 30_000;
 const BOTH_MS = 45_000;
 const SHEET_MS = 45_000;
 const AT_ONCE = 3;
+const JOINING_MS = 3_000;
+const NO_TIME = 'There was no time left for it. Ask for it again.';
 const LOOK_MS = 120;
 const ARRIVING = { times: 3, limit: 2_500 };
 const SCROLLED = { times: 1, limit: 1_000 };
@@ -78,8 +80,20 @@ export async function shootPage(hiddenWindow, origin, what) {
 
 export const sheetUntil = () => Date.now() + SHEET_MS;
 
+export async function inTime(sheet, { shots }, until) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ heights: shots.map(() => 0), errors: shots.map(() => NO_TIME), images: [], places: [] }), until + JOINING_MS - Date.now());
+  });
+  try {
+    return await Promise.race([sheet, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function sheetPages(hiddenWindow, origin, { shots, piece, until = sheetUntil() }, pictureOf) {
-  const all = shots.map(() => ({ height: 0, error: 'There was no time left for it. Ask for it again.' }));
+  const all = shots.map(() => ({ height: 0, error: NO_TIME }));
   let next = 0;
   const work = async () => {
     while (next < shots.length && until - Date.now() > 1000) {

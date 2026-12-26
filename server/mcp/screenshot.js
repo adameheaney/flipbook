@@ -46,12 +46,14 @@ const MOST_SHOTS = 9;
 function unknownStates(kind, name, args, variant) {
   const dir = args.runId ? S.variantDir(String(args.runId), variant) : S.artifactDir(kind, name);
   let spec;
+  let has;
   try {
     spec = JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8'));
+    has = exampleIds(spec);
   } catch {
     return [];
   }
-  const ids = [...new Set([...(spec?.states?.length ? [] : ['default']), ...exampleIds(spec)])];
+  const ids = [...new Set([...(spec?.states?.length ? [] : ['default']), ...has])];
   const asked = [args.state, ...(Array.isArray(args.shots) ? args.shots.map((s) => s?.state) : [])].filter(Boolean).map(String);
   const wrong = [...new Set(asked.filter((id) => !ids.includes(id)))];
   return wrong.length ? [`${name} has no example or state ${wrong.join(', ')}. It has ${ids.join(', ')}.`] : [];
@@ -59,6 +61,7 @@ function unknownStates(kind, name, args, variant) {
 
 async function several(address, args) {
   const { kind, name, variant } = address;
+  const same = args.shell === false ? 'the same theme and width, shell: false' : 'the same theme and width';
   if (args.state || args.from || args.compare) return fail('With shots, leave out state, from and compare: each shot has its own state.');
   if (!Array.isArray(args.shots) || !args.shots.length || args.shots.length > MOST_SHOTS || !args.shots.every((s) => s && typeof s === 'object' && s.state)) return fail(`shots is a list of 1 to ${MOST_SHOTS}, each { "state": "<id in spec.json>", "theme": "dark", "width": 390 }, where theme and width can be left out.`);
   const shots = args.shots.map((s) => {
@@ -70,11 +73,11 @@ async function several(address, args) {
   const word = (i) => `${shots[i].state} (${shots[i].theme}, ${shots[i].width}px)`;
   const failed = shots.flatMap((_s, i) => (errors[i] ? [`${word(i)} did not draw: ${errors[i]}`] : []));
   if (!images.length) return fail(failed.join(' '));
-  const tall = shots.flatMap((_s, i) => (!errors[i] && heights[i] > PIECE ? [`${word(i)} is ${heights[i]}px tall and shown to ${PIECE}px: pass it as state, with the same theme and width and from: ${PIECE}, for the rest.`] : []));
+  const tall = shots.flatMap((_s, i) => (!errors[i] && heights[i] > PIECE ? [`${word(i)} is ${heights[i]}px tall and shown to ${PIECE}px: pass it as state, with ${same} and from: ${PIECE}, for the rest.`] : []));
   const said = [
     `${name}${variant ? `, variant ${variant}` : ''}.`,
     ...places.map((p, n) => `Picture ${n + 1}, row by row from the top left: ${p.map(word).join('; ')}.`),
-    ...(shots.some((s) => s.scale !== 1) ? [`Widths from ${SMALL_SCREEN} up are drawn at 60% size. Pass one as state, with the same theme and width, to see it at full size, where small text and edges can be judged.`] : []),
+    ...(shots.some((s) => s.scale !== 1) ? [`Widths from ${SMALL_SCREEN} up are drawn at 60% size. Pass one as state, with ${same}, to see it at full size, where small text and edges can be judged.`] : []),
     ...tall,
     ...failed,
   ].join(' ');

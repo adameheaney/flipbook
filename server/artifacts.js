@@ -189,7 +189,8 @@ function keepStampsInStep(scenes, name, to) {
     return { ...built, components };
   };
   for (const scene of scenes) {
-    const { spec } = S.getArtifact('page', scene.name);
+    const spec = S.readJson(path.join(S.artifactDir('page', scene.name), 'spec.json'), null);
+    if (!spec?.builtAgainst) continue;
     const built = moved(spec.builtAgainst, scene.now);
     const next = { ...spec, builtAgainst: { ...built, ...(built.before ? { before: moved(built.before, scene.before) } : {}) } };
     if (JSON.stringify(next) !== JSON.stringify(spec)) S.saveSpec('page', scene.name, next);

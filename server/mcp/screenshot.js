@@ -148,7 +148,8 @@ function noName(runId) {
   if (!runId) return missing;
   try {
     const run = S.getRun(S.checkRunId(String(runId)));
-    return run.kind === 'tokens' ? missing : `name is missing. That round is about the ${run.kind === 'page' ? 'scene' : run.kind} ${run.name}: pass that kind and name too.`;
+    if (run.kind === 'tokens') return 'That round is about tokens: pass kind "tokens" with runId and variant.';
+    return `name is missing. That round is about the ${run.kind === 'page' ? 'scene' : run.kind} ${run.name}: pass that kind and name too.`;
   } catch {
     return missing;
   }

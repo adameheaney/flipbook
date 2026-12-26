@@ -442,6 +442,8 @@ describe('the screenshot tool', () => {
       S.createArtifact('page', 'Returns');
       const round = startRun({ kind: 'page', name: 'Returns', brief: 'A returns page', count: 1 });
       assert.match(await ask({ kind: 'scene', runId: round.id, variant: 'a' }), /^name is missing\. That round is about the scene Returns: /);
+      const tokens = startRun({ kind: 'tokens', name: 'tokens', brief: 'A calmer look', count: 1 });
+      assert.equal(await ask({ runId: tokens.id, variant: 'a' }), 'That round is about tokens: pass kind "tokens" with runId and variant.');
       assert.match(await ask({}), /^name is missing: the name of the component, scene or shell/);
       assert.match(await ask({ runId: 'gone', variant: 'a' }), /^name is missing: /);
       assert.match(await ask({ name: 'date picker' }), /PascalCase/, 'a wrong name still says how names are written');

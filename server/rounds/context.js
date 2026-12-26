@@ -460,7 +460,7 @@ export function shellSection(spec = {}) {
   const sh = S.shellFor(spec, index);
   if (!sh) return '## App shell\nThis scene is drawn with no app shell (spec.json has "shell": "none"): it is a whole page of its own, such as a sign-in or print page. Draw everything it needs, and size it by its content: vh and dvh measure the Flipbook window, not the frame, so never min-block-size: 100dvh.';
   const info = index.byName.get(sh.name);
-  const slots = slotsOf(info.spec).map((s) => `- ${s.prop}${s.type ? ` (${s.type})` : ''}${s.options?.length ? `, one of ${s.options.join(', ')}` : ''}${s.description ? `: ${s.description}` : ''}`);
+  const slots = slotsOf(info.spec).map((s) => `- ${s.prop}${s.type ? ` (${s.type})` : ''}${Array.isArray(s.options) && s.options.length ? `, one of ${s.options.join(', ')}` : ''}${s.description ? `: ${s.description}` : ''}`);
   const w = info.spec.contentWidths || {};
   const widths = ['1920', '1440', '768', '390'].filter((vp) => w[vp]).map((vp) => `${w[vp]}px at a ${vp}px screen`);
   const lines = [

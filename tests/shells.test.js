@@ -193,7 +193,7 @@ describe('what the designer is told about shells', () => {
   });
 
   test('a slot written as a bare prop name is read with what the shell says about that prop', () => {
-    shell('MainShell', { slots: ['page', null, { type: 'string' }, { prop: 'title' }] });
+    shell('MainShell', { slots: ['page', null, { type: 'string' }, { prop: 'title', options: 'any' }] });
     S.saveSpec('shell', 'MainShell', { ...S.getArtifact('shell', 'MainShell').spec, props: [{ name: 'page', type: "'shifts' | 'people'", description: 'The current page.' }] });
     const text = shellSection({});
     assert.match(text, /- page \('shifts' \| 'people'\): The current page\.\n- title\n/);

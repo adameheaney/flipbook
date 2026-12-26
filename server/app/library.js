@@ -5,6 +5,7 @@ import * as S from '../store.js';
 import * as V from '../versions.js';
 import { forgetOldScan } from './watch.js';
 import { appHash, standInFor } from './files.js';
+import { causeOf, sameCause } from './causes.js';
 import { otherComponents } from '../scan/otherComponents.js';
 import { buildIndex, searchIndex } from '../scan/search.js';
 import { scanRepo } from '../scan/scan.js';
@@ -531,7 +532,6 @@ export function madeUp() {
   return out;
 }
 
-const SETUP = /must be (?:used|wrapped|rendered|called) (?:with)?in|within an? |inside an? |Provider|<Router>|data router|No QueryClient|\bas it is null\b|useContext|Target container|error #299/i;
 export const libraryProblems = (names = null) => sharingLookups(() => problemsNow(names));
 function problemsNow(names) {
   const asked = names && new Set(names.map((n) => n.toLowerCase()));
@@ -552,8 +552,10 @@ function problemsNow(names) {
     for (const f of state.findings) {
       if (f.rule !== 'render-error' && f.rule !== 'blank') continue;
       const said = f.text.match(/could not render: ([\s\S]*)$/)?.[1] ?? f.text;
-      const cause = f.rule === 'blank' ? 'It draws nothing' : said.replace(/\s*\((?:an example renders|[^()]*, line \d+)[\s\S]*$/, '').trim().slice(0, 220);
-      const at = causes.get(cause) ?? causes.set(cause, { cause, setup: f.rule !== 'blank' && SETUP.test(said), names: new Set() }).get(cause);
+      const short = said.replace(/\s*\((?:an example renders|[^()]*, line \d+)[\s\S]*$/, '').trim().slice(0, 220);
+      const found = f.rule === 'blank' ? { cause: 'It draws nothing', setup: false } : causeOf(said, short, a.spec.link);
+      const at = causes.get(found.cause) ?? [...causes.values()].find((c) => sameCause(c.cause, found.cause)) ?? causes.set(found.cause, { ...found, names: new Set() }).get(found.cause);
+      if (at.cause.endsWith('…') && at.cause.length < found.cause.length) at.cause = found.cause;
       at.names.add(a.name);
     }
   }

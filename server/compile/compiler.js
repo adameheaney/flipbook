@@ -13,9 +13,10 @@ import { resolverFor } from '../scan/resolve.js';
 import { missingParts, problemOf as loadProblemOf } from './loadProblem.js';
 import { onAppFiles, onWorkspaceFile } from '../watch.js';
 import { PROJECT, nodeModulesDirs, packageNameOf, runtimePackages } from '../packagePaths.js';
-import { INSTALL_STAMPS, FLIPBOOK_SHIPS, frontendFolders, installedPackage, isBare, isBuiltinName, linkedPackageRoot, packageNameOfSpec, packageRootOf, workspaceModuleDirs } from './packages.js';
+import { INSTALL_STAMPS, FLIPBOOK_SHIPS, frontendFolders, frontendHome, installedPackage, isBare, isBuiltinName, linkedPackageRoot, packageNameOfSpec, packageRootOf, workspaceModuleDirs } from './packages.js';
 import { APP_PREFIX, appDefine, appFile, appPreview, appSetup, appTarget, isSecret, standInEntries } from '../app/files.js';
-import { appEntry, appId, appImporter, legacyReact, loadApp, serverActions } from '../app/load.js';
+import { appEntry, appId, appImporter, assetUrls, legacyReact, loadApp, serverActions, svgPart } from '../app/load.js';
+import { svgIsComponent } from '../app/svg.js';
 import { appSettings, appStyleText, globFolders, isAppStyle, warmStyles, stopHelpers } from '../app/styles.js';
 import { ORIGINAL, SHARED_WITH_REDESIGN, swapId, redesignOf, redesigns } from '../app/redesigns.js';
 import { escapeRe } from '../text.js';
@@ -369,6 +370,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     const styles = new Map();
     const appDir = appOf();
     const setup = appDir ? appSetup(rootOf()) : {};
+    const home = appDir ? frontendHome(rootOf()) : null;
     const globRoot = appDir ? (frontendFolders(rootOf())[0] ?? appDir) : null;
     const wrapped = Boolean(appDir && appPreview(rootOf()));
     const changes = appDir ? redesigns(rootOf()) : { byFile: new Map(), key: '' };
@@ -381,7 +383,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       if (twin) throw new Error(`${rel} and ${twin[0]} share one stand-in, so a redesign of one would change both. Give each a stand-in file of its own.`);
       changes.byFile.set(standInRel(at), changes.byFile.get(rel));
     }
-    if (appDir) for (const f of [appFile(rootOf(), 'config.json'), appFile(rootOf(), 'preview.tsx'), ...new Set([appDir, ...frontendFolders(rootOf())].flatMap(appSettings))]) inputs.set(f, stampOf(f));
+    if (appDir) for (const f of [appFile(rootOf(), 'config.json'), appFile(rootOf(), 'preview.tsx'), ...new Set([appDir, ...frontendFolders(rootOf()), ...(home ? [home] : [])].flatMap(appSettings))]) inputs.set(f, stampOf(f));
     const once = onceEach();
     const inline = (file, text) => inlined(file, text, inputs);
     const addStyle = (file, text) => {
@@ -402,7 +404,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       const swap = itself ? null : redesignOf(file, from, { app: appDir, root: rootOf(), changes });
       if (swap) return swap;
       if (query === 'url') return ASSET_ID + file;
-      const special = appId(file, query);
+      const special = appId(file, query ?? (from && inApp(from) && svgIsComponent(file, { app: appDir, home, inputs, once }) ? 'react' : query));
       if (special) return special;
       if (isAppStyle(file)) {
         const { css, stamps } = await appStyleText(file, { app: appDir, root: rootOf(), once });
@@ -543,7 +545,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       },
       async load(id) {
         if (appDir) {
-          const got = await loadApp(id, { app: appDir, root: rootOf(), inputs, addStyle, inline, changes, once });
+          const got = await loadApp(id, { app: appDir, root: rootOf(), home, inputs, addStyle, inline, changes, once });
           if (got) return got;
           if (path.isAbsolute(id) && inApp(id)) {
             const { value: code, stamp } = readStamped(id);
@@ -553,7 +555,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
               if (!inputs.has(beside)) inputs.set(beside, stampOf(beside));
               for (const at of globFolders(code, id, globRoot)) inputs.set(at, stampOf(at));
               const actions = serverActions(id, code);
-              return actions ? { code: actions, moduleType: 'js' } : { code, moduleType: /\.[cm]?ts$/i.test(id) ? 'ts' : /\.tsx$/i.test(id) ? 'tsx' : 'jsx' };
+              return actions ? { code: actions, moduleType: 'js' } : { code: assetUrls(code, id, { inputs, inApp }), moduleType: /\.[cm]?ts$/i.test(id) ? 'ts' : /\.tsx$/i.test(id) ? 'tsx' : 'jsx' };
             }
           }
         }
@@ -572,7 +574,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
           const asset = id.slice(ASSET_ID.length);
           inputs.set(asset, stampOf(asset));
           const href = inside(rootOf(), asset) ? `${baseOf()}/${encodeURI(relOf(asset))}` : dataUrlOf(asset);
-          return { code: `export default ${JSON.stringify(href)};\n`, moduleType: 'js' };
+          return { code: `export default ${JSON.stringify(href)};\n${appDir && inApp(asset) ? svgPart(asset, { app: appDir, home, inputs, once }) : ''}`, moduleType: 'js' };
         }
         if (path.isAbsolute(id) && ownFile(id)) inputs.set(id, stampOf(id));
         return null;
@@ -591,7 +593,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       logLevel: 'silent',
       experimental: { lazyBarrel: true, ...(together ? { chunkOptimization: false } : {}) },
       tsconfig,
-      transform: { jsx: { runtime: 'automatic', development: false }, define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}', global: 'globalThis', ...(appDir ? appDefine(appDir, setup) : {}), ...(wrapped ? PAGE_DEFINE : {}) } },
+      transform: { jsx: { runtime: 'automatic', development: false }, define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}', global: 'globalThis', ...(appDir ? appDefine(appDir, setup, home) : {}), ...(wrapped ? PAGE_DEFINE : {}) } },
       plugins: [
         ...(appDir ? [viteImportGlobPlugin({ root: globRoot })] : []),
         shared?.plugin ?? design,

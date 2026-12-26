@@ -252,6 +252,8 @@ describe('truncated and clipped content', () => {
     assert.equal(isSqueezed(312, 4, 60, 5, 390), false, 'a big headline that has the whole frame has nothing beside it');
     assert.equal(isSqueezed(180, 5, 40, 6, 390), true, 'a headline in half the frame is squeezed');
     assert.equal(isSqueezed(62, 9, 13, 11, 300), true);
+    assert.equal(isSqueezed(260, 5, 40, 6, 292), false, 'nor has one alone in a narrow component');
+    assert.equal(isSqueezed(62, 9, 13, 11, 62), true, 'running text is never a headline');
   });
 });
 

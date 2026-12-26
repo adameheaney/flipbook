@@ -46,14 +46,12 @@ const MOST_SHOTS = 9;
 function unknownStates(kind, name, args, variant) {
   const dir = args.runId ? S.variantDir(String(args.runId), variant) : S.artifactDir(kind, name);
   let spec;
-  let has;
   try {
     spec = JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8'));
-    has = exampleIds(spec);
   } catch {
     return [];
   }
-  const ids = [...new Set([...(spec?.states?.length ? [] : ['default']), ...has])];
+  const ids = [...new Set([...(Array.isArray(spec?.states) && spec.states.length ? [] : ['default']), ...exampleIds(spec)])];
   const asked = [args.state, ...(Array.isArray(args.shots) ? args.shots.map((s) => s?.state) : [])].filter(Boolean).map(String);
   const wrong = [...new Set(asked.filter((id) => !ids.includes(id)))];
   return wrong.length ? [`${name} has no example or state ${wrong.join(', ')}. It has ${ids.join(', ')}.`] : [];

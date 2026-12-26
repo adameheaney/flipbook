@@ -59,7 +59,7 @@ export function builtFrom(kind, name, design) {
   writeIndex(kind, name, index);
 }
 
-export const exampleIds = (spec) => [...(spec?.examples ?? []), ...(spec?.states ?? [])].map((x) => x?.id).filter(Boolean);
+export const exampleIds = (spec) => [spec?.examples, spec?.states].flatMap((list) => (Array.isArray(list) ? list : [])).map((x) => x?.id).filter(Boolean);
 
 export function designBehind(kind, name) {
   const index = sync(kind, name);

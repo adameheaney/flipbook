@@ -3,7 +3,7 @@
 # The tests run Flipbook's server and its plain TypeScript modules with Node, in temporary folders, and call no real
 # agent.
 #
-# Windows, because that is where Flipbook is developed and where the tests were last run in full.
+# On Windows, Mac and Linux, because the app is made for all three.
 name: Check
 
 on:
@@ -20,8 +20,16 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck and unit tests
-    runs-on: windows-latest
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Typecheck and unit tests, on: windows-latest }
+          - { name: Typecheck and unit tests on Mac, on: macos-latest }
+          - { name: Typecheck and unit tests on Linux, on: ubuntu-latest }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

@@ -1,4 +1,4 @@
-import { clipRect, NO_CLIP, unionRects, viewReach, viewSpans, type Rect } from './rects';
+import { clipRect, NO_CLIP, unionRects, viewReach, viewSpans, type Rect } from './rects.ts';
 
 export const rectOf = (el: Element): Rect => {
   const b = el.getBoundingClientRect();

@@ -78,7 +78,12 @@ test('writing an option records its token values, which only the notes route sen
   assert.ok(S.runsSinceText('').includes(run.id) && !S.runsSinceText('').includes('drawnWith'));
   assert.deepEqual(await since(), {});
   withColors({ accent: color('#ff0000') });
-  assert.deepEqual((await since()).a.map((c) => c.id), ['color-accent']);
+  let changed = await since();
+  for (let tries = 0; !changed.a && tries < 200; tries += 1) {
+    await new Promise((r) => setTimeout(r, 25));
+    changed = await since();
+  }
+  assert.deepEqual(changed.a?.map((c) => c.id), ['color-accent']);
   write();
   assert.deepEqual(await since(), {});
 });

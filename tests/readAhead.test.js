@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import * as S from '../server/store.js';
-import { readAhead, readFirst } from '../server/readAhead.js';
+import { readAhead, readFirst, readingSoon } from '../server/readAhead.js';
 
 const file = (rel) => path.join(ROOT, rel);
 const syncReads = (fn) => {
@@ -109,4 +109,33 @@ test('outside a watched folder a file read ahead is checked against the disk eac
   } finally {
     S.watching(ROOT, true);
   }
+});
+
+test('reading soon is done when the workspace opened last has been read', async () => {
+  const rounds = [];
+  const soon = readingSoon({ waitMs: 5, read: (stale) => new Promise((done) => rounds.push({ stale, done })) });
+  const until = async (n) => {
+    while (rounds.length < n) await new Promise((next) => setTimeout(next, 5));
+  };
+  let done = false;
+  soon.again();
+  const all = soon.done().then(() => (done = true));
+  await until(1);
+  soon.again();
+  assert.equal(rounds[0].stale(), true);
+  rounds[0].done();
+  await until(2);
+  assert.equal(done, false);
+  rounds[1].done();
+  await all;
+  soon.close();
+});
+
+test('a reading that never ends is waited for only so long', async () => {
+  const soon = readingSoon({ waitMs: 1, byMs: 20, read: () => new Promise(() => {}) });
+  const held = setInterval(() => {}, 1000);
+  soon.again();
+  await soon.done();
+  clearInterval(held);
+  soon.close();
 });

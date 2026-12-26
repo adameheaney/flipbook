@@ -49,7 +49,11 @@ export function shellIndex() {
     if (!hashes.has(name)) hashes.set(name, withSlots(codeHash(readCode(path.join(base, name))), name));
     return hashes.get(name);
   };
-  const hashesOf = (name) => [hashOf(name), ...earlierCodeHashes(path.join(base, name)).map((code) => withSlots(code, name))];
+  const accepted = new Map();
+  const hashesOf = (name) => {
+    if (!accepted.has(name)) accepted.set(name, [hashOf(name), ...earlierCodeHashes(path.join(base, name)).map((code) => withSlots(code, name))]);
+    return accepted.get(name);
+  };
   const isHashOf = (name, stored) => stored === hashOf(name) || hashesOf(name).includes(stored);
   return { byName, defaultName, hashOf, hashesOf, isHashOf, componentHash: componentHashes() };
 }

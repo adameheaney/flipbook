@@ -306,6 +306,43 @@ describe('several pictures on one sheet', () => {
     });
   });
 
+  test('name the side that never stops when a design is compared with the app', async (t) => {
+    const { comparePages } = await import('../desktop/shoot.js');
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p'), toBitmap: () => Buffer.alloc(10 * 5 * 4) }) };
+    const compared = async (endless, pairs = [['/design', '/app']]) => {
+      const windows = [];
+      const open = ({ apart }) => {
+        const seen = { apart, at: '', closed: false };
+        windows.push(seen);
+        const stuck = () => windows.some((w) => w.apart === seen.apart && !w.closed && w.at.endsWith(endless));
+        const webContents = {
+          isDestroyed: () => seen.closed,
+          debugger: { attach() {}, sendCommand: async () => {} },
+          capturePage: async () => image,
+          executeJavaScript: async (code) => (stuck() ? new Promise(() => {}) : /dataset\.error/.test(code) ? '' : 5),
+        };
+        return { webContents, loadURL: async (url) => {
+          if (stuck()) return new Promise(() => {});
+          seen.at = url;
+        }, isDestroyed: () => seen.closed, destroy: () => (seen.closed = true) };
+      };
+      let answers;
+      Promise.all(pairs.map(([design, app]) => comparePages(open, 'http://x', { design, app, width: 10, from: 0, piece: 10 }, () => null).then(({ error, of }) => ({ error, of }), (e) => e.message))).then((all) => (answers = all));
+      for (let i = 0; i < 900 && !answers; i++) {
+        t.mock.timers.tick(100);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.ok(windows.every((w) => w.closed));
+      return answers;
+    };
+    const error = 'It took too long to draw. Its code may never stop.';
+    assert.deepEqual(await compared('/app'), [{ error, of: 'app' }]);
+    assert.deepEqual(await compared('/design'), [{ error, of: 'design' }]);
+    const two = await compared('/one/design', [['/one/design', '/one/app'], ['/two/design', '/two/app']]);
+    assert.deepEqual(two, [{ error, of: 'design' }, { error: undefined, of: undefined }], 'another comparison is not held up');
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });

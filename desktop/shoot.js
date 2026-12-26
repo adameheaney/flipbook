@@ -60,13 +60,13 @@ export async function inTurn(run) {
   }
 }
 
-async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, limit = LIMIT_MS, signal = undefined) {
-  const win = hiddenWindow({ width, height: piece });
+async function draw(hiddenWindow, origin, { path, width, from, piece, pieces, apart }, limit = LIMIT_MS, signal = undefined) {
+  const win = hiddenWindow({ width, height: piece, apart });
   const page = win.webContents;
   let over = false;
   let timer;
   const late = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('The design took too long to draw.')), limit);
+    timer = setTimeout(() => reject(Object.assign(new Error('The design took too long to draw.'), { late: true })), limit);
     signal?.addEventListener('abort', () => reject(new Error('It is not needed any more.')), { once: true });
   });
   const take = async () => {
@@ -138,14 +138,25 @@ export async function sheetPages(hiddenWindow, origin, { shots, piece, until = s
   };
 }
 
+const alone = new Set();
+
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
   const at = { width, from, piece, pieces: 1 };
   let until = 0;
   const stop = new AbortController();
-  const side = (path) => {
+  const side = async (path) => {
     stop.signal.throwIfAborted();
     until ||= Date.now() + BOTH_MS;
-    return draw(hiddenWindow, origin, { ...at, path }, Math.min(LIMIT_MS, until - Date.now()), stop.signal);
+    const apart = [...Array(AT_ONCE).keys()].find((n) => !alone.has(n));
+    alone.add(apart);
+    try {
+      return await draw(hiddenWindow, origin, { ...at, path, apart }, Math.min(LIMIT_MS, until - Date.now()), stop.signal);
+    } catch (e) {
+      if (e.late) return { error: 'It took too long to draw. Its code may never stop.' };
+      throw e;
+    } finally {
+      alone.delete(apart);
+    }
   };
   const first = inTurn(async () => {
     let seen;

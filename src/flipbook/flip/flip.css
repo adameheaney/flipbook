@@ -47,6 +47,7 @@
 .fb-shell .preview-box[data-fill] { block-size: 100%; }
 .preview-window { position: absolute; inset: 0; overflow: clip; transition: opacity var(--motion-duration-hover) var(--motion-easing-hover); }
 .preview-window[data-placing] { opacity: 0; transition: none; }
+.preview-window[data-held] > .preview { opacity: 0; }
 .fb-shell .preview { display: block; inline-size: 100%; border: 0; color-scheme: light; background: transparent; }
 .fb-shell .preview[data-wait] { visibility: hidden; }
 .fb-shell .preview[data-wait][inert] { visibility: visible; opacity: 0; }

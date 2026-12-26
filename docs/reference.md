@@ -29,7 +29,8 @@ src/hash.ts, src/colorMath.ts, src/anyColor.ts  One copy of the short hash, the 
 src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx mounts a design in it (designLoader.ts loads it,
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
                         reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
-                        and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part).
+                        and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
+                        entrance.ts plays a design's entrance once it can be seen).
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and

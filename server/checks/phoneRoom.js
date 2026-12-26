@@ -25,5 +25,5 @@ export function crampedOnPhone(run, variants) {
   const said = [...found.values()].map(({ name, left, ids }) => `${ids.join(', ')}: on a phone the app shell ${name}, as its own example draws it, leaves a page ${left} of the ${PHONE} pixels across.`).join(' ');
   return `${said} ${run.kind === 'shell'
     ? 'Change it so that a page gets nearly the full width there, such as by moving the navigation above or below the page, unless the product is not for phones.'
-    : 'A scene is checked without its shell, so no finding above says it. Look at the page at width=390. Unless the product is not for phones, tell the person before they approve, and offer a round of the shell (flipbook_start_round with kind "shell") that moves its navigation out of the way there.'}`;
+    : 'A scene is checked without its shell, so no finding above says it. Unless the person already told you, end your answer with this one question, asked once: will people use this on a phone? If yes, fix the menu first: before you draw or approve another scene, start a round of the shell (flipbook_start_round with kind "shell") that moves its navigation out of the way there. If no, leave it.'}`;
 }

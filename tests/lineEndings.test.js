@@ -194,6 +194,22 @@ describe('a workspace Git checked out with Windows line endings', () => {
     }
   });
 
+  test('files read ahead are plain too, and Undo still gets their very text', async () => {
+    checkedOutOnWindows();
+    const css = path.join(ROOT, 'components/Card/Card.css');
+    const spec = path.join(ROOT, 'components/Card/spec.json');
+    await S.readTogether([css, spec]);
+    const read = mock.method(fs, 'readFileSync');
+    try {
+      assert.doesNotMatch(S.readText(css), /\r/);
+      assert.match(S.readExact(css), /\r\n/);
+      assert.match(S.readExact(spec), /\r\n/);
+      assert.equal(read.mock.callCount(), 0);
+    } finally {
+      read.mock.restore();
+    }
+  });
+
   test('a doubled return is one line ending', () => {
     put('components/Card/Card.css', '.ds-card {\r\r\n  color: red;\r\r\n}\r\n');
     S.forget();

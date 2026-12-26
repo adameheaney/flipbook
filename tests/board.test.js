@@ -326,7 +326,7 @@ describe('what the agent is told', () => {
     const empty = await overview();
     assert.equal(empty.pins, 0);
     assert.equal(empty.read, undefined);
-    assert.match(empty.pin, /^Only when asked\. flipbook_guide "formats", ids \["board\.json"\], says how$/);
+    assert.match(empty.pin, /^If asked: flipbook_guide "formats", ids \["board\.json"\]$/);
     write([{ title: 'Menu' }, { title: 'Lost', image: 'gone.png' }, 3]);
     const full = await overview();
     assert.equal(full.pins, 2);

@@ -660,6 +660,17 @@ describe('fixes from review', () => {
     assert.ok(S.getRun(runId).variants[0].checked);
   });
 
+  test('flipbook_checks says when a shell leaves a page little of a phone, until it is written again', async () => {
+    const { recordChecks } = await import('../server/rounds/generate.js');
+    const { runId } = jsonOf(await call('flipbook_start_round', { kind: 'shell', name: 'PhoneFrame', brief: 'A frame.', count: 1, haveManual: true }));
+    assert.notEqual((await writeSample(runId, 'a', 'PhoneFrame')).isError, true);
+    recordChecks({ runId, variant: 'a', findings: [], contentWidths: { 390: 126, 1440: 1176 }, tokens: S.getTokens().hash });
+    assert.match(jsonOf(await call('flipbook_checks', { runId, waitSeconds: 5 })).phone, /^a: on a phone the app shell PhoneFrame.* 126 of the 390 pixels across\. Change it/);
+    await writeSample(runId, 'a', 'PhoneFrame', 1);
+    assert.equal(jsonOf(await call('flipbook_checks', { runId, waitSeconds: 5 })).phone, undefined);
+    S.saveRun({ ...S.getRun(runId), approved: 'a' });
+  });
+
   test('flipbook_checks says when findings predate the tokens, and does not wait on a variant Flipbook will not check next', async (t) => {
     setChecker({ ready: () => true });
     t.after(() => setChecker(null));

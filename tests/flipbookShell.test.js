@@ -145,6 +145,16 @@ describe('what a place shows', () => {
     assert.equal(trail.hrefOf('activity', dataOf([], [{ ...runs[0], id: 'done' }])), '#/activity/done');
   });
 
+  test('Activity does not come back to a round that a later one replaced', () => {
+    const old = { ...runs[0], id: 'old' };
+    const trail = createTrail();
+    trail.note(placeOf('activity', { round: 'old' }));
+    assert.equal(trail.hrefOf('activity', dataOf([], [old])), '#/activity/old');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'newer' }, old])), '#/activity');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'newer', approved: 'a', approvedAt: 5 }, old])), '#/activity');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'other', name: 'Other' }, old])), '#/activity/old');
+  });
+
   test('a room comes back to the item, not to a round or version that is over', () => {
     const open = { ...runs[0], id: 'open' };
     const item = placeOf('system', { item: 'Button' });

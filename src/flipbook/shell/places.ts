@@ -109,8 +109,8 @@ function isOver(run: Run, runs: Run[]): boolean {
   return list.slice(0, list.indexOf(run)).some(isDesign);
 }
 export function resting(p: Place, runs: Run[]): Place {
-  if (p.room === 'activity') return isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p;
   const run = runs.find((r) => r.id === p.round);
+  if (p.room === 'activity') return run && isOver(run, runs) ? placeOf('activity') : p;
   return { ...p, version: p.version === COMPARE ? COMPARE : '', round: run && !isOver(run, runs) ? run.id : '' };
 }
 

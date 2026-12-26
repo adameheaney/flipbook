@@ -176,6 +176,17 @@ describe('finishing a tokens variant from its folder', () => {
     assert.equal(S.getRun(head.runId).variants[0].status, 'generating');
   });
 
+  test('a light value that is not what the token holds is refused, in the short form too', async () => {
+    const head = jsonOf(await call('flipbook_start_round', { kind: 'tokens', brief: 'A darker page', count: 1 }));
+    for (const bg of [['16px', '#000000'], '16px', { $value: '16px' }]) {
+      putTokens(head.runId, 'a', JSON.stringify({ set: { 'color.bg': bg } }), `${SHOWCASE}\n`);
+      const out = await call('flipbook_write_variant', { runId: head.runId, variant: 'a', notes: NOTE });
+      assert.ok(out.isError, JSON.stringify(bg));
+      assert.match(textOf(out), /color\.bg the value "16px", which is not a color/);
+    }
+    assert.equal(S.getRun(head.runId).variants[0].status, 'generating');
+  });
+
   test('a showcase.txt equal to the round\'s current showcase is ignored: the checks of the other variants stay', async () => {
     const head = jsonOf(await call('flipbook_start_round', { kind: 'tokens', brief: 'The accent feels flat', count: 2 }));
     assert.ok(!(await writeVariant(head.runId, 'a', 'color.blue.700')).isError);

@@ -76,7 +76,7 @@ function approveFrom(run, variant, knobs, { again = false } = {}) {
   replaceCode(dest, files);
   const previous = readJson(path.join(dest, 'spec.json'), {});
   const kept = {
-    ...(run.kind === 'page' ? { shell: keptShell(previous, generated.shell, !previous.status || previous.status === 'draft') } : {}),
+    ...(run.kind === 'page' ? { shell: keptShell(previous, generated.shell) } : {}),
     ...(run.kind === 'shell' ? { default: Boolean(previous.default), slots: Array.isArray(generated.slots) ? generated.slots : previous.slots || [] } : {}),
   };
   const measured = run.kind === 'shell' ? getStoredRun(runId).variants.find((v) => v.id === variant)?.contentWidths : null;

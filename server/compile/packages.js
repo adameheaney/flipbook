@@ -57,6 +57,26 @@ export function frontendFolders(root) {
   return found.sort((a, b) => usual(a) - usual(b) || a.localeCompare(b));
 }
 
+const CONFIGURED = /^(?:vite|next|rsbuild|webpack)\.config\.[cm]?[jt]s$/;
+const hasBundler = (dir) => {
+  try {
+    return fs.readdirSync(dir).some((name) => CONFIGURED.test(name));
+  } catch {
+    return false;
+  }
+};
+const hasWorkspaces = (dir) => Boolean(jsonIn(path.join(dir, 'package.json')).workspaces) || fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'));
+export function frontendHome(root) {
+  const at = path.resolve(root);
+  if (path.basename(at) !== DS_DIR) return null;
+  if (jsonIn(path.join(at, 'app', 'config.json')).package) return frontendFolders(root)[0] ?? null;
+  const app = path.dirname(at);
+  if (usesReact(app) && (hasBundler(app) || !hasWorkspaces(app))) return null;
+  const near = foldersIn(app);
+  const found = [...near, ...near.flatMap(foldersIn)].filter((dir) => hasBundler(dir) && usesReact(dir));
+  return found.length === 1 ? found[0] : null;
+}
+
 const FRONTENDS_MS = 1000;
 const frontends = new Map();
 function frontendModules(root) {

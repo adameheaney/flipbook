@@ -28,13 +28,13 @@ test('a first component or page is asked for once, not twice', () => {
 });
 
 test('designs that changed come before anything else, and unbuilt ones after the gaps', () => {
-  const changed = item('page', 'OrderDesk', { stale: [{ type: 'token', id: 'color.bg', text: '' }], inApp: 'waiting' });
+  const changed = item('page', 'OrderDesk', { stale: [{ type: 'token', id: 'color-bg', text: '' }], inApp: 'waiting' });
   const linked = item('component', 'Button', { spec: { link: { file: 'Button.tsx' } } });
   assert.deepEqual(ids({ designBrief: '', artifacts: [linked, changed] }).slice(0, 3), ['looks', 'brief', 'build/page/OrderDesk']);
   assert.ok(!ids({ artifacts: [item('component', 'Button'), item('page', 'OrderDesk', { inApp: 'waiting' })] }).some((id) => id.startsWith('build')), 'nothing to build into without an app');
   const [look] = nextIdeas({ project: { ...full, artifacts: [changed] }, runs: [], board: pinned, hidden: false });
   assert.equal(look.title, 'Look at Order desk again');
-  assert.equal(look.line, 'A token changed since you approved it.');
+  assert.equal(look.line, 'The page color changed.');
 });
 
 test('every idea has exactly one thing its button does', () => {

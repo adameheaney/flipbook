@@ -22,6 +22,8 @@ import { TokenHistory, useTokensAt } from './Past';
 import { TokenPanel } from './TokenPanel';
 import { TokensLost } from './TokensLost';
 import { useEdits } from './useEdits';
+import { Exact } from '../shell/PlainLines';
+import { plainToken } from '../whatChanged';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 type PageProps = { place: Place; sheet: string; onList?: () => void };
@@ -207,10 +209,11 @@ function Problems({ open }: { open: (path: string) => void }) {
       <b>{list.length === 1 ? 'One token needs a look' : `${list.length} tokens need a look`}</b>
       {list.slice(0, PROBLEMS).map((p, i) => (
         <p key={i}>
-          {p.text} {p.path && paths.has(p.path) && <TextLink onClick={() => open(p.path!)}>Open {niceName(p.path)}</TextLink>}
+          {plainToken(p)} {p.path && paths.has(p.path) && <TextLink onClick={() => open(p.path!)}>Open {niceName(p.path)}</TextLink>}
         </p>
       ))}
       {list.length > PROBLEMS && <p>And {list.length - PROBLEMS} more.</p>}
+      <Exact lines={list.map((p) => p.text)} />
       <ForAgent onClick={() => toAgent(`Use Flipbook: fix these in my tokens, and tell me before you change how anything looks.\n${list.map((p) => `- ${p.text}`).join('\n')}`)} />
     </div>
   );

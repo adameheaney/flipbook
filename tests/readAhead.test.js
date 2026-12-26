@@ -38,6 +38,16 @@ test('what the project needs is read first, and then nothing is read again', asy
   assert.equal(syncReads(() => S.readText(file('components/One/One.css'))).reads, 1);
 });
 
+test('a file reads the same whether it was read ahead or not, with Windows line endings too', async () => {
+  const at = file('components/One/One.css');
+  put('components/One/One.css', '.One {\r\n  color: red;\r\n}\r\n');
+  S.forget();
+  const direct = S.readText(at);
+  S.forget();
+  await S.readTogether([at]);
+  assert.equal(S.readText(at), direct);
+});
+
 test('a workspace you leave is not read any further', async () => {
   for (let i = 0; i < 20; i++) put(`components/More${i}/spec.json`, { status: 'draft' });
   const read = mock.method(fsp, 'readFile');

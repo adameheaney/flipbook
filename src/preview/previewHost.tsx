@@ -7,7 +7,7 @@ import previewCss from '../../preview/preview.css?inline';
 import { installPseudoStates, markFocus, clearFocus } from '../../preview/pseudo';
 import { layerProps, stageClasses, focusWanted, changedFromOutside, echoedProp, plainValues, pseudosOf, stageKey, forceKey, overrideKey, type Force } from './previewLayers';
 import { harnessTheme } from './previewTheme';
-import { holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
+import { copyRule, hearRules, holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
 import { createDrawQueue } from './drawQueue';
 import { isWide, kindOfDirPath, layoutKind } from '../kinds';
 import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
@@ -143,13 +143,24 @@ setInterval(() => {
   if (!mounted.size || !document.head.querySelector(RUNTIME_STYLES)) return;
   if (runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
 }, RUNTIME_POLL_MS);
-new MutationObserver((records) => {
-  if (queued || !records.some(touchesRuntimeStyle)) return;
+const syncSoon = () => {
+  if (queued) return;
   queued = true;
   queueMicrotask(() => {
     queued = false;
     syncAll();
   });
+};
+hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => {
+  const from = `runtime:${Array.from(document.head.querySelectorAll(RUNTIME_STYLES)).indexOf(sheet.ownerNode as Element)}`;
+  for (const entry of mounted) {
+    if (!entry.ready) continue;
+    const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="${from}"]`);
+    if (!copyRule(sheet, copy?.sheet, rule, at)) syncSoon();
+  }
+});
+new MutationObserver((records) => {
+  if (records.some(touchesRuntimeStyle)) syncSoon();
 }).observe(document.head, { childList: true, subtree: true, characterData: true });
 
 const DRAW_LATE_MS = 100;

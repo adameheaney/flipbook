@@ -94,6 +94,8 @@ function runIdsOf(route, body) {
   return safely(() => optionRunIds(body.runId), []);
 }
 
+const BY_ITSELF = /^POST \/api\/(?:agent\/checker|checks|token-rounds\/[^/]+\/checks|load-problem|compiled|workspace\/check)$/;
+
 const KEPT = {
   'PUT /api/product': { file: 'product.md', read: S.getProduct },
   'PUT /api/design-brief': { file: 'design-brief.md', read: S.getDesignBrief },
@@ -412,8 +414,6 @@ export function viewOriginOf(a) {
 }
 
 const NOT_FROM_OTHER_SITES = ['/api/load-problem', '/api/compiled', '/api/workspace/check', '/api/folders'];
-
-const BY_ITSELF = /^POST \/api\/(?:agent\/checker|checks|token-rounds\/[^/]+\/checks|load-problem|compiled|workspace\/check)$/;
 
 export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
   S.init();

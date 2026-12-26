@@ -287,17 +287,25 @@ function wrongChoices(file, tsx) {
     for (const s of n.specifiers) if (s.type === 'ImportSpecifier' && s.imported.name === from) used.set(s.local.name, from);
   }
   if (!used.size) return [];
+  const known = new Map();
+  const choicesFor = (name) => {
+    if (!known.has(name)) {
+      const props = readJsonShared(path.join(getRoot(), 'components', name, 'spec.json'), {})?.props;
+      known.set(name, { props: Array.isArray(props) ? props : [], code: approvedFiles([name], 'tsx').get(name) || '' });
+    }
+    return known.get(name);
+  };
   const out = new Map();
   const walk = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(walk);
     const name = node.type === 'JSXOpeningElement' && node.name.type === 'JSXIdentifier' && used.get(node.name.name);
     if (name) {
-      const props = kept(`props:${name}`, () => readJsonShared(path.join(getRoot(), 'components', name, 'spec.json'), {})?.props || []);
-      for (const a of node.attributes) {
+      const { props, code } = choicesFor(name);
+      for (const a of node.attributes.slice(node.attributes.findLastIndex((x) => x.type === 'JSXSpreadAttribute') + 1)) {
         if (a.type !== 'JSXAttribute') continue;
         const choices = choicesOf(props.find((p) => p?.name === a.name.name)?.type);
-        for (const v of choices.length ? textsGiven(a.value) : []) if (!choices.includes(v)) out.set(`${name} ${a.name.name} ${v}`, { file, rule: 'unknown-choice', text: `${name} has no ${a.name.name} "${v}", so it may not render or look as meant. Its ${a.name.name} is one of: ${choices.join(', ')}` });
+        for (const v of choices.length ? textsGiven(a.value) : []) if (!choices.includes(v) && !/[&\\]/.test(v) && !code.includes(`'${v}'`) && !code.includes(`"${v}"`)) out.set(`${name} ${a.name.name} ${v}`, { file, rule: 'unknown-choice', text: `${name} has no ${a.name.name} "${v}", so it may not render or look as meant. Its spec.json lists: ${choices.join(', ')}` });
       }
     }
     for (const k in node) if (k !== 'type' && k !== 'start' && k !== 'end') walk(node[k]);

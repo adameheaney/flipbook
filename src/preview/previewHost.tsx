@@ -159,10 +159,11 @@ const syncSoon = () => {
   });
 };
 hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => {
-  const from = `runtime:${Array.from(document.head.querySelectorAll(RUNTIME_STYLES)).indexOf(sheet.ownerNode as Element)}`;
+  const place = Array.from(document.head.querySelectorAll(RUNTIME_STYLES)).indexOf(sheet.ownerNode as Element);
+  if (place < 0) return;
   for (const entry of mounted) {
     if (!entry.ready) continue;
-    const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="${from}"]`);
+    const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="runtime:${place}"]`);
     behind = true;
     if (!copy) syncSoon();
     else if (copyRule(sheet, copy.sheet, rule, at)) ahead.add(copy);

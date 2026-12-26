@@ -148,11 +148,11 @@ export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetPro
     let gone = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const after = (ms: number, act: () => void) => void timers.push(setTimeout(() => !gone && act(), ms));
-    const show = () => setPlaced(true);
+    const show = () => void design.cue().then(() => !gone && setPlaced(true));
     const measure = () => design.measure().then((seen) => {
       if (gone) return;
       if (seen.count) setReacts(card.dir, seen.reacts);
-      if (!small) return;
+      if (!small) return void design.cue();
       onGrow(growIn({ w: sheet.clientWidth, h: sheet.clientHeight }, seen));
       const next = nextWide(wide, drawn, seen.w, cutOff(sheet.clientWidth, zoom, seen.w));
       if (next === wide) return after(SETTLE_MS, show);
@@ -175,7 +175,7 @@ export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetPro
     <div ref={box} tabIndex={-1} className="fb-sheet" data-paper={paper} data-waiting={waiting || Boolean(failed) || undefined} data-placing={(small && !placed) || undefined}>
       <Cover name={name} dir={card.dir} drawing={drawing} />
       <div inert={Boolean(failed)} style={small ? { zoom } : undefined}>
-        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={versionOf(p, 'sheet')} theme={paper} fill restart={isWide(kind)} spotlight={spot} vars={vars} override={played?.override} force={played?.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} />
+        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={versionOf(p, 'sheet')} theme={paper} fill restart={isWide(kind)} plays={small ? 'cued' : 'shown'} spotlight={spot} vars={vars} override={played?.override} force={played?.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} />
       </div>
       <Pins card={card} name={name} example={example} paper={paper} width={width} waiting={waiting} failed={Boolean(failed)} box={box} drawn={`${epoch}|${drawing.turn}|${placed}|${wide.w}|${grow}`} />
     </div>

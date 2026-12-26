@@ -1,3 +1,4 @@
+import { wakeOnChange } from './clock';
 import { shownDesigns } from './startClock';
 import { announceCompiled } from '../preview/compiledDesign';
 import { untilFilled } from '../preview/filled';
@@ -10,11 +11,13 @@ import { comboOf } from '../flipbook/shell/shortcuts';
 import { appOrigin } from './address';
 import { plainValue, unpackOverride, type FromDesigns, type Look, type Measured, type Mounting, type Settled, type ToDesigns } from './wire';
 
-type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwatch: () => void; pointing: ReturnType<typeof pointingIn> };
+type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwake: () => void; unwatch: () => void; watching?: boolean; rest?: Measured; pointing: ReturnType<typeof pointingIn> };
 
 const FIND_MS = 5_000;
 const DRAW_MS = 25_000;
 const STILL_MS = 600;
+const PLAYING_LOOK_MS = 60;
+const DRAWN_MS = 100;
 
 const app = appOrigin();
 const post = (message: FromDesigns) => window.parent.postMessage(message, app);
@@ -63,10 +66,16 @@ function measure({ doc, win }: Here, reacts?: Reaction[]): Measured {
 
 function watch(one: Here) {
   one.unwatch();
+  one.watching = true;
   let reacts: Reaction[] | undefined;
+  let playing = 0;
   const tell = () => {
-    const seen = measure(one, reacts);
-    if (seen.count) reacts = seen.reacts;
+    clearTimeout(playing);
+    const plays = one.mounted.playing();
+    if (plays) playing = window.setTimeout(tell, PLAYING_LOOK_MS);
+    const rest = plays && one.rest;
+    const seen = rest || measure(one, reacts);
+    if (!rest && seen.count) reacts = seen.reacts;
     post({ t: 'measured', id: one.id, seen });
   };
   const sizes = new (one.win as unknown as typeof globalThis).ResizeObserver(tell);
@@ -78,7 +87,9 @@ function watch(one: Here) {
   }, 120);
   one.unwatch = () => {
     clearTimeout(later);
+    clearTimeout(playing);
     sizes.disconnect();
+    one.watching = false;
     one.unwatch = () => {};
   };
 }
@@ -115,10 +126,19 @@ const CALLS: Record<string, (args: any[], signal: AbortSignal) => unknown> = {
   settled: ([id], signal) => settled(id, signal),
   measure: async ([id], signal) => {
     const until = Date.now() + FIND_MS;
-    while (!here.has(id) && !signal.aborted && Date.now() < until) await sleep(50);
+    while ((!here.has(id) || here.get(id)!.mounted.playing()) && !signal.aborted && Date.now() < until) await sleep(50);
     const one = here.get(id);
     if (!one) throw new Error('That design is gone');
     return measure(one);
+  },
+  cue: async ([id]) => {
+    const one = here.get(id);
+    if (!one) return false;
+    one.rest = measure(one);
+    const replayed = one.mounted.cue();
+    if (replayed && one.watching) watch(one);
+    if (replayed) await Promise.race([new Promise((drawn) => one.win.requestAnimationFrame(() => one.win.requestAnimationFrame(drawn))), sleep(DRAWN_MS)]);
+    return replayed;
   },
   probeAll: async ([target], signal) => (await probes()).probeAll(target, signal),
   probeSample: async (_args, signal) => (await probes()).probeSample(signal),
@@ -164,14 +184,15 @@ async function mount(id: number, name: string, away: number, { override, ...opts
   const win = await findFrame(id, name);
   if (dropped.delete(id)) return;
   if (!win) return post({ t: 'fail', id, failure: { headline: `${opts.name} can't be drawn: its frame did not open. Reload to try again.`, where: '', details: '', check: 'The frame of a design did not open', lost: true } });
+  here.get(id)?.unwake();
   here.get(id)?.pointing.stop();
-  const one = { id, win, doc: win.document, away, stop: new AbortController(), unwatch: () => {} } as unknown as Here;
+  const one = { id, win, doc: win.document, away, stop: new AbortController(), unwake: () => {}, unwatch: () => {} } as unknown as Here;
   one.mounted = mountPreview(
     {
       win,
       doc: win.document,
       distance: () => one.away,
-      wait: (on) => void (on || post({ t: 'shown', id })),
+      wait: (on, moves = false) => void (on || post({ t: 'shown', id, moves })),
       drawing: (on) => post({ t: 'drawing', id, on }),
     },
     {
@@ -185,6 +206,7 @@ async function mount(id: number, name: string, away: number, { override, ...opts
   one.pointing = pointingIn(win, one.doc, { pointed: (seen) => post({ t: 'pointed', id, seen }), tracked: (seen) => post({ t: 'tracked', id, seen }) });
   here.set(id, one);
   shownDesigns.set(id, one);
+  one.unwake = wakeOnChange(win as Window & typeof globalThis, one.doc);
   forwardKeys(id, one.doc);
   let told = 0;
   one.doc.addEventListener('scroll', () => {
@@ -201,6 +223,7 @@ function look(id: number, next: Look) {
   const one = here.get(id);
   if (!one) return later(id, () => look(id, next));
   const { mounted } = one;
+  if (['state', 'props', 'override', 'force', 'vars'].some((key) => key in next)) one.rest = undefined;
   if ('state' in next && next.state) mounted.setState(next.state);
   if ('props' in next) mounted.setProps(next.props ?? {});
   if ('override' in next) mounted.setOverride(unpackOverride(next.override, reportsOf(id)) ?? {});
@@ -227,6 +250,7 @@ function hear(message: ToDesigns) {
       here.delete(message.id);
       shownDesigns.delete(message.id);
       one.unwatch();
+      one.unwake();
       one.pointing.stop();
       return one.mounted.destroy();
     }

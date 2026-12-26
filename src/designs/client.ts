@@ -52,11 +52,11 @@ let drawing = 0;
 let mends = true;
 let retried = false;
 let losses: number[] = [];
-const endless = new Set<string>();
 let waitingToSend: ToDesigns[] = [];
 
 export const designIn = (frame: HTMLIFrameElement | null | undefined): Design | null => (frame ? (byFrame.get(frame) ?? null) : null);
 export const heardDesignsAt = () => heardAt;
+const endless = new Set<string>();
 export const drawEndlessAgain = (dir: string) => void endless.delete(dir);
 export const leaveDesignsStuck = () => void (mends = false);
 export async function designsAnswer() {
@@ -242,10 +242,11 @@ function checkStuck() {
 
 function followFiles(e: Event) {
   const files = filesOfEvent(e);
-  endless.clear();
+  const changed = (dir: string) => files.some((file) => file.replaceAll('\\', '/').includes(`${dir}/`));
+  for (const dir of endless) if (changed(dir)) endless.delete(dir);
   send({ t: 'compiled', files });
   for (const one of live.values()) {
-    if (!one.aside || !files.some((file) => file.replaceAll('\\', '/').includes(`${one.opts.dir}/`))) continue;
+    if (!one.aside || !changed(one.opts.dir)) continue;
     if (ready) reopen(one);
     else one.aside = false;
   }

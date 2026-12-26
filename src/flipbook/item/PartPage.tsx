@@ -7,7 +7,7 @@ import type { Artifact, Spec } from '../../types';
 import type { Card } from '../flip/cards';
 import { Pins } from '../flip/Comments';
 import { Thumb, useNear } from '../flip/Design';
-import { Cover, useDrawing, useFailure } from '../flip/Cover';
+import { Cover, useDrawing, useFailure, useTurn } from '../flip/Cover';
 import { calm } from '../flip/Deck';
 import { papersOf } from '../flip/look';
 import { useLive, useTools } from '../shell/context';
@@ -55,10 +55,11 @@ function Bench({ card, name, tokens, vars, example, paper, width, epoch, played,
 
 function StateFace({ card, name, tokens, vars, id, label, paper }: Shown & { id: string; label: string; paper: 'light' | 'dark' }) {
   const { box, near, tall } = useNear();
+  const turn = useTurn(card.dir);
   return (
     <article ref={box} data-paper={paper} style={near || !tall ? undefined : { minHeight: tall }}>
       <h3>{label}</h3>
-      <div>{near && <Preview key={paper} dir={card.dir} name={name} mode="single" state={id} version={`${tokens}-state-${card.mark}`} theme={paper} vars={vars} still />}</div>
+      <div>{near && <Preview key={`${paper}|${turn}`} dir={card.dir} name={name} mode="single" state={id} version={`${tokens}-state-${card.mark}`} theme={paper} vars={vars} still />}</div>
     </article>
   );
 }

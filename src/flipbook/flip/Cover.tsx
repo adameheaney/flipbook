@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
-import { drawEndlessAgain } from '../../designs/client';
 import type { LoadFailure } from '../../preview/loadProblem';
 import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
+import { drawEndlessAgain } from '../../designs/client';
 import { Sheets, Trouble, TryAgain, useSlow } from '../shell/States';
 import { mendAsk, whyFailed } from './failures';
 import { ForAgent, useToAgent } from '../shell/ForAgent';

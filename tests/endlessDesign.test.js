@@ -63,7 +63,12 @@ test('a design that never stops holds the previews up once, however often it is 
   for (let i = 0; i < 4; i++) t.mock.timers.tick(5000);
   hear({ t: 'ready' });
   sent.length = 0;
-  page.dispatchEvent(Object.assign(new Event('studio:compiled'), { detail: ['C:/w/components/Dot/Dot.tsx'] }));
+  const changed = (file) => page.dispatchEvent(Object.assign(new Event('studio:compiled'), { detail: [file] }));
+  changed('C:/w/runs/1/b/Other.tsx');
   show('runs/1/a');
-  assert.deepEqual(mounts(), ['runs/1/a'], 'and so does a change to any file, such as a component it uses');
+  assert.deepEqual(mounts(), [], 'a change to another design does not');
+  changed('C:/w/runs/1/a/Loop.tsx');
+  sent.length = 0;
+  show('runs/1/a');
+  assert.deepEqual(mounts(), ['runs/1/a'], 'a change to its own files does');
 });

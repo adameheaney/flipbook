@@ -10,8 +10,9 @@ import { examplesOf, nowCard } from '../flip/cards';
 import { Thumb } from '../flip/Design';
 import { Pencil, Trash2, Undo2 } from '../icons';
 import { addressOf, itemPlace } from '../shell/address';
-import { useLive } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
+import { turnOf } from '../shell/shortcuts';
 import { Button, Dialog, Field, Segments, Slider, TextLink } from '../ui';
 import { fixFor, matchAccent, readyColors, type Match } from './colors';
 import { dialOf, niceName } from './sheets';
@@ -189,6 +190,7 @@ function Ready({ tokens, index, mode, pick }: { tokens: Token[]; index: ReturnTy
 function Exact({ label, value, check, save, begin, end }: { label: string; value: string; check: (value: string) => string; save: (value: string) => void; begin: () => void; end: () => void }) {
   const [text, setText] = useState<string | null>(null);
   const [wrong, setWrong] = useState('');
+  const { undoing } = useTools();
   const over = useRef(end);
   over.current = end;
   useEffect(() => () => over.current(), []);
@@ -214,6 +216,15 @@ function Exact({ label, value, check, save, begin, end }: { label: string; value
         setWrong('');
       }}
       onKeyDown={(e) => {
+        const turn = turnOf(e, text, value);
+        if (turn) {
+          e.preventDefault();
+          setText(null);
+          setWrong('');
+          end();
+          if (!e.repeat) void undoing[turn]();
+          return;
+        }
         if (e.key !== 'Escape' || text === null) return;
         e.preventDefault();
         end();

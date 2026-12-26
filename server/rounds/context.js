@@ -448,13 +448,19 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
 
 const SHELL_CODE = "The shell's code, to read and never to import or copy:";
 
+function slotsOf(spec) {
+  const props = Array.isArray(spec.props) ? spec.props : [];
+  const named = (s) => (typeof s === 'string' ? { prop: s, type: props.find((p) => p?.name === s)?.type, description: props.find((p) => p?.name === s)?.description } : s);
+  return (Array.isArray(spec.slots) ? spec.slots : []).map(named).filter((s) => s?.prop);
+}
+
 export function shellSection(spec = {}) {
   const index = S.shellIndex();
   if (!index.byName.size) return '';
   const sh = S.shellFor(spec, index);
   if (!sh) return '## App shell\nThis scene is drawn with no app shell (spec.json has "shell": "none"): it is a whole page of its own, such as a sign-in or print page. Draw everything it needs, and size it by its content: vh and dvh measure the Flipbook window, not the frame, so never min-block-size: 100dvh.';
   const info = index.byName.get(sh.name);
-  const slots = (info.spec.slots || []).map((s) => `- ${s.prop}${s.type ? ` (${s.type})` : ''}${s.options?.length ? `, one of ${s.options.join(', ')}` : ''}${s.description ? `: ${s.description}` : ''}`);
+  const slots = slotsOf(info.spec).map((s) => `- ${s.prop}${s.type ? ` (${s.type})` : ''}${s.options?.length ? `, one of ${s.options.join(', ')}` : ''}${s.description ? `: ${s.description}` : ''}`);
   const w = info.spec.contentWidths || {};
   const widths = ['1920', '1440', '768', '390'].filter((vp) => w[vp]).map((vp) => `${w[vp]}px at a ${vp}px screen`);
   const lines = [

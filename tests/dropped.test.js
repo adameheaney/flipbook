@@ -317,4 +317,24 @@ describe('a decided round is not written to', () => {
     assert.equal(out.isError, true);
     assert.equal(stored('r1').plan[0].name, 'Old');
   });
+
+  test('an approval that cannot be logged leaves the round undecided, with its comments', async () => {
+    fresh();
+    round();
+    const call = async (name, args) => (await answer({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result;
+    S.saveComments('r1', [{ id: 'c1', messages: [{ text: 'Bigger' }] }]);
+    const append = fs.appendFileSync;
+    fs.appendFileSync = (file) => {
+      throw Object.assign(new Error('EPERM'), { code: 'EPERM', syscall: 'open', path: file });
+    };
+    try {
+      assert.equal((await call('flipbook_approve', { runId: 'r1', variant: 'b' })).isError, true);
+    } finally {
+      fs.appendFileSync = append;
+    }
+    S.forget();
+    assert.equal(stored('r1').approved, undefined);
+    assert.equal(S.readComments('r1').length, 1);
+    assert.equal((await call('flipbook_approve', { runId: 'r1', variant: 'b' })).isError ?? false, false);
+  });
 });

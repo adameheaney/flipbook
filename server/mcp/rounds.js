@@ -316,7 +316,7 @@ export async function approve(args) {
   }
   const fromCanvas = args.knobs === undefined ? tunedFor(runId, variant) : null;
   const knobs = args.knobs !== undefined ? args.knobs || {} : fromCanvas?.knobs || {};
-  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs));
+  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs), { runIds: [runId] });
   const letters = removed.map((id) => id.toUpperCase()).join(', ');
   return ok({ approved: `${run.kind} ${run.name}, variant ${variant.toUpperCase()}`, kept: designKept(run), ...learnedFrom(run), ...(tuned.length ? { tuned: `Baked in${fromCanvas ? ' the values the person tuned on the canvas' : ''}: ${tuned.join(', ')}.` } : {}), ...(carried.length ? { examples: `Flipbook kept the person's own examples, which this variant did not have as they are now: ${carried.join(', ')}. See that the design draws them.` } : {}), ...(removed.length ? { removed: `The round's other ${removed.length === 1 ? 'variant' : 'variants'} (${letters}) ${removed.length === 1 ? 'is' : 'are'} not picked, so ${removed.length === 1 ? 'it leaves' : 'they leave'} the round: it is decided. ${removed.length === 1 ? 'Its' : 'Their'} files stay until the person deletes them or runs Clean up.` } : {}) });
 }

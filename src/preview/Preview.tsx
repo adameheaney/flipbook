@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { FRAME_ALLOW, FRAME_SANDBOX, frameUrl } from '../designs/address';
-import { mountDesign, nextFrameName, type Design } from '../designs/client';
+import { mountDesign, nextFrameName, whileUnopened, type Design } from '../designs/client';
 import type { Theme } from '../types';
 import { cropFrame, fillFrame, frameLook, frameOn, frameThumb, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, type Framing } from './frameFit';
 import type { Crash, LoadFailure } from './loadProblem';
@@ -110,8 +110,10 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
     let mounted: Design | null = null;
     let gone = false;
     setFraming(again);
+    let opens = () => {};
     const start = () => {
       if (gone || mounted) return;
+      opens();
       mounted = mountDesign(el, {
         dir,
         name,
@@ -145,9 +147,13 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
       handle.current = mounted;
     };
     if (opened.current) start();
-    else onOpen.current = start;
+    else {
+      onOpen.current = start;
+      opens = whileUnopened({ name, onFail: (failure) => latest.current.onFail?.(failure) });
+    }
     return () => {
       gone = true;
+      opens();
       onOpen.current = () => {};
       handle.current = null;
       mounted?.destroy();

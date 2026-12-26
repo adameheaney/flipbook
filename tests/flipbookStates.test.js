@@ -130,7 +130,7 @@ test('a design Flipbook did not answer for is not called broken, and is drawn ag
   assert.deepEqual([isBroken(lost), isBroken(broken), isBroken(undefined)], [false, true, false]);
   assert.equal(mendAsk('Select', 'components/Select', lost), '');
   assert.doesNotMatch(whyFailed(lost), /fetch/);
-  assert.match(whyFailed({ ...lost, held: true }), /Close every Flipbook tab/);
+  assert.match(whyFailed({ ...lost, held: true }), /Close every Flipbook tab, wait 15 seconds/);
   assert.equal(isBroken(describeLoadFailure('Select', "Cannot read properties of undefined (reading 'map')", null, '')), true);
   const failures = createFailures();
   failures.set('components/Select', lost);

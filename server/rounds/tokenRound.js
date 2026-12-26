@@ -476,7 +476,7 @@ export function writeTokenVariant(runId, variantId, { tokens, showcase = null, n
   return withDerived(S.getRun(run.id)).variants.find((x) => x.id === v.id);
 }
 
-export async function approveTokenVariant(runId, variantId, { track = (label, action) => atomically(action) } = {}) {
+export async function approveTokenVariant(runId, variantId, { track = (label, action, runIds) => atomically(action, { runIds }) } = {}) {
   S.assertTokensReadable();
   const run = tokensRun(runId);
   if (run.approved) throw bad('That round is decided: a variant of it was approved already.');

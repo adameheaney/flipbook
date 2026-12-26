@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { nounOf } from '../kinds.js';
+import { isPlainName } from '../paths.js';
 import { getRoot, HttpError } from './root.js';
-import { heldShut, jsonEntry, listDir, readText } from './files.js';
+import { forget, heldShut, jsonEntry, listDir, readText } from './files.js';
 import { KIND_DIR, NAME_RE, RUN_RE } from './names.js';
 
 export const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
@@ -47,13 +48,15 @@ function readsNow(text, sound) {
   }
 }
 
-function problemIn(rel, sound = isObject) {
+export function problemIn(rel, sound = isObject) {
   const file = path.join(getRoot(), ...rel.split('/'));
   const entry = jsonEntry(file);
   if (!entry || (entry.ok && sound(entry.value))) return null;
   const text = readText(file);
   if (text === null) return heldShut(file) ? { file: rel, error: 'it cannot be opened. Another program may hold it, or the folder may not allow it' } : null;
-  return readsNow(text, sound) ? null : { file: rel, error: whyNot(text) };
+  if (!readsNow(text, sound)) return { file: rel, error: whyNot(text) };
+  forget(file);
+  return null;
 }
 
 export const unreadableText = ({ file, error }) => `${file} cannot be read: ${error}. Flipbook changes nothing in it until it can. Fix that by hand first.`;
@@ -65,6 +68,15 @@ export function refuseUnreadable(rel, sound) {
 
 export const specRel = (kind, name) => `${KIND_DIR[kind]}/${name}/spec.json`;
 export const runRel = (id) => `runs/${id}/run.json`;
+
+export const versionsRel = (kind, name) => `versions/${KIND_DIR[kind] ? `${KIND_DIR[kind]}/${name}` : kind}/index.json`;
+export const trashedRel = (kind, name) => `versions/.trash/${KIND_DIR[kind]}/${name}/index.json`;
+export const UNDO_REL = 'runs/.history/index.json';
+export const VERSION_ID = /^v[1-9][0-9]{0,5}$/;
+const HASH = /^[0-9a-f]{64}$/;
+const isVersion = (v) => VERSION_ID.test(v?.id || '') && (!v.files || (isObject(v.files) && Object.entries(v.files).every(([f, hash]) => isPlainName(f) && HASH.test(hash))));
+export const isVersions = (x) => Array.isArray(x?.versions) && x.versions.every(isVersion);
+export const isUndo = (x) => Array.isArray(x?.entries) && x.entries.every((e) => /^[a-z0-9]+$/.test(e?.id || '')) && Number.isInteger(x.at) && x.at >= -1 && x.at < x.entries.length;
 
 export const unreadableSpec = (kind, name) => problemIn(specRel(kind, name));
 
@@ -79,7 +91,11 @@ export function unreadableFiles() {
   look('board.json', 'the mood board', (x) => Array.isArray(x?.pins), true);
   for (const kind of Object.keys(KIND_DIR)) {
     for (const name of listDir(path.join(getRoot(), KIND_DIR[kind]))) if (NAME_RE.test(name)) look(specRel(kind, name), `the ${nounOf(kind)} ${name}`);
+    for (const name of listDir(path.join(getRoot(), 'versions', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(versionsRel(kind, name), `the list of versions of the ${nounOf(kind)} ${name}`, isVersions);
+    for (const name of listDir(path.join(getRoot(), 'versions', '.trash', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(trashedRel(kind, name), `the list of versions of the deleted ${nounOf(kind)} ${name}`, isVersions);
   }
+  for (const kind of ['tokens', 'rules', 'product']) look(versionsRel(kind), `the list of versions of the ${kind}`, isVersions);
+  look(UNDO_REL, 'the Undo history', isUndo);
   for (const id of listDir(path.join(getRoot(), 'runs'))) if (RUN_RE.test(id)) look(runRel(id), 'a round', isRound);
   return out;
 }

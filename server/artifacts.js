@@ -80,6 +80,12 @@ function usersOf(kind, name) {
     .filter((a) => (a.spec.uses?.components || []).includes(name) || Object.values(S.readCode(S.artifactDir(a.kind, a.name))).some((text) => text.includes(`@ds/${name}/`)));
 }
 
+function readsAll(kind, name, doing) {
+  V.refuseDamaged(kind, name);
+  const [shut] = S.unreadableFiles().filter(({ file }) => (kind !== 'page' && file.endsWith('/spec.json')) || (doing === 'rename' && file.endsWith('/run.json')));
+  if (shut) throw new S.HttpError(409, `${shut.file} cannot be read, so Flipbook cannot tell whether it uses ${name}. Fix that file by hand first, then ${doing} ${name}. What is wrong with it: ${shut.error}.`);
+}
+
 function notUsed(kind, name, doing) {
   const users = usersOf(kind, name).map((a) => a.name);
   if (kind === 'shell') {
@@ -92,6 +98,7 @@ function notUsed(kind, name, doing) {
 export function deleteArtifact(kind, name) {
   const { dir } = ownFolder(kind, name);
   notGenerating(kind, name);
+  readsAll(kind, name, 'delete');
   notUsed(kind, name, 'delete');
   const { link } = S.getArtifact(kind, name).spec;
   if (link && kind !== 'page') leaveOutOfLibrary(link);
@@ -307,6 +314,7 @@ export function renameArtifact(kind, name, to) {
   if (S.listArtifacts().some((a) => a.name.toLowerCase() === to.toLowerCase()) || fs.existsSync(S.artifactDir(kind, to))) throw new S.HttpError(409, `Something named ${to} already exists.`);
   const rounds = kind === 'component' ? importsOfRounds() : [];
   notGenerating(kind, name, rounds);
+  readsAll(kind, name, 'rename');
   const users = usersOf(kind, name);
   for (const u of users) {
     ownFolder(u.kind, u.name);

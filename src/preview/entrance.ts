@@ -11,23 +11,27 @@ const PLAY_CALM_MS = 120;
 
 const targetOf = (one: Animation) => (one.effect as KeyframeEffect | null)?.target;
 
-function seenSize(el: Element) {
+function sizeOf(el: Element) {
   const { width, height } = el.getBoundingClientRect();
-  const style = el.ownerDocument.defaultView!.getComputedStyle(el);
-  return Number(style.opacity) < LEAST_SEEN || style.visibility === 'hidden' || Math.min(width, height) < 1 ? 0 : width * height;
+  return Math.min(width, height) < 1 ? 0 : width * height;
 }
 
-function holdWhereSeen(one: Animation) {
+function isGone(el: Element) {
+  const style = el.ownerDocument.defaultView!.getComputedStyle(el);
+  return Number(style.opacity) < LEAST_SEEN || style.visibility === 'hidden' || !sizeOf(el);
+}
+
+function holdLargest(one: Animation) {
   const el = targetOf(one);
-  if (!el?.isConnected || seenSize(el)) return;
-  let best = { at: one.currentTime, size: 0 };
+  if (!el?.isConnected || !isGone(el)) return;
+  let best = { at: one.currentTime, size: sizeOf(el) + 1 };
   const { delay = 0, activeDuration = 0, duration } = one.effect!.getComputedTiming();
   const from = Number(delay) + Number(activeDuration) - Number(duration);
   const offsets = new Set((one.effect as KeyframeEffect).getKeyframes().flatMap(({ computedOffset: at }) => [at, 1 - at]));
   for (const offset of [...offsets].sort((a, b) => b - a)) {
     const at = Math.max(0, from + Number(duration) * offset - (offset === 1 ? JUST_BEFORE_MS : 0));
     one.currentTime = at;
-    const size = seenSize(el);
+    const size = sizeOf(el);
     if (size > best.size) best = { at, size };
   }
   one.currentTime = best.at;
@@ -43,7 +47,7 @@ export function holdAtEnd(doc: Pick<Document, 'getAnimations' | 'timeline'>): An
     one.currentTime = Math.max(0, end - JUST_BEFORE_MS);
     held.push(one);
   }
-  held.forEach(holdWhereSeen);
+  held.forEach(holdLargest);
   return held;
 }
 

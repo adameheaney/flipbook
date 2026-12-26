@@ -15,26 +15,23 @@ test('a hidden design is held as its entrance leaves it, and what never ends is 
   assert.deepEqual(holdAtEnd(page(animation(0.01))), [], 'one that reduced motion cut short is over by itself');
 });
 
-test('what is gone at the end of its animation is held at the keyframe where it is largest', () => {
-  const toast = (sizes, more = {}) => {
-    const [delay, duration] = [200, 1000];
-    let one;
-    const el = {
-      isConnected: true,
-      closest: () => null,
-      getBoundingClientRect: () => ({ width: 100, height: sizes.findLast(([at]) => one.currentTime >= delay + duration * at)?.[1] ?? 0 }),
-      ownerDocument: { defaultView: { getComputedStyle: () => ({ opacity: '1', visibility: 'visible', ...more }) } },
-    };
-    one = animation(1200, { effect: { target: el, getComputedTiming: () => ({ endTime: 1200, delay, duration, activeDuration: duration }), getKeyframes: () => sizes.map(([at]) => ({ computedOffset: at })) } });
-    return one;
+test('what has faded or collapsed at the end of its animation is held where it is largest, and keeps its place when it only fades', () => {
+  const at = (steps, time) => steps.findLast(([offset]) => time >= 1000 * offset)?.[1];
+  const element = (...parts) => {
+    const all = parts.map((steps) => animation(1000, { effect: { getComputedTiming: () => ({ endTime: 1000, delay: 0, duration: 1000, activeDuration: 1000 }), getKeyframes: () => steps.map(([offset]) => ({ computedOffset: offset })) } }));
+    const now = () => Object.assign({ height: 120, opacity: 1 }, ...parts.map((steps, i) => at(steps, all[i].currentTime)));
+    const el = { isConnected: true, closest: () => null, getBoundingClientRect: () => ({ width: 100, height: now().height }), ownerDocument: { defaultView: { getComputedStyle: () => ({ opacity: String(now().opacity), visibility: 'visible' }) } } };
+    for (const one of all) one.effect.target = el;
+    return all;
   };
-  const collapses = toast([[0, 0], [0.1, 120], [0.85, 120], [0.95, 0], [1, 0]]);
-  const stays = toast([[0, 0], [1, 120]]);
-  stays.effect.target.getBoundingClientRect = () => ({ width: 100, height: 120 });
-  const never = toast([[0, 0], [1, 0]]);
-  const unseen = toast([[0, 120], [1, 120]], { opacity: '0.0003' });
-  assert.equal(holdAtEnd(page(collapses, stays, never, unseen)).length, 4);
-  assert.deepEqual([collapses, stays, never, unseen].map((one) => Math.round(one.currentTime * 10) / 10), [1100, 1199.9, 1199.9, 1199.9]);
+  const held = (...parts) => holdAtEnd(page(...element(...parts))).map((one) => Math.round(one.currentTime * 10) / 10);
+  const [shown, faded] = [{ opacity: 1 }, { opacity: 0.0003 }];
+  assert.deepEqual(held([[0, { height: 0 }], [0.1, {}], [0.8, {}], [0.95, { height: 0 }], [1, { height: 0 }]]), [900], 'a toast that collapses');
+  assert.deepEqual(held([[0, { height: 120 }], [0.9, { height: 24, ...faded }], [1, { height: 24, ...faded }]]), [100], 'one that keeps its padding');
+  assert.deepEqual(held([[0, shown], [0.9, faded]], [[0, {}], [0.9, { height: 0 }]]), [999.9, 100], 'a fade and a collapse apart');
+  assert.deepEqual(held([[0, shown], [0.9, faded]]), [999.9], 'one that flies away as it fades');
+  assert.deepEqual(held([[0, { height: 0 }], [0.5, {}]]), [999.9], 'one that stays');
+  assert.deepEqual(held([[0, { height: 0 }], [1, { height: 0 }]]), [999.9], 'one never seen');
 });
 
 test('styles set once are not an entrance, and styles set again on the same element are', () => {

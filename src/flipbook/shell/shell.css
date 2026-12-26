@@ -144,6 +144,7 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
 
 .fb-list {
   z-index: 2;
+  contain: strict;
   overflow-y: auto;
   scrollbar-width: thin;
   padding: 18px var(--inset-md) var(--inset-xl);

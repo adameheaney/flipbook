@@ -217,7 +217,7 @@ export const TOOLS = [
         level: str('With add or change: prefer (default) or must.', { enum: ['prefer', 'must'] }),
         items: { type: ['array', 'null'], items: { type: 'string' }, description: 'With add or change: PascalCase names it applies to; [] or null for every item in scope.' },
         check: { type: ['object', 'null'], properties: { pattern: { type: 'string' }, message: { type: 'string' } }, description: 'With add or change: a JavaScript regular expression the linter flags in CSS or TSX; null removes it.' },
-        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name.' },
+        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name. A scope, level, items or check left out of a rule that is there stays as it is; null removes check or items.' },
         leaveOut: { type: 'array', items: { type: 'string' }, description: 'With replace: the ids of the rules that are meant to go.' },
       },
     },

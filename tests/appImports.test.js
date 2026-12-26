@@ -765,12 +765,14 @@ test('a root app with workspaces and no config file is still the app, and shared
     clear('src');
     put('src/web/package.json', '{ "name": "web" }');
     assert.equal(home(), 'docs', 'a src folder of packages is not the code of the root');
-    clear('src');
+    put('src/scripts/release.js', '');
+    assert.equal(home(), 'docs', 'nor with a script beside them');
     put('pages/readme.md', '# Notes');
     assert.equal(home(), 'docs', 'a folder of text alone is not code');
     put('pages/shop/orders/index.tsx', '');
     assert.equal(home(), null, 'code further down is');
     clear('pages');
+    clear('src/scripts');
     root('react-scripts');
     put('src/App.js', '');
     assert.equal(home(), null, 'a package file inside src does not hide the code beside it');

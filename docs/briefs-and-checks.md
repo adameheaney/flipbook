@@ -62,6 +62,7 @@ Tokens rounds do not carry it.
 Flipbook is for quick mockups, so the linter looks only for what keeps a design from drawing or draws it broken, plus your own rules. `flipbook_write_variant` lints the CSS and TSX on the server (`server/checks/lint.js`) and returns the findings with the write, so your agent sees them even with no tab open. It looks for:
 
 - an icon lucide-react does not have (`unknown-icon`), a component that is not approved in the workspace (`unknown-component`), a name an approved component does not export (`unknown-part`) and a package that is not installed (`missing-package`), which stop the design rendering,
+- a value an approved component's prop does not offer, written out in the code, such as `<Banner tone="danger">` when its `tone` is info, success, warning or critical (`unknown-choice`, read from the `props` in the component's `spec.json`; a value the component's own code names is not reported),
 - an import of anything but a package, an approved component, `@tokens` or the item's own files in its folder (`./`) (`disallowed-import`, such as `../Other/Other` or `node:fs`; an import of types only is erased and allowed),
 - Sass-only nesting such as `&__part` (`sass-nesting`), which matches nothing,
 - a dashed line that breaks apart (`broken-stroke`),
@@ -73,7 +74,7 @@ Flipbook is for quick mockups, so the linter looks only for what keeps a design 
 - an `undefined` value in `spec.json` (`spec-undefined`; see below),
 - any rule on the Rules page that has a check pattern of its own (`rule:<id>`; a pattern that runs too long is reported as `rule-pattern-slow`).
 
-In a design, raw values, spelling, accessibility and how an approved component is used are not linted. The brief still asks for tokens and approved components; the linter does not hold a mockup to them, beyond the `hand-built-control` note on scenes and shells, which only says a plain control could have been an approved component and never stops anything.
+In a design, raw values, spelling, accessibility and how an approved component is used are not linted. The brief still asks for tokens and approved components; the linter does not hold a mockup to them, beyond a prop value the component does not offer (`unknown-choice`, above) and the `hand-built-control` note on scenes and shells, which only says a plain control could have been an approved component and never stops anything.
 
 A design may import any package. Flipbook ships `react`, `react-dom`, `motion` and `lucide-react`; any other package counts as installed when Node would find it from the workspace folder: in its own `node_modules` or in one above it, such as the app's own when the workspace is the `.flipbook` folder of the app's repository (`server/compile/packages.js`). A `node_modules` folder that Flipbook's own folder also sees does not count, so the sample workspace inside Flipbook does not get Flipbook's own packages, and a package name in the wrong case is not installed even on Windows. To add one, put it in a `package.json` in the workspace folder and run `npm install` there. The linter reads a design's imports with the same parser the compiler uses, so text in JSX or a comment is never an import, an import of types only is erased, and `import()` and `require()` count.
 

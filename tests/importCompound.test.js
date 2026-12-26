@@ -342,6 +342,22 @@ describe('a landed compound', () => {
     assert.match(lint('Panel, PanelFooter')[0].text, /does not export PanelFooter.*It exports Panel, PanelTitle/);
   });
 
+  test('the linter reports a written value that a component\'s prop does not offer, and only that', () => {
+    put('components/Note/Note.tsx', 'export type Props = {};\nexport function Note(props: any) { return <div />; }\n');
+    put('components/Note/spec.json', JSON.stringify({ name: 'Note', kind: 'component', status: 'approved', props: [{ name: 'tone', type: "'info' | 'critical' | undefined" }, { name: 'title', type: 'string' }, { name: 'size', type: "'sm' | number" }] }));
+    const lint = (jsx, own = '') => lintFiles({ 'Box.tsx': `import { Note as N } from "@ds/Note/Note";\n${own}export function Box({ on, tone }: any) { return ${jsx}; }\n` }, { kind: 'component', name: 'Box' }).filter((w) => w.rule === 'unknown-choice').map((w) => w.text);
+    assert.deepEqual(lint('<N tone="danger" />'), ['Note has no tone "danger", so it may not render or look as meant. Its spec.json lists: info, critical']);
+    assert.equal(lint("<p><N tone={on ? 'info' : 'bad'} /></p>").length, 1);
+    assert.deepEqual(lint('<N tone="critical" title="danger" size="xl" />'), []);
+    assert.deepEqual(lint("<><N tone={tone} /><N {...{ tone: 'x' }} /></>"), [], 'a value it cannot read is left alone');
+    assert.deepEqual(lint('<N tone="danger" {...{ tone: "info" }} />'), []);
+    put('components/Note/Note.tsx', "const TONES = { 'danger': 1 };\nexport function Note(props: any) { return <div />; }\n");
+    assert.deepEqual(lint('<N tone="danger" />'), [], 'a value the component\'s own code names is newer than its spec.json');
+    put('components/Note/spec.json', JSON.stringify({ name: 'Note', kind: 'component', status: 'approved', props: { tone: {} } }));
+    assert.deepEqual(lint('<N tone="bad" />'), [], 'props that are not a list are left alone');
+    assert.deepEqual(lint('<Note tone="danger" />', 'const Note = (p: any) => null;\n'), [], 'a component of the design itself is not the approved one');
+  });
+
   test('the brief names its parts, and a rename takes them along', () => {
     assert.match(propsSection([{ name: 'Panel', spec: getArtifact('component', 'Panel').spec }]).text, /with its parts, from the same import: PanelTitle/);
     renameArtifact('component', 'Panel', 'Surface');

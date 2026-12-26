@@ -89,7 +89,7 @@ export const SCREENSHOT_TOOL = {
       variant: VARIANT,
       theme: str('light (default) or dark', { enum: ['light', 'dark'] }),
       width: { type: 'integer', minimum: 200, maximum: 3000, description: 'The width it is drawn in. Default 1440 for a scene or shell and 1180 for a component. 390 is a phone.' },
-      state: str('Only this example or state, by its id in spec.json, at full size. Without it, everything at 60% size.'),
+      state: str('Only this example or state, by its id in spec.json, at full size. Without it, everything at 60% size (compare is always full size).'),
       shell: { type: 'boolean', description: 'false draws a scene without its app shell.' },
       compare: { type: 'boolean', description: 'true, for a design built into the app: the design it was built from, what the app draws now, and where they differ. Without runId.' },
       from: { type: 'integer', minimum: 0, description: 'Where to start on a tall page, in px from its top.' },

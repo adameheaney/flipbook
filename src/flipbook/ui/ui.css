@@ -104,10 +104,10 @@
   color: var(--color-text-inverse);
   font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans);
   white-space: nowrap;
-  pointer-events: none;
 
   &:popover-open { display: flex; align-items: center; gap: var(--control-gap); }
 }
+:root:has(:is(.fb-tip:hover, .fb-tip-host:hover > .fb-tip):popover-open) iframe { pointer-events: none; }
 
 .fb-seg { display: inline-flex; padding: var(--gap-tight); border-radius: var(--control-radius); background: color-mix(in srgb, var(--color-text) 8%, transparent); box-shadow: var(--shadow-pressed); }
 .fb-seg button {

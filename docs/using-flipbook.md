@@ -59,6 +59,7 @@ Turn off **Single-key shortcuts** in **Settings**, **App**, and every key that w
 - Flipping to another design by key says which one shows. The room's list and the page are named regions.
 - In a high contrast (forced colors) theme, controls get outlines and what is selected gets the theme's highlight color. Color swatches keep their own colors.
 - In a very low window, such as at 400% zoom, a round scrolls as one page.
+- The small label of a button stays while the pointer rests on it. Esc closes it. Until it closes, a design does not notice the pointer, so that Flipbook hears when it moves away.
 
 ## Setup
 

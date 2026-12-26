@@ -169,7 +169,7 @@ const isValue = (x) => typeof x === 'string' || typeof x === 'number';
 
 const PAIRED = new Set(['color', 'shadow']);
 
-function spelledOut(patch, flat) {
+export function spelledOut(patch, flat) {
   if (!isObject(patch.set)) return patch;
   const set = {};
   const dark = {};
@@ -178,12 +178,15 @@ function spelledOut(patch, flat) {
       if (token.length !== 2 || !token.every(isValue)) throw bad(`"set" gives ${p} a list that is not ["light value", "dark value"].`);
       const type = ROLES.find((r) => r.path === p)?.type || flat.find((t) => t.path === p)?.type;
       if (type && !PAIRED.has(type)) throw bad(`"set" gives ${p} a list, but only a color or a shadow takes ["light", "dark"]. Write its value as one text${type === 'fontFamily' ? ', such as "Inter Variable, sans-serif"' : ''}.`);
+      if (token.some((v) => !String(v).trim())) throw bad(`"set" gives ${p} an empty value. Give both, or the light value alone to leave the dark one as it is.`);
       if (isObject(patch.dark) && p in patch.dark) throw bad(`${p} has two dark values: one in "set" and one in "dark". Keep one.`);
       set[p] = { $value: token[0] };
       dark[p] = String(token[1]);
     } else set[p] = isValue(token) ? { $value: token } : token;
   }
-  const both = Object.keys(dark).length && (patch.dark === undefined || isObject(patch.dark)) ? { ...dark, ...patch.dark } : patch.dark;
+  const none = patch.dark === undefined || patch.dark === null;
+  if (Object.keys(dark).length && !none && !isObject(patch.dark)) throw bad('"dark" in tokens.json must be an object of token paths.');
+  const both = Object.keys(dark).length ? { ...dark, ...patch.dark } : patch.dark;
   return { ...patch, set, ...(both === undefined ? {} : { dark: both }) };
 }
 
@@ -224,6 +227,8 @@ function parsePatch(input, building = false) {
       }
     }
   }
+  const untyped = building ? Object.keys(out.set || {}).filter((p) => !out.set[p].$type && !ROLES.some((r) => r.path === p)) : [];
+  if (untyped.length) throw bad(`"set" gives ${untyped.slice(0, 12).join(', ')}${untyped.length > 12 ? ` and ${untyped.length - 12} more` : ''} no type. A token that is not a standard role is written { "$value": "...", "$type": "color" } (or dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow), with a dark value in "dark".`);
   if (patch.dark !== undefined) {
     if (!isObject(patch.dark)) throw bad('"dark" in tokens.json must be an object of token paths.');
     out.dark = {};

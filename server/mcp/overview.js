@@ -203,7 +203,7 @@ function moodBoardSummary() {
   return {
     pins,
     ...(pins ? { read: `board.json${images ? ' and its images in board/' : ''}: what the person likes` } : {}),
-    pin: 'Only when the person asks. flipbook_guide topic "formats" says how',
+    pin: 'If asked: flipbook_guide "formats", ids ["board.json"]',
     ...(problems.length ? { problems: problems.slice(0, 5), ...(problems.length > 5 ? { moreProblems: problems.length - 5 } : {}) } : {}),
   };
 }

@@ -586,7 +586,9 @@ export function applyTokensPatch(current, patch) {
     const last = keys.at(-1);
     if (!node || !isToken(node[last])) throw new Error(`The tokens.json patch gives a dark value to ${p}, which is not a token.`);
     if (value !== null && typeof value !== 'string') throw new Error(`The tokens.json patch gives ${p} a dark value that is not text.`);
-    node[last] = S.withDark(node[last], value || '');
+    if (value !== null && !value.trim()) throw new Error(`The tokens.json patch gives ${p} an empty dark value. Give the value, or null to clear it.`);
+    if (value !== null) checkTokenShape(p, { $type: node[last].$type, $value: value }, 'dark value');
+    node[last] = S.withDark(node[last], value ?? '');
   }
   const from = patch.from && typeof patch.from === 'object' && !Array.isArray(patch.from) ? patch.from : {};
   for (const [p, value] of Object.entries(from)) {
@@ -630,11 +632,11 @@ const WRONG_SHAPE = {
   cubicBezier: (v) => COLORISH.test(v) || LENGTHISH.test(v),
 };
 
-function checkTokenShape(p, token) {
+function checkTokenShape(p, token, value = 'value') {
   if (token.$type !== undefined && !TOKEN_TYPES.has(token.$type)) throw new Error(`The tokens.json patch gives ${p} the type "${token.$type}", which is not a token type. Use one of: ${[...TOKEN_TYPES].join(', ')}.`);
   const wrong = WRONG_SHAPE[token.$type];
   const v = typeof token.$value === 'string' ? token.$value.trim() : undefined;
-  if (wrong && v !== undefined && !/[{}]/.test(v) && wrong(v)) throw new Error(`The tokens.json patch gives ${p} the value "${v.slice(0, 60)}", which is not a ${token.$type}.`);
+  if (wrong && v !== undefined && !/[{}]/.test(v) && wrong(v)) throw new Error(`The tokens.json patch gives ${p} the ${value} "${v.slice(0, 60)}", which is not a ${token.$type}.`);
 }
 
 function pruneEmptyGroups(node) {

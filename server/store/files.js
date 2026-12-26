@@ -295,4 +295,5 @@ export function assertParses(file) {
   throw new HttpError(409, `${path.basename(file)} does not parse, so Flipbook changes nothing in it. Fix it by hand first.`);
 }
 
+export const drawnCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')])));
 export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));

@@ -1,7 +1,8 @@
-import { put, resetRoot } from './setup.js';
+import { CONFIG_DIR, put, read, resetRoot } from './setup.js';
 import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import * as S from '../server/store.js';
 import * as A from '../server/artifacts.js';
 import * as H from '../server/history/history.js';
@@ -21,10 +22,17 @@ const marks = (name) => S.getArtifact('page', name).stale.map((r) => r.text);
 const draw = (name, look) => recordChecks({ kind: 'page', name, findings: [], look, against: S.checkInputs('page', name) });
 const due = () => S.checksDue().map((d) => d.name);
 const CARD = 'Component Card changed, and this scene uses it';
+const MAYBE = 'Component Card changed, and this scene may look different';
+const checksOf = (name) => read(`pages/${name}/checks.json`);
+const onMachine = (name) => {
+  process.env.FLIPBOOK_CONFIG_DIR = path.join(CONFIG_DIR, name);
+};
 
 describe('a component changed under an approved scene', () => {
   beforeEach(() => {
     resetRoot();
+    fs.rmSync(CONFIG_DIR, { recursive: true, force: true });
+    onMachine('here');
     S.setRedraws(() => true);
     component('Badge');
     component('Card', 'one', ['Badge']);
@@ -73,7 +81,7 @@ describe('a component changed under an approved scene', () => {
     component('Card', 'two', ['Badge']);
     draw('Home', 'b');
     component('Card', 'three', ['Badge']);
-    assert.deepEqual(marks('Home'), [CARD], 'still marked until it is drawn again');
+    assert.deepEqual(marks('Home'), [MAYBE], 'still marked until it is drawn again');
     draw('Home', 'a');
     assert.deepEqual(marks('Home'), []);
   });
@@ -187,20 +195,20 @@ describe('a component changed under an approved scene', () => {
     fs.rmSync(S.artifactDir('component', 'Card'), { recursive: true });
     S.forget(S.artifactDir('component', 'Card'));
     draw('Home', undefined);
-    assert.equal(marks('Home').length, 2, 'also once it was drawn without them');
+    assert.deepEqual(marks('Home'), ['Component Card is gone, and this scene uses it'], 'also once it was drawn without them');
   });
 
   test('is said at once when nothing can draw the scene again', () => {
     S.setRedraws(null);
     component('Card', 'two', ['Badge']);
-    assert.deepEqual(marks('Home'), [CARD]);
+    assert.deepEqual(marks('Home'), [MAYBE]);
   });
 
   test('is said when the scene could not be drawn', () => {
     draw('Home', 'a');
     component('Card', 'two', ['Badge']);
     draw('Home', undefined);
-    assert.deepEqual(marks('Home'), [CARD]);
+    assert.deepEqual(marks('Home'), [MAYBE]);
   });
 
   test('a scene approved before Flipbook kept this starts from how it is first drawn', () => {
@@ -215,6 +223,121 @@ describe('a component changed under an approved scene', () => {
     put('pages/Home/Home.css', 'main { color: red }');
     draw('Home', 'c');
     assert.deepEqual(marks('Home'), [CARD], 'an edit of the scene does not take it away');
+  });
+
+  const swap = (imports) => put('pages/Home/Home.tsx', `${imports.map((n) => `import { ${n} } from '@ds/${n}/${n}';\n`).join('')}export const Home = () => <main id="now" />;\n`);
+
+  test('a scene whose own code changed is compared with what it uses now', () => {
+    draw('Home', 'a');
+    swap(['Card', 'Other']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), []);
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), [], 'a shared one that made no difference');
+    component('Other', 'two');
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), ['Component Other changed, and this scene uses it'], 'one the approval did not know');
+    swap(['Badge']);
+    assert.deepEqual(marks('Home'), [], 'one it no longer uses');
+    draw('Home', 'd');
+    component('Card', 'three', ['Badge']);
+    assert.deepEqual(marks('Home'), []);
+    assert.ok(!due().includes('Home'));
+  });
+
+  test('a mark stays when the scene is edited and the component is still another', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    swap(['Card', 'Other']);
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), [CARD]);
+  });
+
+  test('another machine keeps the verdicts, learns its own looks and writes nothing', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'a');
+    const committed = checksOf('Home');
+    assert.doesNotMatch(committed, /look/);
+    onMachine('there');
+    assert.deepEqual(marks('Home'), []);
+    assert.ok(due().includes('Home'), 'drawn once there');
+    draw('Home', 'c');
+    assert.ok(!due().includes('Home'));
+    assert.deepEqual(marks('Home'), []);
+    assert.equal(checksOf('Home'), committed, 'not a byte changed in the workspace');
+    component('Card', 'three', ['Badge']);
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), []);
+    component('Card', 'four', ['Badge']);
+    draw('Home', 'd');
+    assert.deepEqual(marks('Home'), [CARD]);
+    const marked = checksOf('Home');
+    onMachine('here');
+    assert.deepEqual(marks('Home'), [CARD]);
+    draw('Home', 'e');
+    assert.deepEqual(marks('Home'), [CARD]);
+    assert.equal(checksOf('Home'), marked);
+  });
+
+  test('other line endings are not a change', () => {
+    draw('Home', 'a');
+    const committed = checksOf('Home');
+    onMachine('there');
+    for (const f of ['components/Card/Card.tsx', 'components/Badge/Badge.tsx', 'pages/Home/Home.tsx']) put(f, read(f).replaceAll('\n', '\r\n'));
+    assert.deepEqual(marks('Home'), []);
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), []);
+    assert.equal(checksOf('Home'), committed);
+  });
+
+  test('going back with one of two changed components is still compared', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    component('Badge', 'two');
+    draw('Home', 'a');
+    component('Card', 'one', ['Badge']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), [CARD]);
+  });
+
+  test('the look that was fine is never forgotten, also not when a drawing fails', () => {
+    draw('Home', 'a');
+    draw('Home', undefined);
+    for (let i = 0; i < 12; i++) {
+      component('Card', `v${i}`, ['Badge']);
+      draw('Home', `look${i}`);
+    }
+    component('Card', 'fixed', ['Badge']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('a new name right after a review keeps the look that was reviewed', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    S.markReviewed('page', 'Home');
+    A.renameArtifact('component', 'Badge', 'Pill');
+    component('Card', 'three', ['Pill']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), []);
+    component('Card', 'four', ['Pill']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [CARD]);
+  });
+
+  test('a component that changed before the approved scene was first drawn is said as unknown', () => {
+    component('Card', 'two', ['Badge']);
+    assert.deepEqual(marks('Home'), [], 'waiting to be drawn');
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [MAYBE]);
+    S.markReviewed('page', 'Home');
+    component('Card', 'three', ['Badge']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), []);
   });
 
   test('a new name marks nothing, and a mark that was there stays', () => {
@@ -234,24 +357,30 @@ describe('a component changed under an approved scene', () => {
 describe('what is remembered of a drawing', () => {
   const one = { Card: 'c1' };
   const two = { Card: 'c2' };
-  const at = (parts) => (n) => parts[n] ?? null;
-  const no = () => false;
+  const looks = new Map();
+  const step = (prev, parts, look, built) => {
+    const next = nextDrawn(prev, { code: 'x', parts, missing: [] }, { look, built, lookOf: (id) => looks.get(id) });
+    looks.set(next.last.id, look);
+    return next;
+  };
+  const changed = (built, drawn, parts) => changedParts(built, drawn, { hashOf: (n) => parts[n] ?? null, now: () => ({ parts, missing: [] }), willRedraw: () => false }).names;
+  beforeEach(() => looks.clear());
 
   test('a change around the components, such as a token, is not blamed on them', () => {
-    let kept = nextDrawn(null, { parts: one, look: 'a', built: one });
-    kept = nextDrawn(kept, { parts: two, look: 'a', built: one });
-    kept = nextDrawn(kept, { parts: two, look: 'b', built: one });
-    assert.deepEqual(changedParts(one, kept, at(two), no), []);
-    assert.deepEqual([kept.base, kept.look], [two, 'b']);
+    let kept = step(null, one, 'a', one);
+    kept = step(kept, two, 'a', one);
+    kept = step(kept, two, 'b', one);
+    assert.deepEqual(changed(one, kept, two), []);
+    assert.deepEqual([kept.base, looks.get(kept.id)], [two, 'b']);
   });
 
   test('after a review, what was reviewed is what later drawings are compared with', () => {
-    let kept = nextDrawn(null, { parts: one, look: 'a', built: one });
-    kept = nextDrawn(kept, { parts: two, look: 'b', built: one });
-    assert.deepEqual(changedParts(one, kept, at(two), no), ['Card']);
-    assert.deepEqual(changedParts(two, kept, at(two), no), []);
+    let kept = step(null, one, 'a', one);
+    kept = step(kept, two, 'b', one);
+    assert.deepEqual(changed(one, kept, two), ['Card']);
+    assert.deepEqual(changed(two, kept, two), []);
     const three = { Card: 'c3' };
-    assert.deepEqual(changedParts(two, nextDrawn(kept, { parts: three, look: 'b', built: two }), at(three), no), []);
-    assert.deepEqual(changedParts(two, nextDrawn(kept, { parts: three, look: 'a', built: two }), at(three), no), ['Card']);
+    assert.deepEqual(changed(two, step(kept, three, 'b', two), three), []);
+    assert.deepEqual(changed(two, step(kept, three, 'a', two), three), ['Card']);
   });
 });

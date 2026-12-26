@@ -277,8 +277,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         workspace/ first and to server/sample/ when workspace/ does not have them (a checkout without
                         workspace/, CI). The comment ratchet skips it: it is design content, not Flipbook code.
   store.js              The workspace files, in store/ (below). versions.js does the same for versions/.
-  readAhead.js          Reads the items' files into the store's cache a few seconds after start, in short slices, so the
-                        first change in a large workspace does not wait for them.
+  readAhead.js          Reads the items' files into the store's cache, several at a time and off the main thread: each item's
+                        spec.json and .tsx as Flipbook starts (`GET /api/project` waits for them), the rest a second later,
+                        so nothing else in a large workspace waits for them. A file that changes while it is read is not kept.
   text.js, paths.js, mediaTypes.js, fileStamp.js, resolveFile.js  Small helpers several folders share. They import
                         nothing of Flipbook but each other.
   useCases.js, viewAddress.js, tokenRoles.js, contrastPairs.js  Plain modules the app imports too, each with a .d.ts

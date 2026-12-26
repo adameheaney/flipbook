@@ -157,7 +157,8 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
   const baseOf = () => (typeof base === 'function' ? base() : (base ?? moduleBase(rootOf())));
   const lucide = lucideLoader(projectRoot);
   const packages = nodeModulesDirs(projectRoot);
-  const flipbookPackages = runtimePackages(projectRoot);
+  let runtime = null;
+  const flipbookPackages = () => (runtime ??= runtimePackages(projectRoot));
   const units = lru(MOST_UNITS, (u) => u.code.length, unitBytes);
   const made = lru(MOST_UNITS);
   const sheetTexts = lru(MOST_SHEETS, (text) => text.length, MOST_SHEET_BYTES);
@@ -199,7 +200,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     if (!verdicts.has(at)) verdicts.set(at, inApp(realOf(at)) || allowedNow(at));
     return verdicts.get(at);
   };
-  const allowedNow = (file) => within(rootOf(), file) || workspaceModuleDirs(rootOf()).some((dir) => realWithin(dir, file)) || [...linkedRoots].some((dir) => realWithin(dir, file)) || (flipbookPackages.has(packageNameOf(realOf(file))) && packages.some((dir) => realWithin(dir, file)));
+  const allowedNow = (file) => within(rootOf(), file) || workspaceModuleDirs(rootOf()).some((dir) => realWithin(dir, file)) || [...linkedRoots].some((dir) => realWithin(dir, file)) || (flipbookPackages().has(packageNameOf(realOf(file))) && packages.some((dir) => realWithin(dir, file)));
   const ownFile = (file) => inside(rootOf(), file) && !inPackage(path.relative(rootOf(), file));
   const installPaths = () => INSTALL_STAMPS.map((rel) => path.join(rootOf(), ...rel.split('/')));
   const stampInstalls = (inputs, name) => {

@@ -171,6 +171,8 @@ export function moduleSpecifiers(code, file = 'design.tsx') {
   return found;
 }
 
+const MAY_REQUIRE = /require|\\u/;
+
 function readSpecifiers(text, file) {
   const out = [];
   let parsed = null;
@@ -193,7 +195,7 @@ function readSpecifiers(text, file) {
     const m = /^(["'`])([^"'`$\\]*)\1$/.exec(raw);
     if (m) out.push({ spec: m[2], typeOnly: false, dynamic: true });
   }
-  for (const spec of requiredIn(parsed.program)) out.push({ spec, typeOnly: false });
+  if (MAY_REQUIRE.test(text)) for (const spec of requiredIn(parsed.program)) out.push({ spec, typeOnly: false });
   return out;
 }
 

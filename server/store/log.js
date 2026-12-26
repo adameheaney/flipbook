@@ -23,17 +23,23 @@ export function takeBackDecisions(lines) {
   const file = decisionsFile();
   const next = `${file}.tmp`;
   try {
-    let text = fs.readFileSync(file, 'utf8');
+    let text = fs.readFileSync(file, 'latin1');
     const whole = text;
-    if (Buffer.byteLength(whole) !== fs.statSync(file).size) return;
     for (const line of [...lines].reverse()) {
-      const at = text.lastIndexOf(line);
-      if (at >= 0) text = text.slice(0, at) + text.slice(at + line.length);
+      const bytes = Buffer.from(line).toString('latin1');
+      const at = text.lastIndexOf(bytes);
+      if (at >= 0) text = text.slice(0, at) + text.slice(at + bytes.length);
     }
-    if (whole.startsWith(text)) return fs.truncateSync(file, Buffer.byteLength(text));
-    fs.writeFileSync(next, text);
-    fs.renameSync(next, file);
+    if (whole.startsWith(text)) return fs.truncateSync(file, text.length);
+    fs.writeFileSync(next, text, 'latin1');
+    try {
+      fs.renameSync(next, file);
+    } catch {
+      fs.writeFileSync(file, text, 'latin1');
+    }
   } catch {
+    return;
+  } finally {
     fs.rmSync(next, { force: true });
   }
 }

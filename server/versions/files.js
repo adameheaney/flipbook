@@ -211,33 +211,33 @@ export const parse = (text, fallback) => {
   }
 };
 
+function textsIn(dir) {
+  try {
+    return Object.fromEntries(fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => [e.name, fs.readFileSync(path.join(dir, e.name), 'utf8')]));
+  } catch (e) {
+    return gone(e) ? {} : null;
+  }
+}
+
 export function readIndex(kind, name) {
   const index = S.readJson(indexFile(kind, name), null);
   if (!S.isVersions(index)) return null;
-  let moved = false;
-  for (const v of index.versions) {
-    if (v.files) continue;
-    const old = path.join(itemDir(kind, name), v.id);
-    if (!staysIn(S.getRoot(), old)) continue;
-    const files = {};
-    try {
-      for (const f of fs.readdirSync(old)) files[f] = fs.readFileSync(path.join(old, f), 'utf8');
-    } catch (e) {
-      if (!gone(e)) return null;
-    }
+  const old = index.versions.filter((v) => !v.files).map((v) => ({ v, dir: path.join(itemDir(kind, name), v.id) })).filter(({ dir }) => staysIn(S.getRoot(), dir));
+  if (!old.length) return index;
+  const texts = old.map(({ dir }) => textsIn(dir));
+  if (texts.includes(null)) return null;
+  old.forEach(({ v }, i) => {
+    const files = texts[i];
     if (isItem(kind) && files['spec.json']) {
       const spec = parse(files['spec.json'], {});
       v.kept = Object.fromEntries(KEPT.filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
       files['spec.json'] = JSON.stringify({ name, kind, ...designFields(spec) }, null, 2) + '\n';
     }
     v.files = store(files);
-    fs.rmSync(old, { recursive: true, force: true });
-    moved = true;
-  }
-  if (moved) {
-    S.forget();
-    S.writeJson(indexFile(kind, name), index);
-  }
+  });
+  S.writeJson(indexFile(kind, name), index);
+  for (const { dir } of old) fs.rmSync(dir, { recursive: true, force: true });
+  S.forget();
   return index;
 }
 export const writeIndex = (kind, name, index) => S.writeJson(indexFile(kind, name), index);

@@ -276,4 +276,57 @@ describe('a disk that refuses a write', () => {
     assert.match(S.unreadableFiles().find((f) => /Good/.test(f.file)).error, /cannot be opened/);
     assert.throws(() => S.saveSpec('component', 'Good', {}), { status: 409 });
   });
+
+  const heldOnce = (match, times) => {
+    fs.readFileSync = (file, ...rest) => {
+      if (match.test(String(file).replaceAll('\\', '/')) && times-- > 0) throw Object.assign(new Error('held'), { code: 'EBUSY' });
+      return real.readFileSync(file, ...rest);
+    };
+  };
+
+  test('a round whose file is held for a moment is never removed', async () => {
+    put(`runs/${run}/run.json`, '{"variants":[]}');
+    for (const times of [1, Infinity]) {
+      S.forget();
+      heldOnce(/run\.json$/, times);
+      await assert.rejects(H.track('No', () => Promise.reject(new S.HttpError(409, 'refused')), [run]));
+      await assert.rejects(H.atomically(() => Promise.reject(new S.HttpError(409, 'refused')), { runIds: [run] }));
+      fs.readFileSync = real.readFileSync;
+      assert.ok(fs.existsSync(at(`runs/${run}/run.json`)));
+    }
+  });
+
+  test('a file made a moment ago is not called held', async () => {
+    S.watching(S.getRoot(), true);
+    try {
+      fs.rmSync(at('design-guide.md'), { force: true });
+      S.forget();
+      S.readText(at('design-guide.md'));
+      put('design-guide.md', 'New');
+      await H.track('Rules', async () => S.saveStandards([]));
+    } finally {
+      S.watching(S.getRoot(), false);
+      fs.rmSync(at('design-guide.md'), { force: true });
+    }
+  });
+
+  test('a round the full disk emptied can be saved again', () => {
+    put(`runs/${run}/run.json`, '');
+    S.saveStoredRun({ id: run, variants: [] });
+    assert.deepEqual(S.getStoredRun(run).variants, []);
+  });
+
+  test('an Undo history another program has open is still saved', async () => {
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (/index\.json$/.test(String(to))) throw Object.assign(new Error('held'), { code: 'EPERM' });
+      return rename(from, to);
+    };
+    try {
+      await H.track('Still kept', async () => S.writeText(at('product.md'), 'Still'));
+    } finally {
+      fs.renameSync = rename;
+    }
+    assert.equal(H.history().undoLabel, 'Still kept');
+  });
 });

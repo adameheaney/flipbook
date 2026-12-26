@@ -18,16 +18,29 @@ function readIndex() {
   const sound = Array.isArray(index?.entries) && index.entries.every((e) => /^[a-z0-9]+$/.test(e?.id || '')) && Number.isInteger(index.at) && index.at >= -1 && index.at < index.entries.length;
   return sound ? index : { entries: [], at: -1 };
 }
+function tidy(file) {
+  try {
+    fs.rmSync(file, { force: true });
+  } catch {
+    return;
+  }
+}
+
 function writeIndex(index) {
   const next = path.join(dir(), 'index.tmp');
   try {
     S.writeJson(next, index, { compact: true });
-    fs.renameSync(next, indexFile());
+    try {
+      fs.renameSync(next, indexFile());
+    } catch {
+      S.writeJson(indexFile(), index, { compact: true });
+    }
   } catch (e) {
-    fs.rmSync(next, { force: true });
+    if (e?.path) e.path = 'the Undo history';
     throw e;
   } finally {
     S.forget(indexFile());
+    tidy(next);
   }
 }
 const snapFile = (id) => path.join(dir(), `${id}.json`);
@@ -196,7 +209,7 @@ function homeOf(id) {
 }
 
 const runFile = (id) => `runs/${id}/run.json`;
-const runTexts = (ids) => Object.fromEntries(ids.map((id) => [runFile(id), S.readText(path.join(S.getRoot(), runFile(id)))]));
+const runTexts = (ids, onHeld = notRead) => Object.fromEntries(ids.map((id) => [runFile(id), textOf(S.getRoot(), runFile(id), onHeld)]));
 
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
@@ -204,7 +217,8 @@ function rollBack(before, dirs, texts) {
   const left = [];
   let unknown = false;
   try {
-    const now = { ...capture(dirs, (rel) => left.push(rel)), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1])) };
+    const onHeld = (rel) => left.push(rel);
+    const now = { ...capture(dirs, onHeld), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1]), onHeld) };
     const was = { ...before, ...texts };
     const undo = {};
     for (const rel of new Set([...Object.keys(was), ...Object.keys(now)])) {
@@ -287,20 +301,12 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
     S.writeJson(snapFile(id), step(), { compact: true });
     writeIndex(index);
   } catch (e) {
-    dropStep(id);
+    tidy(snapFile(id));
     throw putBack(e);
   }
-  for (const gone of old) dropStep(gone);
+  for (const gone of old) tidy(snapFile(gone));
   onStep(id);
   return out;
-}
-
-function dropStep(id) {
-  try {
-    fs.rmSync(snapFile(id), { force: true });
-  } catch {
-    return;
-  }
 }
 
 const stepRuns = (id) => S.readJson(snapFile(id), null)?.runs || {};

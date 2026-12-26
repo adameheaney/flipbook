@@ -89,6 +89,7 @@ const remember = (cache, file, entry) => {
 const missing = (cache, file) => (isWatched(file) ? remember(cache, file, { missing: true }) : cache.delete(file));
 
 const HELD_MS = 50;
+const HELD_AGAIN_MS = 1000;
 
 export function forget(file) {
   if (file === undefined) {
@@ -172,12 +173,27 @@ export function writeText(file, text) {
   }
 }
 
-const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+function isFile(file) {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return true;
+  }
+}
 
+function opens(file) {
+  forget(file);
+  return readText(file) !== null;
+}
+
+let waitedAt = 0;
 export function heldShut(file) {
-  if (readText(file) !== null || !isFile(file)) return false;
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HELD_MS);
-  return readText(file) === null && isFile(file);
+  if (!isFile(file) || opens(file)) return false;
+  if (Date.now() - waitedAt > HELD_AGAIN_MS) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HELD_MS);
+    waitedAt = Date.now();
+  }
+  return !opens(file) && isFile(file);
 }
 
 export function writeJson(file, value, { compact = false } = {}) {

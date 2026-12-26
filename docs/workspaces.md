@@ -74,7 +74,7 @@ When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a r
 
 ### When the disk refuses a write
 
-A change that cannot be saved whole is taken back, and the answer says why in words: the disk is full, or another program holds the file. Flipbook puts each file back on its own, files that were added first, also when an Undo or a Redo cannot finish, so one that cannot be put back does not stop the others; the answer then names those that could not. A file is written over in place, so while the disk stays full, one named there can be left cut short; earlier versions of a design, the tokens and the rules are under **Versions** (`rollBack` in `server/history/history.js`).
+A change that cannot be saved whole is taken back, and the answer says why in words: the disk is full, or another program holds the file. While Flipbook cannot open one of the workspace's files at all, it starts no change that Undo would keep, and says which file, since it could not put that file back. Flipbook puts each file back on its own, files that were added first, also when an Undo or a Redo cannot finish, so one that cannot be put back does not stop the others; the answer then names those that could not. A file is written over in place, so while the disk stays full, one named there can be left cut short; earlier versions of a design, the tokens and the rules are under **Versions** (`rollBack` in `server/history/history.js`).
 
 ### When the app's own files change
 

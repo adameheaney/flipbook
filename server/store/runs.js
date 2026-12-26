@@ -5,14 +5,15 @@ import { getRoot, repoRoot, prepareRoot, HttpError } from './root.js';
 import { getTokens, compileTokens } from './tokens.js';
 import { RUN_RE, checkRunId } from './names.js';
 import { isObject, isRound, refuseUnreadable, runRel } from './unreadable.js';
-import { hash, jsonEntry, readJsonShared, readJson, writeJson, listDir } from './files.js';
+import { hash, jsonEntry, readJsonShared, readJson, readText, writeJson, listDir } from './files.js';
 
 export function chooseOption(runId, decision, variant) {
   if (!RUN_RE.test(String(runId || ''))) throw new HttpError(400, 'Bad run id.');
   let run;
   try {
     run = getRun(runId);
-  } catch {
+  } catch (e) {
+    if (e.status === 409) throw e;
     throw new HttpError(400, `There is no round ${runId}.`);
   }
   const problem = choiceProblem(run, decision, variant);
@@ -112,7 +113,7 @@ export function getRun(id) {
 }
 
 export function saveStoredRun(run) {
-  refuseUnreadable(runRel(run.id), isRound);
+  if (readText(runFile(run.id))?.trim() !== '') refuseUnreadable(runRel(run.id), isRound);
   writeJson(runFile(run.id), run, { compact: true });
 }
 
@@ -263,8 +264,8 @@ export function recoverRuns() {
   for (const id of listDir(base)) {
     if (!RUN_RE.test(id)) continue;
     const run = readJsonShared(path.join(base, id, 'run.json'), null);
-    if (!isRound(run) || !run.variants?.some((v) => v.status === 'generating')) continue;
-    const variants = run.variants.map((v) => (v.status === 'generating' ? { ...v, status: 'stopped', finishedAt: Date.now() } : v));
+    if (!isRound(run) || !Array.isArray(run.variants) || !run.variants.some((v) => v?.status === 'generating')) continue;
+    const variants = run.variants.map((v) => (v?.status === 'generating' ? { ...v, status: 'stopped', finishedAt: Date.now() } : v));
     saveStoredRun({ ...run, variants, id });
   }
 }

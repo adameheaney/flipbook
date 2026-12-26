@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -65,8 +65,6 @@ export type Spill = { px: number; part: string };
 
 export const spillText = (cell: string, { px, part }: Spill, tail: string) => `${cell} runs ${px}px past ${tail} (it starts at ${part})`;
 
-const EDGELESS = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
-
 function cutsOf(el: Element, stage: Element, win: Window): Rect[] {
   const out: Rect[] = [];
   let { position } = win.getComputedStyle(el);
@@ -74,9 +72,7 @@ function cutsOf(el: Element, stage: Element, win: Window): Rect[] {
     const cs = win.getComputedStyle(n);
     if (position === 'absolute' && cs.position === 'static' && cs.transform === 'none') continue;
     position = cs.position;
-    const { left, right, top, bottom } = rectOf(n);
-    if (cs.overflowX !== 'visible') out.push({ ...EDGELESS, left, right });
-    if (cs.overflowY !== 'visible') out.push({ ...EDGELESS, top, bottom });
+    out.push(scrollCut(rectOf(n), cs));
   }
   return out;
 }

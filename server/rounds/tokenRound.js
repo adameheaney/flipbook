@@ -178,6 +178,7 @@ export function spelledOut(patch, flat) {
       if (token.length !== 2 || !token.every(isValue)) throw bad(`"set" gives ${p} a list that is not ["light value", "dark value"].`);
       const type = ROLES.find((r) => r.path === p)?.type || flat.find((t) => t.path === p)?.type;
       if (type && !PAIRED.has(type)) throw bad(`"set" gives ${p} a list, but only a color or a shadow takes ["light", "dark"]. Write its value as one text${type === 'fontFamily' ? ', such as "Inter Variable, sans-serif"' : ''}.`);
+      if (token.some((v) => !String(v).trim())) throw bad(`"set" gives ${p} an empty value. Give both, or the light value alone to leave the dark one as it is.`);
       if (isObject(patch.dark) && p in patch.dark) throw bad(`${p} has two dark values: one in "set" and one in "dark". Keep one.`);
       set[p] = { $value: token[0] };
       dark[p] = String(token[1]);

@@ -124,6 +124,8 @@ describe('the agent sets dark values with its patch', () => {
     assert.throws(() => applyTokensPatch(TOKENS, { $patch: true, dark: { 'color.nope': '#000' } }), /not a token/);
     assert.throws(() => applyTokensPatch(TOKENS, { $patch: true, dark: { 'color.blue': '#000' } }), /not a token/);
     assert.throws(() => applyTokensPatch(TOKENS, { $patch: true, dark: { 'color.bg': 3 } }), /not text/);
+    assert.throws(() => applyTokensPatch(TOKENS, { $patch: true, dark: { 'color.bg': '16px' } }), /dark value "16px", which is not a color/);
+    assert.throws(() => applyTokensPatch(TOKENS, { $patch: true, dark: { 'color.bg': ' ' } }), /empty dark value.*null to clear/);
   });
 });
 

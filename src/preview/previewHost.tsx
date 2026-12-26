@@ -97,6 +97,9 @@ const lookKey = (opts: MountOptions, state: string, root: string) =>
 const runtimeStyles = () => Array.from(document.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el, i) => ({ el, id: `runtime:${i}`, text: sheetText(el) }));
 type Runtime = ReturnType<typeof runtimeStyles>;
 
+const ahead = new WeakSet<HTMLStyleElement>();
+let behind = false;
+
 function syncStyles(entry: Entry, runtime: Runtime) {
   if (!entry.ready) return;
   const wanted = new Map<string, string>();
@@ -111,7 +114,7 @@ function syncStyles(entry: Entry, runtime: Runtime) {
       el.remove();
       changed = true;
     } else {
-      if (el.textContent !== wanted.get(id)) {
+      if (ahead.delete(el) || el.textContent !== wanted.get(id)) {
         el.textContent = wanted.get(id)!;
         changed = true;
       }
@@ -135,12 +138,15 @@ function syncAll(only?: Entry) {
   for (const r of runtime) if (r.el.media !== 'not all') r.el.media = 'not all';
   runtimeSeen = runtime.map((r) => r.text.length).join(',');
   if (only) syncStyles(only, runtime);
-  else for (const entry of mounted) syncStyles(entry, runtime);
+  else {
+    behind = false;
+    for (const entry of mounted) syncStyles(entry, runtime);
+  }
 }
 const RUNTIME_POLL_MS = 400;
 setInterval(() => {
   if (!mounted.size || !document.head.querySelector(RUNTIME_STYLES)) return;
-  if (runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
+  if (behind || runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
 }, RUNTIME_POLL_MS);
 const syncSoon = () => {
   if (queued) return;
@@ -155,7 +161,9 @@ hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => {
   for (const entry of mounted) {
     if (!entry.ready) continue;
     const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="${from}"]`);
-    if (!copyRule(sheet, copy?.sheet, rule, at)) syncSoon();
+    behind = true;
+    if (!copy) syncSoon();
+    else if (copyRule(sheet, copy.sheet, rule, at)) ahead.add(copy);
   }
 });
 new MutationObserver((records) => {

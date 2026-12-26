@@ -583,6 +583,65 @@ test('an svg is a component without a query when the app\'s bundler makes it one
   ]) assert.match(await drawnWith(config, code), /^<p><img/, Object.keys(config)[0]);
 });
 
+test('which svgs a config makes components', async () => {
+  const { svgSettings } = await import('../server/app/svg.js');
+  const dir = path.join(APP, 'app (1)');
+  const as = (name, text, major) => {
+    const { componentAt } = svgSettings(path.join(dir, name), text, major);
+    return ['src/icons/a.svg', 'src/ui/a.svg'].map((file) => (componentAt(path.join(dir, file)) ? 'component' : 'picture')).join(' ');
+  };
+  const [ICONS, NOT_UI, BOTH, NONE] = ['component picture', 'component picture', 'component component', 'picture picture'];
+  const webpack = (rule, before = '') => as('webpack.config.js', `const path = require('path');\n${before}\nmodule.exports = { module: { rules: [${rule}] } };`);
+  const vite = (options, major) => as('vite.config.ts', `export default { plugins: [svgr(${options})] };`, major);
+  const next = (rules) => as('next.config.mjs', `export default { turbopack: { rules: ${rules} } };`);
+  const TEST = 'test: /\\.svg$/';
+  const IN = `${TEST}, include: path.resolve(__dirname, 'src/icons')`;
+  const cases = [
+    [webpack(`{ ${IN}, use: [svgr] }`, "const svgr = { loader: '@svgr/webpack' };"), ICONS, 'a loader kept in a variable'],
+    [webpack(`{ ${IN}, use: [{ loader: SVGR }] }`, "const SVGR = require.resolve('@svgr/webpack');"), ICONS, 'its name kept in one'],
+    [webpack(`{ ${TEST}, use: [other] }`, "const svgr = '@svgr/webpack';"), NONE, 'a loader no rule uses'],
+    [webpack(`{ ${TEST}, use: [{ loader: '@svgr/webpack', options: { exportType: 'named' } }] }`), NONE, 'named exports'],
+    [webpack(`{ ${TEST}, use: [{ loader: require.resolve('@svgr/webpack') }, { loader: require.resolve('file-loader') }] }`), NONE, 'the address kept as the default'],
+    [webpack(`{ oneOf: [{ include: path.resolve(__dirname, 'src/ui'), type: 'asset' }, { ${TEST}, use: ['@svgr/webpack'] }] }`), NOT_UI, 'an earlier rule takes a folder'],
+    [webpack(`{ oneOf: [{ ${TEST}, resourceQuery: /url/, type: 'asset' }, { ${TEST}, use: ['@svgr/webpack'] }] }`), BOTH, 'an earlier rule only for ?url'],
+    [webpack(`{ oneOf: [{ include: other, type: 'asset' }, { ${TEST}, use: ['@svgr/webpack'] }] }`), NONE, 'an earlier rule that cannot be read'],
+    [webpack(`{ ${TEST}, issuer: /\\.mdx$/, use: ['@svgr/webpack'] }`), NONE, 'only from other files'],
+    [webpack(`{ ${TEST}, issuer: /\\.[jt]sx?$/, use: ['@svgr/webpack'] }`), BOTH, 'only from code'],
+    [webpack(`{ ${TEST}, issuer: old.issuer, resourceQuery: { not: [/url/] }, use: ['@svgr/webpack'] }`), BOTH, "the rule in Next's docs"],
+    [vite("{ include: '**/*.svg', exclude: 'src/ui/**' }"), NOT_UI, 'an exclude it can read'],
+    [vite("{ include: '**/*.svg', exclude: 'src/{ui,logos}/**' }"), NOT_UI, 'with plain choices'],
+    ...['src/{ui/**,logos/**}', 'src/{ui,{a,b}}/**', '**/@(ui|logos)/**', 'src/u?/**', 'src/[u]i/**', '!src/icons/**'].map((glob) => [vite(`{ include: '**/*.svg', exclude: '${glob}' }`), NONE, glob]),
+    [vite("{ include: '**/*.svg' }", 3), NONE, 'version 3 of the plugin keeps the address'],
+    [vite("{ include: '**/*.svg', exportAsDefault: true }", 3), BOTH, 'unless it is told not to'],
+    [next("{ '*.svg': { loaders: ['@svgr/webpack'] } }"), BOTH, 'every svg'],
+    [next("{ '*.svg': { condition: { path: /icons/ }, loaders: ['@svgr/webpack'] } }"), NONE, 'a condition that cannot be told'],
+    [next("{ '*.svg': { condition: { not: 'foreign' }, loaders: ['@svgr/webpack'] } }"), BOTH, 'only the own files of the app'],
+    [next("{ 'src/icons/**': { loaders: ['@svgr/webpack'] } }"), ICONS, 'a folder key'],
+    [next("{ 'src/icons/*.{svg,x}': { loaders: ['@svgr/webpack'] } }"), ICONS, 'a key with choices'],
+    [as('rsbuild.config.ts', "import path from 'node:path';\nexport default { plugins: [pluginSvgr({ svgrOptions: { exportType: 'default' }, exclude: path.resolve(__dirname, 'src/ui') })] };"), NOT_UI, 'an exclude of Rsbuild is a folder'],
+  ];
+  for (const [got, wanted, what] of cases) assert.equal(got, wanted, what);
+});
+
+test('a config made to be slow to read does not hold the server up', async () => {
+  const { svgSettings } = await import('../server/app/svg.js');
+  const long = path.join(APP, `${'ab/'.repeat(80)}${'a'.repeat(200)}.svg`);
+  const started = performance.now();
+  const plugin = (include) => `svgr({ include: ${include} });`;
+  const texts = [
+    plugin(`/^${'.?'.repeat(28)}!/`),
+    plugin('/.*.*.*!/'),
+    plugin(`/${'(a|aa)'.repeat(24)}!/`),
+    plugin(`'**/${'{a,aa}'.repeat(24)}!.svg'`),
+    plugin(`'**/${'*a'.repeat(6)}!.svg'`),
+    plugin(`${'['.repeat(1500)}'svgr'${']'.repeat(1500)}`),
+    `${Array.from({ length: 30 }, (_, i) => `const v${i} = [v${i + 1}, v${i + 1}];`).join('\n')}\nconst v30 = '@svgr/webpack';\nmodule.exports = { module: { rules: [{ test: /svg/, use: v0 }] } };`,
+    "const a = [b]; const b = [a, '@svgr/webpack']; module.exports = { module: { rules: [{ test: a, use: a }] } };",
+  ];
+  for (const text of texts) svgSettings(path.join(APP, 'vite.config.ts'), text).componentAt(long);
+  assert.ok(performance.now() - started < 2000, `it took ${Math.round(performance.now() - started)} ms`);
+});
+
 test('a svgr setting that keeps pictures, or names a folder, leaves the other svgs pictures', async () => {
   for (const [at, folder] of [['src/ui/anchor.svg', 'ui'], ['src/icons/anchor.svg', 'icons']]) put(at, icon()) ?? put(`src/${folder}/Mark.tsx`, "import Anchor from './anchor.svg';\nexport const Mark = () => <p>{typeof Anchor === 'string' ? <img src={Anchor} /> : <Anchor />}</p>;\n");
   const draws = (folder) => `import { Mark } from '@app/src/${folder}/Mark';\nexport default () => <Mark />;\n`;
@@ -665,6 +724,8 @@ test('the frontend package is the only one with React and a bundler, and never a
     assert.equal(home(), null, 'a root with React is the app, whatever bundles it');
     put('pnpm-workspace.yaml', 'packages: ["apps/*"]\n');
     assert.equal(home(), 'shop');
+    put('pnpm-workspace.yaml', 'onlyBuiltDependencies: [esbuild]\n');
+    assert.equal(home(), null, 'a pnpm file of settings alone lists no packages');
     fs.rmSync(path.join(APP, 'pnpm-workspace.yaml'));
     put('package.json', '{ "workspaces": ["apps/*"], "dependencies": { "react": "19" } }');
     put('vite.config.ts', '');

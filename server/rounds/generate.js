@@ -7,7 +7,7 @@ import { readFolder } from './context.js';
 import { lintFiles, RENDER_RULES, BREAKS, exportsOf, listApproved } from '../checks/lint.js';
 import { usedComponents } from '../checks/uses.js';
 import { startTokenRound } from './tokenRound.js';
-import { pickDir, VERSION_PICK } from '../versions.js';
+import { pickDir, sync, VERSION_PICK } from '../versions.js';
 import { homeProblem, madeBefore, refuseDismissed, refusePicked, removeRound, removeVariants } from './dropped.js';
 import { deleteArtifact } from '../artifacts.js';
 import { shapeOf, nearDuplicates } from '../checks/variantShape.js';
@@ -639,10 +639,40 @@ const seedMarkdown = () => {
 seedMarkdown();
 onWorkspaceChange(seedMarkdown);
 
+const VERSIONED = { 'product.md': 'product', 'design-brief.md': 'design-brief' };
+const KEEP_MS = 500;
+const keeping = new Map();
+
+const keepVersion = (kind) => {
+  try {
+    sync(kind, kind);
+  } catch {
+  }
+};
+
+export function keepMarkdown() {
+  for (const kind of Object.values(VERSIONED)) keepVersion(kind);
+}
+onWorkspaceChange(keepMarkdown);
+
+function keepSoon(root, kind) {
+  clearTimeout(keeping.get(kind));
+  const timer = setTimeout(() => {
+    keeping.delete(kind);
+    if (root === S.getRoot()) keepVersion(kind);
+  }, KEEP_MS);
+  timer.unref();
+  keeping.set(kind, timer);
+}
+
 onWorkspaceFile((root, rel) => {
   if (root !== S.getRoot()) return;
   const names = rel == null ? Object.keys(MARKDOWN) : [String(rel).replace(/\\/g, '/')];
-  for (const name of names) if (MARKDOWN[name] && S.markdownChanged(path.join(root, name))) S.logDecision({ action: MARKDOWN[name], by: 'file' });
+  for (const name of names) {
+    if (!MARKDOWN[name] || !S.markdownChanged(path.join(root, name))) continue;
+    S.logDecision({ action: MARKDOWN[name], by: 'file' });
+    if (VERSIONED[name]) keepSoon(root, VERSIONED[name]);
+  }
 });
 
 let rechecking = null;

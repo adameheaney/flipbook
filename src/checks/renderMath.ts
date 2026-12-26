@@ -101,6 +101,18 @@ export function layerSpill(layer: Rect, box: Rect, viewportWidth: number): numbe
   return pastFrame({ ...layer, left: 0, right: viewportWidth }, { ...box, left: 0, right: reach });
 }
 
+type Nested<T> = { parentElement: T | null };
+export function pinnedPart<T extends Nested<T>>(el: T, stage: T, positionOf: (el: T) => string): T | null {
+  for (let n: T | null = el; n && n !== stage; n = n.parentElement) if (positionOf(n) === 'fixed') return n;
+  return null;
+}
+
+export function roomFor(frame: Rect, pinned: Rect | null, viewportWidth: number): Rect | null {
+  if (!pinned) return frame;
+  if (pinned.right <= 0 || pinned.left >= viewportWidth) return null;
+  return { ...frame, left: 0, right: viewportWidth };
+}
+
 export function samplePoints(box: Rect): [number, number][] {
   const y = (box.top + box.bottom) / 2;
   const w = box.right - box.left;

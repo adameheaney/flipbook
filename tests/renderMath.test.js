@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { pinnedPart, roomFor, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -290,4 +290,22 @@ test('a finding from the narrow frame says so, with the mark of its cell or with
   const { inNarrowFrame, markCell } = await import('../src/checks/renderMath.ts');
   assert.equal(inNarrowFrame('In "Default", "Long" is cut', 300), 'In "Default" in a frame 300px wide, "Long" is cut');
   assert.equal(inNarrowFrame(`In "Default"${markCell('default')}, "Long" is cut`, 300), `In "Default"${markCell('default')} in a frame 300px wide, "Long" is cut`);
+});
+
+test('what sits in a part pinned to the screen is measured against the screen', () => {
+  const stage = { at: 'static', parentElement: null };
+  const sidebar = { at: 'fixed', parentElement: stage };
+  const link = { at: 'relative', parentElement: { at: 'static', parentElement: sidebar } };
+  const own = { at: 'absolute', parentElement: stage };
+  const pinned = (el) => pinnedPart(el, stage, (n) => n.at);
+  assert.deepEqual([sidebar, link, own, stage].map(pinned), [sidebar, sidebar, null, null]);
+  stage.at = 'fixed';
+  assert.equal(pinned(own), null, 'only what is inside the example counts');
+
+  const box = (left, right) => ({ left, right, top: 0, bottom: 100 });
+  const frame = box(16, 284);
+  assert.deepEqual(roomFor(frame, null, 300), frame);
+  assert.equal(spills(roomFor(frame, box(0, 300), 300), box(0, 300), []), 0, 'a sidebar may reach the edge of the screen');
+  assert.equal(spills(roomFor(frame, box(0, 300), 300), box(0, 480), []), 180, 'a dialog wider than the screen is still found');
+  assert.equal(roomFor(frame, box(-260, 0), 300), null, 'a drawer waiting off the screen is not');
 });

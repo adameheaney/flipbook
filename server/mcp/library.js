@@ -162,7 +162,7 @@ async function statusOf(seconds) {
   };
 }
 
-const HOW_TO_COMPARE = () => `${canShoot() ? 'call flipbook_screenshot with compare true for each, one at a time' : 'take the same screenshot of both addresses in compare for each (flipbook_guide topic "screenshots")'}: it is the approved design beside what you built. Fix the app where it differs by mistake, and tell the person what you changed on purpose.`;
+const HOW_TO_COMPARE = () => `${canShoot() ? 'call flipbook_screenshot with compare true for each, one at a time, and again with width 390 when people will use it on a phone' : 'take the same screenshot of both addresses in compare for each (flipbook_guide topic "screenshots")'}: it is the approved design beside what you built. Fix the app where it differs by mistake. Then tell the person which designs you compared, at which widths, and what still differs. The build is not done before that.`;
 
 async function built(args) {
   const why = String(args.keepDesign ?? '').trim().slice(0, 300);

@@ -152,7 +152,7 @@ const approveAs = async (kind, name, code) => {
   fs.writeFileSync(path.join(dir, 'spec.json'), JSON.stringify({ description: 'x', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [], ...spec, link: { file: 'sneaky' } }));
   const written = await say('flipbook_write_variant', { runId, variant: 'a', notes: 'x' });
   assert.equal(written.error, false, written.text);
-  const approved = await say('flipbook_approve', { runId, variant: 'a' });
+  const approved = await say('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
   assert.equal(approved.error, false, approved.text);
 };
 const touch = (rel) => {
@@ -595,7 +595,7 @@ test('a scene built into the app is drawn from its view there, and keeps its dem
   const seeded = JSON.parse(fs.readFileSync(path.join(folders.a, 'spec.json'), 'utf8'));
   assert.deepEqual([seeded.link, seeded.states.length], [undefined, 2]);
   assert.equal((await say('flipbook_write_variant', { runId, variant: 'a', notes: 'x' })).error, false);
-  const approved = await say('flipbook_approve', { runId, variant: 'a' });
+  const approved = await say('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
   assert.equal(approved.error, false, approved.text);
   const redesigned = S.getArtifact('page', 'Refunds').spec;
   assert.deepEqual([redesigned.link, redesigned.replaces.file], [undefined, 'src/refunds/RefundsView.jsx']);
@@ -717,7 +717,7 @@ test('approving a design that took several rounds asks the agent to suggest what
     fs.writeFileSync(path.join(made.folders.a, 'spec.json'), JSON.stringify({ description: 'A lamp.', props: [], states: [{ id: 'default', label: 'Default' }], examples: [], transitions: [] }));
     const wrote = await callTool('flipbook_write_variant', { runId: made.runId, variant: 'a', notes: 'Plain.' });
     assert.ok(!wrote.isError, wrote.content[0].text);
-    return JSON.parse((await callTool('flipbook_approve', { runId: made.runId, variant: 'a' })).content[0].text);
+    return JSON.parse((await callTool('flipbook_approve', { said: 'Yes, approve it.', runId: made.runId, variant: 'a' })).content[0].text);
   };
   assert.equal((await approveOne()).rules, undefined);
   assert.match((await approveOne()).rules, /only when they say yes/);

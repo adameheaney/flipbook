@@ -101,7 +101,7 @@ describe('the MCP tools', () => {
     const shot = await call('flipbook_screenshot', { runId: head.runId });
     assert.ok(shot.isError);
 
-    const ok = jsonOf(await call('flipbook_approve', { runId: head.runId, variant: 'a' }));
+    const ok = jsonOf(await call('flipbook_approve', { said: 'Yes, approve it.', runId: head.runId, variant: 'a' }));
     assert.ok(ok.changed.some((line) => /color-accent/.test(line)));
     assert.equal(S.getTokens().flat.find((t) => t.path === 'color.accent').value, '{color.blue.700}');
   });

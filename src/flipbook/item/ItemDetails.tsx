@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
-import { staleLine } from '../../status';
+import { AgentApproved } from './AgentApproved';
+import { WhatChanged } from './WhatChanged';
 import { Blend, Check } from '../icons';
 import { COMPARE, addressOf, itemPlace } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
@@ -21,7 +22,7 @@ type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: st
 
 export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const { api, live } = useTools();
-  const { project } = useLive();
+  const { project, runs } = useLive();
   const toAgent = useToAgent();
   const { busy, doing, back, undoStep } = useDoing(again);
   const [hidden, setHidden] = useShellHidden();
@@ -50,23 +51,24 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
       {now && artifact.stale.length > 0 && (
         <section>
           <h3>Worth another look</h3>
-          <p>{staleLine(artifact.stale)}</p>
+          <WhatChanged stale={artifact.stale} />
           <div className="fb-side-do">
             <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
             <ForAgent onClick={() => void toAgent(lookAgainAsk([artifact]))} />
           </div>
         </section>
       )}
+      {now && <AgentApproved run={runs.find((r) => r.id === artifact.spec.approvedFrom?.run)} variant={artifact.spec.approvedFrom?.variant} />}
+      {now && design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
+        <div className="fb-side-do">
+          <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
+        </div>
+      )}
       <AboutIt noun={NOUNS[kind]} filled={filled}>
         {now && artifact.inApp && (
           <section>
             <h3>In your app</h3>
             <InApp state={artifact.inApp} file={(artifact.spec.link ?? artifact.spec.builtInApp)?.file} />
-            {design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
-              <div className="fb-side-do">
-                <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
-              </div>
-            )}
           </section>
         )}
         {rows.length > 0 && (now || shell) && (

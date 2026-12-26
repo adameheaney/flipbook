@@ -258,14 +258,14 @@ describe('your agent never sees dropped variants', () => {
 
   test('flipbook_approve says what left the round; flipbook_read and flipbook_overview list only what is left', async () => {
     round('r1', { a: 'ready', b: 'ready', c: 'ready' }, { recommend: { variant: 'a', why: 'w', at: 1 }, plan: ['a', 'b', 'c'].map((x) => ({ id: x, name: x, idea: '', axes: [] })) });
-    const out = json(await call('flipbook_approve', { runId: 'r1', variant: 'b' }));
+    const out = json(await call('flipbook_approve', { said: 'Yes, approve it.', runId: 'r1', variant: 'b' }));
     assert.match(out.removed, /\(A, C\) are not picked/);
     const read = json(await call('flipbook_read', { runId: 'r1' }));
     assert.deepEqual(read.round.variants.map((v) => v.id), ['b']);
     assert.deepEqual(read.plan.map((p) => p.id), ['b']);
     assert.equal(read.round.recommend, undefined);
     assert.equal((await call('flipbook_read', { runId: 'r1', variant: 'a' })).isError, true);
-    assert.equal((await call('flipbook_approve', { runId: 'r1', variant: 'c' })).isError, true);
+    assert.equal((await call('flipbook_approve', { said: 'Yes, approve it.', runId: 'r1', variant: 'c' })).isError, true);
     const recent = json(await call('flipbook_overview', {})).recentRounds.find((r) => r.id === 'r1');
     assert.deepEqual(recent.variants.map((v) => v.id), ['b']);
     const refine = await call('flipbook_start_round', { kind: 'component', name: 'Chip', brief: 'again', picks: [{ runId: 'r1', variant: 'a' }] });

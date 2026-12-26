@@ -197,7 +197,18 @@ describe('stale detection (builtAgainst)', () => {
     const raw = structuredClone(TOKENS);
     raw.color.blue[600].$value = '#1e40af';
     put('tokens.json', raw);
-    assert.deepEqual(stale(), [{ type: 'token', id: 'color-accent', text: 'Token --color-accent changed from #2563eb to #1e40af' }]);
+    assert.deepEqual(stale(), [{ type: 'token', id: 'color-accent', text: 'Token --color-accent changed from #2563eb to #1e40af', was: '#2563eb', now: '#1e40af' }]);
+  });
+
+  test('a change that comes through a role names the role it follows', () => {
+    const raw = structuredClone(TOKENS);
+    raw.color.focus = { $value: '{color.accent}', $type: 'color' };
+    put('tokens.json', raw);
+    put('components/Chip/Chip.css', '.ds-chip { outline-color: var(--color-focus); }\n');
+    S.markReviewed('component', 'Chip');
+    raw.color.blue[600].$value = '#1e40af';
+    put('tokens.json', raw);
+    assert.deepEqual(stale().map((r) => [r.id, r.of]), [['color-focus', 'color-accent']]);
   });
 
   test('a removed token is reported', () => {

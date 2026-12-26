@@ -17,6 +17,7 @@ import { listAgents, connectAgent } from '../server/agents/index.js';
 import { configFile } from '../server/agents/config.js';
 import { hello, toolList } from '../server/mcp/server.js';
 import { callTool } from '../server/mcp/tools.js';
+import { firstDifference } from '../server/mcp/screenshot.js';
 import * as S from '../server/store.js';
 import * as V from '../server/versions.js';
 
@@ -234,11 +235,11 @@ describe('the screenshot tool', () => {
 
     const areas = [{ x: 16, y: 32, width: 64, height: 16, count: 40 }];
     const seen = await compare({ name: 'Built', width: 390, from: 1400 }, { heights: { design: 3000, app: 3010 }, images: ['AA', 'BB', 'CC'], share: 0.02, areas });
-    assert.deepEqual(seen.asked, { design: '/view/components/Built?width=390&live=0&dir=versions%2F.view%2Fcomponents%2FBuilt%2Fv1', app: '/view/components/Built?width=390&live=0', width: 390, from: 1400, piece: 1400 });
+    assert.deepEqual(seen.asked, { design: '/view/components/Built?width=390&live=0&dir=versions%2F.view%2Fcomponents%2FBuilt%2Fv1', app: '/view/components/Built?width=390&live=0', width: 390, piece: 1400, from: 1400 });
     assert.equal(seen.images, 3);
-    assert.match(seen.text, /version 1.*3000px tall and the app's 3010px.*2\.0% of this part differs.*16, 1432, 64, 16.*from: 2800/s);
+    assert.match(seen.text, /version 1.*3000px tall and the app's 3010px.*2\.0% of that part differs.*16, 1432, 64, 16.*from: 2800/s);
     const same = await compare({ name: 'Built' }, { heights: { design: 90, app: 90 }, images: ['AA', 'BB', 'CC'], share: 0, areas: [] });
-    assert.deepEqual([same.images, /look the same here/.test(same.text)], [2, true]);
+    assert.deepEqual([same.images, /look the same from top to bottom/.test(same.text)], [2, true]);
     assert.match((await compare({ name: 'Built' }, { error: 'x is not defined', of: 'app' })).text, /What the app draws did not draw: x is not defined/);
     V.builtFrom('component', 'Built', 'v1');
     write('export const Built = () => <i />;\n', {});
@@ -258,6 +259,20 @@ describe('the screenshot tool', () => {
     V.removeVersion('component', 'Built', from);
     assert.equal(V.designBehind('component', 'Built'), null, 'never an older design in its place');
     assert.match((await compare({ name: 'Built', runId: 'r', variant: 'a' }, {})).text, /Leave runId and variant out/);
+  });
+
+  test('looks down the whole page for the first difference, and names the others', async () => {
+    const parts = { 0: 0, 1400: 0.1, 2800: 0, 4200: 0.2 };
+    const asked = [];
+    const take = async ({ from }) => (asked.push(from), { heights: { design: 5000, app: 4900 }, images: [String(from)], share: parts[from], areas: [] });
+    const all = await firstDifference({}, undefined, take);
+    assert.deepEqual([asked, all.from, all.end, all.tall, all.others, all.result.images], [[0, 1400, 2800, 4200], 1400, 5000, 5000, [4200], ['1400']]);
+    asked.length = 0;
+    const one = await firstDifference({}, 2800, take);
+    assert.deepEqual([asked, one.from, one.end], [[2800], 2800, 4200]);
+    let clock = 0;
+    const late = await firstDifference({}, undefined, take, () => (clock += 30_000));
+    assert.equal(late.end < late.tall, true, 'it stops in time and says how far it got');
   });
 
   async function compare(args, answer) {

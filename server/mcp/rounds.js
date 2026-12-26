@@ -292,6 +292,8 @@ export function tokenCheckWords(run, v) {
   return out;
 }
 
+const NEEDS_THEIR_WORDS = 'Not approved. Approving is the person\'s decision, so give said: their own words that approve this design, quoted. Words that ask for something to be made, shared or changed do not approve it. When they have not seen it yet, finish what needs no approval, then ask once for everything that waits: name each design, say which option you would pick, and that they can also approve in Flipbook. Put shared components first, since a scene can only use approved ones, and go on when they answer.';
+
 export async function approve(args) {
   const runId = S.checkRunId(String(args.runId || ''));
   const variant = String(args.variant || '').toLowerCase();
@@ -300,15 +302,26 @@ export async function approve(args) {
   const refused = approveRefusal(run, variant);
   if (refused) return fail(refused);
   if (!v || v.status !== 'ready') return fail(`Variant ${variant.toUpperCase()} is not ready to approve.`);
+  const said = String(args.said || '').trim().slice(0, 300);
+  if (!said) return fail(NEEDS_THEIR_WORDS);
+  const asked = () => {
+    S.saveStoredRun({ ...S.getStoredRun(runId), approvedSaid: said });
+    S.logDecision({ action: 'agent-approved', kind: run.kind, name: run.name, run: runId, variant, said });
+  };
   if (run.kind === 'tokens') {
     const before = S.getTokens().flat;
     const { stopped } = await approveTokenVariant(runId, variant);
+    await atomically(asked);
     const letters = stopped.map((id) => id.toUpperCase()).join(', ');
     return ok({ approved: `variant ${variant.toUpperCase()} of the tokens round ${runId}`, changed: S.tokenChangeLines(before, S.getTokens().flat), ...reviewAnswer('token'), kept: TOKENS_KEPT, ...(stopped.length ? { stopped: `Variant${stopped.length === 1 ? '' : 's'} ${letters} ${stopped.length === 1 ? 'was' : 'were'} still being written and ${stopped.length === 1 ? 'is' : 'are'} stopped: the round is decided.` } : {}) });
   }
   const fromCanvas = args.knobs === undefined ? tunedFor(runId, variant) : null;
   const knobs = args.knobs !== undefined ? args.knobs || {} : fromCanvas?.knobs || {};
-  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs));
+  const { removed, tuned, carried = [] } = await atomically(() => {
+    const out = S.approveVariant(runId, variant, knobs);
+    asked();
+    return out;
+  });
   const letters = removed.map((id) => id.toUpperCase()).join(', ');
   return ok({ approved: `${run.kind} ${run.name}, variant ${variant.toUpperCase()}`, kept: designKept(run), ...learnedFrom(run), ...(tuned.length ? { tuned: `Baked in${fromCanvas ? ' the values the person tuned on the canvas' : ''}: ${tuned.join(', ')}.` } : {}), ...(carried.length ? { examples: `Flipbook kept the person's own examples, which this variant did not have as they are now: ${carried.join(', ')}. See that the design draws them.` } : {}), ...(removed.length ? { removed: `The round's other ${removed.length === 1 ? 'variant' : 'variants'} (${letters}) ${removed.length === 1 ? 'is' : 'are'} not picked, so ${removed.length === 1 ? 'it leaves' : 'they leave'} the round: it is decided. ${removed.length === 1 ? 'Its' : 'Their'} files stay until the person deletes them or runs Clean up.` } : {}) });
 }

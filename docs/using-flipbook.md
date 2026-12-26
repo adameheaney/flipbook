@@ -168,7 +168,8 @@ The side panel has what applies to the design in view, with the controls first:
 - **Hold it in a state** and **Options** play with a component: hold it hovered, focused or with the mouse down, change its text or turn a part on. Only the states its styles react to are offered, and one that a single option sets is under Options. **Reset** puts it back, and on the approved design **Save as example** keeps what you made.
 - **Tune** has the sliders and choices your agent gave the design. On a component it is folded until you open it, and Flipbook remembers which you chose. While you have tuned something, it says **Changed**. **Keep it like this** saves your tuning to the approved design. If the design's styles don't use the control, the message has **Copy for your agent** to get it fixed. On an option, approving saves it.
 - **This example**, folded in the same way, edits or deletes the example in view.
-- **Worth another look** says what changed under the design. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
+- **Your agent approved this** shows the words of yours your agent gave when it approved the design. If you never said them, use an earlier version from the [history](#history), or tell your agent.
+- **Worth another look** says what changed under the design, such as **Accent color changed** with the color before and now. What only follows a changed token is not listed again. **Looks fine** clears it, and **Copy for your agent** asks it to look and fix what is off.
 - **Ask for a change**, on an option that is waiting for you, comes after the controls.
 
 **About this scene** (or component, or app shell), at the end, is folded until you open it:
@@ -216,7 +217,7 @@ Opening a version shows how the design looked then. You can flip through the ver
 
 ### Compare with the design
 
-Once a design is built and drawn from your app, **Compare with the design** (under **In your app**, in the folded **About this scene**) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
+Once a design is built and drawn from your app, **Compare with the design** (in the side panel) shows it beside the one you approved, with the same example, size and theme. The buttons at the top choose how:
 
 - **Flip between them** puts both in the same spot. X or an arrow key switches, so even a small shift stands out.
 - **Side by side** shows both at once, and the pages scroll together. A pane that scrolls inside a page does not follow.

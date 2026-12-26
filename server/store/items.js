@@ -9,6 +9,7 @@ import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir
 import { standardsFor, standardHash } from './rules.js';
 import { logDecision } from './log.js';
 import { personSpec, withoutMarks } from '../rounds/personExamples.js';
+import { isRole } from '../tokenRoles.js';
 
 const NOT_DESIGN = ['builtAgainst', 'approvedFrom', 'status', 'specDirty', 'name', 'kind', 'default', 'contentWidths', 'group', 'builtInApp'];
 export const designFields = (spec) => Object.fromEntries(Object.entries(spec || {}).filter(([k]) => !NOT_DESIGN.includes(k)));
@@ -108,6 +109,20 @@ export function stampFor(kind, files, spec = {}, name = '') {
   return { ...(Object.keys(standIns).length ? { standIns } : {}), tokens, ...(Object.keys(dark).length ? { dark } : {}), standards, ...(shell ? { shell } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
 }
 
+const FOLLOWS = /^\{([^{}]+)\}$/;
+
+function leader(name, used, resolved) {
+  const byPath = new Map(getTokens().flat.map((t) => [t.path, t]));
+  let at = getTokens().flat.find((t) => t.name === name);
+  let lead = '';
+  for (let i = 0; i < 10; i++) {
+    at = byPath.get(FOLLOWS.exec(String(at?.value ?? ''))?.[1].trim());
+    if (!at || !isRole(at.path) || (at.name in used && used[at.name] === resolved[at.name])) break;
+    lead = at.name;
+  }
+  return lead ? { of: lead } : {};
+}
+
 function staleReasons(kind, spec, shells = null) {
   const built = spec.builtAgainst;
   if (!built || spec.builtInApp) return [];
@@ -127,7 +142,7 @@ function staleReasons(kind, spec, shells = null) {
   const tokens = getTokens().broken ? {} : built.tokens || {};
   for (const [name, was] of Object.entries(tokens)) {
     if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
-    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}` });
+    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}`, ...leader(name, tokens, resolved), was, now: resolved[name] });
   }
   const inDark = resolvedTokens('dark');
   for (const [name, light] of Object.entries(tokens)) {
@@ -136,7 +151,7 @@ function staleReasons(kind, spec, shells = null) {
     const was = had ? built.dark[name] : light;
     const now = inDark[name];
     if (now === was || (!had && now === resolved[name])) continue;
-    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}` });
+    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}`, ...leader(name, tokens, resolved), dark: true, ...(had ? { was } : {}), now });
   }
   if (kind === 'page') {
     const was = built.shell || null;

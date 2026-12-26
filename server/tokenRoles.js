@@ -231,6 +231,8 @@ export const ROLE_GROUPS = [
 ];
 
 export const ROLES = ROLE_GROUPS.flatMap((g) => g.roles.map((r) => ({ ...r, group: g.id })));
+const ROLE_PATHS = new Set(ROLES.map((r) => r.path));
+export const isRole = (path) => ROLE_PATHS.has(path);
 
 const nameOf = (path) => path.replace(/\./g, '-');
 const byName = new Map(ROLES.map((r) => [nameOf(r.path), r]));

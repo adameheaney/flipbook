@@ -5,6 +5,7 @@ import { changeLines, type Version } from '../../versions';
 import { Pencil } from '../icons';
 import { addressOf, placeOfRound } from '../shell/address';
 import { useTools } from '../shell/context';
+import { AgentApproved } from './AgentApproved';
 import { Button, Dialog, Field, Segments, TextLink } from '../ui';
 import { plainLabel, versionSays, versionTitle } from './history';
 import { said } from './useDoing';
@@ -47,6 +48,7 @@ export function VersionDetails({ kind, name, version, versions, runs, then, setT
           <p className="fb-request">{version.request}</p>
         </section>
       )}
+      <AgentApproved run={round} variant={version.source.variant} />
       {lines.length > 0 && (
         <section>
           <h3>{parent ? `What changed from version ${parent.n}` : 'What changed'}</h3>

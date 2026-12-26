@@ -119,6 +119,7 @@ function dropOthers(runId, variant) {
   }
   stored.approved = variant;
   stored.approvedAt = Date.now();
+  delete stored.approvedSaid;
   saveStoredRun(stored);
   return removed;
 }

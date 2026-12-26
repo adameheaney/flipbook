@@ -13,7 +13,8 @@ import { designGuide } from '../rounds/designGuide.js';
 import { appState } from '../app/guide.js';
 import { libraryLine } from './library.js';
 import { flipbookOrigin, viewUrl } from './kit.js';
-import { inApp } from '../host.js';
+import { canShoot, inApp } from '../host.js';
+import { builtState } from '../app/builtState.js';
 import { picksWithContext, withTuning, tunedWithContext } from './selection.js';
 
 const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round.';
@@ -113,6 +114,7 @@ export function overview() {
     moodBoard: moodBoardSummary(),
     ...appState(),
     ...libraryLine(),
+    ...toBuild(artifacts),
     ...foundationsSummary(),
     flavors: flavorSummary(),
     libraries: librarySummary(),
@@ -124,6 +126,12 @@ export function overview() {
     ...(olderOpen.length ? { olderOpenRounds: olderOpen.slice(0, OLDER_OPEN_ROUNDS).map(openRoundLine) } : {}),
     ...(olderOpen.length > OLDER_OPEN_ROUNDS ? { moreOlderOpenRounds: olderOpen.length - OLDER_OPEN_ROUNDS } : {}),
   };
+}
+
+function toBuild(artifacts) {
+  const waiting = artifacts.filter((a) => builtState(a) === 'waiting').map((a) => a.name);
+  if (!waiting.length) return {};
+  return { notInTheApp: { designs: waiting.slice(0, ITEM_LINES), next: `Approved, and the app does not have them yet. Build them only when the person asks. flipbook_read of each says how. It is done when flipbook_library with action "built" has them and you compared each with its design${canShoot() ? ' (flipbook_screenshot with compare true; it needs no browser of yours)' : ''}, on a phone width too when people will use it there. Tell the person what you compared, and what differs.` } };
 }
 
 function flavorSummary() {

@@ -23,7 +23,7 @@ flipbook_screenshot gives you pictures of a design as Flipbook draws it, with ev
 - theme "dark", width (390 for a phone), state (one example or state, by its id in spec.json), shell false (a scene without its app shell).
 - compare true: the design a component, scene or app shell had before it was built into the app, what the app draws now, and where the two differ. Use it after flipbook_library with action "built".
 - A tall page comes in pieces: the answer says how tall it is and which from to pass for the rest.
-- Pictures of everything come at 60% size, for a first look at the whole. With state, that one example or state comes at full size: use it before you judge small text, edges or contrast. compare is always full size.
+- Pictures of everything come at 60% size from a width of 768 up, for a first look at the whole; narrower ones, such as a phone, come at full size. With state, that one example or state comes at full size at any width: use it before you judge small text, edges or contrast. compare is always full size.
 
 The usual set: the default width in light and dark, and width 390, then the main state at full size. When a design failed to draw, the answer says why, and flipbook_checks says more.`;
 

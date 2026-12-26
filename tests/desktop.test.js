@@ -202,12 +202,15 @@ describe('the screenshot tool', () => {
     const asked = [];
     const off = setHost({ shoot: async (what) => (asked.push(what), { height: 5000, images: ['AA', 'BB', 'CC'] }) });
     const out = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', theme: 'dark', width: 390 });
+    const wide = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot' });
     const one = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', state: 'open' });
+    for (const width of [767, 768]) await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', width });
     const none = await callTool('flipbook_screenshot', { kind: 'component', name: 'Nothing' });
     const half = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', runId: 'x' });
     off();
-    assert.deepEqual(asked.map((a) => a.scale), [0.6, 1], 'everything smaller, one state at full size');
-    assert.match(out.content[0].text, /60% size.*Pass state/);
+    assert.deepEqual(asked.map((a) => a.scale), [1, 0.6, 1, 1, 0.6], 'everything smaller, one state and a phone at full size');
+    assert.match(wide.content[0].text, /60% size.*Pass state/);
+    assert.doesNotMatch(out.content[0].text, /60% size/);
     assert.doesNotMatch(one.content[0].text, /60% size/);
     assert.equal(asked[0].path, '/view/components/Shot?theme=dark&width=390&live=0');
     assert.deepEqual(out.content.map((c) => c.type), ['text', 'image', 'image', 'image']);

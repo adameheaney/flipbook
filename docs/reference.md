@@ -62,6 +62,9 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         anew if its module address changed, and the CSS each preview needs is asked again.
                         Thumbnails draw nearest to the view first (src/preview/drawQueue.ts), one after another for up to 8 ms of
                         an animation frame and then on in the next, all at once while the tab is hidden; rendered-check frames and a preview you work in draw at once.
+                        A thumbnail in view starts at once. One up to 320 px outside its list (nearOptions in
+                        src/nearView.ts) starts as soon as none in view is waiting (src/ahead.ts), so it is ready when
+                        it is scrolled to.
                         A thumbnail tells its design the person asked for less motion (src/preview/stillMotion.ts), so an
                         animation that honors that draws its finished frame and leaves the thread to the design being looked at.
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page

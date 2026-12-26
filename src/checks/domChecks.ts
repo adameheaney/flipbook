@@ -123,7 +123,7 @@ export function overflowIn(doc: Document, win: Window, sideBySide = false, wideL
       const cs = win.getComputedStyle(el);
       if ((cs.position === 'fixed' && !hasOwnText(el)) || cs.visibility === 'hidden' || cs.display === 'none') continue;
       const pinned = pinnedIn(el, stage, win);
-      if (pinned && offScreen(box, width) && (!slippedOff(box, wideLefts?.get(el), width) || hiddenIn(el, stage, win))) continue;
+      if (pinned && (hiddenIn(el, stage, win) || (offScreen(box, width) && !slippedOff(box, wideLefts?.get(el), width)))) continue;
       const room = roomFor(frame, Boolean(pinned), width);
       const clips: Rect[] = [];
       for (let n = el.parentElement; n && n !== stage && n !== pinned?.parentElement; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));

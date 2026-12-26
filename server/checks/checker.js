@@ -295,11 +295,13 @@ export function runChecker(browser = {}) {
   const kill = () => checker.close();
   return {
     ...checker,
-    listen(origin) {
+    listen(origin, after = null) {
       if (timer || !origin || (!browser.own && browserTurnedOff())) return;
       checker.listen(origin);
       void sweepProfiles().catch(() => {});
-      timer = setInterval(() => void checker.tick().catch(() => {}), TICK_MS);
+      let early = Boolean(after);
+      void after?.finally(() => (early = false));
+      timer = setInterval(() => early || void checker.tick().catch(() => {}), TICK_MS);
       timer.unref();
       process.once('exit', kill);
     },

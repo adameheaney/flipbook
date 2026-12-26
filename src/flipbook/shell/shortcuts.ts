@@ -8,7 +8,15 @@ export function comboOf(e: Key): string {
 }
 
 const TURNS: Record<string, 'undo' | 'redo'> = { 'Ctrl+Z': 'undo', 'Ctrl+Shift+Z': 'redo', 'Ctrl+Y': 'redo' };
-export const turnOf = (e: Key, text: string | null, saved: string) => (text === null || text === saved ? TURNS[comboOf(e)] : undefined);
+export function turnOf(e: Key, text: string | null, saved: string) {
+  const turn = TURNS[comboOf(e)];
+  return text === null || (text === saved && turn === 'undo') ? turn : undefined;
+}
+
+export function pressTurn(el: EventTarget, way: 'undo' | 'redo'): boolean {
+  const key = { key: way === 'undo' ? 'z' : 'y', ctrlKey: true, bubbles: true, cancelable: true };
+  return !el.dispatchEvent(new KeyboardEvent('keydown', key));
+}
 
 const NOT_TYPED = /^(button|checkbox|radio|range|color|file|submit|reset)$/;
 export const isTyping = (el: unknown) => {

@@ -165,7 +165,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const [topic, setTopic] = useState(() => (questions.find((q) => q.options.includes(wants)) ?? nextUnpicked(questions, act.picked) ?? questions[0])?.n ?? 0);
   const question = questions.find((q) => q.n === topic) ?? questions[0];
   const strip = inQuestion(cards, question);
-  const [wanted, setWanted] = useState(() => wants || firstCard(strip, run));
+  const [wanted, setWanted] = useState(() => wants || firstCard(strip, run, question && act.picked(question.n)));
   const before = useRef(wanted);
   const touched = useRef(Boolean(wants));
   const card = strip.find((c) => c.id === wanted) ?? strip.find((c) => c.id === firstCard(strip, run));

@@ -302,6 +302,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     rules.js, documents.js  standards.json; product.md and design-brief.md.
     items.js            spec.json of components, scenes and shells, app shells, and what makes a design need review.
     checks.js           What a rendered check was made with, and which designs are due one.
+    drawn.js, looks.js  Whether a scene looks different since a component it uses changed; how each scene last looked,
+                        kept in cache/looks of the settings folder.
     runs.js, approve.js  Rounds, and the options put aside; approving a variant.
     comments.js         runs/.comments/<round>.json, a variant's files before a comment changed them, and which
                         variants are being changed.

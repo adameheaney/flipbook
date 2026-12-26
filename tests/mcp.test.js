@@ -962,7 +962,8 @@ describe('health, size and what reaches the agent', () => {
       assert.notEqual(r.isError, true, textOf(r));
     }
     const text = textOf(await call('flipbook_overview'));
-    assert.ok(text.length <= 9500, `${text.length} characters`);
+    const long = text.replaceAll(JSON.stringify(ROOT).slice(1, -1), 'C:/work/flipbook/workspace').length;
+    assert.ok(long <= 9500, `${long} characters`);
     const out = JSON.parse(text);
     assert.equal(out.items.components.length, 31);
     assert.match(out.items.components[0], /^Card0 \(approved, needs review\): A card that shows/);

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { drawEndlessAgain } from '../../designs/client';
 import type { LoadFailure } from '../../preview/loadProblem';
 import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
@@ -36,6 +37,7 @@ export function useDrawing(dir: string) {
     new Promise<void>((done) => {
       asked.current = done;
       tried.current = true;
+      drawEndlessAgain(dir);
       failures.again(dir);
     });
   return { failed, waiting, turn, tried, again, onWait: setWaiting, onFail };

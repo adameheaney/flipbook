@@ -52,10 +52,12 @@ let drawing = 0;
 let mends = true;
 let retried = false;
 let losses: number[] = [];
+const endless = new Set<string>();
 let waitingToSend: ToDesigns[] = [];
 
 export const designIn = (frame: HTMLIFrameElement | null | undefined): Design | null => (frame ? (byFrame.get(frame) ?? null) : null);
 export const heardDesignsAt = () => heardAt;
+export const drawEndlessAgain = (dir: string) => void endless.delete(dir);
 export const leaveDesignsStuck = () => void (mends = false);
 export async function designsAnswer() {
   const from = Date.now();
@@ -212,6 +214,7 @@ function lose(now: number) {
   ready = false;
   drawing = 0;
   if (stuck) {
+    endless.add(stuck.opts.dir);
     for (const one of live.values()) if (one.opts.dir === stuck.opts.dir) setAside(one, true);
   } else {
     losses = [...losses.filter((at) => now - at < LOST_WITHIN_MS), now];
@@ -239,6 +242,7 @@ function checkStuck() {
 
 function followFiles(e: Event) {
   const files = filesOfEvent(e);
+  endless.clear();
   send({ t: 'compiled', files });
   for (const one of live.values()) {
     if (!one.aside || !files.some((file) => file.replaceAll('\\', '/').includes(`${one.opts.dir}/`))) continue;
@@ -308,7 +312,8 @@ export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Desi
   live.set(one.id, one);
   frame.dataset.wait = '';
   opts.onWait?.(true);
-  mountNow(one);
+  if (endless.has(opts.dir)) queueMicrotask(() => live.has(one.id) && setAside(one, true));
+  else mountNow(one);
   const design: Design = {
     set(look) {
       Object.assign(one.look, look);

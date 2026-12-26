@@ -61,6 +61,7 @@ const SHADES = /^-(hover|pressed|active|soft)$/;
 function follows(r: StaleReason, l: StaleReason): boolean {
   if (r.was === undefined || r.now === undefined || l.was === undefined || !isColor(r)) return false;
   if (l.was === r.was && l.now === r.now) return Boolean(r.dark) === Boolean(l.dark) || l.id === r.id;
+  if (l.id !== r.id && Boolean(r.dark) !== Boolean(l.dark)) return false;
   const own = l.id === r.id || (r.id.startsWith(l.id) && SHADES.test(r.id.slice(l.id.length)));
   return own && Boolean(family(r.was) && family(r.now)) && family(r.was) !== family(r.now) && family(l.was) === family(r.was) && family(l.now) === family(r.now);
 }
@@ -77,7 +78,7 @@ export function whatChanged(stale: StaleReason[]): Change[] {
     }
     const colors = isColor(r) && r.now !== undefined;
     const pair = `${r.dark ? 'dark' : 'light'}/${r.was}/${r.now}`;
-    const change: Change = { key: colors && r.was !== undefined ? `color/${pair}` : `token/${r.id}/${pair}`, line: tokenLine(r), exact: [r.text], ...(colors ? { ...(r.was === undefined ? {} : { was: r.was }), now: r.now } : {}) };
+    const change: Change = { key: colors && r.was !== undefined ? `color/${r.id}/${pair}` : `token/${r.id}/${pair}`, line: tokenLine(r), exact: [r.text], ...(colors ? { ...(r.was === undefined ? {} : { was: r.was }), now: r.now } : {}) };
     leads.push({ r, change });
     out.push(change);
   }
@@ -98,8 +99,8 @@ const MANY: [RegExp, string][] = [
   [/, so this may look different\.$/, ', so these may look different.'],
   [/, and this still uses it\.$/, ', and these still use it.'],
   [/, the frame around this, /, ', the frame around these, '],
-  [/^This no longer has /, 'These no longer have '],
-  [/^This has /, 'These have '],
+  [/^This no longer has (.*) around it\.$/, 'These no longer have $1 around them.'],
+  [/^This has (.*) around it now/, 'These have $1 around them now'],
   [/ that this is based on is gone\.$/, ' that these are based on is gone.'],
   [/^This part changed in your app since you approved this design\.$/, 'These changed in your app since you approved them.'],
 ];
@@ -109,13 +110,11 @@ export function sharedChanges(items: { stale: StaleReason[] }[]): Shared[] {
   for (const { stale } of items) for (const c of whatChanged(stale)) {
     const had = seen.get(c.key);
     if (!had) seen.set(c.key, { ...c, count: 1 });
-    else seen.set(c.key, { ...(general(c.line) ? c : had), count: had.count + 1 });
+    else had.count += 1;
   }
   return [...seen.values()].filter((c) => c.count > 1).sort((a, b) => b.count - a.count).slice(0, 3)
-    .map((c) => ({ ...c, line: MANY.reduce((line, [one, many]) => line.replace(one, many), c.line) }));
+    .map((c) => ({ ...c, line: `${MANY.reduce((line, [one, many]) => line.replace(one, many), c.line)}${c.count < items.length ? ` That is ${c.count} of these ${items.length}.` : ''}` }));
 }
-
-const general = (line: string) => line.startsWith(`${TOKENS['color-accent']} changed`);
 
 export function whyLook(stale: StaleReason[], above: Shared[] = []): string {
   const keys = new Set(above.map((c) => c.key));

@@ -1,3 +1,5 @@
+import { spoken } from './flipbook/shell/places.ts';
+
 type Said = { rule: string; text: string };
 type Teller = (text: string) => string;
 
@@ -5,7 +7,7 @@ const cut = (s: string) => s.replace(/\s+/g, ' ').trim();
 const said = (name: string) => `“${cut(name)}”`;
 const PART = '"([^"]*)"';
 const names = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-const mine = (component: string) => names(component).toLowerCase().replace(/^./, (c) => c.toUpperCase());
+const mine = (component: string) => spoken(component);
 
 const inCell = (cell: string | undefined) => (!cell || cell === 'Default' ? '' : ` in ${said(cell)}`);
 const asSubject = (cell: string | undefined) => (!cell || cell === 'Default' ? 'This design' : said(cell));
@@ -43,7 +45,7 @@ const PLAIN: Record<string, Teller> = {
   'render-error': (t) => {
     if (/^Flipbook could not draw it to check it/.test(t) || /^It did not render when it was checked/.test(t) || /could not be drawn, so it was not checked/.test(t)) return 'Flipbook tried to check this design, but could not draw it.';
     if (/A part of the design failed/.test(t)) return `A part of this design ${CANNOT}: something in its code goes wrong.`;
-    return `${asSubject(/could not render: /.test(t) && !/^It could not render/.test(t) ? firstCell(t) : undefined)} ${CANNOT}: something in its code goes wrong.`;
+    return `${asSubject(/could not render(?::|$)/.test(t) && !/^It could not render/.test(t) ? firstCell(t) : undefined)} ${CANNOT}: something in its code goes wrong.`;
   },
   blank: (t) => (/^Nothing is drawn in any/.test(t) ? 'This design comes out empty: nothing shows.' : `${asSubject(firstCell(t))} comes out empty: nothing shows.`),
   overflow: (t) => {
@@ -72,7 +74,7 @@ const PLAIN: Record<string, Teller> = {
     return `${what} is cut so short${inCell(it?.[1])}${onPhone(t)} that you can’t read it.`;
   },
   'small-target': (t) => `${upper(thing(/^(?:The|A) .+? is \d+ by/.exec(t)?.[0].replace(/ is \d+ by$/, '').replace(/ in "[^"]*"$/, '').replace(/^(The|A)/, (x) => x.toLowerCase())) || 'a button')} is so small that it is hard to press.`,
-  contrast: (t) => `${/^The icon/.test(t) ? 'An icon' : said(new RegExp(PART).exec(t)?.[1] ?? 'Some text')} is hard to see: its color is too close to the color behind it.`,
+  contrast: (t) => `${/^The icon/.test(t) ? (/^The icon of (the "[^"]*" [a-z ]+?) is /.test(t) ? `The icon of ${thing(/^The icon of (the "[^"]*" [a-z ]+?) is /.exec(t)![1])}` : 'An icon') : said(new RegExp(PART).exec(t)?.[1] ?? 'Some text')} is hard to see: its color is too close to the color behind it.`,
   'does-not-compile': () => `This design ${CANNOT}: there is a mistake in its code.`,
   'missing-package': (t) => {
     const name = new RegExp(PART).exec(t)?.[1];
@@ -122,7 +124,7 @@ function whole(rule: string, text: string): string {
 export function plainProblem({ rule, text }: Said): string {
   if (rule.startsWith('rule:')) {
     const title = /^Breaks the rule "(.*?)": /.exec(text)?.[1];
-    return title ? `This goes against your rule ${said(title)}.` : `This goes against one of your rules: ${cut(text.replace(/: .*$/s, '')).replace(/\.$/, '')}.`;
+    return title ? `This goes against your rule ${said(title)}.` : `This goes against one of your rules: ${cut(text)}`;
   }
   if (!PLAIN[rule]) return text;
   const more = Number(/ \(and (\d+) more like it\)$/.exec(text)?.[1] ?? 0);

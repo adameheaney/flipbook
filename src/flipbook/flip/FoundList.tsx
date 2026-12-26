@@ -15,11 +15,11 @@ type FoundProps = { found: Found[]; rules?: RuleOn[]; old?: string; ask?: { labe
 
 type SeeProps = Pick<FoundProps, 'labelOf' | 'see'>;
 
-function Line({ f, labelOf, see }: { f: Found } & SeeProps) {
+function Line({ f, say, labelOf, see }: { f: Found; say?: string } & SeeProps) {
   const cell = f.cells?.find(labelOf);
   return (
     <>
-      <p>{plainProblem({ rule: f.rule ?? '', text: f.text })}</p>
+      <p>{say ?? plainProblem({ rule: f.rule ?? '', text: f.text })}</p>
       {cell && <TextLink onClick={() => see(cell)}>See {labelOf(cell)}</TextLink>}
     </>
   );
@@ -37,7 +37,7 @@ function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
               <TriangleAlert aria-hidden />
               <div>
                 <b>{r.title}</b>
-                {r.found.map((f) => <Line key={f.text} f={f} {...to} />)}
+                {r.found.map((f) => <Line key={f.text} f={f} say="This design goes against it." {...to} />)}
                 {r.said && <p>Your agent says: {r.said}</p>}
               </div>
             </li>

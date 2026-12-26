@@ -36,7 +36,10 @@ const PROBLEMS = [
   ['overflow', 'It runs 24px past its frame (and 1 more like it)', 'This design is too wide for its space, so part of it sticks out. The same happens once more.'],
   ['small-target', 'The "Close" button is 16 by 16px', 'The “Close” button is so small that it is hard to press.'],
   ['render-error', "A part of the design failed, and the app's own error handling hides it or shows an error screen in its place: x", 'A part of this design can’t be shown: something in its code goes wrong.'],
-  ['rule:own', 'Use the big type here: font-size: 12px', 'This goes against one of your rules: Use the big type here.'],
+  ['render-error', '"Full" could not render', '“Full” can’t be shown: something in its code goes wrong.'],
+  ['contrast', 'The icon of the "Close" button is 2.0:1 on its background, needs 3:1', 'The icon of the “Close” button is hard to see: its color is too close to the color behind it.'],
+  ['unknown-part', '@ds/FAQList/FAQList does not export Row, so this cannot render. It exports FAQList', 'This design can’t be shown: it uses a piece that your FAQ list does not have.'],
+  ['rule:own', 'Use the big type here: font-size: 12px', 'This goes against one of your rules: Use the big type here: font-size: 12px'],
   ['contrast', 'Text "Week 9" is 2.1:1 on its background, needs 4.5:1', '“Week 9” is hard to see: its color is too close to the color behind it.'],
   ['does-not-compile', 'it does not compile: Expected ">" but found "}" (line 12)', 'This design can’t be shown: there is a mistake in its code.'],
   ['missing-package', 'the package "recharts" is not installed, so this cannot render: add it', 'This design can’t be shown: it needs “recharts”, which is not installed.'],
@@ -107,6 +110,12 @@ describe('what changed under an approved design', () => {
     assert.equal(whyLook(extra.stale, shared), 'The color of highlighted text changed from red to yellow');
     const others = [{ stale: [green[0]] }, { stale: [token('color-accent', '#c01a10', '#14551b')] }];
     assert.deepEqual(sharedChanges(others), []);
+    const pair = (id) => ({ stale: [token(id, '#111111', '#222222')] });
+    assert.deepEqual(sharedChanges([pair('color-text'), pair('color-border')]), []);
+    assert.deepEqual(lines([green[0], token('color-accent-hover', '#8f1009', '#0e4013', { dark: true })]).length, 2);
+    assert.equal(sharedChanges([pair('color-text'), pair('color-text'), { stale: [green[0]] }])[0].line, 'The text color changed from black to dark gray. That is 2 of these 3.');
+    const framed = { stale: [{ type: 'shell', id: 'SiteShell', text: 'Now drawn in app shell SiteShell, not OldShell' }] };
+    assert.equal(sharedChanges([framed, framed])[0].line, 'These have Site shell around them now, not Old shell.');
     const copied = (id) => ({ type: 'app', id, text: `The app's own ${id} changed, so the stand-in used here may look out of date` });
     assert.deepEqual(sharedChanges([{ stale: [copied('a'), copied('b')] }, { stale: [green[0]] }]), []);
   });

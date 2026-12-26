@@ -225,14 +225,14 @@ export function createArtifact(kind, name, description) {
   logDecision({ action: 'created', kind, name });
 }
 
-export const withoutBefore = (built) => (built && typeof built === 'object' ? Object.fromEntries(Object.entries(built).filter(([k]) => k !== 'before' && k !== 'drawn')) : built);
+export const withoutBefore = (built) => (built && typeof built === 'object' ? Object.fromEntries(Object.entries(built).filter(([k]) => k !== 'before')) : built);
 
 export function markReviewed(kind, name, { by } = {}) {
   assertTokensReadable();
   const art = getArtifact(kind, name);
   const stamp = stampFor(kind, readCode(artifactDir(kind, name)), art.spec, name);
   const was = art.spec.builtAgainst;
-  const { base } = kind === 'page' && was ? approvedWith(was.components, drawnRecord(name, was)) : {};
+  const { base } = kind === 'page' && was ? approvedWith(was.components, drawnRecord(name)) : {};
   const before = was && art.stale.length ? { ...withoutBefore(was), ...(base ? { components: base } : {}) } : was?.before;
   saveSpec(kind, name, { ...art.spec, builtAgainst: { ...stamp, ...(before ? { before } : {}) } });
   logDecision({ action: 'reviewed', kind, name, cleared: art.stale.map((r) => r.text), ...(by ? { by } : {}) });

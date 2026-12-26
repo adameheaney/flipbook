@@ -185,10 +185,7 @@ function stampsInStep(artifacts, name) {
   const hashOf = S.componentHashes();
   return artifacts
     .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
-    .map(({ name: scene, spec: { builtAgainst: built } }) => {
-      const drawn = S.drawnRecord(scene, built);
-      return { name: scene, drawn, base: S.approvedWith(built.components, drawn).base, before: built.before?.components };
-    })
+    .map((a) => ({ name: a.name, base: S.approvedWith(a.spec.builtAgainst.components, S.drawnRecord(a.name)).base, before: a.spec.builtAgainst.before?.components }))
     .filter((s) => s.base?.[name] || s.before?.[name])
     .map((s) => ({ ...s, hashes: Object.fromEntries(Object.keys(s.base || {}).concat(Object.keys(s.before || {})).map((n) => [n, hashOf(n)])) }));
 }
@@ -203,9 +200,9 @@ function keepStampsInStep(scenes, name, to) {
       return [now, scene.hashes[n] === was ? hashOf(now) : was];
     }));
     const { before } = spec.builtAgainst;
-    const components = scene.base && move(scene.base);
-    const base = components ? { components, ...(scene.drawn ? { drawn: S.movedDrawn(scene.drawn, move, components) } : {}) } : {};
+    const base = scene.base ? { components: move(scene.base) } : {};
     S.saveSpec('page', scene.name, { ...usesRenamed(spec, name, to), builtAgainst: { ...spec.builtAgainst, ...base, ...(before && scene.before ? { before: { ...before, components: move(scene.before) } } : {}) } });
+    if (scene.base) S.renameDrawn(scene.name, move, base.components);
   }
 }
 

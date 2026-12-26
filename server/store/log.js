@@ -13,17 +13,28 @@ export function logDecision(entry) {
   collecting.getStore()?.push(line);
 }
 
-export const collectingDecisions = (lines, action) => collecting.run(lines, action);
+export function collectingDecisions(lines, action) {
+  const outer = collecting.getStore();
+  return collecting.run({ push: (line) => void (lines.push(line), outer?.push(line)) }, action);
+}
 
 export function takeBackDecisions(lines) {
   if (!lines.length) return;
+  const file = decisionsFile();
+  const next = `${file}.tmp`;
   try {
-    const file = decisionsFile();
-    const text = fs.readFileSync(file, 'utf8');
-    const taken = lines.join('');
-    if (text.endsWith(taken)) fs.truncateSync(file, fs.statSync(file).size - Buffer.byteLength(taken));
+    let text = fs.readFileSync(file, 'utf8');
+    const whole = text;
+    if (Buffer.byteLength(whole) !== fs.statSync(file).size) return;
+    for (const line of [...lines].reverse()) {
+      const at = text.lastIndexOf(line);
+      if (at >= 0) text = text.slice(0, at) + text.slice(at + line.length);
+    }
+    if (whole.startsWith(text)) return fs.truncateSync(file, Buffer.byteLength(text));
+    fs.writeFileSync(next, text);
+    fs.renameSync(next, file);
   } catch {
-    return;
+    fs.rmSync(next, { force: true });
   }
 }
 

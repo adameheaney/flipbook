@@ -74,9 +74,9 @@ When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a r
 
 An item that cannot be read may still use another one, so Flipbook refuses to delete or rename a component or an app shell while any item's `spec.json` is broken, and to rename anything while a round's `run.json` is.
 
-The lists of versions (`versions/.../index.json`) and the Undo history (`runs/.history/index.json`) are listed there too, for example after a Git conflict in `versions/`:
+The lists of versions (`versions/.../index.json`) and the Undo history (`runs/.history/index.json`) are listed there too, for example after a Git conflict in `versions/`. The bar shows these when another file changes or when you come back to the window:
 
-- **A broken list of versions** is never written over. Until it is fixed, that item gets no new versions, its history cannot be opened or restored, and it cannot be deleted or renamed. Everything else about the item works, approving included. No version file is removed for any item meanwhile, since the broken list may still need it. The same goes for the list of an item you deleted, in `versions/.trash`. An item without a list of its own gets none while a broken list may be its earlier one, after a rename or an Undo.
+- **A broken list of versions** is never written over. Until it is fixed, that item gets no new versions, its history cannot be opened or restored, and it cannot be deleted or renamed. Everything else about the item works, approving included. No version file is removed for any item meanwhile, since the broken list may still need it. The same goes for the list of an item you deleted, in `versions/.trash`, until you delete another item of that name. An item without a list of its own gets none while a broken list may be its earlier one, after a rename or an Undo.
 - **A broken Undo history** is copied to `index.json.broken` when you next change something in Flipbook, and Undo starts again from there. Until then, Clean up is refused.
 
 ### When the disk refuses a write

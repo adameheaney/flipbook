@@ -347,3 +347,74 @@ test('a change made while the list was broken keeps its own name', () => {
   V.syncAll();
   assert.equal(V.list('component', 'Good').versions[0].label, 'Tuned Size: Large');
 });
+
+test('a held file that did change is named, however close the clock is', async () => {
+  put('components/Good/Good.tsx', 'export const Good = 1;');
+  for (let i = 0; i < 40; i += 1) {
+    const e = await H.track('Changed it', async () => {
+      S.writeText(at('components/Good/Good.tsx'), `export const Good = ${i + 2};`);
+      holdRead(/Good\.tsx$/);
+    }).catch((x) => x);
+    letGo();
+    assert.match(saidOf(e), /left behind.*Good\.tsx/);
+  }
+});
+
+test('only the lines of the change that failed leave the log', async () => {
+  let inner;
+  S.logDecision({ action: 'before' });
+  await assert.rejects(
+    H.atomically(async () => {
+      S.logDecision({ action: 'mine' });
+      await H.atomically(async () => S.logDecision({ action: 'nested' }));
+      await inner;
+      throw new Error('no');
+    }),
+    /no/,
+    (inner = Promise.resolve().then(() => S.logDecision({ action: 'someone else' }))),
+  );
+  assert.deepEqual(text('decisions.jsonl').trim().split('\n').map((l) => JSON.parse(l).action), ['before', 'someone else']);
+  assert.equal(fs.existsSync(at('decisions.jsonl.tmp')), false);
+});
+
+test('Clean up stops while a step of the Undo history is held, and passes over a broken list', async () => {
+  put('product.md', 'Zero');
+  await steps('One');
+  const { id } = JSON.parse(text(history)).entries[0];
+  holdRead(new RegExp(`${id}\\.json$`));
+  await assert.rejects(cleanup(), { status: 409 });
+  letGo();
+  await cleanup();
+  assert.equal(H.undo().did, 'One');
+  twoVersions();
+  put('versions/.view/components/Good/v1/Good.tsx', 'x');
+  put(rel, JSON.stringify({ ...JSON.parse(text(rel)), versions: [null] }));
+  await cleanup();
+  assert.ok(fs.existsSync(at('versions/.view/components/Good/v1/Good.tsx')));
+});
+
+test('a list cut short before its names still holds a new one back, and says which', () => {
+  twoVersions();
+  V.renameItem('component', 'Good', 'Best');
+  const best = 'versions/components/Best/index.json';
+  const sound = text(best);
+  for (const bad of ['', '{', '{"names": ["Go']) {
+    put(best, bad);
+    V.syncAll();
+    assert.equal(fs.existsSync(at(rel)), false);
+    assert.throws(() => V.list('component', 'Good'), { status: 409, message: /components\/Best\/index\.json/ });
+  }
+  put(best, sound);
+  assert.equal(V.list('component', 'Good').versions.length, 2);
+});
+
+test('a version kept in the old way is only moved once all of it can be read', () => {
+  component('Good');
+  put(rel, JSON.stringify({ names: ['Good'], head: 'v1', versions: [{ id: 'v1', n: 1, at: '2020-01-01T00:00:00.000Z', hash: 'x' }] }));
+  put('versions/components/Good/v1/Good.tsx', 'old');
+  holdRead(/v1\/Good\.tsx$/);
+  assert.equal(V.readIndex('component', 'Good'), null);
+  letGo();
+  assert.equal(text('versions/components/Good/v1/Good.tsx'), 'old');
+  assert.ok(V.readIndex('component', 'Good').versions[0].files['Good.tsx']);
+});

@@ -222,7 +222,8 @@ export function readIndex(kind, name) {
     const files = {};
     try {
       for (const f of fs.readdirSync(old)) files[f] = fs.readFileSync(path.join(old, f), 'utf8');
-    } catch {
+    } catch (e) {
+      if (!gone(e)) return null;
     }
     if (isItem(kind) && files['spec.json']) {
       const spec = parse(files['spec.json'], {});

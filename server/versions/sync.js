@@ -255,14 +255,18 @@ export function removeItem(kind, name, { forever = false } = {}) {
   return true;
 }
 
-function maybeKept(kind, name) {
-  if (!isItem(kind) || exists(indexFile(kind, name))) return false;
+const NAMES = /"names"\s*:\s*\[[^\]]*\]/;
+export function maybeKept(kind, name) {
+  if (!isItem(kind) || exists(indexFile(kind, name))) return null;
   const mayName = (rel) => {
     if (!S.problemIn(rel, S.isVersions)) return false;
-    return S.readText(path.join(S.getRoot(), rel))?.includes(JSON.stringify(name)) ?? true;
+    const text = S.readText(path.join(S.getRoot(), rel));
+    return !text || !NAMES.test(text) || text.includes(JSON.stringify(name));
   };
-  if (S.problemIn(S.trashedRel(kind, name), S.isVersions)) return true;
-  return S.listDir(kindDir(kind)).some((other) => other !== name && NAME_RE.test(other) && !exists(path.join(S.artifactDir(kind, other), 'spec.json')) && mayName(S.versionsRel(kind, other)));
+  const trashed = S.trashedRel(kind, name);
+  if (S.problemIn(trashed, S.isVersions)) return trashed;
+  const other = S.listDir(kindDir(kind)).find((n) => n !== name && NAME_RE.test(n) && !exists(path.join(S.artifactDir(kind, n), 'spec.json')) && mayName(S.versionsRel(kind, n)));
+  return other ? S.versionsRel(kind, other) : null;
 }
 
 function adopt(kind, name, files) {

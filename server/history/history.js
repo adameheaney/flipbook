@@ -93,6 +93,11 @@ export function historyRefs() {
   return out;
 }
 
+export function refuseHeldHistory() {
+  S.refuseUnreadable(S.UNDO_REL, S.isUndo);
+  for (const { id } of readIndex(notMoved).entries) if (S.heldShut(snapFile(id))) notMoved();
+}
+
 export function recordedTexts(rel) {
   const out = [];
   for (const e of readIndex().entries) {
@@ -219,18 +224,18 @@ function homeOf(id) {
 const runFile = (id) => `runs/${id}/run.json`;
 const besides = (id) => [runFile(id), `runs/.comments/${id}.json`];
 const runTexts = (ids, onHeld = notRead) => Object.fromEntries(ids.flatMap(besides).map((rel) => [rel, textOf(S.getRoot(), rel, onHeld)]));
-const untouchedSince = (file, at) => {
+const stampIn = (rel) => {
   try {
-    const st = fs.statSync(file);
-    return Math.max(st.mtimeMs, st.ctimeMs) < at;
+    const { size, mtimeMs, ctimeMs } = fs.statSync(path.join(S.getRoot(), rel));
+    return `${size}:${mtimeMs}:${ctimeMs}`;
   } catch {
-    return false;
+    return '';
   }
 };
 
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
-function rollBack({ dirs, ids, before, texts, at }) {
+function rollBack({ dirs, ids, before, texts, stamps }) {
   const left = [];
   let unknown = false;
   try {
@@ -255,9 +260,8 @@ function rollBack({ dirs, ids, before, texts, at }) {
   }
   const missed = left.filter((rel) => {
     const was = before[rel] ?? texts[rel] ?? null;
-    const file = path.join(S.getRoot(), rel);
-    if (was === null) return fs.existsSync(file);
-    return readTracked(S.getRoot(), rel) !== was && !untouchedSince(file, at);
+    if (was === null) return fs.existsSync(path.join(S.getRoot(), rel));
+    return readTracked(S.getRoot(), rel) !== was && (!stamps[rel] || stampIn(rel) !== stamps[rel]);
   });
   if (unknown) missed.push('the files of the change');
   try {
@@ -276,7 +280,9 @@ function failed(e, left) {
 function start(runIds, runDirs) {
   const ids = safeIds(runIds);
   const dirs = safeIds(runDirs).map((id) => `runs/${id}`);
-  return { ids, dirs, before: capture(dirs), texts: runTexts(ids), at: Date.now() };
+  const before = capture(dirs);
+  const texts = runTexts(ids);
+  return { ids, dirs, before, texts, stamps: Object.fromEntries(Object.keys({ ...before, ...texts }).map((rel) => [rel, stampIn(rel)])) };
 }
 
 async function whole(was, action) {

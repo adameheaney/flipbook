@@ -35,7 +35,6 @@ const BAR = 36;
 const MAC = process.platform === 'darwin';
 
 if (app.isPackaged) for (const name of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address', 'remote-allow-origins']) app.commandLine.removeSwitch(name);
-app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.setName('Flipbook');
 app.setAppUserModelId('app.flipbook.desktop');
 if (process.env.FLIPBOOK_CONFIG_DIR) app.setPath('userData', path.join(configHome(), 'electron'));

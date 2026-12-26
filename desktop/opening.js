@@ -34,6 +34,7 @@ export function coverWindow(win, origin, webPreferences, follow) {
   win.on('resize', fill);
   fill();
   let up = true;
+  let seen = false;
   const drop = () => {
     if (!up) return;
     up = false;
@@ -48,11 +49,11 @@ export function coverWindow(win, origin, webPreferences, follow) {
   webContents.once('render-process-gone', drop);
   const tell = (code) => (up && !webContents.isDestroyed() ? webContents.executeJavaScript(code) : Promise.resolve());
   return {
-    drawn: webContents.loadURL(`${origin}${START}`).catch(drop),
+    drawn: webContents.loadURL(`${origin}${START}`).then(() => (seen = true), drop),
     start: () => void tell('void start()').catch(drop),
     async lift() {
       const to = await within(win.webContents.executeJavaScript(OPENED), LONGEST_MS);
-      await within(tell(`leave(${JSON.stringify(to)})`), LEAVE_MS);
+      if (seen) await within(tell(`leave(${JSON.stringify(to)})`), LEAVE_MS);
       drop();
     },
   };

@@ -27,6 +27,7 @@ const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
 const STOP_MS = 3000;
 const PRESS_MS = 5000;
+const SHOW_BY_MS = 1000;
 const LOOK_MS = 4000;
 const STUCK_LOOKS = 3;
 const ASK_MS = 15000;
@@ -207,7 +208,7 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const cover = coverWindow(win, ORIGIN, SEEN, followColor);
   followColor(win);
   mainWindow = win;
-  void cover.drawn.then(() => {
+  const shown = Promise.race([cover.drawn, new Promise((late) => setTimeout(late, SHOW_BY_MS))]).then(() => {
     if (win.isDestroyed()) return;
     if (quietly) {
       Object.assign(win, { quietly, wasMaximized: maximized });
@@ -219,8 +220,8 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
     }
     else if (maximized) win.maximize();
     else win.show();
-    cover.start();
   });
+  void Promise.all([cover.drawn, shown]).then(() => cover.start());
   win.on('close', () => keepPlace(win));
   win.once('closed', () => {
     mainWindow = null;

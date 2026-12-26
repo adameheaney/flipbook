@@ -8,7 +8,7 @@ import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '
 import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { soonest } from './coverOrder.js';
-import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
+import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped, whyNotOpened } from './place.js';
 import { comparePages, inTime, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
@@ -313,7 +313,7 @@ function startServer() {
         ready = true;
         return resolve(message);
       }
-      if (message.type === 'failed') return reject(new Error(message.code === 'EADDRINUSE' ? 'Another copy of Flipbook is still closing, or another program uses its connection. Wait a moment and try again.' : message.error));
+      if (message.type === 'failed') return reject(new Error(whyNotOpened(message, pipePath())));
       const job = jobs[message.type];
       if (!job) return;
       try {

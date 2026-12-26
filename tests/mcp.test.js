@@ -107,7 +107,7 @@ describe('the tools', () => {
     assert.equal(sent.text, manual.text, 'how to write a variant comes with the first round');
     assert.match(manual.text, /^How to write a variant/);
     assert.doesNotMatch(brief.text, /Reply now|=== VARIANT/, 'the brief asks for tool calls, not one reply');
-    assert.match(brief.text, /Now write the 2 variants of "Ticket" one at a time: its files in its folder, then flipbook_write_variant, before you write the next\. Call it again after each change\./);
+    assert.match(brief.text, /Now write the 2 variants of "Ticket" one at a time: write a variant's files in its folder and call flipbook_write_variant for it before you write the next\. Call it again after each change\./);
     assert.ok(fs.existsSync(path.join(ROOT, 'components', 'Ticket', 'spec.json')));
     runId = out.runId;
     const run = S.getRun(runId);
@@ -1171,7 +1171,7 @@ describe('decision rounds', () => {
     assert.notEqual(out.isError, true, textOf(out));
     const answer = jsonOf(out);
     assert.deepEqual(answer.variants, ['1a', '1b', '1c', '2a', '2b']);
-    assert.match(answer.next, /Write each option's files in its folder \(folders\), then call flipbook_write_variant \(runId [a-z0-9-]+\) for it before you write the next: 1a, 1b, 1c, 2a, 2b, with the plan on the first/);
+    assert.match(answer.next, /One option at a time \(1a, 1b, 1c, 2a, 2b\): write its files in its folder \(folders\) and call flipbook_write_variant \(runId [a-z0-9-]+\) for it before you write the next, .*Pass the plan with the first/);
     const run = S.getRun(answer.runId);
     assert.deepEqual(run.decisions, [
       { n: 1, name: 'Header', part: 'header', fidelity: 'design', options: ['1a', '1b', '1c'] },

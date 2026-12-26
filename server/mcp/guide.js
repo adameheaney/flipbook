@@ -132,7 +132,7 @@ export const entryLine = (e, i) => `${i + 1}. ${e.kind === 'page' ? 'scene' : e.
 
 export const tokenManual = () => `How a tokens round works
 ${TOKEN_RULES}
-- Write each variant's files in its folder, then call flipbook_write_variant, with the plan ("A: Name: idea.", a line per variant) on the first.
+- One variant at a time: files in its folder, then flipbook_write_variant, with the plan ("A: Name: idea.", a line per variant) on the first.
 - Then call flipbook_checks: it says which showcase entries a variant does not visibly change and what contrast failed. Fix them in the folder and call flipbook_write_variant again.
 - Approve only when the person asks.
 

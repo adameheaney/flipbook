@@ -441,8 +441,8 @@ export function promptParts({ kind, name, brief, count, picks, instruction, from
   if (instruction?.trim()) add(`## Instruction for this round\n${instruction.trim()}`);
   const allIds = asked ? asked.flatMap(optionIds) : [];
   const after = 'then call flipbook_write_variant, and again after each change.';
-  if (asked) add(`Now write the ${allIds.length} options of "${name}", ${allIds.join(', ')}, one at a time: its files in its folder, then flipbook_write_variant, before you write the next. Call it again after each change.`);
-  else add(count > 1 ? `Now write the ${count} variants of "${name}" one at a time: its files in its folder, then flipbook_write_variant, before you write the next. Call it again after each change.` : `Now write "${name}": write its files in its folder, ${after}`);
+  if (asked) add(`Now write the ${allIds.length} options of "${name}", ${allIds.join(', ')}, one at a time: write an option's files in its folder and call flipbook_write_variant for it before you write the next. Call it again after each change.`);
+  else add(count > 1 ? `Now write the ${count} variants of "${name}" one at a time: write a variant's files in its folder and call flipbook_write_variant for it before you write the next. Call it again after each change.` : `Now write "${name}": write its files in its folder, ${after}`);
   return parts;
 }
 

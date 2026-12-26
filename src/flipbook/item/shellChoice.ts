@@ -9,7 +9,8 @@ export function shellRows(spec: Spec, artifacts: Artifact[]): ShellRow[] {
   const kept = spec.shell && typeof spec.shell === 'object' ? (spec.shell.props ?? {}) : {};
   const propsFor = (name: string | null) => {
     if (!name || name === now?.name) return kept;
-    const slots = new Set((shells.find((s) => s.name === name)?.spec.slots ?? []).map((s) => s.prop));
+    const said: unknown = shells.find((s) => s.name === name)?.spec.slots;
+    const slots = new Set((Array.isArray(said) ? said : []).map((s) => (typeof s === 'string' ? s : s?.prop)));
     return Object.fromEntries(Object.entries(kept).filter(([k]) => slots.has(k)));
   };
   if (!shells.length) return [];

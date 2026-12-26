@@ -279,7 +279,7 @@ function Hits({ hits, vars, mode }: { hits: Artifact[]; vars?: Record<string, st
   const { artifacts, tokens } = project!;
   return (
     <section>
-      <h3>{!hits.length ? 'No design uses it yet' : hits.length === 1 ? '1 design changes with it' : `${hits.length} designs change with it`}</h3>
+      <h3>{!hits.length ? 'No approved design uses it yet' : hits.length === 1 ? '1 design changes with it' : `${hits.length} designs change with it`}</h3>
       <div className="fb-tiles fb-hits">
         {(all ? hits : hits.slice(0, MOST)).map((a) => (
           <a key={`${a.kind}/${a.name}`} className="fb-tile" data-wide={a.kind !== 'component' || undefined} href={addressOf(itemPlace(a.kind, a.name)!)}>

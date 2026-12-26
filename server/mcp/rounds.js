@@ -339,7 +339,7 @@ export async function open(args) {
   else return fail('Say what to open: kind and name for an item, runId for a round, or screen ("home", "tokens", "rules").');
   const there = (now) => Boolean(now) && (target.screen ? now.screen === target.screen && (!target.round || now.round === target.round) : now.kind === target.kind && now.name === target.name);
   const { tabs, shown } = await openInAppConfirmed(target, there);
-  const views = tokenRound?.kind === 'tokens' ? roundViews(tokenRound) : target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
+  const views = run?.kind === 'tokens' ? roundViews(run) : target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
   const view = views.length ? `\nIts own page${views.length > 1 ? 's' : ''}, to see it yourself: ${views.join(' ')}` : '';
   if (!tabs) return ok(`${notOpen()}. Ask the person to ${openFlipbook()}.${view}`);
   return ok(`${shown ? 'It is showing in Flipbook.' : `Asked ${inApp() ? 'Flipbook to show it, but it did not report' : `${tabs} Flipbook tab(s) to show it, but none reported`} getting there within a few seconds. The person may need to ${reloadIt()}.`}${view}`);

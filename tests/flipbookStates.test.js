@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { askPhase, askedHere, stillAsked } from '../src/flipbook/activity/asked.ts';
-import { createFailures, isBroken, mendAsk, whyFailed } from '../src/flipbook/flip/failures.ts';
+import { crashFailure, createFailures, isBroken, mendAsk, troubleSays, versionTrouble, whyFailed } from '../src/flipbook/flip/failures.ts';
 import { around } from '../src/flipbook/flip/view.ts';
 import { createLive } from '../src/flipbook/shell/live.ts';
 import { roundLine } from '../src/flipbook/shell/places.ts';
@@ -13,7 +13,71 @@ test('a design that cannot be drawn says why, and what to ask', () => {
   assert.equal(whyFailed(broken), 'It imports the package "date-fns", which is not installed in the workspace.');
   assert.match(mendAsk('Select', 'components/Select', broken), /^Use Flipbook: Select can't be drawn\. It imports .* It is in Select\.tsx, line 4\. .*Fix it\.$/);
   assert.match(mendAsk('Select', 'runs/r1/b', broken), /^Use Flipbook: variant B of Select, round r1, can't be drawn\./);
-  assert.equal(mendAsk('Select', 'versions/.view/components/Select/v1', broken), '');
+});
+
+const REDUCE = "Cannot read properties of undefined (reading 'reduce')";
+
+test('an earlier version that no longer draws says so plainly, keeps the error apart, and asks for it back', () => {
+  const dir = 'versions/.view/pages/Home/v3';
+  const crash = crashFailure('Home', { example: 'empty', said: REDUCE });
+  const says = troubleSays('Home', dir, crash);
+  assert.equal(says.title, 'This version can’t be drawn here anymore');
+  assert.doesNotMatch(says.title + says.line + says.where, /reduce/);
+  assert.equal(says.said, REDUCE);
+  assert.match(troubleSays('Select', 'versions/.view/components/Select/v1', broken).said, /date-fns[^]*Select\.tsx, line 4/);
+  const ask = mendAsk('Home', dir, crash);
+  assert.match(ask, /^Use Flipbook: version 3 of Home \(scene\) can't be drawn anymore, .* on the example "empty"\. The error said: .*reduce/);
+  assert.match(ask, /picks \[\{ runId: "version", variant: "v3" \}\]/);
+  assert.equal(mendAsk('Home', dir, { ...crash, lost: true }), '');
+  assert.equal(troubleSays('Home', dir, { ...crash, lost: true }).title, 'Home didn’t load');
+});
+
+test('a design you have now that stops with an error names the example to its agent', () => {
+  const crash = crashFailure('Home', { example: 'empty', said: REDUCE });
+  assert.equal(troubleSays('Home', 'pages/Home', crash).title, 'Home can’t be drawn');
+  assert.match(mendAsk('Home', 'pages/Home', crash), /on the example "empty"\. The error said: .*Fix it\.$/);
+});
+
+test('a crash belongs to its example, and is forgotten when that example draws', () => {
+  const failures = createFailures();
+  let told = 0;
+  failures.subscribe(() => told++);
+  failures.crash('pages/Home', { example: 'full', said: '' });
+  assert.equal(told, 0);
+  failures.crash('pages/Home', { example: 'empty', said: REDUCE });
+  failures.crash('pages/Home', { example: 'empty', said: REDUCE });
+  failures.crash('pages/Home', { example: 'full', said: '' });
+  assert.deepEqual([told, [...failures.crashes('pages/Home').keys()], failures.all().size], [1, ['empty'], 0]);
+  failures.crash('pages/Home', { example: 'empty', said: '' });
+  assert.deepEqual([told, failures.crashes('pages/Home').size, failures.crashes('pages/Home') === failures.crashes('pages/Other')], [2, 0, true]);
+});
+
+test('when an example that stopped draws again, what the others said is forgotten too', () => {
+  const failures = createFailures();
+  failures.crash('d', { example: 'empty', said: REDUCE });
+  failures.crash('d', { example: 'full', said: REDUCE });
+  assert.equal(failures.crashes('d').size, 2);
+  failures.crash('d', { example: 'full', said: '' });
+  assert.equal(failures.crashes('d').size, 0);
+});
+
+test('a version is only in trouble for examples of its own', () => {
+  const own = [{ id: 'full', label: 'Full' }, { id: 'late', label: 'Late' }];
+  assert.deepEqual(versionTrouble('Home', undefined, new Map([['empty', REDUCE]]), own), { failing: [], whole: false });
+  const some = versionTrouble('Home', undefined, new Map([['empty', REDUCE], ['late', REDUCE]]), own);
+  assert.deepEqual([some.broken.crashedOn, some.failing, some.whole], ['late', ['Late'], false]);
+  const none = versionTrouble('Home', undefined, new Map([['', REDUCE]]), []);
+  assert.deepEqual([none.broken.crashedOn, none.failing, none.whole], ['', [], true]);
+  assert.deepEqual(versionTrouble('Select', broken, new Map(), own), { broken, failing: [], whole: true });
+  assert.equal(versionTrouble('Select', { ...broken, lost: true }, new Map(), own).broken, undefined);
+});
+
+test('an error that comes from the options chosen is not blamed on the design', () => {
+  const crash = crashFailure('Badge', { example: 'new', said: REDUCE, options: '{"tone":"odd"}' });
+  const version = 'versions/.view/components/Badge/v2';
+  assert.equal(troubleSays('Badge', version, crash).title, 'Badge can’t be drawn with these options');
+  assert.equal(mendAsk('Badge', version, crash), '');
+  assert.match(mendAsk('Badge', 'components/Badge', crash), /on the example "new" with these options: \{"tone":"odd"\}\. The error said/);
 });
 
 test('what cannot be drawn is told once, and forgotten when it draws', () => {

@@ -13,7 +13,7 @@ import { isWide, kindOfDirPath, layoutKind } from '../kinds';
 import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
 import { createThumbCache, looseKey, sameRoom, thumbKey, type Room } from './thumbCache';
 import { guardClipboard } from '../clipboardGuard';
-import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type LoadFailure } from './loadProblem';
+import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type Crash, type LoadFailure } from './loadProblem';
 import { COMPILED_EVENT, DesignProblem, filesOfEvent, needsReload } from './compiledDesign';
 import { causeOf, forgetCompiled, importDesign, loadSource, mergeStyles, signsOf, type LoadedStyle } from './designLoader';
 import { designRoom } from './designRoom';
@@ -185,17 +185,28 @@ const dropPseudo = (doc: Document) => {
   pseudoOff.delete(doc);
 };
 
-class Boundary extends Component<{ children: ReactNode }, { error: string }> {
+type BoundaryProps = { example: string; tell?: (crash: Crash) => void; children: ReactNode };
+class Boundary extends Component<BoundaryProps, { error: string }> {
   state = { error: '' };
   static getDerivedStateFromError(e: unknown) {
-    return { error: plainReactError(String((e as Error)?.message || e)) };
+    return { error: plainReactError(String((e as Error)?.message || e || 'Error')) };
+  }
+  componentDidMount() {
+    this.tell();
+  }
+  componentDidUpdate(before: BoundaryProps) {
+    if (this.state.error && before.children !== this.props.children) this.setState({ error: '' });
+    else this.tell();
+  }
+  tell() {
+    this.props.tell?.({ example: this.props.example, said: this.state.error });
   }
   render() {
     return this.state.error ? <div className="pv-error">{this.state.error}</div> : this.props.children;
   }
 }
 
-function Stage({ Demo, state, base, override, force }: { Demo: ComponentType<any>; state?: State; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force }) {
+function Stage({ Demo, state, base, override, force, example = '', tell }: { example?: string; tell?: (crash: Crash) => void; Demo: ComponentType<any>; state?: State; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force }) {
   const pseudo = state?.via?.pseudo;
   const { on: focusOn, named } = focusWanted(pseudo, state?.via?.focus, force);
   const ref = useRef<HTMLDivElement>(null);
@@ -255,7 +266,7 @@ function Stage({ Demo, state, base, override, force }: { Demo: ComponentType<any
   );
   return (
     <div ref={ref} className={stageClasses(pseudo, force)} data-id={state?.id} data-shell={frame && !('slot' in frame) ? '' : undefined}>
-      <Boundary>{drawn}</Boundary>
+      <Boundary example={example} tell={tell}>{drawn}</Boundary>
     </div>
   );
 }
@@ -279,7 +290,7 @@ function createStore(initial: Live): Store {
   };
 }
 
-function App({ Demo, spec, mode, store, fresh, restart }: { Demo: ComponentType<any>; spec: Spec; mode: 'grid' | 'single'; store: Store; fresh?: boolean; restart?: boolean }) {
+function App({ Demo, spec, mode, store, fresh, restart, tell }: { tell?: (crash: Crash) => void; Demo: ComponentType<any>; spec: Spec; mode: 'grid' | 'single'; store: Store; fresh?: boolean; restart?: boolean }) {
   const { take = 0, current, base, override, force } = useSyncExternalStore(store.subscribe, store.get);
   const states = spec.states?.length ? spec.states : [{ id: 'default', label: 'Default' }];
   const examples = (Array.isArray(spec.examples) ? spec.examples : []).filter((e) => e && typeof e.id === 'string' && !states.some((s) => s.id === e.id)).map(asState);
@@ -289,7 +300,7 @@ function App({ Demo, spec, mode, store, fresh, restart }: { Demo: ComponentType<
     const own = stageKey(state.id, examples.includes(state), Boolean(restart));
     return (
       <div className="pv-single" data-kind={layoutKind(spec.kind)}>
-        <Stage key={`${fresh ? current : own}|${take}`} Demo={Demo} base={base} override={override} force={force} state={state} />
+        <Stage key={`${fresh ? current : own}|${take}`} Demo={Demo} base={base} override={override} force={force} state={state} example={current} tell={tell} />
       </div>
     );
   }
@@ -486,6 +497,13 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     rootEl.inert = true;
     changes.observe(doc.body, { childList: true, subtree: true, attributes: true, characterData: true });
   }
+  let lastCrash = '';
+  const tellCrash = (crash: Crash) => {
+    const now = JSON.stringify(crash);
+    if (dead || now === lastCrash) return;
+    lastCrash = now;
+    opts.onCrash?.(crash);
+  };
   const fail = (f: LoadFailure, final = true) => {
     if (final) opts.onFail?.(f);
     draw(
@@ -553,6 +571,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     }
   };
   const drawLive = async (load: number, stale: () => boolean) => {
+    lastCrash = '';
     liveGen = stills.generation();
     let finished = () => {};
     const turn = new Promise<void>((done) => (finished = done));
@@ -601,7 +620,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       const tree = (
         <MotionConfig reducedMotion={opts.thumb ? 'always' : 'user'}>
           <FrameContext.Provider value={shellMod?.default ? { Shell: shellMod.default, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
-            <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} />
+            <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} tell={tellCrash} />
           </FrameContext.Provider>
         </MotionConfig>
       );
@@ -652,6 +671,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     if (hit.pseudo) forcePseudo(doc);
     cached = true;
     opts.onFail?.(null);
+    tellCrash({ example: opts.state || '', said: '' });
     drew();
     room.known();
     room.watch();

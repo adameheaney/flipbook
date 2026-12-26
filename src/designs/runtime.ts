@@ -200,6 +200,7 @@ async function mount(id: number, name: string, away: number, { override, ...opts
       override: unpackOverride(override, reportsOf(id)),
       onSize: (seen) => post({ t: 'size', id, seen }),
       onFail: (failure) => post({ t: 'fail', id, failure }),
+      onCrash: (crash) => post({ t: 'crash', id, crash }),
     },
   );
   one.doc = win.document;

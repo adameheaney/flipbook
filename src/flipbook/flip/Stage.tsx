@@ -6,7 +6,8 @@ import { TokensAtContext } from '../../preview/Preview';
 import type { Kind } from '../../types';
 import { Columns2, Laptop, LayoutGrid, Maximize, Monitor, Moon, PanelRightOpen, Smartphone, Sun, Tablet } from '../icons';
 import type { Played } from '../item/play';
-import { useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
+import { darkNote } from '../tokens/contrast';
 import { IconButton, Popover, Segments } from '../ui';
 import { NOW, type Ask, type Card } from './cards';
 import { Deck } from './Deck';
@@ -92,12 +93,17 @@ export function ViewMenu({ kind, board = false, one = board, setBoard }: ViewPro
   );
 }
 
-export function ThemeRow({ value, set, both }: { value: Paper; set: (paper: Paper) => void; both?: boolean }) {
+export function ThemeRow({ value, set, both, ownDark }: { value: Paper; set: (paper: Paper) => void; both?: boolean; ownDark?: boolean }) {
+  const { project } = useLive();
+  const note = ownDark ? '' : darkNote(project?.tokens.flat ?? []);
   return (
-    <div className="fb-view-row">
-      <span>Theme</span>
-      <Segments label="Design theme" value={value} onChange={set} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, ...(both ? [{ id: 'both' as const, label: 'Light and dark together', icon: Columns2 }] : [])]} />
-    </div>
+    <>
+      <div className="fb-view-row">
+        <span>Theme</span>
+        <Segments label="Design theme" value={value} onChange={set} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, ...(both ? [{ id: 'both' as const, label: 'Light and dark together', icon: Columns2 }] : [])]} />
+      </div>
+      {note && <p className="fb-view-note">{note}</p>}
+    </>
   );
 }
 

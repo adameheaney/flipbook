@@ -1,7 +1,7 @@
 import type { Artifact, Kind, Project, Run } from '../../types';
-import { isOpenTokenRound, openRound, runsByItem } from '../../status.ts';
+import { isDesign, isOpenTokenRound, itemKey, openRound, runsByItem } from '../../status.ts';
 import { approvedName, cardsOf, isDone, pickOf, questionsOf } from '../flip/cards.ts';
-import { ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
+import { COMPARE, ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
 
 export const TOKEN_GROUPS = ['color', 'type', 'space', 'motion', 'other'];
 export type Data = { project: Project; runs: Run[] };
@@ -37,7 +37,7 @@ export function roundLine(run: Run, quiet = false): string {
   const done = ready(run).length;
   const drawing = count(run, 'generating');
   const broken = count(run, 'error') + count(run, 'stopped');
-  if (run.approved) return `You approved ${approvedName(run)}`;
+  if (run.approved) return `Approved ${approvedName(run)}`;
   if (drawing && quiet) return done ? `${done} ready, then your agent went quiet` : 'Your agent went quiet';
   if (drawing) return done ? `${done} ready, ${drawing} still being drawn` : 'Your agent is drawing';
   if (broken) return done ? `${done} ready, ${broken} never finished` : 'It never finished';
@@ -102,7 +102,17 @@ export function titleOf(shown: Shown): string {
   return (!kindOfPlace(place) && PAGE_NAMES[place.tab]) || ROOM_NAMES[place.room];
 }
 
-export const resting = (p: Place, runs: Run[]): Place => (p.room === 'activity' && isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p);
+function isOver(run: Run, runs: Run[]): boolean {
+  if (isDone(run)) return true;
+  if (run.kind === 'tokens') return isDesign(run) && !isOpenTokenRound(run, runs);
+  const list = runsByItem(runs).get(itemKey(run.kind, run.name)) ?? [];
+  return list.slice(0, list.indexOf(run)).some(isDesign);
+}
+export function resting(p: Place, runs: Run[]): Place {
+  if (p.room === 'activity') return isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p;
+  const run = runs.find((r) => r.id === p.round);
+  return { ...p, version: p.version === COMPARE ? COMPARE : '', round: run && !isOver(run, runs) ? run.id : '' };
+}
 
 export function createTrail() {
   const last = new Map<Room, Place>();

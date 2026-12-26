@@ -127,7 +127,7 @@ function capture(dirs = []) {
   return files;
 }
 
-const RUN_FIELDS = ['approvedAt', 'dismissed', 'draft', 'chosen', 'recommend', 'recommends', 'plan', 'planned'];
+const RUN_FIELDS = ['approvedAt', 'approvedSaid', 'dismissed', 'draft', 'chosen', 'recommend', 'recommends', 'plan', 'planned'];
 const VARIANT_FIELDS = ['finishedAt', 'dropped', 'dismissed', 'alike'];
 const pickFields = (from, keys) => Object.fromEntries(keys.map((k) => [k, from[k] ?? null]));
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

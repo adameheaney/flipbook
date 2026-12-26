@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
-import { staleLine } from '../../status';
+import type { Version } from '../../versions';
+import { AgentApproved } from './AgentApproved';
+import { WhatChanged } from './WhatChanged';
 import { Blend, Check } from '../icons';
 import { COMPARE, addressOf, itemPlace } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
@@ -17,11 +19,11 @@ import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
-type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: string; again: () => Promise<void> };
+type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: Version; again: () => Promise<void> };
 
 export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const { api, live } = useTools();
-  const { project } = useLive();
+  const { project, runs } = useLive();
   const toAgent = useToAgent();
   const { busy, doing, back, undoStep } = useDoing(again);
   const [hidden, setHidden] = useShellHidden();
@@ -29,6 +31,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const uses = (spec?.uses?.components ?? []).filter((name) => artifacts.some((a) => a.kind === 'component' && a.name === name));
   if (!artifact) return <AboutIt noun="design" filled={uses.length > 0}><Uses names={uses} /></AboutIt>;
   const { kind, name } = artifact;
+  const approved = artifact.spec.approvedFrom ?? design?.source;
   const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
   const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
   const within = kind === 'component' ? usersOf(artifact, artifacts).filter((a) => a.kind === 'component') : kind === 'shell' ? usersOf(artifact, artifacts) : [];
@@ -50,23 +53,24 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
       {now && artifact.stale.length > 0 && (
         <section>
           <h3>Worth another look</h3>
-          <p>{staleLine(artifact.stale)}</p>
+          <WhatChanged stale={artifact.stale} />
           <div className="fb-side-do">
             <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
             <ForAgent onClick={() => void toAgent(lookAgainAsk([artifact]))} />
           </div>
         </section>
       )}
+      {now && <AgentApproved run={runs.find((r) => r.id === approved?.run)} variant={approved?.variant} />}
+      {now && design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
+        <div className="fb-side-do">
+          <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
+        </div>
+      )}
       <AboutIt noun={NOUNS[kind]} filled={filled}>
         {now && artifact.inApp && (
           <section>
             <h3>In your app</h3>
             <InApp state={artifact.inApp} file={(artifact.spec.link ?? artifact.spec.builtInApp)?.file} />
-            {design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
-              <div className="fb-side-do">
-                <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
-              </div>
-            )}
           </section>
         )}
         {rows.length > 0 && (now || shell) && (

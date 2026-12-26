@@ -441,7 +441,7 @@ describe('tokens round: a decided round', () => {
   test('flipbook_approve says which variants it stopped', async () => {
     const run = written();
     const M = await import('../server/mcp/tools.js');
-    const result = JSON.parse((await M.callTool('flipbook_approve', { runId: run.id, variant: 'a' })).content[0].text);
+    const result = JSON.parse((await M.callTool('flipbook_approve', { said: 'Yes, approve it.', runId: run.id, variant: 'a' })).content[0].text);
     assert.match(result.stopped, /Variants C, D were still being written and are stopped/);
     assert.equal(S.getRun(run.id).variants[2].status, 'stopped');
   });

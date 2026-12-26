@@ -1,5 +1,4 @@
-import type { Run, StaleReason } from './types';
-import { plural } from './names.ts';
+import type { Run } from './types';
 
 export const isDesign = (r: Run) => r.variants.some((v) => v.status === 'ready' || v.status === 'generating' || v.status === 'error');
 
@@ -31,9 +30,4 @@ export function isOpenTokenRound(run: Run, runs: Run[]): boolean {
 }
 
 export const openTokenRounds = (runs: Run[]) => runs.filter((r) => isOpenTokenRound(r, runs));
-
-export function staleLine(stale: StaleReason[]): string {
-  if (!stale.length) return '';
-  return stale.length === 1 ? stale[0].text : `${stale[0].text}, and ${plural(stale.length - 1, 'more change')}`;
-}
 

@@ -19,6 +19,13 @@ export function takeCells(f: Finding): Finding {
   return cells.length ? { ...f, text, cells } : { rule: f.rule, text };
 }
 
+const PHONE = 390;
+const PHONE_ROOM = 280;
+export function roomLines(widths: Record<string, number> | null | undefined): string[] {
+  const left = widths?.[String(PHONE)];
+  return left !== undefined && left < PHONE_ROOM ? [`On a phone ${PHONE}px wide, this app shell leaves its page only ${left}px: below that width, fold the navigation away or put it above or under the page`] : [];
+}
+
 export type RGBA = [number, number, number, number];
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));

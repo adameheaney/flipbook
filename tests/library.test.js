@@ -152,7 +152,7 @@ const approveAs = async (kind, name, code) => {
   fs.writeFileSync(path.join(dir, 'spec.json'), JSON.stringify({ description: 'x', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [], ...spec, link: { file: 'sneaky' } }));
   const written = await say('flipbook_write_variant', { runId, variant: 'a', notes: 'x' });
   assert.equal(written.error, false, written.text);
-  const approved = await say('flipbook_approve', { runId, variant: 'a' });
+  const approved = await say('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
   assert.equal(approved.error, false, approved.text);
 };
 const touch = (rel) => {
@@ -222,6 +222,13 @@ test('a design built under another name or file is linked to where the agent say
     S.saveSpec('component', name, { status: 'approved', approvedFrom: { run: 'gone', variant: 'a' }, props: [], examples: [], states: [], transitions: [] });
   };
   const built = (args) => say('flipbook_library', { action: 'built', ...args });
+  design('Waiting');
+  const toBuild = async () => (await say('flipbook_overview')).json().notInTheApp;
+  assert.ok((await toBuild()).designs.includes('Waiting'));
+  assert.match((await toBuild()).next, /only when the person asks.*compared each with its design/);
+  S.saveSpec('component', 'Waiting', { ...S.getArtifact('component', 'Waiting').spec, status: 'draft' });
+  assert.ok(!(await toBuild())?.designs.includes('Waiting'), 'only approved designs wait');
+  fs.rmSync(S.artifactDir('component', 'Waiting'), { recursive: true });
   const codeOf = (name) => fs.readFileSync(path.join(S.artifactDir('component', name), `${name}.tsx`), 'utf8');
   for (const name of ['PlanCard', 'Ticket', 'Spare']) design(name);
   put('src/billing/Pricing.jsx', 'export const PricingCard = () => <b>plan</b>;\nexport const PricingRow = () => <i>row</i>;\n');
@@ -595,7 +602,7 @@ test('a scene built into the app is drawn from its view there, and keeps its dem
   const seeded = JSON.parse(fs.readFileSync(path.join(folders.a, 'spec.json'), 'utf8'));
   assert.deepEqual([seeded.link, seeded.states.length], [undefined, 2]);
   assert.equal((await say('flipbook_write_variant', { runId, variant: 'a', notes: 'x' })).error, false);
-  const approved = await say('flipbook_approve', { runId, variant: 'a' });
+  const approved = await say('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
   assert.equal(approved.error, false, approved.text);
   const redesigned = S.getArtifact('page', 'Refunds').spec;
   assert.deepEqual([redesigned.link, redesigned.replaces.file], [undefined, 'src/refunds/RefundsView.jsx']);
@@ -717,7 +724,7 @@ test('approving a design that took several rounds asks the agent to suggest what
     fs.writeFileSync(path.join(made.folders.a, 'spec.json'), JSON.stringify({ description: 'A lamp.', props: [], states: [{ id: 'default', label: 'Default' }], examples: [], transitions: [] }));
     const wrote = await callTool('flipbook_write_variant', { runId: made.runId, variant: 'a', notes: 'Plain.' });
     assert.ok(!wrote.isError, wrote.content[0].text);
-    return JSON.parse((await callTool('flipbook_approve', { runId: made.runId, variant: 'a' })).content[0].text);
+    return JSON.parse((await callTool('flipbook_approve', { said: 'Yes, approve it.', runId: made.runId, variant: 'a' })).content[0].text);
   };
   assert.equal((await approveOne()).rules, undefined);
   assert.match((await approveOne()).rules, /only when they say yes/);

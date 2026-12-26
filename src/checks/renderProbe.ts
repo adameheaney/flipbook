@@ -5,7 +5,7 @@ import { blankIn, clippedIn, contrastIn, drawnIn, errorsIn, lookLines, overflowI
 import { isWide, KINDS, kindOfDirPath } from '../kinds';
 import { whileProbing } from '../clipboardGuard';
 import { frames, mount, sleep, STAGE_MS, stopped, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
-import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, ratioText, takeCells, type Finding } from './renderMath';
+import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, ratioText, roomLines, takeCells, type Finding } from './renderMath';
 import { framedRect, moving, rectOf } from '../preview/reachDom';
 import { findingKey, plainFinding, ratioLine, sameLook, type Look, type Reading, type Seen, type Theme } from '../tokenShowcase';
 import type { Kind } from '../types';
@@ -110,7 +110,8 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
   if (signal?.aborted) throw stopped(signal);
   const contentWidths = spec.kind === 'shell' ? await contentWidthsOf(target, signal) : undefined;
   if (signal?.aborted) throw stopped(signal);
-  return { findings: dedupeFindings(found.map(takeCells)), shape, ...(contentWidths ? { contentWidths } : {}) };
+  add('overflow', roomLines(contentWidths), 1);
+  return { findings: dedupeFindings(found.map(takeCells)), shape, ...(contentWidths ? { contentWidths: Object.fromEntries(Object.entries(contentWidths).filter(([, w]) => w > 0)) } : {}) };
 }
 
 export async function measureDesign(target: ProbeTarget, view: string, signal?: AbortSignal): Promise<Measured | null> {
@@ -135,8 +136,7 @@ async function contentWidthsOf(target: ProbeTarget, signal?: AbortSignal): Promi
     if (!host) continue;
     try {
       const slot = host.doc.querySelector('[data-studio-slot]');
-      const w = slot ? Math.round(slot.getBoundingClientRect().width) : 0;
-      if (w > 0) out[String(vp)] = Math.min(vp, w);
+      if (slot) out[String(vp)] = Math.min(vp, Math.round(slot.getBoundingClientRect().width));
     } finally {
       host.remove();
     }

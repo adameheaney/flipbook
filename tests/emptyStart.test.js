@@ -91,7 +91,7 @@ describe('design rounds need no tokens', () => {
       assert.ok(!written.isError, textOf(written));
       assert.equal(jsonOf(written).status, 'ready');
       assert.deepEqual(jsonOf(written).lint, []);
-      const approved = await callTool('flipbook_approve', { runId, variant: 'a' });
+      const approved = await callTool('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
       assert.ok(!approved.isError, textOf(approved));
       assert.ok(fs.existsSync(path.join(ROOT, dir, name, `${name}.tsx`)));
       S.saveTokens(TOKENS);
@@ -107,7 +107,7 @@ describe('design rounds need no tokens', () => {
     for (const [f, text] of Object.entries(plainFiles('LateCard'))) fs.writeFileSync(path.join(S.variantDir(runId, 'a'), f), text);
     await callTool('flipbook_write_variant', { runId, variant: 'a', notes: 'Plain: plain values.' });
     S.saveTokens({ ink: { $value: '#222222', $type: 'color' } });
-    const approved = await callTool('flipbook_approve', { runId, variant: 'a' });
+    const approved = await callTool('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
     assert.ok(!approved.isError, textOf(approved));
     S.saveTokens({ ink: { $value: '#333333', $type: 'color' } });
     assert.deepEqual(S.listArtifacts().find((a) => a.name === 'LateCard').stale, []);

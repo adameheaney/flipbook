@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, widthOfDesign, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { roomLines, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, widthOfDesign, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -264,4 +264,10 @@ test('a finding from the narrow frame says so, with the mark of its cell or with
   const { inNarrowFrame, markCell } = await import('../src/checks/renderMath.ts');
   assert.equal(inNarrowFrame('In "Default", "Long" is cut', 300), 'In "Default" in a frame 300px wide, "Long" is cut');
   assert.equal(inNarrowFrame(`In "Default"${markCell('default')}, "Long" is cut`, 300), `In "Default"${markCell('default')} in a frame 300px wide, "Long" is cut`);
+});
+
+test('an app shell that leaves its page too little of a phone is one finding', () => {
+  assert.deepEqual(roomLines({ 390: 118, 768: 496 }), ['On a phone 390px wide, this app shell leaves its page only 118px: below that width, fold the navigation away or put it above or under the page']);
+  assert.match(roomLines({ 390: 0 })[0], /only 0px/);
+  assert.deepEqual([roomLines({ 390: 390 }), roomLines({ 390: 342 }), roomLines({ 1440: 200 }), roomLines(null)], [[], [], [], []]);
 });

@@ -45,7 +45,7 @@ export type Spec = {
   group?: string;
 };
 export type ShellSlot = { prop: string; type?: string; description?: string; options?: string[] };
-export type StaleReason = { type: 'token' | 'shell'; id: string; text: string };
+export type StaleReason = { type: 'token' | 'shell'; id: string; text: string; of?: string; dark?: boolean; was?: string; now?: string };
 export type Imported = { from: string; id: string; at: string; rawLeft: number };
 export type Artifact = { kind: Kind; name: string; dir: string; spec: Spec; hasCode: boolean; stale: StaleReason[]; imported?: Imported; inApp?: 'live' | 'standIn' | 'gone' | 'built' | 'waiting' };
 export type Warning = { file: string; rule: string; text: string; cells?: string[] };
@@ -57,7 +57,7 @@ export type TokenChecks = { at: number; tokens?: string; showcase?: string; draw
 export type Alike = { like: string; same: string[] };
 export type Pick = { runId: string; variant: string; note: string; knobs?: KnobValues };
 export type Decision = { n: number; name: string; part?: string; question?: string; fidelity: 'design' | 'layout'; options: string[] };
-export type Run = { decisions?: Decision[]; chosen?: Record<string, string>; yourNotes?: Record<string, string>; id: string; kind: Kind | 'tokens'; showcase?: ShowcaseEntry[]; specimen?: boolean; beforeFull?: { light: Record<string, string>; dark: Record<string, string> }; name: string; brief: string; instruction: string; engine: 'agent'; picks: Pick[]; createdAt: string; variants: Variant[]; approved?: string; approvedAt?: number; beforeVars?: { light: Record<string, string>; dark: Record<string, string> }; flavors?: { id: string; name: string; type?: 'flavor' | 'library' | 'reference' | 'pattern' }[]; created?: boolean; planned?: number; plan?: { id: string; name: string; idea: string; axes: string[] }[]; recommend?: { variant: string; why: string; at: number } | null; recommends?: Record<string, { variant: string; why: string; at: number }>; dismissed?: number; requestedAt?: number; aside?: number; combine?: Combine };
+export type Run = { approvedSaid?: string; decisions?: Decision[]; chosen?: Record<string, string>; yourNotes?: Record<string, string>; id: string; kind: Kind | 'tokens'; showcase?: ShowcaseEntry[]; specimen?: boolean; beforeFull?: { light: Record<string, string>; dark: Record<string, string> }; name: string; brief: string; instruction: string; engine: 'agent'; picks: Pick[]; createdAt: string; variants: Variant[]; approved?: string; approvedAt?: number; beforeVars?: { light: Record<string, string>; dark: Record<string, string> }; flavors?: { id: string; name: string; type?: 'flavor' | 'library' | 'reference' | 'pattern' }[]; created?: boolean; planned?: number; plan?: { id: string; name: string; idea: string; axes: string[] }[]; recommend?: { variant: string; why: string; at: number } | null; recommends?: Record<string, { variant: string; why: string; at: number }>; dismissed?: number; requestedAt?: number; aside?: number; combine?: Combine };
 export type Combine = { state: 'working'; into: string; agent: string; at: number } | { state: 'failed'; said: string };
 export type Ref = { kind: Kind; name: string };
 export type TokenProblem = { code: 'shape' | 'alias-missing' | 'alias-loop' | 'alias-type'; severity: 'error' | 'warn'; path?: string; mode?: 'dark'; text: string };

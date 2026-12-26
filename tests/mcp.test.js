@@ -440,14 +440,19 @@ describe('the tools', () => {
 
   test('flipbook_approve copies the variant into the component folder, and adds no undo step', async () => {
     const history = H.history();
-    const notReady = await call('flipbook_approve', { runId, variant: 'b' });
+    const notReady = await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'b' });
     assert.equal(notReady.isError, true);
-    const result = await call('flipbook_approve', { runId, variant: 'a' });
+    const wordless = await call('flipbook_approve', { runId, variant: 'a' });
+    assert.equal(wordless.isError, true);
+    assert.match(textOf(wordless), /^Not approved\. .*their own words that approve this design, quoted/);
+    assert.equal(S.getRun(runId).approved, undefined);
+    const result = await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
     assert.notEqual(result.isError, true, textOf(result));
     const variantTsx = fs.readFileSync(path.join(S.variantDir(runId, 'a'), 'Ticket.tsx'), 'utf8');
     assert.equal(read('components/Ticket/Ticket.tsx'), variantTsx);
     assert.equal(JSON.parse(read('components/Ticket/spec.json')).status, 'approved');
     assert.equal(S.getRun(runId).approved, 'a');
+    assert.equal(S.getRun(runId).approvedSaid, 'Yes, approve it.');
     assert.deepEqual(H.history(), history);
     assert.match(jsonOf(result).kept, /^The design now lives in Flipbook as the workspace's component Ticket: that is what an approval makes\. Building it into the product's own code is a separate request the person makes\.$/);
     assert.match(TOOLS.find((t) => t.name === 'flipbook_approve').description, /Changing the product's own code to match is a separate request the person makes\./);
@@ -825,7 +830,7 @@ describe('a decided round', () => {
     const start = await call('flipbook_start_round', { kind: 'component', name: 'Decided', brief: 'For the decided check.', count: 1, haveManual: true });
     const { runId } = jsonOf(start);
     assert.notEqual((await writeSample(runId, 'a', 'Decided')).isError, true);
-    assert.notEqual((await call('flipbook_approve', { runId, variant: 'a' })).isError, true);
+    assert.notEqual((await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' })).isError, true);
     const again = await call('flipbook_write_variant', { runId, variant: 'a', notes: 'More.' });
     assert.equal(again.isError, true);
     assert.match(textOf(again), /flipbook_start_round and fromCurrent: true/);
@@ -1010,12 +1015,12 @@ describe('health, size and what reaches the agent', () => {
   test('flipbook_approve bakes in the canvas tuning when knobs are left out, and none with {}', async () => {
     const runId = await tunableRound('Baked');
     setSelection({ tuned: [{ runId, variant: 'a', knobs: { speed: 300 } }] });
-    const out = jsonOf(await call('flipbook_approve', { runId, variant: 'a' }));
+    const out = jsonOf(await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' }));
     assert.match(out.tuned, /the values the person tuned on the canvas: Speed: 300ms/);
     assert.match(read('components/Baked/Baked.css'), /--knob-speed: 300ms/);
     const plain = await tunableRound('Untuned');
     setSelection({ tuned: [{ runId: plain, variant: 'a', knobs: { speed: 300 } }] });
-    const none = jsonOf(await call('flipbook_approve', { runId: plain, variant: 'a', knobs: {} }));
+    const none = jsonOf(await call('flipbook_approve', { said: 'Yes, approve it.', runId: plain, variant: 'a', knobs: {} }));
     assert.equal(none.tuned, undefined);
     assert.match(read('components/Untuned/Untuned.css'), /--knob-speed: 200ms/);
     setSelection({ tuned: [{ runId, variant: 'a', knobs: { speed: 300 } }] });
@@ -1027,7 +1032,7 @@ describe('health, size and what reaches the agent', () => {
     const V = await import('../server/versions.js');
     const { saveKnobs } = await import('../server/artifacts.js');
     const runId = await tunableRound('Verse');
-    await call('flipbook_approve', { runId, variant: 'a', knobs: {} });
+    await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a', knobs: {} });
     const first = V.sync('component', 'Verse').head;
     saveKnobs('component', 'Verse', { speed: 300 });
     V.sync('component', 'Verse');
@@ -1138,7 +1143,7 @@ describe('answer sizes', () => {
     putTokens(start.runId, 'a', { set: { 'color.accent': { $value: '{color.blue.700}' } } }, 'component Widget0 neutral: the accent\ncomponent Widget1 danger: the accent\n');
     const w = await call('flipbook_write_variant', { runId: start.runId, variant: 'a', notes: 'Darker.' });
     assert.notEqual(w.isError, true, textOf(w));
-    const result = await call('flipbook_approve', { runId: start.runId, variant: 'a' });
+    const result = await call('flipbook_approve', { said: 'Yes, approve it.', runId: start.runId, variant: 'a' });
     assert.notEqual(result.isError, true, textOf(result));
     const out = jsonOf(result);
     assert.equal(out.needsReview.length, 60);
@@ -1211,13 +1216,13 @@ describe('decision rounds', () => {
   test('approve refuses an option of a round of several decisions, and a layout option', async () => {
     const several = jsonOf(await start([{ name: 'Header', part: 'header' }, { name: 'Footer', part: 'footer' }])).runId;
     await writeSample(several, '1a', 'Masthead');
-    const refused = await call('flipbook_approve', { runId: several, variant: '1a' });
+    const refused = await call('flipbook_approve', { said: 'Yes, approve it.', runId: several, variant: '1a' });
     assert.equal(refused.isError, true);
     assert.equal(textOf(refused), `Round ${several} asks several decisions. Combine the person's picks in a new round: flipbook_start_round with picks, one per chosen option, each note saying which part to take.`);
     assert.throws(() => S.approveVariant(several, '1a'), (e) => e.status === 409 && /asks several decisions/.test(e.message));
     const layout = jsonOf(await start([{ name: 'Arrangement', fidelity: 'layout', options: 3 }])).runId;
     await writeSample(layout, '1c', 'Masthead');
-    assert.equal(textOf(await call('flipbook_approve', { runId: layout, variant: '1c' })), '1C is a layout: a gray wireframe. Start a design round with it as a pick to design it in full.');
+    assert.equal(textOf(await call('flipbook_approve', { said: 'Yes, approve it.', runId: layout, variant: '1c' })), '1C is a layout: a gray wireframe. Start a design round with it as a pick to design it in full.');
     assert.equal(S.getRun(layout).approved, undefined);
   });
 
@@ -1229,7 +1234,7 @@ describe('decision rounds', () => {
     assert.notEqual(later.isError, true, textOf(later));
     assert.deepEqual(S.getRun(jsonOf(later).runId).picks.map((p) => [p.runId, p.variant]), [[runId, '1b']]);
     await call('flipbook_dismiss', { runId: jsonOf(later).runId });
-    const approved = await call('flipbook_approve', { runId, variant: '1b' });
+    const approved = await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: '1b' });
     assert.notEqual(approved.isError, true, textOf(approved));
     assert.equal(S.getRun(runId).approved, '1b');
     assert.equal(read('components/Masthead/Masthead.tsx'), fs.readFileSync(path.join(S.variantDir(runId, '1b'), 'Masthead.tsx'), 'utf8'));
@@ -1353,11 +1358,11 @@ describe('finishing a variant from its folder', () => {
     const dir = S.variantDir(runId, 'a');
     assert.notEqual((await call('flipbook_write_variant', { runId, variant: 'a', notes: 'Edit: one.' })).isError, true);
     fs.appendFileSync(path.join(dir, 'Folderedit.css'), '.ds-folderedit { color: var(--color-text); }\n');
-    const refused = await call('flipbook_approve', { runId, variant: 'a' });
+    const refused = await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
     assert.equal(refused.isError, true, textOf(refused));
     assert.match(textOf(refused), /changed in its folder after Flipbook last checked it/);
     assert.notEqual((await call('flipbook_write_variant', { runId, variant: 'a' })).isError, true);
-    const approved = await call('flipbook_approve', { runId, variant: 'a' });
+    const approved = await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
     assert.notEqual(approved.isError, true, textOf(approved));
   });
 
@@ -1460,7 +1465,7 @@ describe('what the agent changes is kept as versions, without anything listing t
   const approveNew = async (index) => {
     const { runId } = jsonOf(await call('flipbook_start_round', { kind: 'component', name: 'Ledger', brief: 'A small ledger.', count: 1 }));
     await writeSample(runId, 'a', 'Ledger', index);
-    const out = await call('flipbook_approve', { runId, variant: 'a' });
+    const out = await call('flipbook_approve', { said: 'Yes, approve it.', runId, variant: 'a' });
     assert.notEqual(out.isError, true, textOf(out));
     return read('components/Ledger/Ledger.tsx') + read('components/Ledger/Ledger.css');
   };

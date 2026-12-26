@@ -39,7 +39,7 @@ import { useCrashes, useFailure } from './Cover';
 import { Earlier } from './Earlier';
 import { UseAnyway } from './UseAnyway';
 import { versionTrouble } from './failures';
-import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
+import { fixAsk, foundInShell, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
 import { goingSaid } from './going';
@@ -191,7 +191,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const done = isDone(run);
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
   const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
-  const { on: rules, rest, all: found } = withRules(card, foundOn(card, checks), ruled?.rules ?? null);
+  const { on: rules, rest, all: found } = withRules(card, [...foundOn(card, checks), ...(card ? foundInShell(kind, card, specOf(card), artifacts) : [])], ruled?.rules ?? null);
   const failed = useFailure(card?.dir ?? '');
   const crashes = useCrashes(card?.dir ?? '');
   const crashed = crashes.has(example);
@@ -368,7 +368,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
           {open && !combining && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <Change key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={questions.length ? undefined : (text) => act.copyNotes(at, text)} />}
           {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
-          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
+          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.versions.find((v) => v.id === story.versions!.design)} again={story.again} />}
         </About>,
         details,
       )}

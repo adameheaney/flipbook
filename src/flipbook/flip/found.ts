@@ -1,4 +1,6 @@
-import type { Run } from '../../types';
+import type { Artifact, Kind, Run, Spec } from '../../types';
+import { roomLines } from '../../checks/renderMath.ts';
+import { shellOf } from '../../shells.ts';
 import { NOW, listed, type Ask, type Card, type Found } from './cards.ts';
 
 export type ItemChecks = { checked: boolean; current: boolean; changed: string[]; findings: Found[] };
@@ -16,6 +18,13 @@ export function oldLine(checks: ItemChecks | null): string {
 export function foundOn(card: Card | undefined, checks: ItemChecks | null): Found[] {
   if (!card || card.state !== 'ready') return [];
   return card.id === NOW ? (checks?.findings ?? []) : (card.found ?? []);
+}
+
+export function foundInShell(kind: Kind, card: Card | undefined, spec: Spec | null, artifacts: Artifact[]): Found[] {
+  if (kind !== 'page' || !spec || card?.state !== 'ready') return [];
+  const name = shellOf(spec, artifacts)?.name;
+  const shell = artifacts.find((a) => a.kind === 'shell' && a.name === name);
+  return roomLines(shell?.spec.contentWidths).map((text) => ({ rule: 'overflow', text: `${text}. Fix it in the app shell ${name}, not in this scene` }));
 }
 
 export type RuleOn = { id: string; title: string; rule: string; state: 'broken' | 'said' | 'open' | 'passed'; found: Found[]; said: string };

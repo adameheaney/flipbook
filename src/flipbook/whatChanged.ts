@@ -23,7 +23,8 @@ const isColor = (r: StaleReason) => r.id.startsWith('color-') || Boolean(r.now &
 function tokenName(r: StaleReason): string {
   if (TOKENS[r.id]) return TOKENS[r.id];
   const nice = niceName(r.id);
-  return isColor(r) ? `The ${nice.toLowerCase().replace(/ color$/, '')} color` : `“${nice}”`;
+  const color = nice.toLowerCase().replace(/ color$/, '');
+  return isColor(r) ? `The ${color.includes(' ') ? `“${color}”` : color} color` : `“${nice}”`;
 }
 
 const short = (value: string | undefined) => (value && value.length <= 16 && /^[\w.%#-]+$/.test(value) ? value : '');
@@ -43,8 +44,10 @@ function otherLine({ type, id, text }: StaleReason): string {
   const name = spoken(id);
   if (type === 'component') return / is gone,/.test(text) ? `Your ${name} is gone, and this still uses it.` : / may look different$/.test(text) ? `Your ${name} changed, so this may look different.` : `Your ${name} changed, and this looks different now.`;
   if (type === 'shell') {
-    if (/^No longer/.test(text)) return `The frame around this, ${name}, is gone.`;
-    return /^Now drawn/.test(text) ? `This has another frame around it now: ${name}.` : `The frame around this, ${name}, changed.`;
+    if (/^No longer/.test(text)) return `This no longer has ${name} around it.`;
+    const was = /, not (\w+)$/.exec(text)?.[1];
+    if (/^Now drawn/.test(text)) return was ? `This has ${name} around it now, not ${spoken(was)}.` : `This has ${name} around it now.`;
+    return `${name}, the frame around this, changed.`;
   }
   if (type !== 'app') return text;
   if (/^The app no longer has/.test(text)) return 'A part of your app that this is based on is gone.';
@@ -52,37 +55,67 @@ function otherLine({ type, id, text }: StaleReason): string {
 }
 
 const reach = (id: string) => (id === 'color-accent' ? 0 : id.split('-').length);
+const family = (value: string | undefined) => colorWord(value ?? '').replace(/^(dark|light) /, '');
+const SHADES = /^-(hover|pressed|active|soft)$/;
+
+function follows(r: StaleReason, l: StaleReason): boolean {
+  if (r.was === undefined || r.now === undefined || l.was === undefined || !isColor(r)) return false;
+  if (l.was === r.was && l.now === r.now) return Boolean(r.dark) === Boolean(l.dark) || l.id === r.id;
+  const own = l.id === r.id || (r.id.startsWith(l.id) && SHADES.test(r.id.slice(l.id.length)));
+  return own && Boolean(family(r.was) && family(r.now)) && family(r.was) !== family(r.now) && family(l.was) === family(r.was) && family(l.now) === family(r.now);
+}
 
 export function whatChanged(stale: StaleReason[]): Change[] {
   const out: Change[] = [];
   const tokens = stale.filter((r) => r.type === 'token').sort((a, b) => Number(Boolean(a.dark)) - Number(Boolean(b.dark)) || reach(a.id) - reach(b.id));
   const leads: { r: StaleReason; change: Change }[] = [];
   for (const r of tokens) {
-    const lead = leads.find(({ r: l }) => l.id === r.id || (r.id.startsWith(`${l.id}-`) && isColor(r)) || (isColor(r) && r.was !== undefined && l.was === r.was && l.now === r.now));
+    const lead = leads.find(({ r: l }) => follows(r, l));
     if (lead) {
       lead.change.exact.push(r.text);
       continue;
     }
-    const change: Change = { key: `token/${r.id}/${r.was}/${r.now}`, line: tokenLine(r), exact: [r.text], ...(isColor(r) && r.now !== undefined ? { ...(r.was === undefined ? {} : { was: r.was }), now: r.now } : {}) };
+    const colors = isColor(r) && r.now !== undefined;
+    const pair = `${r.dark ? 'dark' : 'light'}/${r.was}/${r.now}`;
+    const change: Change = { key: colors && r.was !== undefined ? `color/${pair}` : `token/${r.id}/${pair}`, line: tokenLine(r), exact: [r.text], ...(colors ? { ...(r.was === undefined ? {} : { was: r.was }), now: r.now } : {}) };
     leads.push({ r, change });
     out.push(change);
   }
-  for (const r of stale) if (r.type !== 'token') out.push({ key: `${r.type}/${r.id}/${r.text}`, line: otherLine(r), exact: [r.text] });
+  for (const r of stale) {
+    if (r.type === 'token') continue;
+    const line = otherLine(r);
+    const had = out.find((c) => c.key === `${r.type}/${line}`);
+    if (had) had.exact.push(r.text);
+    else out.push({ key: `${r.type}/${line}`, line, exact: [r.text] });
+  }
   return out;
 }
 
 export type Shared = Change & { count: number };
 
+const MANY: [RegExp, string][] = [
+  [/, and this looks different now\.$/, ', and these look different now.'],
+  [/, so this may look different\.$/, ', so these may look different.'],
+  [/, and this still uses it\.$/, ', and these still use it.'],
+  [/, the frame around this, /, ', the frame around these, '],
+  [/^This no longer has /, 'These no longer have '],
+  [/^This has /, 'These have '],
+  [/ that this is based on is gone\.$/, ' that these are based on is gone.'],
+  [/^This part changed in your app since you approved this design\.$/, 'These changed in your app since you approved them.'],
+];
+
 export function sharedChanges(items: { stale: StaleReason[] }[]): Shared[] {
   const seen = new Map<string, Shared>();
   for (const { stale } of items) for (const c of whatChanged(stale)) {
-    const had = seen.get(c.line);
-    if (had) had.count += 1;
-    else seen.set(c.line, { ...c, count: 1 });
+    const had = seen.get(c.key);
+    if (!had) seen.set(c.key, { ...c, count: 1 });
+    else seen.set(c.key, { ...(general(c.line) ? c : had), count: had.count + 1 });
   }
   return [...seen.values()].filter((c) => c.count > 1).sort((a, b) => b.count - a.count).slice(0, 3)
-    .map((c) => ({ ...c, line: c.line.replace(/, and this looks different now\.$/, ', and these look different now.').replace(/, so this may look different\.$/, ', so these may look different.').replace(/, and this still uses it\.$/, ', and these still use it.').replace(/^The frame around this/, 'The frame around these').replace(/^This has/, 'These have') }));
+    .map((c) => ({ ...c, line: MANY.reduce((line, [one, many]) => line.replace(one, many), c.line) }));
 }
+
+const general = (line: string) => line.startsWith(`${TOKENS['color-accent']} changed`);
 
 export function whyLook(stale: StaleReason[], above: Shared[] = []): string {
   const keys = new Set(above.map((c) => c.key));

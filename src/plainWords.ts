@@ -24,11 +24,15 @@ const onPhone = (text: string) => {
 
 const firstCell = (text: string) => new RegExp(`^(?:In )?${PART}`).exec(text)?.[1];
 
+const SORTS: Record<string, string> = { button: 'button', link: 'link', field: 'field', textbox: 'field', searchbox: 'field', select: 'list', combobox: 'list', listbox: 'list', 'text area': 'text box', checkbox: 'checkbox', radio: 'choice', option: 'choice', switch: 'switch', slider: 'slider', tab: 'tab', menuitem: 'menu choice' };
+const sort = (kind: string) => SORTS[kind] ?? 'part';
+
 function thing(piece: string | undefined): string {
   if (!piece) return '';
   const named = new RegExp(`^(?:the |a )?${PART}(?: (.+))?$`).exec(piece.trim());
-  if (named) return named[2] ? `the ${said(named[1])} ${named[2]}` : said(named[1]);
-  return /^an? [a-z ]+$/.test(piece.trim()) ? piece.trim() : '';
+  if (named) return named[2] ? `the ${said(named[1])} ${sort(named[2])}` : said(named[1]);
+  const kind = /^an? ([a-z ]+)$/.exec(piece.trim())?.[1];
+  return kind ? `a ${sort(kind)}` : '';
 }
 
 const upper = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -38,6 +42,7 @@ const CANNOT = 'can’t be shown';
 const PLAIN: Record<string, Teller> = {
   'render-error': (t) => {
     if (/^Flipbook could not draw it to check it/.test(t) || /^It did not render when it was checked/.test(t) || /could not be drawn, so it was not checked/.test(t)) return 'Flipbook tried to check this design, but could not draw it.';
+    if (/A part of the design failed/.test(t)) return `A part of this design ${CANNOT}: something in its code goes wrong.`;
     return `${asSubject(/could not render: /.test(t) && !/^It could not render/.test(t) ? firstCell(t) : undefined)} ${CANNOT}: something in its code goes wrong.`;
   },
   blank: (t) => (/^Nothing is drawn in any/.test(t) ? 'This design comes out empty: nothing shows.' : `${asSubject(firstCell(t))} comes out empty: nothing shows.`),
@@ -56,7 +61,7 @@ const PLAIN: Record<string, Teller> = {
   },
   clipped: (t) => {
     const out = new RegExp(`the selected item ${PART} is out of view`).exec(t);
-    if (out) return `You chose ${said(out[1])}${inCell(firstCell(t))}, but it is out of sight.`;
+    if (out) return `${said(out[1])} is the chosen one${inCell(firstCell(t))}, but it is out of sight.`;
     const lost = new RegExp(`\\(${PART} is cut or hidden\\)`).exec(t);
     return `${lost ? said(lost[1]) : 'Something'} is cut off at the edge${inCell(firstCell(t))}, and nothing shows that there is more.`;
   },
@@ -66,6 +71,7 @@ const PLAIN: Record<string, Teller> = {
     if (/although there is room/.test(t)) return `${what} is cut short with “…”${inCell(it?.[1])}${onPhone(t)}, though there is room for all of it.`;
     return `${what} is cut so short${inCell(it?.[1])}${onPhone(t)} that you can’t read it.`;
   },
+  'small-target': (t) => `${upper(thing(/^(?:The|A) .+? is \d+ by/.exec(t)?.[0].replace(/ is \d+ by$/, '').replace(/ in "[^"]*"$/, '').replace(/^(The|A)/, (x) => x.toLowerCase())) || 'a button')} is so small that it is hard to press.`,
   contrast: (t) => `${/^The icon/.test(t) ? 'An icon' : said(new RegExp(PART).exec(t)?.[1] ?? 'Some text')} is hard to see: its color is too close to the color behind it.`,
   'does-not-compile': () => `This design ${CANNOT}: there is a mistake in its code.`,
   'missing-package': (t) => {
@@ -83,7 +89,7 @@ const PLAIN: Record<string, Teller> = {
     const words = name.replace(/^color-/, '').replaceAll('-', ' ');
     return `${color ? 'A color' : 'A value'} used here${words ? `, ${said(words)},` : ''} is not one of yours, so part of this may look wrong.`;
   },
-  'css-not-imported': () => 'This design is shown without its styling: no colors, spacing or type of its own.',
+  'css-not-imported': () => 'Some of the styling of this design is missing, so it looks unfinished.',
   'sass-nesting': () => 'Part of this design is shown without its styling, so it looks unfinished.',
   'broken-stroke': () => 'A dashed line can fall apart into loose pieces when this design is wide.',
   'imported-raw-value': () => 'One value in this design is not one of your tokens yet.',
@@ -107,12 +113,25 @@ const PLAIN: Record<string, Teller> = {
 
 export const PLAIN_RULES = Object.keys(PLAIN);
 
+function whole(rule: string, text: string): string {
+  if (/^It (?!could|did)/.test(text)) return text.replace(/^It /, '"Default" ');
+  const bare = ['overlap', 'clipped', 'truncation'].includes(rule) ? !/^In "/.test(text) : rule === 'overflow' && new RegExp(`^${PART} is squeezed`).test(text);
+  return bare ? `In "Default", ${text.replace(/^(The|A|Content) /, (x) => x.toLowerCase())}` : text;
+}
+
 export function plainProblem({ rule, text }: Said): string {
-  if (rule.startsWith('rule:')) return `This goes against your rule ${said(/^Breaks the rule "(.*?)": /.exec(text)?.[1] ?? 'about this')}.`;
-  return PLAIN[rule]?.(text) ?? text;
+  if (rule.startsWith('rule:')) {
+    const title = /^Breaks the rule "(.*?)": /.exec(text)?.[1];
+    return title ? `This goes against your rule ${said(title)}.` : `This goes against one of your rules: ${cut(text.replace(/: .*$/s, '')).replace(/\.$/, '')}.`;
+  }
+  if (!PLAIN[rule]) return text;
+  const more = Number(/ \(and (\d+) more like it\)$/.exec(text)?.[1] ?? 0);
+  const say = PLAIN[rule](whole(rule, text.replace(/ \(and \d+ more like it\)$/, '')));
+  return more ? `${say} The same happens ${more === 1 ? 'once more' : `${more} more times`}.` : say;
 }
 
 export function plainFailure(why: string): string {
+  if (/Finding out why/.test(why)) return 'Flipbook is finding out why.';
   if (/^It uses (.+), which (?:is|are) not in the design system yet\.$/.test(why)) return `It uses ${names(/^It uses (.+), which/.exec(why)![1])}, which you have not approved yet.`;
   if (/ that are not in the design system yet\.$/.test(why)) return `It uses ${names(/^It uses (.+) that are/.exec(why)![1])}, which you have not approved yet.`;
   if (/^It imports the package/.test(why)) return `It needs ${said(new RegExp(PART).exec(why)?.[1] ?? 'something')}, which is not installed.`;
@@ -125,6 +144,7 @@ const COLOR_NAMES: [number, string][] = [[14, 'red'], [40, 'orange'], [66, 'yell
 
 function rgbOf(value: string): number[] | null {
   const hex = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(value.trim())?.[1];
+  if (hex && (hex.length === 4 || hex.length === 8) && !/^f+$/i.test(hex.slice(hex.length === 4 ? 3 : 6))) return null;
   if (hex) return (hex.length < 6 ? [...hex].slice(0, 3).map((c) => c + c) : [hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)]).map((h) => parseInt(h, 16));
   const rgb = /^rgb\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)\s*\)$/i.exec(value.trim());
   return rgb ? rgb.slice(1).map(Number) : null;
@@ -144,6 +164,7 @@ export function colorWord(value: string): string {
   const turn = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
   const hue = (turn * 60 + 360) % 360;
   const name = COLOR_NAMES.find(([to]) => hue <= to)![1];
-  if (name === 'orange' && light < 0.42) return light < 0.2 ? 'dark brown' : 'brown';
+  if (name === 'orange' && (light < 0.42 || chroma < 0.45) && light < 0.8) return light < 0.2 ? 'dark brown' : light > 0.6 ? 'light brown' : 'brown';
+  if (name === 'red' && light > 0.72) return 'pink';
   return light > 0.82 ? `light ${name}` : light < 0.24 ? `dark ${name}` : name;
 }

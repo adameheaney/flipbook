@@ -25,10 +25,18 @@ const PROBLEMS = [
   ['overflow', 'In "Full" in a narrow frame, "Tuesday evening" is squeezed into a column 40px wide, about a word to a line: let what sits beside it', '“Tuesday evening” is squeezed so tight in “Full” in a narrow space that only about one word fits on a line.'],
   ['overlap', 'In "Default", the "Save" button is covered by the "Close" button', 'The “Close” button covers the “Save” button, so it is hard to press.'],
   ['overlap', 'In "Full", a link is covered by something that reaches out of "Empty"', 'Something else covers a link in “Full”, so it is hard to press.'],
-  ['clipped', 'In "Full", the selected item "Week 9" is out of view inside a container that scrolls or clips: bring it into view', 'You chose “Week 9” in “Full”, but it is out of sight.'],
+  ['clipped', 'In "Full", the selected item "Week 9" is out of view inside a container that scrolls or clips: bring it into view', '“Week 9” is the chosen one in “Full”, but it is out of sight.'],
   ['clipped', 'In "Full", content is cut off at the edge of its container with nothing to show there is more ("Bach Magnificat" is cut or hidden): let it wrap', '“Bach Magnificat” is cut off at the edge in “Full”, and nothing shows that there is more.'],
   ['truncation', 'In "Full" in a frame 390px wide, "Community choir" is cut to "Co": fewer than three characters can be read. Give it room', '“Community choir” is cut so short in “Full” on a phone that you can’t read it.'],
   ['truncation', 'In "Full", "Monday" is cut by an ellipsis although there is room to show it whole: let it take', '“Monday” is cut short with “…” in “Full”, though there is room for all of it.'],
+  ['overlap', 'The "Save" button is covered by the "Close" button (and 2 more like it)', 'The “Close” button covers the “Save” button, so it is hard to press. The same happens 2 more times.'],
+  ['overlap', 'In "Full", a select is covered by a menuitem', 'A menu choice covers a list in “Full”, so it is hard to press.'],
+  ['clipped', 'The selected item "Week 9" is out of view inside a container that scrolls or clips', '“Week 9” is the chosen one, but it is out of sight.'],
+  ['truncation', '"Monday" is cut by an ellipsis although there is room to show it whole', '“Monday” is cut short with “…”, though there is room for all of it.'],
+  ['overflow', 'It runs 24px past its frame (and 1 more like it)', 'This design is too wide for its space, so part of it sticks out. The same happens once more.'],
+  ['small-target', 'The "Close" button is 16 by 16px', 'The “Close” button is so small that it is hard to press.'],
+  ['render-error', "A part of the design failed, and the app's own error handling hides it or shows an error screen in its place: x", 'A part of this design can’t be shown: something in its code goes wrong.'],
+  ['rule:own', 'Use the big type here: font-size: 12px', 'This goes against one of your rules: Use the big type here.'],
   ['contrast', 'Text "Week 9" is 2.1:1 on its background, needs 4.5:1', '“Week 9” is hard to see: its color is too close to the color behind it.'],
   ['does-not-compile', 'it does not compile: Expected ">" but found "}" (line 12)', 'This design can’t be shown: there is a mistake in its code.'],
   ['missing-package', 'the package "recharts" is not installed, so this cannot render: add it', 'This design can’t be shown: it needs “recharts”, which is not installed.'],
@@ -50,7 +58,7 @@ describe('one plain sentence for every problem', () => {
 
   test('every kind of problem in the code has one, without code in it', () => {
     const files = ['server', 'src'].flatMap((d) => fs.readdirSync(path.join(FLIPBOOK_DIR, d), { recursive: true }).map((f) => path.join(FLIPBOOK_DIR, d, String(f)))).filter((f) => /\.(js|ts|tsx)$/.test(f) && !/directions|plainWords/.test(f));
-    const ids = new Set(files.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/\brule: '([a-z]+(?:-[a-z]+)+|contrast)'/g)].map((m) => m[1])));
+    const ids = new Set(files.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/\b(?:rule: |plain\()'([a-z]+(?:-[a-z]+)+|contrast)'/g)].map((m) => m[1])));
     for (const id of RENDER_RULES) ids.add(id);
     assert.ok(ids.size > 20, `only ${ids.size}`);
     assert.deepEqual([...ids].filter((id) => !PLAIN_RULES.includes(id)), []);
@@ -91,6 +99,18 @@ describe('what changed under an approved design', () => {
     assert.deepEqual(lines([{ type: 'token', id: 'color-brand', text: 'Token --color-brand was removed' }]), ['The brand color is gone, and this still uses it.']);
   });
 
+  test('folds only what is the same change', () => {
+    assert.deepEqual(lines([token('color-text', '#111111', '#222222'), token('color-text-muted', '#777777', '#cc0000')]), ['The text color changed from black to dark gray.', 'The “text muted” color changed from gray to red.']);
+    assert.deepEqual(lines([green[0], token('color-accent', '#ffc0cb', '#2563eb', { dark: true })]), ['The main color changed from red to dark green.', 'The main color changed in dark mode from pink to blue.']);
+    const extra = { stale: [green[0], token('color-accent-text', '#b3160c', '#ffd84a')] };
+    const shared = sharedChanges([{ stale: green }, extra]);
+    assert.equal(whyLook(extra.stale, shared), 'The color of highlighted text changed from red to yellow');
+    const others = [{ stale: [green[0]] }, { stale: [token('color-accent', '#c01a10', '#14551b')] }];
+    assert.deepEqual(sharedChanges(others), []);
+    const copied = (id) => ({ type: 'app', id, text: `The app's own ${id} changed, so the stand-in used here may look out of date` });
+    assert.deepEqual(sharedChanges([{ stale: [copied('a'), copied('b')] }, { stale: [green[0]] }]), []);
+  });
+
   test('a size, a component, a frame and the app', () => {
     assert.deepEqual(lines([token('control-radius', '4px', '12px')]), ['“Corner of controls” changed from 4px to 12px.']);
     assert.deepEqual(lines([token('font-family-sans', "'Inter', sans-serif", "'Anton', sans-serif")]), ['The main typeface changed.']);
@@ -98,7 +118,9 @@ describe('what changed under an approved design', () => {
     assert.deepEqual(lines([part('Component ChoirCard changed, and this scene uses it')]), ['Your Choir card changed, and this looks different now.']);
     assert.deepEqual(lines([part('Component ChoirCard changed, and this scene may look different')]), ['Your Choir card changed, so this may look different.']);
     assert.deepEqual(lines([part('Component ChoirCard is gone, and this scene uses it')]), ['Your Choir card is gone, and this still uses it.']);
-    assert.deepEqual(lines([{ type: 'shell', id: 'SiteShell', text: 'App shell SiteShell changed' }]), ['The frame around this, Site shell, changed.']);
+    assert.deepEqual(lines([{ type: 'shell', id: 'SiteShell', text: 'App shell SiteShell changed' }]), ['Site shell, the frame around this, changed.']);
+    assert.deepEqual(lines([{ type: 'shell', id: 'SiteShell', text: 'No longer drawn in app shell SiteShell' }]), ['This no longer has Site shell around it.']);
+    assert.deepEqual(lines([{ type: 'shell', id: 'SiteShell', text: 'Now drawn in app shell SiteShell, not OldShell' }]), ['This has Site shell around it now, not Old shell.']);
     assert.deepEqual(lines([{ type: 'app', id: 'src/x.tsx', text: "The app's own src/x.tsx changed since" }]), ['This part changed in your app since you approved this design.']);
   });
 
@@ -112,7 +134,7 @@ describe('what changed under an approved design', () => {
   });
 
   test('colors in words', () => {
-    const words = { '#fff': 'white', '#000000': 'black', '#808080': 'gray', '#ffd84a': 'yellow', '#2563eb': 'blue', '#7c3aed': 'purple', '#7a4a1e': 'brown', '#14551b': 'dark green', '#fde2e2': 'light red', 'rgb(20, 160, 60)': 'green', '#0d9488': 'teal', 'var(--x)': '' };
+    const words = { '#fff': 'white', '#000000': 'black', '#808080': 'gray', '#ffd84a': 'yellow', '#2563eb': 'blue', '#7c3aed': 'purple', '#7a4a1e': 'brown', '#14551b': 'dark green', '#fde2e2': 'pink', '#d2b48c': 'light brown', '#00000080': '', 'rgb(20, 160, 60)': 'green', '#0d9488': 'teal', 'var(--x)': '' };
     for (const [value, word] of Object.entries(words)) assert.equal(colorWord(value), word, value);
   });
 });

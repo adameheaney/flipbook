@@ -13,7 +13,7 @@ export function Swatches({ was, now }: Pick<Change, 'was' | 'now'>) {
 
 export function ChangeLines({ changes }: { changes: Change[] }) {
   return (
-    <ul className="fb-changes">
+    <ul className="fb-plain">
       {changes.map((c) => (
         <li key={c.key}>
           <Swatches was={c.was} now={c.now} />

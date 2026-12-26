@@ -9,10 +9,13 @@ import { NAME, ROUND_KIND, RUN, VARIANT, fail, kindOf, str } from './kit.js';
 
 export const PIECE = 1400;
 export const PIECES = 3;
+const ON_SHEET = 0.6;
+const SMALL_SCREEN = 768;
 
 async function tokenSet(args) {
   const variant = args.variant ? String(args.variant).toLowerCase() : '';
   if (args.compare) return fail('compare is for a design built into the app, not for tokens.');
+  if (args.shots !== undefined) return fail('shots is for a component, scene or shell, not for tokens. Ask for one part of a tokens variant at a time with state.');
   if (!args.runId || !variant) return fail('For a variant of a tokens round, pass kind "tokens" with runId and variant.');
   const run = S.getRun(S.checkRunId(String(args.runId)));
   if (run.kind !== 'tokens') return fail(`That round is about the ${run.kind === 'page' ? 'scene' : run.kind} ${run.name}, not tokens.`);
@@ -38,6 +41,9 @@ export async function screenshot(args) {
     if (!has) return fail(`That round has no variant ${variant}. It has ${run.variants.map((v) => v.id).join(', ')}.`);
     if (has.status !== 'ready') return fail(`Variant ${variant} is not finished yet: write its files, then call flipbook_write_variant.`);
   } else if (!fs.existsSync(path.join(S.artifactDir(kind, name), `${name}.tsx`))) return fail(`${name} has no approved design yet. Pass runId and variant to see a variant of a round.`);
+  const unknown = args.compare ? [] : unknownStates(kind, name, args, variant);
+  if (unknown.length) return fail(unknown.join(' '));
+  if (args.shots !== undefined) return several({ kind, name, runId: args.runId, variant, shell: args.shell, live: false }, args);
   const width = clampWidth(args.width) ?? (isWide(kind) ? 1440 : 1180);
   const address = { kind, name, runId: args.runId, variant, theme: args.theme, width, state: args.state ? String(args.state) : undefined, shell: args.shell, live: false };
   if (args.compare) return compared({ kind, name, theme: args.theme, width, state: address.state, shell: args.shell, live: false }, startOf(args));
@@ -55,6 +61,47 @@ async function pictures(address, what, args) {
   const end = Math.min(height, from + images.length * PIECE);
   const said = [`${what}, ${args.theme === 'dark' ? 'dark' : 'light'}, ${width}px wide. The page is ${height}px tall; ${images.length === 1 ? 'this picture shows' : `these ${images.length} pictures show, top to bottom,`} ${from} to ${end}px.`, ...(end < height ? [`Call again with from: ${end} for the rest.`] : [])].join(' ');
   return { content: [{ type: 'text', text: said }, ...images.map((data) => ({ type: 'image', data, mimeType: 'image/png' }))] };
+}
+
+const MOST_SHOTS = 9;
+
+function unknownStates(kind, name, args, variant) {
+  const dir = args.runId ? S.variantDir(String(args.runId), variant) : S.artifactDir(kind, name);
+  let spec;
+  try {
+    spec = JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8'));
+  } catch {
+    return [];
+  }
+  const ids = [...new Set([...(Array.isArray(spec?.states) && spec.states.length ? [] : ['default']), ...exampleIds(spec)])];
+  const asked = [args.state, ...(Array.isArray(args.shots) ? args.shots.map((s) => s?.state) : [])].filter(Boolean).map(String);
+  const wrong = [...new Set(asked.filter((id) => !ids.includes(id)))];
+  return wrong.length ? [`${name} has no example or state ${wrong.join(', ')}. It has ${ids.join(', ')}.`] : [];
+}
+
+async function several(address, args) {
+  const { kind, name, variant } = address;
+  const same = args.shell === false ? 'the same theme and width, shell: false' : 'the same theme and width';
+  if (args.state || args.from || args.compare) return fail('With shots, leave out state, from and compare: each shot has its own state.');
+  if (!Array.isArray(args.shots) || !args.shots.length || args.shots.length > MOST_SHOTS || !args.shots.every((s) => s && typeof s === 'object' && s.state)) return fail(`shots is a list of 1 to ${MOST_SHOTS}, each { "state": "<id in spec.json>", "theme": "dark", "width": 390 }, where theme and width can be left out.`);
+  const shots = args.shots.map((s) => {
+    const theme = (s.theme ?? args.theme) === 'dark' ? 'dark' : 'light';
+    const width = clampWidth(s.width) ?? clampWidth(args.width) ?? (isWide(kind) ? 1440 : 1180);
+    return { state: String(s.state), theme, width, scale: width < SMALL_SCREEN ? 1 : ON_SHEET };
+  });
+  const { images, places, heights, errors } = await shoot({ shots: shots.map((s) => ({ path: viewPath({ ...address, theme: s.theme, width: s.width, state: s.state }), width: s.width, scale: s.scale })), piece: PIECE });
+  const word = (i) => `${shots[i].state} (${shots[i].theme}, ${shots[i].width}px)`;
+  const failed = shots.flatMap((_s, i) => (errors[i] ? [`${word(i)} did not draw: ${errors[i]}`] : []));
+  if (!images.length) return fail(failed.join(' '));
+  const tall = shots.flatMap((_s, i) => (!errors[i] && heights[i] > PIECE ? [`${word(i)} is ${heights[i]}px tall and shown to ${PIECE}px: pass it as state, with ${same} and from: ${PIECE}, for the rest.`] : []));
+  const said = [
+    `${name}${variant ? `, variant ${variant}` : ''}.`,
+    ...places.map((p, n) => `Picture ${n + 1}, row by row from the top left: ${p.map(word).join('; ')}.`),
+    ...(shots.some((s) => s.scale !== 1) ? [`Widths from ${SMALL_SCREEN} up are drawn at 60% size. Pass one as state, with ${same}, to see it at full size, where small text and edges can be judged.`] : []),
+    ...tall,
+    ...failed,
+  ].join(' ');
+  return { content: [{ type: 'text', text: said }, ...images.map(image)] };
 }
 
 export function bothPages(kind, name) {
@@ -110,6 +157,7 @@ export const SCREENSHOT_TOOL = {
       theme: str('light (default) or dark', { enum: ['light', 'dark'] }),
       width: { type: 'integer', minimum: 200, maximum: 3000, description: 'The width it is drawn in. Default 1440 for a scene or shell, or tokens shown on one, else 1180. 390 is a phone.' },
       state: str('Only this example or state, by its id in spec.json. For tokens, one part: the number of a showcase entry, or sample.'),
+      shots: { type: 'array', minItems: 1, maxItems: MOST_SHOTS, description: 'Several states in one call, side by side on a few pictures (60% size from a width of 768 up, and the first 1,400px of a tall one). Use it for every state you check together: each picture stays in the conversation and costs again on every later step.', items: { type: 'object', required: ['state'], properties: { state: str('Its id in spec.json.'), theme: str('Left out: the theme of the call.', { enum: ['light', 'dark'] }), width: { type: 'integer', minimum: 200, maximum: 3000, description: 'Left out: the width of the call.' } } } },
       shell: { type: 'boolean', description: 'false draws a scene without its app shell.' },
       compare: { type: 'boolean', description: 'true, for a design built into the app: the design it was built from, what the app draws now, and where they differ. Without runId.' },
       from: { type: 'integer', minimum: 0, description: 'Where to start on a tall page, in px from its top.' },

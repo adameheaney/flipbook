@@ -30,7 +30,8 @@ src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
                         reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
                         and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
-                        entrance.ts plays a design's entrance once it can be seen).
+                        entrance.ts plays a design's entrance once it can be seen,
+                        reactErrors.ts puts React's shortened errors into words).
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and

@@ -27,6 +27,7 @@ import { trackTimers } from './framePage';
 import { guardNetwork } from './networkGuard';
 import { reduceMotion, whileReduced } from './stillMotion';
 import { followPageLook, themeOf, watchTheme } from './pageLook';
+import { plainReactError } from './reactErrors';
 
 guardNetwork(window);
 
@@ -187,7 +188,7 @@ const dropPseudo = (doc: Document) => {
 class Boundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: '' };
   static getDerivedStateFromError(e: unknown) {
-    return { error: String((e as Error)?.message || e) };
+    return { error: plainReactError(String((e as Error)?.message || e)) };
   }
   render() {
     return this.state.error ? <div className="pv-error">{this.state.error}</div> : this.props.children;

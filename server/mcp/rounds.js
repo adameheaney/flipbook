@@ -332,11 +332,11 @@ export const SCREENS = ['home', 'tokens', 'rules'];
 export async function open(args) {
   let target;
   if (args.screen && !SCREENS.includes(String(args.screen))) return fail('screen is one of home, tokens or rules.');
-  const tokenRound = args.runId && !args.name ? S.getRun(S.checkRunId(String(args.runId))) : null;
-  if (tokenRound?.kind === 'tokens') target = { screen: 'tokens', round: tokenRound.id };
+  const run = args.runId ? S.getRun(S.checkRunId(String(args.runId))) : null;
+  if (run) target = run.kind === 'tokens' ? { screen: 'tokens', round: run.id } : { kind: run.kind, name: run.name, round: run.id };
   else if (args.screen) target = { screen: String(args.screen) };
-  else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)), ...(args.runId ? { round: S.checkRunId(String(args.runId)) } : {}) };
-  else return fail('Say what to open: kind and name (and runId for a round), the runId of a tokens round, or screen ("home", "tokens", "rules").');
+  else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)) };
+  else return fail('Say what to open: kind and name for an item, runId for a round, or screen ("home", "tokens", "rules").');
   const there = (now) => Boolean(now) && (target.screen ? now.screen === target.screen && (!target.round || now.round === target.round) : now.kind === target.kind && now.name === target.name);
   const { tabs, shown } = await openInAppConfirmed(target, there);
   const views = tokenRound?.kind === 'tokens' ? roundViews(tokenRound) : target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);

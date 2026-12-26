@@ -71,8 +71,6 @@ function openBrowser(url) {
   }
 }
 
-export const connectLine = (base) => `claude mcp add --transport http --scope user flipbook ${base}/mcp`;
-
 export function helpText(version) {
   return `Flipbook ${version}: a local design tool your own agent designs in over MCP.
 
@@ -146,6 +144,6 @@ export async function main(argv, { cwd = process.cwd(), env = process.env } = {}
   console.log(`  MCP:        ${base}/mcp`);
   console.log(`  Workspace:  ${current.isDefault ? `${current.name} (${current.root})` : current.path}`);
   if (setUp) console.log(`              Flipbook set up ${setUp} for this folder's design system.`);
-  console.log(`\n  Connect Claude Code:  ${connectLine(base)}\n`);
+  console.log(`\n  Connect Claude Code:  ${start.connectLine(base)}\n`);
   if (shouldOpen(args, { env }) && openBrowser(`${base}/`)) console.log('  Opened in your browser.\n');
 }

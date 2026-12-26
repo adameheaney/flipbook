@@ -10,7 +10,7 @@ import { comboOf } from '../flipbook/shell/shortcuts';
 import { appOrigin } from './address';
 import { plainValue, unpackOverride, type FromDesigns, type Look, type Measured, type Mounting, type Settled, type ToDesigns } from './wire';
 
-type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwatch: () => void; pointing: ReturnType<typeof pointingIn> };
+type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwatch: () => void; watching?: boolean; pointing: ReturnType<typeof pointingIn> };
 
 const FIND_MS = 5_000;
 const DRAW_MS = 25_000;
@@ -63,6 +63,7 @@ function measure({ doc, win }: Here, reacts?: Reaction[]): Measured {
 
 function watch(one: Here) {
   one.unwatch();
+  one.watching = true;
   let reacts: Reaction[] | undefined;
   const tell = () => {
     const seen = measure(one, reacts);
@@ -79,6 +80,7 @@ function watch(one: Here) {
   one.unwatch = () => {
     clearTimeout(later);
     sizes.disconnect();
+    one.watching = false;
     one.unwatch = () => {};
   };
 }
@@ -119,6 +121,10 @@ const CALLS: Record<string, (args: any[], signal: AbortSignal) => unknown> = {
     const one = here.get(id);
     if (!one) throw new Error('That design is gone');
     return measure(one);
+  },
+  cue: ([id]) => {
+    const one = here.get(id);
+    if (one?.mounted.cue() && one.watching) watch(one);
   },
   probeAll: async ([target], signal) => (await probes()).probeAll(target, signal),
   probeSample: async (_args, signal) => (await probes()).probeSample(signal),
@@ -173,6 +179,7 @@ async function mount(id: number, name: string, away: number, { override, ...opts
       distance: () => one.away,
       wait: (on) => void (on || post({ t: 'shown', id })),
       drawing: (on) => post({ t: 'drawing', id, on }),
+      hides: true,
     },
     {
       ...opts,

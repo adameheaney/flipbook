@@ -18,6 +18,7 @@ export type Design = {
   set: (look: Look0) => void;
   settled: (signal?: AbortSignal) => Promise<Settled>;
   measure: () => Promise<Measured>;
+  cue: () => Promise<void>;
   watch: (seen: (now: Measured) => void) => () => void;
   point: (seen: (what: Pointed) => void) => () => void;
   track: (spots: TrackedSpot[], seen: (now: Tracked) => void) => () => void;
@@ -316,6 +317,7 @@ export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Desi
     },
     settled: (signal) => callDesigns<Settled>('settled', [one.id], signal),
     measure: () => callDesigns('measure', [one.id]).then(readMeasured),
+    cue: () => callDesigns('cue', [one.id]),
     watch(seen) {
       one.watchers.add(seen);
       send({ t: 'watch', id: one.id, on: true });

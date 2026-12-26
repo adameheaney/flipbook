@@ -1,6 +1,7 @@
 import type { MountHost, MountOptions } from './mountOptions';
 import type { Extent } from './frameFit';
 import { moving, reachOf, rectOf, restingRect } from './reachDom';
+import { untilPlayed } from './entrance';
 import { anyPast, beyond, unionRects } from './rects';
 import type { ThumbFit } from './thumbFit';
 
@@ -23,6 +24,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   let soon = 0;
   let later = 0;
   let measured = () => {};
+  const entrance = untilPlayed(doc);
   const first = new Promise<void>((done) => (measured = done));
   if (!reports) measured();
 
@@ -43,6 +45,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
 
   const look = () => {
     if (dead() || !settled || !reports || !doc.body || !win.innerWidth || !win.innerHeight) return;
+    if (entrance.playing()) return lookLater();
     const el = doc.documentElement;
     const [stage] = stages();
     if (page() && single) {
@@ -82,6 +85,10 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       if (pads && anyPast(pads)) stage.style.padding = `${pads.top}px ${pads.right}px ${pads.bottom}px ${pads.left}px`;
     }
   };
+  const follow = () => {
+    sizes.disconnect();
+    if (doc.body) for (const el of [doc.body, ...stages()]) sizes.observe(el);
+  };
   const settle = () => {
     if (!reports) return;
     draw += 1;
@@ -100,7 +107,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       sizes.disconnect();
       if (!single && !page() && !opts.probe) padCells();
       look();
-      if (doc.body) for (const el of [doc.body, ...stages()]) sizes.observe(el);
+      follow();
     };
     settling = win.setTimeout(wait, LOOK_MS);
   };
@@ -111,6 +118,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     if (!reports || !doc.body) return;
     const Mutations = (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver;
     const seen = new Mutations((records) => {
+      entrance.changed();
       if (records.some((r) => r.type === 'childList' || r.attributeName !== 'style')) {
         changedAt = Date.now();
         lookSoon();
@@ -137,6 +145,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     known: () => measured(),
     watch,
     settle,
+    replayed: () => {
+      if (!reports) return;
+      entrance.start();
+      if (settled) follow();
+    },
     remeasure: () => {
       fit.leaveScreen();
       if (!settled || !used || !doc.hasFocus()) return settle();

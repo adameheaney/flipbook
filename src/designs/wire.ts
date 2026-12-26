@@ -20,6 +20,7 @@ export type Mounting = Look & {
   thumb?: boolean;
   reset?: boolean;
   restart?: boolean;
+  cue?: boolean;
   shell?: boolean;
 };
 

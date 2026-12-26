@@ -24,6 +24,7 @@ type Props = {
   thumb?: boolean;
   still?: boolean;
   restart?: boolean;
+  cue?: boolean;
   frameWidth?: number;
   onWait?: (waiting: boolean) => void;
   onFail?: (failure: LoadFailure | null) => void;
@@ -35,7 +36,7 @@ const lastHeights = new Map<string, number>();
 const lastFramings = new Map<string, Framing>();
 const PLACE_MOST_MS = 700;
 
-export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, frameWidth = 0, onWait, onFail }: Props) {
+export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, cue, frameWidth = 0, onWait, onFail }: Props) {
   const tokensAt = useContext(TokensAtContext);
   const passive = Boolean(still || thumb);
   const box = useRef<HTMLDivElement>(null);
@@ -44,8 +45,8 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
   const [frameName] = useState(nextFrameName);
   const opened = useRef(false);
   const onOpen = useRef(() => {});
-  const latest = useRef({ state, props, override, force, vars, spotlight, frameWidth, onWait, onFail });
-  latest.current = { state, props, override, force, vars, spotlight, frameWidth, onWait, onFail };
+  const latest = useRef({ state, props, override, force, vars, spotlight, cue, frameWidth, onWait, onFail });
+  latest.current = { state, props, override, force, vars, spotlight, cue, frameWidth, onWait, onFail };
   const varsKey = JSON.stringify(vars || {});
   const propsKey = JSON.stringify(props || {});
   const overrideKey = keyOfOverride(override);
@@ -117,6 +118,7 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
         shell: !shellKey,
         reset: used.current,
         restart,
+        cue: latest.current.cue,
         onSize: (seen) => setFraming((f) => (thumb ? frameThumb(f, seen, latest.current.frameWidth) : frameOn(f, seen, { tight: passive, grid: mode === 'grid' }))),
         onFail: (failure) => latest.current.onFail?.(failure),
         onWait: (waiting) => latest.current.onWait?.(waiting),

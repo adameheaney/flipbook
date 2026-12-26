@@ -222,6 +222,13 @@ test('a design built under another name or file is linked to where the agent say
     S.saveSpec('component', name, { status: 'approved', approvedFrom: { run: 'gone', variant: 'a' }, props: [], examples: [], states: [], transitions: [] });
   };
   const built = (args) => say('flipbook_library', { action: 'built', ...args });
+  design('Waiting');
+  const toBuild = async () => (await say('flipbook_overview')).json().notInTheApp;
+  assert.ok((await toBuild()).designs.includes('Waiting'));
+  assert.match((await toBuild()).next, /only when the person asks.*compared each with its design/);
+  S.saveSpec('component', 'Waiting', { ...S.getArtifact('component', 'Waiting').spec, status: 'draft' });
+  assert.ok(!(await toBuild())?.designs.includes('Waiting'), 'only approved designs wait');
+  fs.rmSync(S.artifactDir('component', 'Waiting'), { recursive: true });
   const codeOf = (name) => fs.readFileSync(path.join(S.artifactDir('component', name), `${name}.tsx`), 'utf8');
   for (const name of ['PlanCard', 'Ticket', 'Spare']) design(name);
   put('src/billing/Pricing.jsx', 'export const PricingCard = () => <b>plan</b>;\nexport const PricingRow = () => <i>row</i>;\n');

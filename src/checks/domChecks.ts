@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, widthOfDesign, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { movedAcross, ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, pinnedPart, ratioText, roomFor, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, widthOfDesign, withNote, type Backing, type Pinned, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -89,6 +89,13 @@ function openLayer(el: Element, stage: Element, win: Window): Element | null {
   return null;
 }
 
+const pinnedIn = (el: Element, stage: Element, win: Window) => pinnedPart(el, stage, (n) => win.getComputedStyle(n));
+function pinnedAt(el: Element, win: Window): Pinned {
+  const cs = win.getComputedStyle(el);
+  const box = rectOf(el);
+  return { ...box, moved: movedAcross(cs, box.right - box.left), hidden: Boolean(el.closest('[aria-hidden="true"], [inert]')) || Number(cs.opacity) === 0 };
+}
+
 export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<string, Spill> {
   const out = new Map<string, Spill>();
   const width = doc.documentElement.clientWidth;
@@ -104,9 +111,12 @@ export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<
       if (box.right <= frame.right + 1.5 && box.left >= frame.left - 1.5) continue;
       const cs = win.getComputedStyle(el);
       if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const pinned = pinnedIn(el, stage, win);
+      const room = roomFor(frame, pinned && pinnedAt(pinned, win), width);
+      if (!room) continue;
       const clips: Rect[] = [];
-      for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
-      const past = spills(frame, box, clips);
+      for (let n = el.parentElement; n && n !== stage && n !== pinned?.parentElement; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
+      const past = spills(room, box, clips);
       const layer = past && sideBySide ? openLayer(el, stage, win) : null;
       const px = layer ? layerSpill(rectOf(layer), box, win.innerWidth) : past;
       if (px && !part) part = partOf(el);
@@ -128,17 +138,21 @@ export function overlapIn(doc: Document, win: Window, sideBySide = false): strin
       let cover: Element | null = null;
       const cuts = cutsOf(el, stage, win);
       const open = sideBySide && openLayer(el, stage, win);
+      const pinned = pinnedIn(el, stage, win);
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
         if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, cuts)) return 'none' as const;
         const hit = doc.elementsFromPoint(x, y).find((n) => {
           const other = n.closest('.pv-stage');
+          if (pinned) return other === stage || (!other && !n.querySelector('.pv-stage'));
           return !sideBySide || !other || other === stage || !(open || openLayer(n, other, win));
         });
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');
         if (label && (label.contains(el) || (el.id && label.getAttribute('for') === el.id))) return 'self' as const;
         const other = hit.closest('.pv-stage');
-        const counts = other ? other !== stage || (Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed') : false;
+        const reaches = Boolean(other) && other !== stage;
+        const inside = other === stage && Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed';
+        const counts = reaches || inside;
         if (counts) cover ||= hit;
         return counts ? ('other' as const) : ('none' as const);
       });

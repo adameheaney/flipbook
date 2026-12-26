@@ -173,11 +173,11 @@ function renameUses(kind, name, to, users, wasHash = null) {
   }
 }
 
-function stampsInStep() {
+function stampsInStep(artifacts, name) {
   const hashOf = S.componentHashes();
   const inStep = (built) => Object.entries(built?.components || {}).filter(([n, was]) => hashOf(n) === was).map(([n]) => n);
-  return S.listArtifacts()
-    .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
+  return artifacts
+    .filter((a) => a.kind === 'page' && (a.spec.builtAgainst?.components?.[name] || a.spec.builtAgainst?.before?.components?.[name]))
     .map((a) => ({ name: a.name, now: inStep(a.spec.builtAgainst), before: inStep(a.spec.builtAgainst.before) }));
 }
 
@@ -324,10 +324,11 @@ export function renameArtifact(kind, name, to) {
     ownFolder(u.kind, u.name);
     notGenerating(u.kind, u.name);
   }
-  const others = S.listArtifacts().map((a) => a.name);
+  const artifacts = S.listArtifacts();
+  const others = artifacts.map((a) => a.name);
   const { link } = S.getArtifact(kind, name).spec;
   const wasHash = kind === 'shell' ? S.shellIndex().hashOf(name) : null;
-  const inStep = kind === 'component' ? stampsInStep() : [];
+  const inStep = kind === 'component' ? stampsInStep(artifacts, name) : [];
   const dest = S.artifactDir(kind, to);
   fs.mkdirSync(dest);
   for (const file of files) {

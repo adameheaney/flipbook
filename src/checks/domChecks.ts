@@ -562,14 +562,29 @@ export function drawnIn(doc: Document, win: Window): number {
   return drawn || outsideStages(doc).filter((c) => !failedIn(c) && !c.matches('.pv-error') && drawsIn(c, win)).length;
 }
 
-const CONTENT = ['d', 'src', 'href', 'points', 'viewBox', 'placeholder', 'value'];
+const CONTENT = ['d', 'src', 'href', 'points', 'viewBox', 'placeholder'];
 
-export function drawnLines(stage: Element, win: Window): string[] {
-  const said = Array.from(stage.querySelectorAll('*')).slice(0, LOOK_MAX).map((el) => {
-    const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent || '').join(' ').trim();
-    return [own, ...CONTENT.map((name) => el.getAttribute(name) ?? '')].join('|');
+const ALSO_SEEN = ['textAlign', 'textTransform', 'textDecorationLine', 'whiteSpace', 'visibility', 'transform', 'rotate', 'scale', 'translate', 'clipPath', 'maskImage', 'backdropFilter', 'backgroundPosition', 'backgroundSize', 'backgroundRepeat', 'objectFit', 'objectPosition', 'overflowX', 'overflowY', 'zIndex', 'strokeWidth', 'strokeDasharray', 'listStyleType', 'mixBlendMode', 'borderBottomStyle', 'borderLeftStyle', 'borderRightStyle'] as const;
+
+export function drawnLines(doc: Document, win: Window): string[] {
+  const stages = Array.from(doc.querySelectorAll('.pv-stage'));
+  return [...stages, ...outsideStages(doc).filter((c) => !stages.some((s) => c.contains(s)))].flatMap((stage) => [...lookLines(stage, win), ...saidIn(stage, win)]);
+}
+
+function saidIn(stage: Element, win: Window): string[] {
+  const origin = stage.getBoundingClientRect();
+  const range = stage.ownerDocument.createRange();
+  const values = (cs: CSSStyleDeclaration) => ALSO_SEEN.map((k) => cs[k]);
+  return Array.from(stage.querySelectorAll('*')).slice(0, LOOK_MAX).map((el) => {
+    const texts = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent?.trim()).map((n) => {
+      range.selectNodeContents(n);
+      const b = range.getBoundingClientRect();
+      return `${n.textContent!.trim()}@${Math.round(b.left - origin.left)},${Math.round(b.top - origin.top)}`;
+    });
+    const pseudo = ['::before', '::after'].map((p) => win.getComputedStyle(el, p)).filter((ps) => ps.content && ps.content !== 'none' && ps.content !== 'normal').map((ps) => `${ps.content} ${values(ps).join('|')}`);
+    const typed = 'value' in el ? String(el.value) : '';
+    return [...texts, typed, ...CONTENT.map((name) => el.getAttribute(name) ?? ''), ...values(win.getComputedStyle(el)), ...pseudo].join('|');
   });
-  return [...lookLines(stage, win), ...said];
 }
 
 export function lookLines(stage: Element, win: Window): string[] {

@@ -175,25 +175,22 @@ function renameUses(kind, name, to, users, wasHash = null) {
 
 function stampsInStep(artifacts, name) {
   const hashOf = S.componentHashes();
-  const inStep = (built) => Object.entries(built?.components || {}).filter(([n, was]) => hashOf(n) === was).map(([n]) => n);
+  const inStep = (components) => Object.entries(components || {}).filter(([n, was]) => hashOf(n) === was).map(([n]) => n);
   return artifacts
-    .filter((a) => a.kind === 'page' && (a.spec.builtAgainst?.components?.[name] || a.spec.builtAgainst?.before?.components?.[name]))
-    .map((a) => ({ name: a.name, now: inStep(a.spec.builtAgainst), before: inStep(a.spec.builtAgainst.before) }));
+    .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
+    .map((a) => ({ name: a.name, base: S.approvedWith(a.spec.builtAgainst.components, S.drawnRecord(a.name)).base, before: a.spec.builtAgainst.before?.components }))
+    .filter((s) => s.base?.[name] || s.before?.[name])
+    .map((s) => ({ ...s, now: inStep(s.base), then: inStep(s.before) }));
 }
 
 function keepStampsInStep(scenes, name, to) {
   const hashOf = S.componentHashes();
-  const moved = (built, inStep) => {
-    if (!built?.components) return built;
-    const components = Object.fromEntries(Object.entries(built.components).map(([n, was]) => (inStep.includes(n) ? [n === name ? to : n, hashOf(n === name ? to : n)] : [n === name ? to : n, was])));
-    return { ...built, components };
-  };
+  const moved = (components, inStep) => (components ? { components: Object.fromEntries(Object.entries(components).map(([n, was]) => [n === name ? to : n, inStep.includes(n) ? hashOf(n === name ? to : n) : was])) } : {});
   for (const scene of scenes) {
     const spec = S.readJson(path.join(S.artifactDir('page', scene.name), 'spec.json'), null);
     if (!spec?.builtAgainst) continue;
-    const built = moved(spec.builtAgainst, scene.now);
-    const next = { ...spec, builtAgainst: { ...built, ...(built.before ? { before: moved(built.before, scene.before) } : {}) } };
-    if (JSON.stringify(next) !== JSON.stringify(spec)) S.saveSpec('page', scene.name, next);
+    const { before } = spec.builtAgainst;
+    S.saveSpec('page', scene.name, { ...spec, builtAgainst: { ...spec.builtAgainst, ...moved(scene.base, scene.now), ...(before ? { before: { ...before, ...moved(scene.before, scene.then) } } : {}) } });
   }
 }
 

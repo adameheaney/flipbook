@@ -1,10 +1,11 @@
 import { put, resetRoot } from './setup.js';
 import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as S from '../server/store.js';
 import * as A from '../server/artifacts.js';
 import { recordChecks } from '../server/rounds/generate.js';
-import { changedParts, nextDrawn, partsHash } from '../server/store/drawn.js';
+import { changedParts, nextDrawn } from '../server/store/drawn.js';
 
 const component = (name, body = 'one', imports = []) => {
   const uses = imports.map((n) => `import { ${n} } from '@ds/${n}/${n}';\n`).join('');
@@ -66,6 +67,60 @@ describe('a component changed under an approved scene', () => {
     assert.deepEqual(marks('Home'), []);
   });
 
+  test('a later version that draws it as approved takes the mark away', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    component('Card', 'three', ['Badge']);
+    assert.deepEqual(marks('Home'), [CARD], 'still marked until it is drawn again');
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('a component saved again while the scene is drawn loses nothing', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    const against = S.checkInputs('page', 'Home');
+    component('Card', 'three', ['Badge']);
+    recordChecks({ kind: 'page', name: 'Home', findings: [], look: 'b', against });
+    assert.deepEqual(marks('Home'), []);
+    assert.ok(due().includes('Home'));
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('a change that made no difference is not brought back by a failed drawing, a new name or an edit of the scene', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'a');
+    draw('Home', undefined);
+    assert.deepEqual(marks('Home'), []);
+    A.renameArtifact('component', 'Badge', 'Pill');
+    assert.deepEqual(marks('Home'), []);
+    put('pages/Home/Home.css', 'main { color: red }');
+    assert.deepEqual(marks('Home'), []);
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('is drawn again when only its look in dark or its examples changed, so that is not blamed on a component', () => {
+    draw('Home', 'a');
+    assert.ok(!due().includes('Home'));
+    S.saveSpec('page', 'Home', { ...S.getArtifact('page', 'Home').spec, examples: [{ id: 'full', label: 'Full', props: {} }] });
+    assert.ok(due().includes('Home'));
+    draw('Home', 'b');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('a component that is gone is said at once', () => {
+    draw('Home', 'a');
+    fs.rmSync(S.artifactDir('component', 'Badge'), { recursive: true });
+    S.forget(S.artifactDir('component', 'Badge'));
+    assert.deepEqual(marks('Home'), ['Component Badge is gone, and this scene uses it']);
+  });
+
   test('is said at once when nothing can draw the scene again', () => {
     S.setRedraws(null);
     component('Card', 'two', ['Badge']);
@@ -88,6 +143,9 @@ describe('a component changed under an approved scene', () => {
     component('Card', 'two', ['Badge']);
     draw('Home', 'b');
     assert.deepEqual(marks('Home'), [CARD]);
+    put('pages/Home/Home.css', 'main { color: red }');
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), [CARD], 'an edit of the scene does not take it away');
   });
 
   test('a new name marks nothing, and a mark that was there stays', () => {
@@ -98,7 +156,7 @@ describe('a component changed under an approved scene', () => {
     component('Card', 'three', ['Pill']);
     draw('Home', 'c');
     A.renameArtifact('component', 'Card', 'Tile');
-    assert.deepEqual(marks('Home'), []);
+    assert.deepEqual(marks('Home'), ['Component Tile changed, and this scene uses it']);
     draw('Home', 'c');
     assert.deepEqual(marks('Home'), ['Component Tile changed, and this scene uses it']);
   });
@@ -107,7 +165,7 @@ describe('a component changed under an approved scene', () => {
 describe('what is remembered of a drawing', () => {
   const one = { Card: 'c1' };
   const two = { Card: 'c2' };
-  const at = (parts) => (n) => parts[n];
+  const at = (parts) => (n) => parts[n] ?? null;
   const no = () => false;
 
   test('a change around the components, such as a token, is not blamed on them', () => {
@@ -115,10 +173,16 @@ describe('what is remembered of a drawing', () => {
     kept = nextDrawn(kept, { parts: two, look: 'a', built: one });
     kept = nextDrawn(kept, { parts: two, look: 'b', built: one });
     assert.deepEqual(changedParts(one, kept, at(two), no), []);
-    assert.deepEqual(kept.uses, [partsHash(one), partsHash(two)]);
+    assert.deepEqual([kept.base, kept.look], [two, 'b']);
   });
 
-  test('a component that is gone counts as changed', () => {
-    assert.deepEqual(changedParts(one, null, () => null, no), ['Card']);
+  test('after a review, what was reviewed is what later drawings are compared with', () => {
+    let kept = nextDrawn(null, { parts: one, look: 'a', built: one });
+    kept = nextDrawn(kept, { parts: two, look: 'b', built: one });
+    assert.deepEqual(changedParts(one, kept, at(two), no), ['Card']);
+    assert.deepEqual(changedParts(two, kept, at(two), no), []);
+    const three = { Card: 'c3' };
+    assert.deepEqual(changedParts(two, nextDrawn(kept, { parts: three, look: 'b', built: two }), at(three), no), []);
+    assert.deepEqual(changedParts(two, nextDrawn(kept, { parts: three, look: 'a', built: two }), at(three), no), ['Card']);
   });
 });

@@ -166,7 +166,7 @@ const SETTLE_MS = 2000;
 const STEADY_READS = 5;
 
 async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame: HTMLIFrameElement }, wide: number): Promise<string> {
-  const stages = () => Array.from(doc.querySelectorAll('.pv-stage')).flatMap((stage) => drawnLines(stage, win));
+  const stages = () => drawnLines(doc, win);
   const steady = async () => {
     const end = Date.now() + SETTLE_MS;
     while (Date.now() < end && moving(doc)) await sleep(50);

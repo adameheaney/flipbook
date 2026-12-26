@@ -6,7 +6,7 @@ import { packageVersions, sharingLookups } from '../compile/packages.js';
 import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, usedTokenNames } from './tokens.js';
 import { artifactDir } from './names.js';
-import { dependenciesOf, nextDrawn, partsHash, partsLines, partsOf } from './drawn.js';
+import { dependenciesOf, drawnRecord, nextDrawn, partsHash, partsLines, partsOf } from './drawn.js';
 import { shellIndex, shellStamp, listArtifacts } from './items.js';
 import { hash, forget, readJson, writeText, readCode, codeHash } from './files.js';
 import { listAllRuns } from './runs.js';
@@ -25,7 +25,8 @@ function tokensInputOf(files, deps, key) {
   for (const code of deps.values()) for (const n of usedTokenNames(code)) names.add(n);
   const light = resolvedTokens();
   const values = Object.fromEntries([...names].sort().map((n) => [n, n in light ? light[n] : null]));
-  const value = hash(JSON.stringify({ light: values }));
+  const dark = resolvedTokens('dark');
+  const value = { light: hash(JSON.stringify({ light: values })), dark: hash(JSON.stringify([...names].sort().map((n) => dark[n] ?? null))) };
   if (tokenInputs.size >= MAX_TOKEN_INPUTS) tokenInputs.delete(tokenInputs.keys().next().value);
   tokenInputs.set(key, value);
   return value;
@@ -61,11 +62,13 @@ export function checkInputs(kind, name, files = readCode(artifactDir(kind, name)
   const deps = dependenciesOf(files);
   const code = codeHash(files);
   const uses = partsLines(partsOf(deps));
-  const against = { tokens: tokensInputOf(files, deps, `${getTokens().hash}\n${code}\n${uses}`) };
+  const inputs = tokensInputOf(files, deps, `${getTokens().hash}\n${code}\n${uses}`);
+  const against = { tokens: inputs.light };
   if (kind === 'page') {
     const spec = readJson(path.join(artifactDir(kind, name), 'spec.json'), {}) || {};
     const shell = shellStamp(kind, spec, shellIndex());
     if (shell) against.shell = shell.hash;
+    if (deps.size) against.sees = hash(JSON.stringify([inputs.dark, spec.examples ?? null, spec.states ?? null]));
   }
   if (deps.size) against.uses = hash(uses);
   const codeOf = (set) => Object.entries(set).filter(([f]) => /\.[cm]?[jt]sx?$/.test(f)).map(([, text]) => text);
@@ -91,8 +94,7 @@ function checksStateWith(kind, name) {
   const findings = cleanFindings(kept.findings);
   const at = typeof kept.at === 'string' ? kept.at : null;
   const was = kept.against;
-  const drawn = Boolean(kept.drawn);
-  if (!was || typeof was !== 'object') return { files, drawn, state: { checked: true, current: false, findings, at, changed: [] } };
+  if (!was || typeof was !== 'object') return { files, state: { checked: true, current: false, findings, at, changed: [] } };
   const now = checkInputs(kind, name, files);
   const changed = [];
   if (!getTokens().broken && was.tokens !== now.tokens) changed.push('tokens');
@@ -101,7 +103,7 @@ function checksStateWith(kind, name) {
   if ((was.packages ?? null) !== (now.packages ?? null)) changed.push('packages');
   if ((was.app ?? null) !== (now.app ?? null)) changed.push('app');
   if ((was.source ?? null) !== (now.source ?? null)) changed.push('source');
-  return { files, now, drawn, state: { checked: true, current: !changed.length, findings, at, changed } };
+  return { files, now, seen: Boolean(kept.drawn) && was.sees === now.sees, state: { checked: true, current: !changed.length, findings, at, changed } };
 }
 
 export function checksRecord(kind, name) {
@@ -109,13 +111,12 @@ export function checksRecord(kind, name) {
   return state.current ? state.findings : null;
 }
 
-function drawnNow(kind, name, against, look, code) {
-  if (kind !== 'page' || look === undefined) return null;
+function drawnNow(kind, name, against, look) {
+  if (kind !== 'page' || look === undefined || !against.uses) return null;
   const parts = partsOf(dependenciesOf(readCode(artifactDir(kind, name))));
-  if (partsHash(parts) !== against.uses) return null;
-  const kept = readJson(path.join(artifactDir(kind, name), 'checks.json'), null);
+  if (partsHash(parts) !== against.uses) return drawnRecord(name);
   const built = readJson(path.join(artifactDir(kind, name), 'spec.json'), null)?.builtAgainst?.components;
-  return nextDrawn(kept?.code === code ? kept.drawn : null, { parts, look, built });
+  return nextDrawn(drawnRecord(name), { parts, look, built });
 }
 
 export function saveChecks(kind, name, findings, checked = false, against = checkInputs(kind, name), look = undefined) {
@@ -132,7 +133,7 @@ export function saveChecks(kind, name, findings, checked = false, against = chec
   const { code: drawn, ...inputs } = against && typeof against === 'object' && !Array.isArray(against) ? against : checkInputs(kind, name);
   const code = codeHash(readCode(dir));
   if (typeof drawn === 'string' && drawn !== code) return { stale: true };
-  const seen = drawnNow(kind, name, inputs, look, code);
+  const seen = drawnNow(kind, name, inputs, look);
   writeText(file, JSON.stringify({ code, against: inputs, at: new Date().toISOString(), findings, ...(seen ? { drawn: seen } : {}) }, null, 2) + '\n');
   return { stale: false };
 }
@@ -143,8 +144,8 @@ function dueNow() {
   const out = [];
   for (const a of listArtifacts()) {
     if (!a.hasCode || a.spec.status !== 'approved') continue;
-    const { state, files, now, drawn } = checksStateWith(a.kind, a.name);
-    const unseen = a.kind === 'page' && !a.spec.link && !drawn && Boolean(now?.uses);
+    const { state, files, now, seen } = checksStateWith(a.kind, a.name);
+    const unseen = a.kind === 'page' && !a.spec.link && !seen && Boolean(now?.uses);
     if (state.current && !unseen) continue;
     const drew = Boolean(a.spec.link) && drewBefore(state);
     out.push({ kind: a.kind, name: a.name, against: now || checkInputs(a.kind, a.name, files), ...(drew || (state.checked && !a.spec.link) ? {} : { first: true }), ...(a.spec.link ? { linked: true } : {}) });

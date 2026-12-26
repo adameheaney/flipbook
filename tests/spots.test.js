@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boxIn, classesOf, findSpot, inShell, isWrapper, pathOf, textOf } from '../src/preview/spots.ts';
+import { boxIn, classesOf, findSpot, inShell, isWrapper, pathOf, spokenSpot, stepFrom, textOf } from '../src/preview/spots.ts';
 
 function h(tag, cls, ...kids) {
   const el = { tagName: tag.toUpperCase(), id: '', cls, parentElement: null, children: kids.filter((k) => typeof k !== 'string'), getAttribute: (name) => (name === 'class' ? el.cls : null) };
@@ -96,4 +96,31 @@ test('the parts of an app shell are told from the scene inside it', () => {
 
 test('an outline stays inside what can be seen', () => {
   assert.deepEqual(boxIn({ left: -20, top: 10, right: 900, bottom: 40 }, { w: 300, h: 200 }), { left: 0, top: 10, right: 300, bottom: 40 });
+});
+
+test('arrow keys step through a design in reading order, into an element and back out of it', () => {
+  const [save, cancel, title] = [h('button', null, 'Save'), h('button', null, 'Cancel'), h('h1', null, 'Hi')];
+  const row = h('div', 'row', save, cancel);
+  const main = h('main', null, title, row);
+  page(main);
+  const list = [main, title, row, save, cancel];
+  const step = (at, key) => stepFrom(list, at, key);
+  assert.equal(step(null, 'ArrowRight'), main, 'the first press lands on the first element');
+  assert.equal(step(h('p', null, 'gone'), 'ArrowLeft'), main, 'an element that is gone starts again');
+  assert.equal(step(title, 'ArrowRight'), row);
+  assert.equal(step(title, 'ArrowLeft'), main);
+  assert.equal(step(row, 'ArrowDown'), save);
+  assert.equal(step(title, 'ArrowDown'), title, 'nothing is inside it');
+  assert.equal(step(cancel, 'ArrowUp'), row);
+  assert.equal(step(row, 'ArrowUp'), main);
+  assert.equal(step(main, 'ArrowUp'), main);
+  assert.equal(step(main, 'ArrowLeft'), main);
+  assert.equal(step(cancel, 'ArrowRight'), cancel);
+  assert.equal(stepFrom([], null, 'ArrowRight'), null);
+});
+
+test('an element is read out by its tag and its own name', () => {
+  assert.equal(spokenSpot(h('button', null, 'Save  it'), ''), 'button, Save it');
+  assert.equal(spokenSpot(h('button', null, 'x'), 'Close'), 'button, Close');
+  assert.equal(spokenSpot(h('hr', null), ''), 'hr');
 });

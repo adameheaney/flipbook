@@ -262,6 +262,58 @@ export function cssNotImported(files, name) {
   return out;
 }
 
+const QUOTED = /'[^'\n]*'|"[^"\n]*"/g;
+
+export function choicesOf(type) {
+  const text = String(type || '');
+  if (!/^[\s|]*$/.test(text.replace(QUOTED, '').replace(/\b(?:undefined|null)\b/g, ''))) return [];
+  return (text.match(QUOTED) || []).map((q) => q.slice(1, -1));
+}
+
+function textsGiven(node) {
+  if (node?.type === 'JSXExpressionContainer') return textsGiven(node.expression);
+  if (node?.type === 'ConditionalExpression') return [...textsGiven(node.consequent), ...textsGiven(node.alternate)];
+  return node?.type === 'Literal' && typeof node.value === 'string' ? [node.value] : [];
+}
+
+function wrongChoices(file, tsx) {
+  if (!tsx.includes('@ds/')) return [];
+  const { program, errors } = parseSync(file, tsx);
+  if (errors.length) return [];
+  const used = new Map();
+  for (const n of program.body) {
+    const from = n.type === 'ImportDeclaration' && /^@ds\/(\w+)\/\1$/.exec(n.source.value)?.[1];
+    if (!from) continue;
+    for (const s of n.specifiers) if (s.type === 'ImportSpecifier' && s.imported.name === from) used.set(s.local.name, from);
+  }
+  if (!used.size) return [];
+  const known = new Map();
+  const choicesFor = (name) => {
+    if (!known.has(name)) {
+      const props = readJsonShared(path.join(getRoot(), 'components', name, 'spec.json'), {})?.props;
+      known.set(name, { props: Array.isArray(props) ? props : [], code: approvedFiles([name], 'tsx').get(name) || '' });
+    }
+    return known.get(name);
+  };
+  const out = new Map();
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    const name = node.type === 'JSXOpeningElement' && node.name.type === 'JSXIdentifier' && used.get(node.name.name);
+    if (name) {
+      const { props, code } = choicesFor(name);
+      for (const a of node.attributes.slice(node.attributes.findLastIndex((x) => x.type === 'JSXSpreadAttribute') + 1)) {
+        if (a.type !== 'JSXAttribute') continue;
+        const choices = choicesOf(props.find((p) => p?.name === a.name.name)?.type);
+        for (const v of choices.length ? textsGiven(a.value) : []) if (!choices.includes(v) && !/[&\\]/.test(v) && !code.includes(`'${v}'`) && !code.includes(`"${v}"`)) out.set(`${name} ${a.name.name} ${v}`, { file, rule: 'unknown-choice', text: `${name} has no ${a.name.name} "${v}", so it may not render or look as meant. Its spec.json lists: ${choices.join(', ')}` });
+      }
+    }
+    for (const k in node) if (k !== 'type' && k !== 'start' && k !== 'end') walk(node[k]);
+  };
+  walk(program.body);
+  return [...out.values()];
+}
+
 export function nearestToken(name, flat) {
   const names = flat.map((t) => t.name);
   const ending = names.filter((t) => t.endsWith(`-${name}`));
@@ -321,6 +373,7 @@ export function lintFiles(files, { kind, name, steered = false } = {}) {
       if (fs.existsSync(path.join(getRoot(), 'components', m[1], `${m[1]}.tsx`))) continue;
       warnings.push({ file, rule: 'unknown-component', text: `There is no approved component ${m[1]} to import from "@ds/${m[1]}", so this cannot render` });
     }
+    warnings.push(...wrongChoices(file, written));
   }
   warnings.push(...brokenStroke(files));
   warnings.push(...containerSelf(files));

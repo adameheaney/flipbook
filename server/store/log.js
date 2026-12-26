@@ -1,12 +1,47 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getRoot } from './root.js';
 
+const collecting = new AsyncLocalStorage();
 export const decisionsFile = () => path.join(getRoot(), 'decisions.jsonl');
 
 export function logDecision(entry) {
   fs.mkdirSync(getRoot(), { recursive: true });
-  fs.appendFileSync(decisionsFile(), JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n');
+  const line = JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n';
+  fs.appendFileSync(decisionsFile(), line);
+  collecting.getStore()?.push(line);
+}
+
+export function collectingDecisions(lines, action) {
+  const outer = collecting.getStore();
+  return collecting.run({ push: (line) => void (lines.push(line), outer?.push(line)) }, action);
+}
+
+export function takeBackDecisions(lines) {
+  if (!lines.length) return;
+  const file = decisionsFile();
+  const next = `${file}.tmp`;
+  try {
+    let text = fs.readFileSync(file, 'latin1');
+    const whole = text;
+    for (const line of [...lines].reverse()) {
+      const bytes = Buffer.from(line).toString('latin1');
+      const at = text.lastIndexOf(bytes);
+      if (at >= 0) text = text.slice(0, at) + text.slice(at + bytes.length);
+    }
+    if (whole.startsWith(text)) return fs.truncateSync(file, text.length);
+    fs.writeFileSync(next, text, 'latin1');
+    try {
+      fs.renameSync(next, file);
+    } catch {
+      fs.writeFileSync(file, text, 'latin1');
+    }
+  } catch {
+    return;
+  } finally {
+    fs.rmSync(next, { force: true });
+  }
 }
 
 const MAX_DECISIONS = 200;

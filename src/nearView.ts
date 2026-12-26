@@ -38,6 +38,14 @@ export function scrollRootOf(el: Element): Element | null {
   return found;
 }
 
+export function outerScrollRootOf(el: Element): Element | null {
+  let outer: Element | null = null;
+  for (let n = scrollRootOf(el); n; n = scrollRootOf(n)) outer = n;
+  return outer;
+}
+
+export const nearOptions = (el: Element, margin: number): IntersectionObserverInit & { scrollMargin: string } => ({ root: outerScrollRootOf(el), rootMargin: `${margin}px`, scrollMargin: `${margin}px` });
+
 export function watchFar(el: Element, onFar: (far: boolean) => void): () => void {
   if (typeof IntersectionObserver === 'undefined') return () => {};
   const observer = new IntersectionObserver(

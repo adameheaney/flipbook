@@ -1,3 +1,5 @@
+import { plainReactError } from './reactErrors.ts';
+
 type Texts = { querySelectorAll: (selector: string) => ArrayLike<{ textContent: string | null; nextElementSibling?: { textContent: string | null } | null }> };
 
 const ROUTER_SCREEN = 'Unexpected Application Error!';
@@ -16,7 +18,7 @@ export function watchErrors(doc: object, own: (boundary: unknown) => boolean) {
   swallowed.set(doc, seen);
   return (error: unknown, info: { errorBoundary?: unknown }) => {
     console.error(error);
-    if (!own(info.errorBoundary)) seen.add(String((error as Error)?.message || error).trim().slice(0, 140));
+    if (!own(info.errorBoundary)) seen.add(plainReactError(String((error as Error)?.message || error)).trim().slice(0, 140));
   };
 }
 

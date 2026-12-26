@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitsInRow, addExample, canSave, dropExample, editExample, heldStates, optionsOf, ownStates, partExamples, playWith, playedOf, savedProps, usersOf, withOption, withState, wordsOf } from '../src/flipbook/item/play.ts';
 import { newsOf } from '../src/flipbook/item/linked.ts';
-import { COMPARE, comparedCards, inBoth } from '../src/flipbook/item/compare.ts';
-import { addressOf, itemPlace, parsePlace } from '../src/flipbook/shell/address.ts';
+import { comparedCards, inBoth } from '../src/flipbook/item/compare.ts';
+import { COMPARE, addressOf, itemPlace, parsePlace } from '../src/flipbook/shell/address.ts';
 
 const spec = {
   states: [{ id: 'default' }, { id: 'hover', via: { pseudo: 'hover' } }, { id: 'busy', label: 'Busy', via: { props: { loading: true } } }],

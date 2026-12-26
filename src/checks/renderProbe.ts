@@ -1,11 +1,11 @@
 import type { Measured, ShapeEl } from '../bentoTypes';
 import { NOT_RENDERED } from './checkHealth';
 import { DEFAULT_DEVICE, DEVICE_WIDTHS } from '../devices';
-import { blankIn, clippedIn, contrastIn, drawnIn, errorsIn, lookLines, overflowIn, overlapIn, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
+import { blankIn, clippedIn, contrastIn, designWidths, drawnIn, drawnLines, errorsIn, lookLines, overflowIn, overlapIn, pinnedLefts, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
 import { isWide, KINDS, kindOfDirPath } from '../kinds';
 import { whileProbing } from '../clipboardGuard';
 import { frames, mount, sleep, STAGE_MS, stopped, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
-import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, ratioText, takeCells, type Finding } from './renderMath';
+import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, lookKey, ratioText, takeCells, type Finding } from './renderMath';
 import { framedRect, moving, rectOf } from '../preview/reachDom';
 import { findingKey, plainFinding, ratioLine, sameLook, type Look, type Reading, type Seen, type Theme } from '../tokenShowcase';
 import type { Kind } from '../types';
@@ -52,9 +52,9 @@ export async function probeSample(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
-export const probeAll = (target: ProbeTarget, signal?: AbortSignal): Promise<{ findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number> }> => whileProbing(() => probeAllNow(target, signal), signal);
+export const probeAll = (target: ProbeTarget, signal?: AbortSignal): Promise<{ findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number>; look?: string }> => whileProbing(() => probeAllNow(target, signal), signal);
 
-async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{ findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number> }> {
+async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{ findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number>; look?: string }> {
   const { spec } = await readJson<{ spec: any }>(filesUrl(target.dir, target.name), signal);
   if (!spec) return { findings: [], shape: [] };
   const kind: 'component' | 'page' = isWide(spec.kind) || isWide(kindOfDirPath(target.dir) || '') ? 'page' : 'component';
@@ -65,6 +65,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
   const grid = await mount(target, NATURAL[kind], { mode: 'grid' }, signal);
   if (!grid) return { findings: [{ rule: 'render-error', text: `${NOT_RENDERED}: nothing was drawn within 25 seconds. Open its page to see where it stops` }], shape: [] };
   let shape: Record<string, unknown>[] = [];
+  let look: string | undefined;
   const wide = new Map<string, Spill>();
   const narrow = new Map<string, Spill>();
   try {
@@ -74,20 +75,23 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('blank', blankIn(doc, win, spec), 2);
     if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
     shape = shapeIn(doc, win);
-    for (const [cell, px] of overflowIn(doc, win)) wide.set(cell, px);
-    const covered = overlapIn(doc, win);
+    for (const [cell, px] of overflowIn(doc, win, kind === 'component')) wide.set(cell, px);
+    const covered = overlapIn(doc, win, kind === 'component');
+    const lefts = pinnedLefts(doc, win);
     const cut = truncationIn(doc, win, true);
     add('truncation', cut, 3);
     const clipped = clippedIn(doc, win);
-    const squeezedWide = squeezedIn(doc, win, true);
+    const squeezedWide = squeezedIn(doc, win);
+    const inWide = designWidths(doc, win);
     add('overflow', squeezedWide, 2);
     frame.style.inlineSize = `${NARROW[kind]}px`;
     await sleep(350);
-    for (const [cell, px] of overflowIn(doc, win)) if (!wide.has(cell)) narrow.set(cell, px);
-    add('overlap', [...new Set([...covered, ...overlapIn(doc, win)])], 3);
+    for (const [cell, px] of overflowIn(doc, win, false, lefts)) if (!wide.has(cell)) narrow.set(cell, px);
+    add('overlap', [...new Set([...covered, ...overlapIn(doc, win, kind === 'component')])], 3);
     add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
-    add('overflow', squeezedIn(doc, win).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
+    add('overflow', squeezedIn(doc, win, inWide).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
+    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind]);
   } finally {
     grid.remove();
   }
@@ -110,7 +114,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
   if (signal?.aborted) throw stopped(signal);
   const contentWidths = spec.kind === 'shell' ? await contentWidthsOf(target, signal) : undefined;
   if (signal?.aborted) throw stopped(signal);
-  return { findings: dedupeFindings(found.map(takeCells)), shape, ...(contentWidths ? { contentWidths } : {}) };
+  return { findings: dedupeFindings(found.map(takeCells)), shape, ...(contentWidths ? { contentWidths } : {}), ...(look ? { look } : {}) };
 }
 
 export async function measureDesign(target: ProbeTarget, view: string, signal?: AbortSignal): Promise<Measured | null> {
@@ -162,6 +166,35 @@ function readShowcase(doc: Document, win: Window, kind: 'component' | 'page', th
 
 const SETTLE_MS = 2000;
 const STEADY_READS = 5;
+
+async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame: HTMLIFrameElement }, wide: number): Promise<string> {
+  const stages = () => drawnLines(doc, win);
+  const steady = async () => {
+    const end = Date.now() + SETTLE_MS;
+    while (Date.now() < end && moving(doc)) await sleep(50);
+    for (const a of doc.getAnimations().filter((x) => x.effect?.getComputedTiming().endTime === Infinity)) {
+      a.pause();
+      a.currentTime = 0;
+    }
+    let last = stages();
+    for (let i = 0; i < STEADY_READS; i++) {
+      await sleep(80);
+      const next = stages();
+      if (sameLook(last, next)) return next;
+      last = next;
+    }
+    return last;
+  };
+  const seen = [await steady()];
+  frame.style.inlineSize = `${wide}px`;
+  await sleep(350);
+  seen.push(await steady());
+  doc.documentElement.dataset.theme = 'dark';
+  await sleep(160);
+  seen.push(await steady());
+  delete doc.documentElement.dataset.theme;
+  return lookKey(seen);
+}
 
 async function settle(doc: Document, win: Window): Promise<void> {
   const end = Date.now() + SETTLE_MS;

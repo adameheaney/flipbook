@@ -153,6 +153,8 @@ export function health(artifacts = S.listArtifacts(), { top = HEALTH_TOP } = {})
   const states = checkStates(artifacts);
   const sys = system(artifacts, states);
   const out = {};
+  const unread = S.unreadableFiles().filter((f) => f.file !== 'tokens.json');
+  if (unread.length) out.unreadable = { files: unread.slice(0, 5).map((f) => `${f.file}: ${f.error}`), ...(unread.length > 5 ? { more: unread.length - 5 } : {}), next: 'Flipbook leaves these out until they can be read. Tell the person, and fix only the mistake in each file.' };
   const tokens = tokensHealth(S.getTokens());
   if (tokens) out.tokens = tokens;
   const hard = hardToRead();
@@ -188,6 +190,7 @@ export function health(artifacts = S.listArtifacts(), { top = HEALTH_TOP } = {})
   const bare = artifacts.filter((a) => !a.hasCode && !open.has(keyOf(a)));
   if (bare.length) out.noDesignYet = { count: bare.length, some: bare.slice(0, 5).map(itemWord) };
   const parts = [
+    unread.length ? `${plural(unread.length, 'file', 'files')} cannot be read` : '',
     tokens?.broken ? 'tokens.json does not parse' : tokens ? (typeof tokens.more === 'string' ? `${MAX_PROBLEMS} or more token problems` : plural(tokens.problems.length + (tokens.more || 0), 'token problem', 'token problems')) : '',
     hard?.count ? `${plural(hard.count, 'color pair is', 'color pairs are')} hard to read` : '',
     failing.length ? `${plural(failing.length, 'rule fails', 'rules fail')}` : '',

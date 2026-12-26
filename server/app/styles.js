@@ -13,6 +13,7 @@ export const MODULE_STYLE = /\.module\.(?:css|s[ac]ss)$/i;
 
 const POSTCSS = ['postcss.config.js', 'postcss.config.mjs', 'postcss.config.cjs'];
 const BUNDLER = ['vite.config.ts', 'vite.config.js', 'vite.config.mjs', 'vite.config.mts', 'webpack.config.js', 'webpack.config.cjs', 'rsbuild.config.ts', 'rsbuild.config.js'];
+const NEXT = ['next.config.ts', 'next.config.js', 'next.config.mjs', 'next.config.mts'];
 const HELPER = fileURLToPath(new URL('./appStyles.mjs', import.meta.url));
 const HELPER_IDLE_MS = 600000;
 const HELPER_JOB_MS = 60000;
@@ -41,7 +42,7 @@ function dirStamp(dir) {
   return `${count}:${latest}`;
 }
 
-const packageRoot = (file, app) => {
+export const packageRoot = (file, app) => {
   for (let dir = path.dirname(file); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
     if (same(dir, app) || path.dirname(dir) === dir) return app;
@@ -124,7 +125,7 @@ function helper(cwd) {
   return made;
 }
 
-const CONFIGS = [...POSTCSS, 'tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts', 'package.json', ...BUNDLER, ...APP_ENV];
+const CONFIGS = [...POSTCSS, 'tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts', 'package.json', ...BUNDLER, ...NEXT, ...APP_ENV];
 const withoutComments = (text) => text.replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ''));
 export function appSettings(dir) {
   const out = new Set(CONFIGS.map((n) => path.join(dir, n)));
@@ -198,6 +199,8 @@ function sassPrefix(file, text) {
   walk(program.body, false);
   return found;
 }
+
+export const bundlerConfigs = (dir) => [...BUNDLER, ...NEXT].map((n) => path.join(dir, n));
 
 const LOADS_SASS = /@(?:use|import|forward)\b/;
 function bundlerSass(file, app) {

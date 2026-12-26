@@ -65,6 +65,16 @@ export function libraryLine() {
 
 const FIX_SETUP = 'app/preview.tsx lacks what they need: add the provider, router or element to it, and all of them draw.';
 const FIX_STYLES = 'The app\'s styles did not compile. When its bundler adds something before each Sass file, or has a shortcut Flipbook did not find, name it in the workspace\'s app/config.json (sass, aliases: flipbook_guide topic "app"), not in a config.json elsewhere.';
+const FIXES = {
+  install: 'Its package.json lists packages that are not there. Run the app\'s own install command (npm install, pnpm install, yarn or bun install) in the app\'s folder, or ask the person to when you have no command line. Nothing in app/ can stand in for it.',
+  theme: 'app/preview.tsx lacks the theme: put the app\'s own theme provider around the children, with its light or dark theme, and all of them draw.',
+  next: 'Write a stand-in for it in app/stand-ins/ and name it under standIns in app/config.json (flipbook_guide topic "app", config.json), and all of them draw.',
+  server: 'Leave it out, and link the client components it renders instead. When a design needs it, write a stand-in that takes its data as props (flipbook_guide topic "app").',
+  load: 'Sample values do not help here: its code does not load. Look up what it names in the app. An import the app\'s bundler resolves goes under aliases in app/config.json; a package or file that is not there, or that only works in the running app, gets a stand-in under standIns (flipbook_guide topic "app").',
+  define: 'The app gets this value from its bundler or a .env file. Name it under define in app/config.json, with that value or a sample.',
+  global: 'Its code uses a name that nothing here sets: a script tag of the page, or a missing import in the app. Set it on window in a file that app/preview.tsx imports first, or write a stand-in for the file (flipbook_guide topic "app").',
+  date: 'A sample that should be a date is not one. Give its <Name>.demo.tsx a real date, such as "2026-03-14", in the form the app itself uses.',
+};
 const FIX_DEMO = 'Give it what it needs: sample values in its <Name>.demo.tsx (in components/<Name>/, or pages/<Name>/ for a scene), an answer in app/answers.json for what it fetches, or a stand-in when it cannot run here.';
 
 const setupNews = tellOnce();
@@ -80,7 +90,7 @@ async function drawnBy(until, names) {
   return seen;
 }
 
-const doNotDraw = (causes) => causes.slice(0, 15).map((c) => ({ why: c.cause, components: some(c.names, 15), fix: /styles in .* did not compile/.test(c.cause) ? FIX_STYLES : c.setup ? FIX_SETUP : FIX_DEMO }));
+const doNotDraw = (causes) => causes.slice(0, 15).map((c) => ({ why: c.cause, components: some(c.names, 15), fix: /styles in .* did not compile/.test(c.cause) ? FIX_STYLES : FIXES[c.fix] ?? (c.setup ? FIX_SETUP : FIX_DEMO) }));
 const whyLate = () => (canDraw() ? 'Call again for the rest.' : notDrawing());
 const notDrawn = (seen, left = seen.waiting) => `${left} of ${seen.linked}. ${whyLate()}`;
 
@@ -143,7 +153,7 @@ async function statusOf(seconds) {
     ...(seen.again ? { drewBefore: `${seen.again} drew before your last change around them and are being checked once more, last. Carry on with what is left to fix, and call this once more at the end.${canDraw() ? '' : ` ${whyLate()}`}` } : {}),
     ...(split ? { split } : {}),
     next: shared
-      ? 'Fix what the first ones share now, in app/preview.tsx, before anything else: every component is drawn again after it. When a part only works inside its own parent, write that parent in its demo instead. Then call this again.'
+      ? 'Fix what the first ones share now, in app/, before anything else: every component is drawn again after it. When a part only works inside its own parent, write that parent in its demo instead. Then call this again.'
       : split
         ? 'Fix the groups in split, then call this again. Change only the demo and spec.json of a linked component, never its <Name>.tsx or the app.'
       : seen.causes.length

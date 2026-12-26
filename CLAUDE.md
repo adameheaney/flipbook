@@ -62,7 +62,8 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
   open workspace, and the last write wins ([The desktop app](docs/desktop-app.md)).
 - `workspace/` is the sample workspace. It is gitignored and created on first start from the demo design
   system in `server/sample/` (its rules from `server/starter/standards.json`). To test without touching yours, set `FLIPBOOK_WORKSPACE=<folder>` (and `FLIPBOOK_CONFIG_DIR=<folder>` instead of `~/.flipbook`).
-- The tests run each file in a fresh temporary folder (`tests/setup.js`) and never call a real agent;
+- The tests run each file in a fresh temporary folder and never call a real agent. A test that loads the server or the
+  desktop app imports `tests/setup.js` before it, or it writes in your own `~/.flipbook`;
   `tests/mcp.test.js` drives the MCP tools directly.
 - Logic a test can reach lives in plain `.ts` or `.js` modules with no React imports (`src/status.ts`,
   `src/names.ts`, `src/flipbook/shell/address.ts`, everything in `server/`); Node runs the `.ts` files directly. Screens

@@ -1,35 +1,22 @@
-import { mountDesign, nextFrameName, warmDesigns, type Design } from '../src/designs/client';
-import { FRAME_ALLOW, FRAME_SANDBOX, frameUrl } from '../src/designs/address';
-import type { Settled } from '../src/designs/wire';
-import { cropFrame, frameOn, rebase, startFraming, viewOf } from '../src/preview/frameFit';
+import { mountDesign, warmDesigns, type Design } from '../src/designs/client';
 import { announceCompiled } from '../src/preview/compiledDesign';
 import { subscribeEvents } from '../src/sharedEvents';
-import { parsePicture, parseViewAddress, viewDir, VIEW_PREFIX, type ViewAddress } from '../src/viewAddress';
+import { parsePicture, parseTokenSet, parseViewAddress, viewDir, VIEW_PREFIX, type ViewAddress } from '../src/viewAddress';
 import { isItemKind, isWide, kindOfSection } from '../src/kinds';
 import { spoken } from '../src/flipbook/shell/places';
+import { fingerprint, fitter, frames, loaded, newFrame, NOT_DRAWN, readFiles, settle as settled } from './frames';
 import { showPicture } from './picture';
 import { makeRoom } from './windowBar';
-import { changesLook, dsImports, filesUrl, fittedHeight, keptDir, printOf, screenHeight, screensOf, type FilesBody, type ViewScreen } from '../src/viewScreens';
+import { changesLook, filesUrl, fittedHeight, keptDir, screenHeight, screensOf, type ViewScreen } from '../src/viewScreens';
 
 const SHAPE = '/view/<components|scenes|shells>/<Name>[/round/<runId>/<variant>]?theme=dark&width=390&height=844&state=<stateId>&shell=0&live=0&tune=<knob>:<value>;<knob>:<value>';
 const LIVE_TOPICS = ['tokens', 'standards', 'artifacts', 'runs'];
 const COALESCE_MS = 150;
 const REFIT_MS = 200;
-const DEPTH = 3;
-const SETTLE_MOST_MS = 90_000;
 
 const root = document.documentElement;
 const room = makeRoom();
 const { page, host, high, say } = room;
-
-function newFrame(title: string): HTMLIFrameElement {
-  const el = document.createElement('iframe');
-  el.name = nextFrameName();
-  el.title = title;
-  el.setAttribute('sandbox', FRAME_SANDBOX);
-  el.allow = FRAME_ALLOW;
-  return el;
-}
 
 const frame = newFrame('Design');
 frame.id = 'frame';
@@ -37,22 +24,11 @@ const sheet = document.createElement('div');
 sheet.className = 'view-sheet';
 sheet.append(frame);
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const frames = (n: number) =>
-  new Promise<void>((r) => {
-    const step = () => (n-- <= 0 ? r() : requestAnimationFrame(step));
-    step();
-  });
-const loaded = (el: HTMLIFrameElement) =>
-  new Promise<void>((r) => {
-    el.addEventListener('load', () => r(), { once: true });
-    el.src = frameUrl();
-  });
-
 function problemOf(pathname: string): string {
   if (!pathname.startsWith(VIEW_PREFIX)) return 'This is not a view address.';
   const [section, name, sub, runId] = pathname.slice(VIEW_PREFIX.length).split('/');
   if (!section) return 'The address does not say what kind of design to show.';
+  if (section === 'tokens') return 'A tokens round is shown one variant at a time, as /view/tokens/round/<runId>/<variant>.';
   if (!kindOfSection(section)) return `"${section}" is not a kind of design. Use components, scenes or shells.`;
   if (!name) return 'The address does not name a design.';
   if (sub && sub !== 'round') return `After the name, only /round/<runId>/<variant> may follow, not "/${sub}".`;
@@ -80,46 +56,9 @@ function showProblem(message: string, design = true) {
   root.dataset.ready = '1';
 }
 
-async function readFiles(url: string): Promise<FilesBody> {
-  try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return null;
-    const body = await res.json();
-    return body && typeof body === 'object' ? body : null;
-  } catch {
-    return null;
-  }
-}
-
 async function readSpec(dir: string, name: string): Promise<{ kind?: unknown; states?: unknown; examples?: unknown } | null> {
   const body = await readFiles(filesUrl(dir, name));
   return body && body.spec && typeof body.spec === 'object' ? body.spec : null;
-}
-
-async function fingerprint(dir: string, name: string): Promise<string> {
-  const own = await readFiles(filesUrl(dir, name));
-  if (!own) return '';
-  const parts: Record<string, string> = { own: printOf(own) };
-  const shell = own.shell && typeof own.shell === 'object' ? String((own.shell as { name?: unknown }).name || '') : '';
-  const queue: { depth: number; files: unknown }[] = [{ depth: 0, files: own.files }];
-  if (shell) {
-    const body = await readFiles(`/api/files?kind=shell&name=${encodeURIComponent(shell)}`);
-    parts[`shell:${shell}`] = printOf(body);
-    queue.push({ depth: 1, files: body?.files });
-  }
-  const seen = new Set<string>();
-  while (queue.length) {
-    const next = queue.shift()!;
-    if (next.depth >= DEPTH) continue;
-    for (const used of dsImports(next.files)) {
-      if (seen.has(used)) continue;
-      seen.add(used);
-      const body = await readFiles(`/api/files?kind=component&name=${encodeURIComponent(used)}`);
-      parts[`component:${used}`] = printOf(body);
-      queue.push({ depth: next.depth + 1, files: body?.files });
-    }
-  }
-  return JSON.stringify(parts);
 }
 
 type Slot = { screen: ViewScreen; frame: HTMLIFrameElement; mounted: Design | null; used: boolean; ready: Promise<void> };
@@ -159,16 +98,7 @@ function start(addr: ViewAddress) {
 
   let mounted: Design | null = null;
 
-  const nothing: Settled = { drawn: false, failure: '', height: 0 };
-  const settle = async (design: Design | null, id: number): Promise<Settled> => {
-    const until = Date.now() + SETTLE_MOST_MS;
-    while (design && id === draws && Date.now() < until) {
-      const now = await design.settled().catch(() => null);
-      if (now) return now;
-      await sleep(1000);
-    }
-    return nothing;
-  };
+  const settle = (design: Design | null, id: number) => settled(design, () => id === draws);
 
   const matchPaper = async (id: number) => {
     const seen = await mounted?.measure().catch(() => null);
@@ -180,7 +110,7 @@ function start(addr: ViewAddress) {
     await frames(2);
     if (id !== draws) return;
     if (drawn && !addr.width) await matchPaper(id);
-    finish(id, drawn ? failure : 'The design did not draw within 25 seconds.');
+    finish(id, drawn ? failure : NOT_DRAWN);
   };
 
   const drawGrid = () => {
@@ -191,21 +121,7 @@ function start(addr: ViewAddress) {
     const mode = addr.state ? 'single' : 'grid';
     const width = addr.width || page.clientWidth;
     const high = screenHeight(width);
-    let framing = startFraming({ w: width, h: high });
-    const place = () => {
-      const { crop, float, over } = framing;
-      const shown = crop && float ? { ...framing, float: null, crop: { ...crop, top: Math.min(crop.top, float.top), bottom: Math.max(crop.bottom, float.bottom) } } : framing;
-      const { y, boxHeight } = cropFrame(framing.base.w, shown);
-      frame.style.blockSize = `${viewOf(framing).h}px`;
-      if (framing.high) page.style.scrollbarGutter = 'stable';
-      if (!crop) return;
-      frame.style.marginBlockStart = `${y}px`;
-      sheet.style.blockSize = `${boxHeight}px`;
-      if ((frame.dataset.over ?? '') !== over) mounted?.set({ over });
-      frame.dataset.over = over;
-    };
-    delete frame.dataset.over;
-    place();
+    const fit = fitter(frame, sheet, { w: width, h: high }, { grid: mode === 'grid', set: (look) => mounted?.set(look), grew: () => void (page.style.scrollbarGutter = 'stable') });
     try {
       mounted = mountDesign(frame, {
         dir,
@@ -218,10 +134,7 @@ function start(addr: ViewAddress) {
         framed: Boolean(addr.width),
         reset: again,
         version: String(Date.now()),
-        onSize: (seen) => {
-          framing = frameOn(rebase(framing, { w: seen.view.w, h: high }), seen, { grid: mode === 'grid', fixed: true });
-          place();
-        },
+        onSize: fit,
       });
     } catch (e) {
       finish(id, String((e as Error).message || e));
@@ -277,7 +190,7 @@ function start(addr: ViewAddress) {
     await frames(2);
     if (id !== draws) return;
     stack.style.minBlockSize = '';
-    finish(id, all.every((one) => one.drawn) ? (all.find((one) => one.failure)?.failure ?? '') : 'The design did not draw within 25 seconds.');
+    finish(id, all.every((one) => one.drawn) ? (all.find((one) => one.failure)?.failure ?? '') : NOT_DRAWN);
   };
 
   const drawWide = async () => {
@@ -422,6 +335,8 @@ function start(addr: ViewAddress) {
 
 const addr = parseViewAddress(location.pathname, location.search);
 const picture = parsePicture(location.pathname, location.search);
+const tokenSet = parseTokenSet(location.pathname, location.search);
 if (addr) start(addr);
 else if (picture) showPicture(picture, room, () => showProblem('The picture is not in the mood board’s folder any more.', false));
+else if (tokenSet) void import('./tokenSet').then((m) => m.showTokenSet(tokenSet, room));
 else showProblem(problemOf(location.pathname));

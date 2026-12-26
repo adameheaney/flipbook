@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { atomically } from '../history/history.js';
 import { rulesLabel } from '../history/labels.js';
 import { vetRule } from '../checks/ruleSource.js';
+import { LEAVE_OUT, leftOut, notNamed, onPurpose, some } from './leaveOut.js';
 import { ok, fail } from './kit.js';
 
 const today = () => {
@@ -73,12 +74,23 @@ async function removeRule(args) {
   return ok({ removed: { id: old.id, title: old.title }, rules: before.length - 1 });
 }
 
+const ruleName = (r) => String(r?.id ?? '').trim() || String(r?.title ?? '').trim() || 'a rule with no id';
+
+const sole = (rules, id) => (id && rules.filter((r) => r?.id === id).length === 1 ? rules.find((r) => r?.id === id) : undefined);
+
+function filledIn(rule, old) {
+  if (!old) return rule.level ? rule : { ...rule, level: 'prefer' };
+  const same = rule.title === old.title && rule.rule === old.rule;
+  const missing = ['scope', 'level', 'items', 'check', ...(same ? ['source'] : [])].filter((k) => !Object.hasOwn(rule, k) && old[k] !== undefined);
+  return { ...rule, ...Object.fromEntries(missing.map((k) => [k, old[k]])) };
+}
+
 async function setRules(args) {
-  if (!Array.isArray(args.rules)) return fail('Give the whole rules list as rules (read standards.json in the workspace first).');
+  if (!Array.isArray(args.rules)) return fail('Give the whole rules list as rules (action "list" reads it).');
   const before = S.getStandards();
   const was = new Map(before.map((s) => [s?.id, s]));
   const known = new Set(before.map(S.ruleKey));
-  const given = S.normalizeStandards(args.rules.map((r) => (r && typeof r === 'object' && !was.has(r.id) && !r.level ? { ...r, level: 'prefer' } : r)), before);
+  const given = S.normalizeStandards(args.rules.map((r) => (r && typeof r === 'object' && !known.has(S.ruleKey(r)) ? filledIn(r, sole(before, r.id)) : r)), before);
   const list = [];
   for (const r of given) {
     if (known.has(S.ruleKey(r))) {
@@ -88,12 +100,17 @@ async function setRules(args) {
     if (blank(r.id) || blank(r.title) || blank(r.rule)) return fail('Every rule needs an id, a title and a rule.');
     list.push(vetRule(r, was.get(r.id)));
   }
+  const lost = notNamed(leftOut(before.map(ruleName), list.map(ruleName)), args);
+  if (lost.length) return fail(`Nothing was changed. This list leaves out rules the person has: ${some(lost)}. To read the rules, use action "list". To add or change one, use "add" or "change", which keep the rest. ${onPurpose}`);
   await saveRules(list);
   return ok({ rules: list.length });
 }
 
 export async function manageRules(args) {
   switch (args.action) {
+    case 'list':
+      S.assertStandardsReadable();
+      return ok({ rules: S.getStandards() });
     case 'add':
       return addRule(args);
     case 'change':
@@ -103,6 +120,6 @@ export async function manageRules(args) {
     case 'replace':
       return setRules(args);
     default:
-      return fail('Give action: "add", "change", "remove" or "replace".');
+      return fail('Give action: "list", "add", "change", "remove" or "replace".');
   }
 }

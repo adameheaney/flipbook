@@ -161,6 +161,7 @@ describe('the rules of one design', () => {
     assert.deepEqual(states(a), { motion: 'broken', calm: 'said', long: 'open' });
     assert.equal(a[1].said, 'Only the label is loud.');
     assert.match(a[0].found[0].text, /200ms/);
+    assert.equal(a[0].found[0].rule, 'rule:motion');
     write(run);
     assert.deepEqual(states(rulesOn('component', 'Chip', run).a), { motion: 'passed', calm: 'open', long: 'open' });
     assert.deepEqual(rulesToAnswer('component', 'Chip', S.readJson(`${S.variantDir(run, 'a')}/spec.json`, {})), ['calm']);

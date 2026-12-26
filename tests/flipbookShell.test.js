@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TABS, addressOf, fromToday, parsePlace, placeOf, placeOfRound, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
 import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
 import { DOWN_AFTER, GATHER, createLive } from '../src/flipbook/shell/live.ts';
-import { comboOf, createShortcuts } from '../src/flipbook/shell/shortcuts.ts';
+import { comboOf, createShortcuts, pressTurn, turnOf } from '../src/flipbook/shell/shortcuts.ts';
 import { comesUpItself } from '../src/flipbook/shell/started.ts';
 import { createTheme } from '../src/flipbook/shell/theme.ts';
 import { createTeller } from '../src/flipbook/shell/teller.ts';
@@ -123,7 +123,7 @@ describe('what a place shows', () => {
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('ready')])), '2 directions to choose from');
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('stopped')])), '1 ready, 1 never finished');
     assert.equal(roundLine(run('x', 'A', [v('ready')], { decisions: [{ n: 1, options: ['a'] }, { n: 2, options: ['b'] }] })), '2 questions to settle');
-    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'You approved Front page');
+    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'Approved Front page');
   });
 
   test('a room goes back to where you were, unless that is gone', () => {
@@ -143,6 +143,30 @@ describe('what a place shows', () => {
     trail.note(placeOf('activity', { round: 'done' }));
     assert.equal(trail.hrefOf('activity', settled), '#/activity');
     assert.equal(trail.hrefOf('activity', dataOf([], [{ ...runs[0], id: 'done' }])), '#/activity/done');
+  });
+
+  test('Activity does not come back to a round that a later one replaced', () => {
+    const old = { ...runs[0], id: 'old' };
+    const trail = createTrail();
+    trail.note(placeOf('activity', { round: 'old' }));
+    assert.equal(trail.hrefOf('activity', dataOf([], [old])), '#/activity/old');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'newer' }, old])), '#/activity');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'newer', approved: 'a', approvedAt: 5 }, old])), '#/activity');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'other', name: 'Other' }, old])), '#/activity/old');
+  });
+
+  test('a room comes back to the item, not to a round or version that is over', () => {
+    const open = { ...runs[0], id: 'open' };
+    const item = placeOf('system', { item: 'Button' });
+    const trail = createTrail();
+    trail.note({ ...item, round: 'open' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [open])), addressOf({ ...item, round: 'open' }));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, approved: 'a', approvedAt: 5 }])), addressOf(item));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, id: 'newer' }, open])), addressOf(item));
+    trail.note({ ...item, version: '2' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf(item));
+    trail.note({ ...item, version: 'design' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf({ ...item, version: 'design' }), 'a comparison with the design is not over');
   });
 
   test('a workspace has initials', () => {
@@ -340,6 +364,46 @@ describe('keys', () => {
     assert.equal(comboOf(key('?', { shiftKey: true })), '?');
     assert.equal(comboOf(key('Z', { metaKey: true, shiftKey: true })), 'Ctrl+Shift+Z');
     assert.equal(comboOf(key('x')), 'X');
+  });
+
+  test('undo in a box with nothing unsaved is the undo of the app, not of the text', () => {
+    const press = (k, more = {}) => key(k, { ctrlKey: true, ...more });
+    assert.equal(turnOf(press('z'), null, '3px'), 'undo');
+    assert.equal(turnOf(press('z'), '3px', '3px'), 'undo');
+    assert.equal(turnOf(press('z'), '4px', '3px'), undefined);
+    assert.equal(turnOf(press('y'), null, '3px'), 'redo');
+    assert.equal(turnOf(press('y'), '3px', '3px'), undefined, 'text just taken back is what redo brings back');
+    assert.equal(turnOf(press('z', { shiftKey: true }), null, '3px'), 'redo');
+    assert.equal(turnOf(key('z'), null, '3px'), undefined);
+  });
+
+  test('Undo and Redo in the menu ask the box you are in first, as their keys do', () => {
+    globalThis.KeyboardEvent = class extends Event {
+      constructor(type, init) {
+        super(type, init);
+        for (const k of ['key', 'ctrlKey']) Object.defineProperty(this, k, { value: init[k] });
+        Object.assign(this, { code: '', altKey: false, shiftKey: false, metaKey: false });
+      }
+    };
+    const box = (text) => {
+      const el = new EventTarget();
+      const did = [];
+      el.addEventListener('keydown', (e) => {
+        const turn = turnOf(e, text, '3px');
+        if (turn) {
+          e.preventDefault();
+          did.push(turn);
+        }
+      });
+      return { el, did };
+    };
+    const saved = box(null);
+    assert.equal(pressTurn(saved.el, 'undo'), true);
+    assert.equal(pressTurn(saved.el, 'redo'), true);
+    assert.deepEqual(saved.did, ['undo', 'redo']);
+    const typed = box('4px');
+    assert.equal(pressTurn(typed.el, 'undo'), false, 'the text is taken back instead');
+    delete globalThis.KeyboardEvent;
   });
   test('keys rest while you type, while something covers the page, and while held down', () => {
     let covered = false;

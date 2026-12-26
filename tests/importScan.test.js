@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { clearScanCache, scanRepo } from '../server/scan/scan.js';
 import { resolverFor } from '../server/scan/resolve.js';
+import { plainSource } from '../server/scan/source.js';
 import { FLIPBOOK_DIR, TMP } from './setup.js';
 
 const FIXTURES = path.join(FLIPBOOK_DIR, 'tests', 'fixtures');
@@ -638,4 +639,13 @@ test('JSX in a lowercase helper the app calls still counts as the app using it',
   assert.equal(scan.app, true);
   assert.equal(byName(scan, 'Modal').outsideApp, undefined);
   assert.equal(byName(scan, 'Modal').usage, 1);
+});
+
+test('a component made with styled is found in the file that carries its name', () => {
+  const from = "import styled from 'styled-components';\n";
+  const made = (file, code) => plainSource(file, from + code).text.slice(from.length);
+  assert.match(made('src/Button.tsx', 'export const Button = styled.button<{ $wide?: boolean }>`color: red;`;\nexport const Inner = styled.i`x`;'), /Button = \(props: \{ \$wide\?: boolean \}\) => createElement\("button", props\);\nexport const Inner = styled\.i`x`/);
+  assert.match(made('src/text-tile.jsx', 'const TextTile = styled(Box).attrs({ a: 1 })`x`;\nexport default TextTile;'), /const TextTile = \(props\) => createElement\(Box, props\)/);
+  assert.match(made('src/Tile/index.jsx', "export default styled('section', { label: 'x' })(({ theme }) => ({ gap: 4 }));"), /export default \(props\) => createElement\("section", props\)/);
+  for (const [file, code] of [['src/styles.ts', 'export const Wrapper = styled.div`x`;'], ['src/Button/styles.ts', 'export const Button = styled.button({ gap: 4 });'], ['src/Button/Button.styles.ts', 'export const ButtonStyles = styled.button({ gap: 4 });'], ['src/Tile.jsx', 'const Tile = styled.div`x`;\nexport const Other = () => <Tile />;']]) assert.equal(made(file, code), code);
 });

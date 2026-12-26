@@ -302,7 +302,11 @@
   & .fb-toast-close { flex: none; justify-content: center; width: var(--control-height-md); height: var(--control-height-md); margin: calc(-1 * var(--gap-tight)) calc(-1 * var(--gap-related)) calc(-1 * var(--gap-tight)) calc(-1 * var(--gap-tight)); border-radius: var(--control-radius-inner); }
   & .fb-toast-close > svg { width: var(--control-icon-md); height: var(--control-icon-md); }
   & .fb-toast-close:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
-  &[data-detail] { align-items: flex-start; max-width: min(440px, 100%); }
+  &[data-detail] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; max-width: min(440px, 100%); }
+  &[data-detail]:has(> svg) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  &[data-detail] > .fb-toast-words { grid-column: -3 / -2; }
+  &[data-detail] > .fb-toast-close { grid-area: 1 / -2 / 2 / -1; }
+  &[data-detail] > button:not(.fb-toast-close) { grid-area: 2 / -3 / 3 / -2; justify-self: start; }
 }
 .fb-toast-words { flex: 1; min-width: 0; display: grid; justify-items: start; gap: var(--gap-tight); }
 .fb-toast-detail {

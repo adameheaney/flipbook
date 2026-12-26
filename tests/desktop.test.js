@@ -8,8 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIRST, windowPlace } from '../desktop/windowPlace.js';
 import { allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '../desktop/appMenu.js';
+import { designProcesses } from '../desktop/stuck.js';
 import { ACTUAL, ACTUAL_FACTOR, zoomAfter, zoomBy } from '../desktop/zoom.js';
 import { differ } from '../desktop/differ.js';
+import { EDGE, joined, sheetsOf } from '../desktop/sheets.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
 import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, withScreen } from '../desktop/place.js';
 import { setHost } from '../server/host.js';
@@ -186,7 +188,163 @@ describe('agents in the desktop app', () => {
   }
 });
 
+describe('several pictures on one sheet', () => {
+  test('fill rows, then sheets, the widest first, and no sheet passes the edge', () => {
+    const desk = { width: 864, height: 540 };
+    const phone = { width: 390, height: 900 };
+    const sheets = sheetsOf([desk, desk, desk, phone, phone, desk, { width: 390, height: 1400 }]);
+    assert.deepEqual(sheets.map((s) => s.places.map((p) => [p.i, p.x, p.y])), [[[0, 0, 0], [1, 880, 0], [2, 0, 556], [5, 880, 556]], [[3, 0, 0], [4, 406, 0], [6, 812, 0]]]);
+    assert.ok(sheets.every((s) => s.width <= EDGE && s.height <= EDGE));
+    assert.ok(Math.ceil(EDGE / 28) ** 2 <= 4784, 'a full sheet fits what current Claude models see unshrunk');
+    assert.deepEqual(sheetsOf([{ width: 1800, height: 840 }]).map((s) => [s.width, s.height]), [[1800, 840]]);
+    assert.deepEqual(sheetsOf([]), []);
+  });
+
+  test('names every state it had no time for, and opens no window for it', async () => {
+    const { sheetPages } = await import('../desktop/shoot.js');
+    const shot = { path: '/x', width: 390, scale: 1 };
+    const out = await sheetPages(() => assert.fail('a window opened'), 'http://x', { shots: [shot, shot], piece: 1400, until: Date.now() }, () => null);
+    assert.deepEqual([out.images, out.places, out.heights], [[], [], [0, 0]]);
+    assert.ok(out.errors.every((e) => /no time left/.test(e)));
+  });
+
+  test('answer in time even while an earlier picture is still being drawn', async () => {
+    const { inTime } = await import('../desktop/shoot.js');
+    const what = { shots: [{}, {}] };
+    const late = await inTime(new Promise(() => {}), what, Date.now() - 3_000);
+    assert.deepEqual([late.images, late.errors.length], [[], 2]);
+    assert.equal(await inTime(Promise.resolve('done'), what, Date.now() + 1_000), 'done');
+  });
+
+  test('draw three at a time across calls, in the order they were asked for', async () => {
+    const { inTurn } = await import('../desktop/shoot.js');
+    const began = [];
+    const ends = [];
+    const asked = [0, 1, 2, 3, 4].map((n) => inTurn(() => new Promise((resolve, reject) => {
+      began.push(n);
+      ends[n] = { resolve, reject };
+    })).catch((e) => e.message));
+    const soon = () => new Promise((resolve) => setImmediate(resolve));
+    await soon();
+    assert.deepEqual(began, [0, 1, 2]);
+    ends[1].reject(new Error('broke'));
+    await soon();
+    assert.deepEqual(began, [0, 1, 2, 3], 'one that fails gives its turn to the next');
+    ends[0].resolve('done');
+    await soon();
+    assert.deepEqual(began, [0, 1, 2, 3, 4]);
+    for (const n of [2, 3, 4]) ends[n].resolve(n);
+    assert.deepEqual(await Promise.all(asked), ['done', 'broke', 2, 3, 4]);
+    let free = 0;
+    await Promise.all([0, 1, 2].map(() => inTurn(async () => (free += 1))));
+    assert.equal(free, 3);
+  });
+
+  test('keep the window awake until the picture is taken, then close it', async () => {
+    const { shootPage } = await import('../desktop/shoot.js');
+    const calls = [];
+    let closed = false;
+    const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p') }) };
+    const webContents = {
+      isDestroyed: () => closed,
+      debugger: { attach() {}, sendCommand: async () => {} },
+      capturePage: async (area) => (calls.push(area ? 'beat' : 'look'), image),
+      executeJavaScript: async (code) => {
+        if (/dataset\.ready/.test(code)) await new Promise((resolve) => setTimeout(resolve, 80));
+        else await new Promise((resolve) => setTimeout(resolve, 1));
+        return /scrollTo/.test(code) ? 0 : /dataset\.error/.test(code) ? '' : 5;
+      },
+    };
+    const out = await shootPage(() => ({ webContents, loadURL: async () => {}, isDestroyed: () => closed, destroy: () => (closed = true) }), 'http://x', { path: '/x', width: 10, from: 0, piece: 10, pieces: 1 });
+    assert.equal(out.images.length, 1);
+    assert.ok(closed);
+    const first = calls.indexOf('look');
+    assert.ok(first > 1, 'it beats while the design gets ready');
+    assert.ok(calls.slice(first).includes('beat'), 'and while it waits for the design to stand still');
+    const taken = calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.ok(calls.length <= taken + 1, 'and stops once the window is closed');
+  });
+
+  describe('when the design cannot be drawn', () => {
+    const compare = async () => {
+      const { comparePages } = await import('../desktop/shoot.js');
+      const windows = [];
+      const open = () => {
+        const seen = { at: '', closed: false };
+        windows.push(seen);
+        const webContents = {
+          isDestroyed: () => seen.closed,
+          debugger: { attach() {}, sendCommand: async () => {} },
+          capturePage: async () => ({}),
+          executeJavaScript: (code) => (seen.at.endsWith('/app') && /dataset\.ready/.test(code) ? new Promise(() => {}) : Promise.resolve(/dataset\.error/.test(code) ? 'Missing icon Foo' : 5)),
+        };
+        return { webContents, loadURL: async (url) => void (seen.at = url), isDestroyed: () => seen.closed, destroy: () => (seen.closed = true) };
+      };
+      const answer = await comparePages(open, 'http://x', { design: '/design', app: '/app', width: 10, from: 0, piece: 10 }, () => null);
+      await new Promise((resolve) => setImmediate(resolve));
+      return { answer, windows };
+    };
+    const fault = { error: 'Missing icon Foo', of: 'design' };
+
+    test('say why at once, and close the window of the app', async () => {
+      const { answer, windows } = await compare();
+      assert.deepEqual(answer, fault);
+      assert.deepEqual(windows.map((w) => [w.at, w.closed]), [['http://x/design', true], ['http://x/app', true]]);
+    });
+
+    test('open no window for the app when it is still waiting its turn', async () => {
+      const { inTurn } = await import('../desktop/shoot.js');
+      const ends = [];
+      const busy = [0, 1].map(() => inTurn(() => new Promise((resolve) => ends.push(resolve))));
+      const { answer, windows } = await compare();
+      assert.deepEqual(answer, fault);
+      assert.deepEqual(windows.map((w) => w.at), ['http://x/design']);
+      const free = inTurn(async () => 'free');
+      assert.equal(await free, 'free');
+      for (const end of ends) end();
+      await Promise.all(busy);
+    });
+  });
+
+  test('keep each picture where its place says', () => {
+    const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
+    const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });
+    assert.deepEqual([...joined(sheet, [dot(1), dot(2)])], [1, 1, 1, 255, 128, 128, 128, 255, 2, 2, 2, 255]);
+  });
+});
+
 describe('the screenshot tool', () => {
+  test('draws several states in one call, and says which is where', async () => {
+    fs.mkdirSync(S.artifactDir('component', 'Shot'), { recursive: true });
+    fs.writeFileSync(path.join(S.artifactDir('component', 'Shot'), 'Shot.tsx'), 'export default () => null;\n');
+    const asked = [];
+    const off = setHost({ shoot: async (what) => (asked.push(what), { heights: [500, 3000, 0], errors: ['', '', 'boom'], images: ['AA'], places: [[0, 1]] }) });
+    const send = (args) => callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', ...args });
+    const out = await send({ shots: [{ state: 'open' }, { state: 'long', theme: 'dark', width: 390 }, { state: 'bad' }] });
+    const refused = [await send({ shots: [] }), await send({ shots: [{ theme: 'dark' }] }), await send({ shots: Array(10).fill({ state: 'x' }) }), await send({ shots: [{ state: 'x' }], state: 'y' })];
+    const spec = path.join(S.artifactDir('component', 'Shot'), 'spec.json');
+    fs.writeFileSync(spec, JSON.stringify({ examples: [{ id: 'open' }] }));
+    const wrong = [await send({ shots: [{ state: 'open' }, { state: 'opne' }] }), await send({ state: 'opne' })];
+    const plain = await send({ shots: [{ state: 'default' }, { state: 'open' }] });
+    fs.writeFileSync(spec, JSON.stringify({ examples: {}, states: [{ id: 'busy' }] }));
+    const odd = [await send({ state: 'bsuy' }), await send({ shots: [{ state: 'busy' }, { state: 'busy', theme: 'dark' }] })];
+    assert.match(odd[0].content[0].text, /no example or state bsuy. It has busy/, 'a broken list does not hide a misspelled state');
+    assert.notEqual(odd[1].isError, true);
+    fs.writeFileSync(spec, JSON.stringify({ examples: {}, states: 3 }));
+    assert.notEqual((await send({ shots: [{ state: 'default' }, { state: 'default', theme: 'dark' }] })).isError, true);
+    fs.rmSync(spec);
+    off();
+    for (const w of wrong) assert.match(w.content[0].text, /has no example or state opne\. It has default, open\./);
+    assert.notEqual(plain.isError, true);
+    assert.deepEqual(asked.slice(0, 1).map((a) => a.shots.map((s) => [s.path, s.width, s.scale])), [[['/view/components/Shot?width=1180&state=open&live=0', 1180, 0.6], ['/view/components/Shot?theme=dark&width=390&state=long&live=0', 390, 1], ['/view/components/Shot?width=1180&state=bad&live=0', 1180, 0.6]]]);
+    assert.deepEqual(out.content.map((c) => c.type), ['text', 'image']);
+    assert.match(out.content[0].text, /Picture 1, row by row from the top left: open \(light, 1180px\); long \(dark, 390px\)\./);
+    assert.match(out.content[0].text, /long \(dark, 390px\) is 3000px tall and shown to 1400px/);
+    assert.match(out.content[0].text, /bad \(light, 1180px\) did not draw: boom/);
+    assert.ok(refused.every((r) => r.isError));
+  });
+
   test('is offered only where Flipbook can take pictures', () => {
     const names = () => toolList().tools.map((t) => t.name);
     assert.equal(names().includes('flipbook_screenshot'), false);
@@ -287,6 +445,17 @@ describe('the screenshot tool', () => {
     const short = differ(white().subarray(0, 64 * 32 * 4), white(), size);
     assert.deepEqual([short.share, short.areas], [0.5, [{ x: 0, y: 32, width: 64, height: 32, count: 2048 }]]);
   });
+});
+
+test('a design process is found beside frames whose process has ended', () => {
+  const frame = (url, osProcessId) => ({ url, osProcessId });
+  const gone = Object.defineProperty({}, 'url', { get: () => { throw new Error('Render frame was disposed before WebFrameMain could be accessed'); } });
+  const page = (pid, frames) => ({ webContents: { mainFrame: { osProcessId: pid, framesInSubtree: frames } } });
+  const ended = { get webContents() { throw new Error('Object has been destroyed'); } };
+  const first = frame('flipbook://designs/designs', 20);
+  const windows = [ended, page(10, [frame('flipbook://localhost/', 10), gone, first, frame('https://example.com/', 40)]), page(11, [gone, frame('flipbook://designs/frame', 30), frame('flipbook://designs/frame', 11), frame('flipbook://designs/frame', 0)])];
+  assert.deepEqual([...designProcesses(windows, 'flipbook://designs').keys()], [20, 30]);
+  assert.equal(designProcesses(windows, 'flipbook://designs').get(20), first);
 });
 
 test('zoom keys work with and without Shift, and leave every other key alone', () => {

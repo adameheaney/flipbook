@@ -34,11 +34,11 @@ function verdict(check, { lint, rendered, spec, kind }) {
   if (def.by === 'spec') {
     if (kind !== 'page') return null;
     const missing = missingPageStates(spec);
-    return missing.length ? { status: 'fails', found: [{ text: `It shows no ${missing.join(', ')} state` }] } : { status: 'passes', found: [] };
+    return missing.length ? { status: 'fails', found: [{ text: `It shows no ${missing.join(', ')} state`, rule: 'page-states' }] } : { status: 'passes', found: [] };
   }
   const found = def.by === 'linter' ? lint : rendered;
   if (!found) return { status: 'unknown', found: [] };
-  const hits = new Map(found.filter((w) => def.rules.includes(w.rule)).map((w) => [w.text, { text: w.text, ...(w.cells?.length ? { cells: w.cells } : {}) }]));
+  const hits = new Map(found.filter((w) => def.rules.includes(w.rule)).map((w) => [w.text, { text: w.text, rule: w.rule, ...(w.cells?.length ? { cells: w.cells } : {}) }]));
   if (hits.size) return { status: 'fails', found: [...hits.values()] };
   const missed = def.by === 'linter'
     ? Boolean(spec?.link) || found.some((w) => w.rule === 'rule-pattern-slow' && w.of === check.rule)

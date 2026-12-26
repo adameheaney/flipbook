@@ -1,6 +1,7 @@
+import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePicture, picturePath, viewPath, parseViewAddress, viewDir, unpackVars } from '../src/viewAddress.ts';
+import { parsePicture, parseTokenSet, picturePath, viewPath, parseViewAddress, viewDir, unpackVars } from '../src/viewAddress.ts';
 import { packVars } from '../server/viewAddress.js';
 
 const cases = [
@@ -24,6 +25,14 @@ test('a view address reads back as what built it', () => {
     assert.equal(back.theme, c.theme || 'light');
     assert.equal(back.shell, c.shell === false ? false : undefined);
   }
+});
+
+test('a variant of a tokens round has an address that reads back, and is no item', () => {
+  const url = new URL(viewPath({ kind: 'tokens', runId: 'r-12', variant: 'B', theme: 'dark', width: 1180, state: 'sample', live: false }), 'http://x');
+  assert.equal(url.pathname, '/view/tokens/round/r-12/b');
+  assert.deepEqual(parseTokenSet(url.pathname, url.search), { runId: 'r-12', variant: 'b', theme: 'dark', width: 1180, part: 'sample', live: false });
+  assert.equal(parseViewAddress(url.pathname, url.search), null);
+  for (const other of ['/view/tokens', '/view/tokens/round/r-12', '/view/tokens/round/r-12/b/c', '/view/components/Button/round/r-12/b']) assert.equal(parseTokenSet(other), null, other);
 });
 
 test('scenes live under /view/scenes and files under pages', () => {

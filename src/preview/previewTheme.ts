@@ -1,7 +1,7 @@
 import type { Theme } from '../types';
 
 const HARNESS_DARK = `
-html[data-theme='dark'] body { background: #131314; }
+@layer studio-page { html[data-theme='dark'] body { background: #131314; } }
 html[data-theme='dark'] .pv-cell { border-color: #303034; }
 html[data-theme='dark'] .pv-grid[data-kind='page'] .pv-label { border-color: #303034; }
 html[data-theme='dark'] .pv-label, html[data-theme='dark'] .pv-group-label { color: #9d9da6; }

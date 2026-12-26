@@ -44,7 +44,7 @@ export function packVars(vars) {
 const enc = encodeURIComponent;
 
 export function viewPath(a) {
-  const base = `${VIEW_PREFIX}${KINDS[a.kind].section}/${enc(a.name)}`;
+  const base = a.kind === 'tokens' ? `${VIEW_PREFIX}tokens` : `${VIEW_PREFIX}${KINDS[a.kind].section}/${enc(a.name)}`;
   const path = a.runId ? `${base}/round/${enc(a.runId)}/${enc(String(a.variant || 'a').toLowerCase())}` : base;
   const q = new URLSearchParams();
   if (a.theme === 'dark') q.set('theme', 'dark');

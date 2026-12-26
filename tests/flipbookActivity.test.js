@@ -1,9 +1,10 @@
+import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildsPicks, drawingLine, earlierPlace, recentDesigns, secondLooks, topCards, whyLook } from '../src/flipbook/activity/rounds.ts';
+import { buildsPicks, drawingLine, earlierPlace, recentDesigns, secondLooks, topCards } from '../src/flipbook/activity/rounds.ts';
 import { askFor, cardsOf, landed } from '../src/flipbook/flip/cards.ts';
 import { ASK_EVERY, createQuiet } from '../src/flipbook/shell/quiet.ts';
 import { roundLine } from '../src/flipbook/shell/places.ts';
@@ -68,10 +69,6 @@ describe('what the Activity list says', () => {
     const token = (id) => ({ type: 'token', id, text: '' });
     const items = [stale('Post', [token('a')]), stale('Home', [token('a')]), stale('About', [token('a')]), stale('Fine', [])];
     assert.deepEqual(secondLooks(items, [run('r', 'Home', [v('a')])]).map((a) => a.name), ['About', 'Post']);
-    assert.equal(whyLook([token('a'), token('a')]), 'A token changed');
-    assert.equal(whyLook([token('a'), token('b'), { type: 'shell', id: 'Main' }]), '2 tokens and its app shell changed');
-    assert.equal(whyLook([{ type: 'app', id: 'x' }]), 'Your app’s own code changed');
-    assert.equal(whyLook([{ type: 'new-kind', id: 'x' }]), 'Something it uses changed');
   });
 
   test('a design that landed is noticed once, and only an open one can be asked for', () => {

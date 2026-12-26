@@ -7,12 +7,14 @@ import { app, BrowserWindow, Menu, dialog, nativeImage, nativeTheme, net, protoc
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
 import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
+import { soonest } from './coverOrder.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
-import { comparePages, shootPage } from './shoot.js';
+import { comparePages, inTime, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
 import { SAVED, createSaved } from './saved.js';
 import { createSource, createTrust } from './signed.js';
+import { designProcesses } from './stuck.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
 import { ACTUAL_FACTOR, zoomAfter, zoomBy } from './zoom.js';
@@ -27,6 +29,7 @@ const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
 const STOP_MS = 3000;
 const PRESS_MS = 5000;
+const SHOW_BY_MS = 1000;
 const LOOK_MS = 4000;
 const STUCK_LOOKS = 3;
 const ASK_MS = 15000;
@@ -207,7 +210,7 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const cover = coverWindow(win, ORIGIN, SEEN, followColor);
   followColor(win);
   mainWindow = win;
-  void cover.drawn.then(() => {
+  const shown = soonest(cover.drawn, SHOW_BY_MS).then(() => {
     if (win.isDestroyed()) return;
     if (quietly) {
       Object.assign(win, { quietly, wasMaximized: maximized });
@@ -219,8 +222,8 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
     }
     else if (maximized) win.maximize();
     else win.show();
-    cover.start();
   });
+  void Promise.all([cover.drawn, shown]).then(() => cover.start());
   win.on('close', () => keepPlace(win));
   win.once('closed', () => {
     mainWindow = null;
@@ -273,7 +276,6 @@ async function revealWorkspace() {
 
 const checks = new Map();
 let server = null;
-let shooting = Promise.resolve();
 
 const jobs = {
   'check-open': ({ id, url }) => {
@@ -287,9 +289,11 @@ const jobs = {
   },
   'check-close': ({ id }) => checks.get(id)?.destroy(),
   shoot: ({ what }) => {
-    const mine = shooting.then(() => (what.design ? comparePages(hiddenWindow, ORIGIN, what, (bits, size) => nativeImage.createFromBitmap(bits, size)) : shootPage(hiddenWindow, ORIGIN, what)));
-    shooting = mine.catch(() => {});
-    return mine;
+    const pictureOf = (bits, size) => nativeImage.createFromBitmap(bits, size);
+    if (what.design) return comparePages(hiddenWindow, ORIGIN, what, pictureOf);
+    if (!what.shots) return shootPage(hiddenWindow, ORIGIN, what);
+    const until = sheetUntil();
+    return inTime(sheetPages(hiddenWindow, ORIGIN, { ...what, until }, pictureOf), what, until);
   },
 };
 
@@ -351,9 +355,7 @@ async function begin({ again = '' } = {}) {
 const stuck = new Map();
 async function endStuckDesigns() {
   const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed());
-  const own = new Set(windows.map((win) => win.webContents.mainFrame.osProcessId));
-  const designs = new Map();
-  for (const win of windows) for (const frame of win.webContents.mainFrame.framesInSubtree) if (frame.url.startsWith(`${DESIGNS}/`) && frame.osProcessId > 0 && !own.has(frame.osProcessId)) designs.set(frame.osProcessId, frame);
+  const designs = designProcesses(windows, DESIGNS);
   for (const pid of stuck.keys()) if (!designs.has(pid)) stuck.delete(pid);
   await Promise.all([...designs].map(async ([pid, frame]) => {
     const answered = await Promise.race([frame.executeJavaScript('1').then(() => true, () => true), new Promise((resolve) => setTimeout(resolve, LOOK_MS, false))]);

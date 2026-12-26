@@ -27,12 +27,24 @@ This runs Flipbook in your browser, for looking inside it or working on it. You 
 ```
 git clone https://github.com/adameheaney/flipbook.git
 cd flipbook
-npm install
+npm ci
 npm run build
 npm start
 ```
 
-Open http://127.0.0.1:5199. The port is 5199 unless `PORT` says otherwise; if it is taken, Flipbook uses the next free one and prints it. Build again after you pull a change to Flipbook, then restart.
+`npm ci` installs exactly the packages Flipbook was tested with. (`npm install` works too, but some versions of npm then change `package-lock.json`, which gets in the way when you pull.)
+
+Open http://127.0.0.1:5199, and leave the terminal open: Flipbook stops with it. The port is 5199 unless `PORT` says otherwise; if it is taken, Flipbook uses the next free one and prints it.
+
+Then connect your agent, with **Connect** in Flipbook or the command it prints, such as this one for Claude Code:
+
+```
+claude mcp add --transport http --scope user flipbook http://127.0.0.1:5199/mcp
+```
+
+Start a new chat in your agent, one that may write in the workspace folder. For the sample workspace that is `workspace/` in the Flipbook folder: `claude --add-dir <that folder>`. [Your first five minutes](#your-first-five-minutes) goes on from there.
+
+To update, pull, run `npm ci` and `npm run build` again, then restart.
 
 To work on Flipbook itself, run `npm run dev` instead: the same app and API in a Vite development server, which reloads as you edit. Its port is set in `vite.config.js`, with the same next-free-port rule.
 

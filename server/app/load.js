@@ -3,10 +3,12 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { transform } from 'lightningcss';
 import { parseSync } from 'oxc-parser';
+import { ASSET } from '../compile/css.js';
 import { onceEach, stampOf } from '../fileStamp.js';
 import { APP_PREFIX, appFile, appPreview } from './files.js';
 import { SWAP_ID, SELF_ID, selfCode, swapCode } from './redesigns.js';
 import { STYLE, MODULE_STYLE, compiled, appStyleText } from './styles.js';
+import { svgComponent, svgSetup } from './svg.js';
 import { jsonIn, slash } from '../paths.js';
 
 const REACT_ID = '\0flipbook-app-react:';
@@ -90,10 +92,13 @@ globalThis.__flipbookAnswers = (request) => {
 };
 `;
 
+const SVG = /\.svg$/i;
+export const svgPart = (file, from) => (SVG.test(file) ? `import { jsx } from 'react/jsx-runtime';\nexport const ReactComponent = ${svgComponent(file, svgSetup(file, from))};\n` : '');
+
 export function appId(file, query) {
   if (query === 'flipbook-answers') return `\0flipbook-app-answers:${file}`;
   if (VANILLA.test(file)) return VANILLA_ID + file;
-  if (query === 'react') return ICON_ID + file;
+  if (query === 'react' || query === 'component') return ICON_ID + file;
   if (query === 'raw' || query === 'inline') return TEXT_ID + file;
   return MODULE_STYLE.test(file) ? MODULE_ID + file : null;
 }
@@ -117,23 +122,20 @@ function moduleCode(file, css, addStyle, app) {
   return `${imports.join('\n')}\nexport default { ${entries.join(', ')} };\n`;
 }
 
-const styleObject = (text) => Object.fromEntries(text.split(';').flatMap((part) => {
-  const at = part.indexOf(':');
-  const name = part.slice(0, at).trim();
-  return at > 0 && name ? [[name.startsWith('--') ? name : name.replace(/-(\w)/g, (_, c) => c.toUpperCase()), part.slice(at + 1).trim()]] : [];
-}));
-
-function svgCode(file) {
-  const svg = fs.readFileSync(file, 'utf8');
-  const open = svg.match(/<svg\b([^>]*)>/i);
-  const props = {};
-  for (const m of (open?.[1] ?? '').matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) {
-    if (m[1].startsWith('xmlns')) continue;
-    if (m[1] === 'style') props.style = styleObject(m[2]);
-    else props[m[1] === 'class' ? 'className' : m[1].replace(/[-:](\w)/g, (_, c) => c.toUpperCase())] = m[2];
-  }
-  const inner = open ? svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')) : '';
-  return `import { jsx } from 'react/jsx-runtime';\nexport default (props) => jsx('svg', { ...${JSON.stringify(props)}, ...props, dangerouslySetInnerHTML: { __html: ${JSON.stringify(inner)} } });\n`;
+const ASSET_URL = /\bnew\s+URL\(\s*(['"`])(\.{1,2}\/[^'"`$?#]+)\1\s*,\s*import\.meta\.url\s*\)/g;
+export function assetUrls(code, file, { inputs, inApp }) {
+  if (!code.includes('import.meta.url')) return code;
+  const imports = [];
+  const out = code.replace(ASSET_URL, (whole, _quote, spec) => {
+    if (!ASSET.test(spec)) return whole;
+    const at = path.resolve(path.dirname(file), spec);
+    if (!inApp(at)) return whole;
+    inputs.set(at, stampOf(at));
+    if (!fs.existsSync(at)) return whole;
+    imports.push(`import flipbookAsset${imports.length} from ${JSON.stringify(`${spec}?url`)};`);
+    return `new URL(flipbookAsset${imports.length - 1}, location.href)`;
+  });
+  return imports.length ? `${out}\n${imports.join('\n')}\n` : code;
 }
 
 const SERVER_FILE = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*(['"])use server\1/;
@@ -143,7 +145,7 @@ export function serverActions(file, code) {
   return ["const act = () => new Promise(() => {});", ...names.map((n) => (n === 'default' ? 'export default act;' : `export { act as ${n} };`))].join('\n') + '\n';
 }
 
-export async function loadApp(id, { app, root, inputs, addStyle, inline, changes, once }) {
+export async function loadApp(id, { app, root, home, inputs, addStyle, inline, changes, once }) {
   const js = (code) => ({ code, moduleType: 'js' });
   if (id.startsWith(REACT_ID)) return js(legacyReactCode(id.slice(REACT_ID.length)));
   if (id.startsWith(ENTRY_ID)) return js(entryCode(id.slice(ENTRY_ID.length), { root, inputs, addStyle }));
@@ -162,7 +164,7 @@ export async function loadApp(id, { app, root, inputs, addStyle, inline, changes
   if (!at) return null;
   const file = id.slice(at.length);
   inputs.set(file, stampOf(file));
-  if (at === ICON_ID) return js(svgCode(file));
+  if (at === ICON_ID) return js(`import { jsx } from 'react/jsx-runtime';\nexport const ReactComponent = ${svgComponent(file, svgSetup(file, { app, home, inputs, once }))};\nexport default ReactComponent;\n`);
   if (at === VANILLA_ID) {
     const got = await compiled('vanilla', file, { app, root });
     for (const [f, at] of got.stamps) inputs.set(f, at);

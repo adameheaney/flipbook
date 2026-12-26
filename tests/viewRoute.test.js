@@ -1,3 +1,4 @@
+import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewRewrite, VIEW_PAGE } from '../server/viewRoute.js';

@@ -3,7 +3,7 @@ import { parseSync } from 'oxc-parser';
 
 const WORTH = new RegExp([
   'module\\.exports|(?:^|[^.\\w])exports\\.|\\brequire\\s*\\(|\\bextends\\s+[\\w.]{0,60}Component\\b|Object\\.assign\\s*\\(',
-  'export\\s+default\\s+(?:\\{|class\\b|[\\w.]{1,80}\\s*\\(|function\\s+[a-z_]|[\\w$]{1,80}\\s*;?\\s*$)',
+  'export\\s+default\\s+(?:\\{|class\\b|styled\\b|[\\w.]{1,80}\\s*\\(|function\\s+[a-z_]|[\\w$]{1,80}\\s*;?\\s*$)',
   '(?:const|let|var)\\s+\\p{Lu}[\\p{L}\\p{N}]{0,80}\\s*(?::[^=\\n]{0,200})?=\\s*[\\w.]{1,80}\\s*(?:<[^=\\n]{0,200}>)?\\s*[(\`]',
   '^\\s*(?:export\\s*=|(?:export\\s+)?(?:namespace|module)\\s+\\p{Lu}|(?:export\\s+)?(?:let|var)\\s+\\p{Lu}[^=;\\n]{0,200}(?:;|$))',
 ].join('|'), 'mu');
@@ -32,6 +32,24 @@ const calleeName = (n) => {
   if (at?.type === 'TaggedTemplateExpression') return calleeName(at.tag);
   if (at?.type === 'MemberExpression') return at.object.type === 'Identifier' && at.object.name === 'styled' ? 'styled' : at.property.name;
   return at?.type === 'Identifier' ? at.name : null;
+};
+const STYLES_FILE = /(?:^|[./])style[sd]?\.[^./]+$/i;
+const styledTag = (n) => {
+  const styled = (at) => at?.type === 'Identifier' && at.name === 'styled';
+  for (let at = unwrap(n); at; ) {
+    if (at.type === 'TaggedTemplateExpression') at = unwrap(at.tag);
+    else if (at.type === 'MemberExpression') {
+      if (styled(at.object)) return at.computed ? null : JSON.stringify(at.property.name);
+      at = unwrap(at.object);
+    } else if (at.type === 'CallExpression') {
+      if (!styled(at.callee)) at = unwrap(at.callee);
+      else {
+        const made = unwrap(at.arguments[0]);
+        return typeof made?.value === 'string' ? JSON.stringify(made.value) : made?.type === 'Identifier' && PASCAL.test(made.name) ? made.name : null;
+      }
+    } else return null;
+  }
+  return null;
 };
 const firstArg = (n) => {
   let at = unwrap(n);
@@ -107,6 +125,8 @@ export function plainSource(file, text) {
   };
   const asValue = (value, name) => (isComponentClass(value) ? classAsFunction(value, name)?.code : null) ?? cut(value);
   const isFunction = (value) => /^(?:ArrowFunction|Function|Class)Expression$/.test(value?.type ?? '');
+  const maybeStyled = !STYLES_FILE.test(file);
+  const isDefaultName = (name) => program.body.some((s) => s.type === 'ExportDefaultDeclaration' && s.declaration.name === name);
   const tagOf = (template) => {
     if (calleeName(template) === 'styled' && !ownStyled) return null;
     let tag = unwrap(template.tag);
@@ -115,6 +135,10 @@ export function plainSource(file, text) {
     if (typeof first?.value === 'string' && /^[a-z][a-z\d-]*$/.test(first.value)) return JSON.stringify(first.value);
     if (first?.type === 'Identifier' && PASCAL.test(first.name)) return first.name;
     return tag?.type === 'MemberExpression' && !tag.computed ? JSON.stringify(tag.property.name) : null;
+  };
+  const styledCode = (made, tag) => {
+    const typed = made.typeArguments ?? unwrap(made.tag ?? made.callee)?.typeArguments;
+    return `(props${typed?.params?.[0] ? `: ${cut(typed.params[0])}` : ''}) => createElement(${tag}, props)`;
   };
   const flatten = (raw, node) => {
     const isDefault = program.body.some((s) => (s.type === 'ExportDefaultDeclaration' ? s.declaration.name : s.type === 'TSExportAssignment' ? s.expression.name : null) === node.id.name);
@@ -187,6 +211,11 @@ export function plainSource(file, text) {
         if (names) added.push(`import ${names} from ${JSON.stringify(init.arguments[0].value)};`);
         continue;
       }
+      const piece = maybeStyled && !ownStyled && v.id.name === own && (exported.has(own) || isDefaultName(own)) ? styledTag(init) : null;
+      if (piece) {
+        edits.push({ start: init.start, end: init.end, text: styledCode(init, piece) });
+        continue;
+      }
       if (init?.type === 'TaggedTemplateExpression' && raw.type === 'ExportNamedDeclaration' && v.id.type === 'Identifier' && PASCAL.test(v.id.name)) {
         const tag = tagOf(init);
         if (!tag) continue;
@@ -216,7 +245,9 @@ export function plainSource(file, text) {
     }
     if (isDefault) {
       const value = unwrap(node);
-      if (value.type === 'ObjectExpression') fromObject(value, 'default');
+      const piece = ownStyled || !maybeStyled ? null : styledTag(value);
+      if (piece) edits.push({ start: node.start, end: node.end, text: styledCode(value, piece) });
+      else if (value.type === 'ObjectExpression') fromObject(value, 'default');
       else if (value.type === 'Identifier' && objects.has(value.name)) fromObject(objects.get(value.name), 'default');
       else if (value.type === 'CallExpression') {
         const name = calleeName(value);

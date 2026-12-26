@@ -197,7 +197,7 @@ describe('stale detection (builtAgainst)', () => {
     const raw = structuredClone(TOKENS);
     raw.color.blue[600].$value = '#1e40af';
     put('tokens.json', raw);
-    assert.deepEqual(stale(), [{ type: 'token', id: 'color-accent', text: 'Token --color-accent changed from #2563eb to #1e40af' }]);
+    assert.deepEqual(stale(), [{ type: 'token', id: 'color-accent', text: 'Token --color-accent changed from #2563eb to #1e40af', was: '#2563eb', now: '#1e40af' }]);
   });
 
   test('a removed token is reported', () => {

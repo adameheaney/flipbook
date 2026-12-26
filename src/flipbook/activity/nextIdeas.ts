@@ -5,7 +5,8 @@ import { addressOf, itemPlace, placeOf } from '../shell/address.ts';
 import { buildAsk, directionsAsk } from '../shell/asks.ts';
 import { spoken } from '../shell/places.ts';
 import { partsOf, type Known, type PartId } from './missing.ts';
-import { recentDesigns, secondLooks, whyLook } from './rounds.ts';
+import { recentDesigns, secondLooks } from './rounds.ts';
+import { sharedChanges, whyLook } from '../whatChanged.ts';
 
 export type Idea = { id: string; title: string; line: string; does?: string; href?: string; ask?: string; make?: 'scene' | 'component'; anytime?: boolean };
 type Asked = { project: Known & Pick<Project, 'product'>; runs: Run[]; board: Pick<Board, 'pins' | 'broken'> | null; hidden: boolean; sample?: boolean };
@@ -25,7 +26,8 @@ function lookAgain(looks: Artifact[]): Idea[] {
   if (!looks.length) return [];
   const [first] = looks;
   const one = looks.length === 1;
-  return [{ id: 'looks', title: one ? `Look at ${spoken(first.name)} again` : `Look at ${looks.length} designs again`, line: one ? `${whyLook(first.stale)} since you approved it.` : 'Something under them changed since you approved them. They are in the list.', does: one ? 'Open it' : 'Open the first one', href: hrefOf(first) }];
+  const same = sharedChanges(looks).find((c) => c.count === looks.length);
+  return [{ id: 'looks', title: one ? `Look at ${spoken(first.name)} again` : `Look at ${looks.length} designs again`, line: one ? `${whyLook(first.stale)}.` : `${same ? same.line : 'Something they use changed since you approved them.'} They are in the list.`, does: one ? 'Open it' : 'Open the first one', href: hrefOf(first) }];
 }
 
 export function nextIdeas({ project, runs, board, hidden, sample = false }: Asked): Idea[] {

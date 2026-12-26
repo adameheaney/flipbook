@@ -1,11 +1,11 @@
 import type { Extent } from '../preview/frameFit';
-import type { LoadFailure } from '../preview/loadProblem';
+import type { Crash, LoadFailure } from '../preview/loadProblem';
 import { distanceToView } from '../preview/drawQueue';
 import type { Force } from '../preview/previewLayers';
 import { COMPILED_EVENT, filesOfEvent } from '../preview/compiledDesign';
 import { comboOf } from '../flipbook/shell/shortcuts';
 import { designsOrigin, FRAME_ALLOW, FRAME_SANDBOX, frameUrl, runtimeUrl } from './address';
-import { packOverride, readAmount, readExtent, readFailure, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
+import { packOverride, readAmount, readCrash, readExtent, readFailure, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
 
 type Look0 = Omit<Look, 'override'> & { override?: Values };
 export type DesignOptions = Omit<Mounting, 'override'> & {
@@ -13,11 +13,14 @@ export type DesignOptions = Omit<Mounting, 'override'> & {
   onSize: (seen: Extent) => void;
   onWait?: (waiting: boolean) => void;
   onFail?: (failure: LoadFailure | null) => void;
+  onCrash?: (crash: Crash) => void;
 };
 export type Design = {
   set: (look: Look0) => void;
   settled: (signal?: AbortSignal) => Promise<Settled>;
   measure: () => Promise<Measured>;
+  moves: () => boolean;
+  cue: () => Promise<boolean>;
   watch: (seen: (now: Measured) => void) => () => void;
   point: (seen: (what: Pointed) => void) => () => void;
   track: (spots: TrackedSpot[], seen: (now: Tracked) => void) => () => void;
@@ -27,13 +30,16 @@ export type Design = {
   scrollTo: (top: number) => void;
   destroy: () => void;
 };
-type Live = { id: number; frame: HTMLIFrameElement; opts: DesignOptions; look: Look0; waiting: boolean; aside: boolean; top: number; back: number; loading?: () => void; watchers: Set<(now: Measured) => void>; pointers: Set<{ seen: (what: Pointed) => void }>; trackers: Set<{ spots: TrackedSpot[]; seen: (now: Tracked) => void }>; scrollers: Set<(top: number) => void> };
+type Live = { id: number; frame: HTMLIFrameElement; opts: DesignOptions; look: Look0; waiting: boolean; moves: boolean; aside: boolean; top: number; back: number; loading?: () => void; watchers: Set<(now: Measured) => void>; pointers: Set<{ seen: (what: Pointed) => void }>; trackers: Set<{ spots: TrackedSpot[]; seen: (now: Tracked) => void }>; scrollers: Set<(top: number) => void> };
 
 const PING_MS = 5_000;
 const STUCK_MS = 15_000;
 const AGAIN_MS = 10_000;
 const FIRST_MS = 20_000;
+const HELD_MS = 60_000;
+const HELD_AGAIN_MS = 30_000;
 const NOT_FROM_DESIGNS = new Set(['ctrl+z', 'ctrl+shift+z', 'ctrl+y']);
+const CUE_MS = 1_000;
 const LOST_MOST = 3;
 const LOST_WITHIN_MS = 5 * 60_000;
 
@@ -52,7 +58,26 @@ let drawing = 0;
 let mends = true;
 let retried = false;
 let losses: number[] = [];
+let openedAt = 0;
+let stuckBefore = false;
 let waitingToSend: ToDesigns[] = [];
+
+const STUCK_KEY = 'flipbook.designs.stuck';
+function rememberStuck(stuck: boolean) {
+  try {
+    if (stuck) localStorage.setItem(STUCK_KEY, '1');
+    else localStorage.removeItem(STUCK_KEY);
+  } catch {
+    return;
+  }
+}
+function wasStuck() {
+  try {
+    return localStorage.getItem(STUCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export const designIn = (frame: HTMLIFrameElement | null | undefined): Design | null => (frame ? (byFrame.get(frame) ?? null) : null);
 export const heardDesignsAt = () => heardAt;
@@ -76,7 +101,7 @@ const packed = ({ override, ...look }: Look0): Look => ({ ...look, ...(override 
 const awayOf = (frame: HTMLIFrameElement) => (frame.isConnected ? distanceToView(frame.getBoundingClientRect(), window.innerWidth, window.innerHeight) : Infinity);
 
 function mounting({ opts, look }: Live, reset: boolean): Mounting {
-  const { onSize: _size, onWait: _wait, onFail: _fail, override: _override, ...plain } = opts;
+  const { onSize: _size, onWait: _wait, onFail: _fail, onCrash: _crash, override: _override, ...plain } = opts;
   return { ...plain, ...packed(look), reset: reset || opts.reset };
 }
 
@@ -123,7 +148,8 @@ function onReady() {
   const lost = lostAt > 0;
   const again = wasReady && !lost;
   wasReady = ready = true;
-  lostAt = drawing = 0;
+  lostAt = openedAt = drawing = 0;
+  if (mends) rememberStuck(false);
   heardAt = Date.now();
   if (again) refuseAll('The designs were loaded again');
   tellKeys();
@@ -167,6 +193,7 @@ function hear(message: FromDesigns) {
   else if (message.t === 'shown') {
     if (!one.waiting) return;
     one.waiting = false;
+    one.moves = message.moves === true;
     delete one.frame.dataset.wait;
     one.opts.onWait?.(false);
     if (one.watchers.size) send({ t: 'watch', id: one.id, on: true });
@@ -175,7 +202,10 @@ function hear(message: FromDesigns) {
     if (one.back) send({ t: 'scroll', id: one.id, top: one.back });
     one.back = 0;
   } else if (message.t === 'fail') one.opts.onFail?.(readFailure(message.failure));
-  else if (message.t === 'drawing') drawing = message.on ? one.id : 0;
+  else if (message.t === 'crash') {
+    const crash = readCrash(message.crash);
+    if (crash) one.opts.onCrash?.(crash);
+  } else if (message.t === 'drawing') drawing = message.on ? one.id : 0;
   else if (message.t === 'scrolled') {
     one.top = readAmount(message.top, 1_000_000);
     for (const seen of one.scrollers) seen(one.top);
@@ -206,9 +236,23 @@ function setAside(one: Live, sure: boolean) {
   one.opts.onFail?.({ headline: `${one.opts.name} can't be drawn: ${why}`, where: '', details: '', check: sure ? 'The design never stops working' : 'The designs stopped answering', ...(sure ? {} : { lost: true }) });
 }
 
+type Unopened = { name: string; onFail: (failure: LoadFailure) => void };
+const unopened = new Set<Unopened>();
+export function whileUnopened(one: Unopened) {
+  unopened.add(one);
+  return () => void unopened.delete(one);
+}
+
+const heldUp = (name: string): LoadFailure => ({ headline: `${name} didn't load: a design that never stops working holds up every preview`, where: '', details: '', check: 'The previews did not start again', lost: true, held: true });
+function sayHeld() {
+  for (const one of live.values()) if (!one.aside) one.opts.onFail?.(heldUp(one.opts.name));
+  for (const one of unopened) one.onFail(heldUp(one.name));
+}
+
 function lose(now: number) {
   const stuck = live.get(drawing);
   lostAt = triedAt = now;
+  rememberStuck(true);
   ready = false;
   drawing = 0;
   if (stuck) {
@@ -226,6 +270,12 @@ function checkStuck() {
   const slept = now - lookedAt > PING_MS * 2;
   lookedAt = now;
   if (!ready) {
+    if (slept || document.hidden) {
+      lostAt &&= now;
+      openedAt &&= now;
+    }
+    const waited = now - (lostAt || openedAt);
+    if (mends && waited >= (lostAt ? AGAIN_MS * 2 : stuckBefore ? HELD_AGAIN_MS : HELD_MS)) sayHeld();
     if (!mends || now - triedAt < (lostAt ? AGAIN_MS : FIRST_MS)) return;
     triedAt = now;
     retried = true;
@@ -249,6 +299,7 @@ function followFiles(e: Event) {
 
 function open() {
   if (runtime) return;
+  stuckBefore = wasStuck();
   runtime = document.createElement('iframe');
   runtime.name = 'designs';
   runtime.title = '';
@@ -267,7 +318,7 @@ function open() {
   window.addEventListener('scroll', soon, { capture: true, passive: true });
   window.addEventListener('resize', soon);
   window.addEventListener(COMPILED_EVENT, followFiles);
-  heardAt = triedAt = lookedAt = Date.now();
+  heardAt = triedAt = lookedAt = openedAt = Date.now();
   setInterval(checkStuck, PING_MS);
   document.body.append(runtime);
 }
@@ -304,7 +355,7 @@ export const nextFrameName = () => `design-${++frames}`;
 
 export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Design {
   const { state, props, override, force, vars, framed, over, spotlight } = opts;
-  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
+  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, moves: false, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
   live.set(one.id, one);
   frame.dataset.wait = '';
   opts.onWait?.(true);
@@ -316,6 +367,13 @@ export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Desi
     },
     settled: (signal) => callDesigns<Settled>('settled', [one.id], signal),
     measure: () => callDesigns('measure', [one.id]).then(readMeasured),
+    moves: () => one.moves,
+    cue: async () => {
+      if (!one.moves) return false;
+      one.moves = false;
+      const late = new Promise<false>((done) => setTimeout(() => done(false), CUE_MS));
+      return (await Promise.race([callDesigns('cue', [one.id]), late]).catch(() => false)) === true;
+    },
     watch(seen) {
       one.watchers.add(seen);
       send({ t: 'watch', id: one.id, on: true });

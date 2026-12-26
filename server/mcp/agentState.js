@@ -28,6 +28,8 @@ export const checkerReady = () => checker?.ready() ?? false;
 
 export const canDraw = checkerReady;
 
+export const hungDesigns = () => checker?.hung?.() ?? [];
+
 
 export const heardChecker = ({ id, busy, doing } = {}) => checker?.heard({ id: String(id || ''), busy, doing }) ?? { othersInView: true };
 

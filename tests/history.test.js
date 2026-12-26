@@ -62,6 +62,52 @@ describe('history: approvals', () => {
   });
 });
 
+describe('history: an approval by the agent after the step', () => {
+  beforeEach(() => {
+    resetRoot();
+    fs.rmSync(path.join(ROOT, 'runs', '.history'), { recursive: true, force: true });
+  });
+  const css = path.join(ROOT, 'components', 'Chip', 'Chip.css');
+  const spec = () => S.getArtifact('component', 'Chip').spec;
+  const agentRevises = () => {
+    S.saveRun({ id: 'r2', kind: 'component', name: 'Chip', brief: 'b', createdAt: '2026-01-02T00:00:00Z', variants: [{ id: 'a', status: 'ready' }] });
+    put('runs/r2/a/Chip.tsx', 'export const Chip = () => null;\n');
+    put('runs/r2/a/Chip.css', '.ds-chip { color: var(--color-text); }\n');
+    put('runs/r2/a/spec.json', { description: 'New', states: [{ id: 'default' }], transitions: [] });
+    S.approveVariant('r2', 'a');
+  };
+
+  test('undo and redo of a review keep which round the design came from', async () => {
+    round();
+    S.approveVariant('r1', 'a');
+    await H.track('Reviewed Chip', () => S.markReviewed('component', 'Chip'));
+    agentRevises();
+    const now = spec();
+    const text = fs.readFileSync(path.join(ROOT, 'components', 'Chip', 'spec.json'), 'utf8');
+    assert.deepEqual(now.approvedFrom, { run: 'r2', variant: 'a' });
+    H.undo();
+    assert.deepEqual(spec(), now);
+    H.redo();
+    assert.deepEqual(spec(), now);
+    assert.equal(fs.readFileSync(path.join(ROOT, 'components', 'Chip', 'spec.json'), 'utf8').endsWith('}\n'), text.endsWith('}\n'));
+    assert.match(fs.readFileSync(css, 'utf8'), /--color-text/);
+  });
+
+  test('the step itself is still taken back', async () => {
+    round();
+    S.approveVariant('r1', 'a');
+    await H.track('Moved Chip to Forms', () => S.setGroup('component', 'Chip', 'Forms'));
+    agentRevises();
+    assert.equal(spec().group, 'Forms');
+    H.undo();
+    assert.equal(spec().group, undefined);
+    assert.deepEqual(spec().approvedFrom, { run: 'r2', variant: 'a' });
+    H.redo();
+    assert.equal(spec().group, 'Forms');
+    assert.deepEqual(spec().approvedFrom, { run: 'r2', variant: 'a' });
+  });
+});
+
 describe('history: an action that fails partway', () => {
   beforeEach(() => {
     resetRoot();

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { parseSync } from 'oxc-parser';
 import { resolveFile } from '../resolveFile.js';
 import { APP_PREFIX, same, isSecret, standInFor, RELINK, relinked } from './files.js';
+import { frontendHome } from '../compile/packages.js';
+import { svgIsComponent } from './svg.js';
 import { slash } from '../paths.js';
 import { listDir, readJsonShared } from '../store/files.js';
 
@@ -35,7 +37,8 @@ export function appSeed(replaces, name, { app, root }) {
   const file = path.join(app, replaces.file);
   const standIn = standInFor(file, { app, root });
   const text = fs.readFileSync(standIn ?? file, 'utf8').replace(/\r\n/g, '\n');
-  let code = standIn ? text : relinked(text, file, { app, root });
+  const home = standIn ? null : frontendHome(root);
+  let code = standIn ? text : relinked(text, file, { app, root, asPart: (at) => svgIsComponent(at, { app, home }) });
   if (replaces.export === 'default') {
     const named = defaultName(code);
     if (named === name && namedExport(code, name)) return code;

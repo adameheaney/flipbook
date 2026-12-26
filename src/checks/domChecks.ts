@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, offScreen, parseColor, pinnedPart, ratioText, roomFor, samplePoints, scrollCut, SHORT_TEXT, shownChars, slippedOff, sourceLabel, spacedEnough, spills, textContrast, widthOfDesign, withNote, type Backing, type RGBA, type Under, withoutAddress } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -65,7 +65,49 @@ export type Spill = { px: number; part: string };
 
 export const spillText = (cell: string, { px, part }: Spill, tail: string) => `${cell} runs ${px}px past ${tail} (it starts at ${part})`;
 
-export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
+function cutsOf(el: Element, stage: Element, win: Window): Rect[] {
+  const out: Rect[] = [];
+  let { position } = win.getComputedStyle(el);
+  for (let n = el.parentElement; n && n !== stage && position !== 'fixed'; n = n.parentElement) {
+    const cs = win.getComputedStyle(n);
+    if (position === 'absolute' && cs.position === 'static' && cs.transform === 'none') continue;
+    position = cs.position;
+    out.push(scrollCut(rectOf(n), cs));
+  }
+  return out;
+}
+
+const OUT_OF_FLOW = /^(?:absolute|fixed)$/;
+
+function openLayer(el: Element, stage: Element, win: Window): Element | null {
+  const near = el.closest(LAYER);
+  const layer = near && stage.contains(near) ? near : null;
+  for (let n: Element | null = el; n && n !== stage; n = n.parentElement) {
+    if (!OUT_OF_FLOW.test(win.getComputedStyle(n).position)) continue;
+    if (layer ? n.contains(layer) : Array.from(n.querySelectorAll(LAYER)).some((l) => visible(l, win))) return layerNear(rectOf(layer || n), rectOf(stage)) ? layer || n : null;
+  }
+  return null;
+}
+
+const pinnedIn = (el: Element, stage: Element, win: Window) => pinnedPart(el, stage, (n) => win.getComputedStyle(n));
+function hiddenIn(el: Element, stage: Element, win: Window): boolean {
+  if (el.closest('[aria-hidden="true"], [inert]')) return true;
+  for (let n: Element | null = el; n && n !== stage; n = n.parentElement) if (Number(win.getComputedStyle(n).opacity) === 0) return true;
+  return false;
+}
+
+export function pinnedLefts(doc: Document, win: Window): Map<Element, number> {
+  const width = doc.documentElement.clientWidth;
+  const out = new Map<Element, number>();
+  for (const stage of Array.from(doc.querySelectorAll('.pv-stage'))) {
+    for (const el of Array.from(stage.querySelectorAll('*'))) if (pinnedIn(el, stage, win) && !offScreen(rectOf(el), width) && !hiddenIn(el, stage, win)) out.set(el, rectOf(el).left);
+  }
+  return out;
+}
+
+const hasOwnText = (el: Element) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim());
+
+export function overflowIn(doc: Document, win: Window, sideBySide = false, wideLefts?: Map<Element, number>): Map<string, Spill> {
   const out = new Map<string, Spill>();
   const width = doc.documentElement.clientWidth;
   const stages = Array.from(doc.querySelectorAll('.pv-stage'));
@@ -79,10 +121,15 @@ export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
       if (box.right - box.left <= 1 || box.bottom - box.top <= 1) continue;
       if (box.right <= frame.right + 1.5 && box.left >= frame.left - 1.5) continue;
       const cs = win.getComputedStyle(el);
-      if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'none') continue;
+      if ((cs.position === 'fixed' && !hasOwnText(el)) || cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const pinned = pinnedIn(el, stage, win);
+      if (pinned && (hiddenIn(el, stage, win) || (offScreen(box, width) && !slippedOff(box, wideLefts?.get(el), width)))) continue;
+      const room = roomFor(frame, Boolean(pinned), width);
       const clips: Rect[] = [];
-      for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
-      const px = spills(frame, box, clips);
+      for (let n = el.parentElement; n && n !== stage && n !== pinned?.parentElement; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
+      const past = spills(room, box, clips);
+      const layer = past && sideBySide ? openLayer(el, stage, win) : null;
+      const px = layer ? layerSpill(rectOf(layer), box, win.innerWidth) : past;
       if (px && !part) part = partOf(el);
       worst = Math.max(worst, px);
     }
@@ -92,7 +139,7 @@ export function overflowIn(doc: Document, win: Window): Map<string, Spill> {
   return out;
 }
 
-export function overlapIn(doc: Document, win: Window): string[] {
+export function overlapIn(doc: Document, win: Window, sideBySide = false): string[] {
   const out: string[] = [];
   const width = doc.documentElement.clientWidth;
   const height = doc.documentElement.clientHeight;
@@ -100,14 +147,24 @@ export function overlapIn(doc: Document, win: Window): string[] {
     for (const el of Array.from(stage.querySelectorAll<HTMLElement>(CONTROLS))) {
       if (el.closest(DISABLED) || !visible(el, win) || win.getComputedStyle(el).pointerEvents === 'none') continue;
       let cover: Element | null = null;
+      const cuts = cutsOf(el, stage, win);
+      const open = sideBySide && openLayer(el, stage, win);
+      const pinned = pinnedIn(el, stage, win);
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
-        if (x < 0 || y < 0 || x >= width || y >= height) return 'none' as const;
-        const hit = doc.elementFromPoint(x, y);
+        if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, cuts)) return 'none' as const;
+        const hit = doc.elementsFromPoint(x, y).find((n) => {
+          const other = n.closest('.pv-stage');
+          if (pinned) return other === stage || (!other && !n.querySelector('.pv-stage'));
+          if (other && other !== stage && pinnedIn(n, other, win)) return false;
+          return !sideBySide || !other || other === stage || !(open || openLayer(n, other, win));
+        });
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');
         if (label && (label.contains(el) || (el.id && label.getAttribute('for') === el.id))) return 'self' as const;
         const other = hit.closest('.pv-stage');
-        const counts = other ? other !== stage || (Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed') : false;
+        const reaches = Boolean(other) && other !== stage;
+        const inside = other === stage && Boolean(hit.closest(CONTROLS)) && !hit.closest(LAYER) && win.getComputedStyle(hit).position !== 'fixed';
+        const counts = reaches || inside;
         if (counts) cover ||= hit;
         return counts ? ('other' as const) : ('none' as const);
       });
@@ -385,7 +442,14 @@ export function clippedIn(doc: Document, win: Window): string[] {
   return out;
 }
 
-export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
+function designWidth(stage: Element, win: Window, inWide?: number): number {
+  const roots = Array.from(stage.children).filter((c) => visible(c as HTMLElement, win));
+  return widthOfDesign(roots.map((c) => c.getBoundingClientRect().width), stage.getBoundingClientRect().width, inWide);
+}
+
+export const designWidths = (doc: Document, win: Window) => new Map(Array.from(doc.querySelectorAll('.pv-stage'), (stage) => [stage, designWidth(stage, win)]));
+
+export function squeezedIn(doc: Document, win: Window, inWide?: Map<Element, number>): string[] {
   const out: string[] = [];
   for (const stage of Array.from(doc.querySelectorAll('.pv-stage'))) {
     for (const el of Array.from(stage.querySelectorAll<HTMLElement>('*'))) {
@@ -395,8 +459,8 @@ export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
       const size = parseFloat(cs.fontSize) || 14;
       const line = parseFloat(cs.lineHeight) || size * 1.4;
       const box = el.getBoundingClientRect();
-      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length)) continue;
-      out.push(`In ${cellQ(stage)}${wide ? '' : ' in a narrow frame'}, ${quoted(own)} is squeezed into a column ${Math.round(box.width)}px wide, about a word to a line: let what sits beside it (an action, a button, a meta column) move below the text when the width runs out`);
+      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length, designWidth(stage, win, inWide?.get(stage)))) continue;
+      out.push(`In ${cellQ(stage)}${inWide ? ' in a narrow frame' : ''}, ${quoted(own)} is squeezed into a column ${Math.round(box.width)}px wide, about a word to a line: let what sits beside it (an action, a button, a meta column) move below the text when the width runs out`);
       break;
     }
   }
@@ -562,11 +626,41 @@ export function drawnIn(doc: Document, win: Window): number {
   return drawn || outsideStages(doc).filter((c) => !failedIn(c) && !c.matches('.pv-error') && drawsIn(c, win)).length;
 }
 
-export function lookLines(stage: Element, win: Window): string[] {
-  const origin = stage.getBoundingClientRect();
+const CONTENT = ['d', 'src', 'href', 'points', 'viewBox', 'placeholder'];
+
+const ALSO_SEEN = ['textAlign', 'textTransform', 'textDecorationLine', 'whiteSpace', 'visibility', 'transform', 'rotate', 'scale', 'translate', 'clipPath', 'maskImage', 'backdropFilter', 'backgroundPosition', 'backgroundSize', 'backgroundRepeat', 'objectFit', 'objectPosition', 'overflowX', 'overflowY', 'zIndex', 'strokeWidth', 'strokeDasharray', 'listStyleType', 'mixBlendMode', 'borderBottomStyle', 'borderLeftStyle', 'borderRightStyle'] as const;
+
+export function drawnLines(doc: Document, win: Window): string[] {
+  const stages = Array.from(doc.querySelectorAll('.pv-stage'));
+  const inside = (root: Element) => Array.from(root.querySelectorAll('*'));
+  const outside = outsideStages(doc).filter((c) => !stages.some((s) => c.contains(s))).flatMap((c) => [c, ...inside(c)]);
+  const [address = ''] = /^[a-z][\w+.-]*:\/\/[^/]*/i.exec(doc.baseURI) ?? [];
+  return [...stages.map((s) => [inside(s), s] as const), [outside, doc.documentElement] as const].flatMap(([els, from]) => [...lookOf(els, from, win), ...saidBy(els, from, win)]).map((line) => withoutAddress(line, address));
+}
+
+function saidBy(els: Element[], from: Element, win: Window): string[] {
+  const origin = from.getBoundingClientRect();
+  const range = from.ownerDocument.createRange();
+  const values = (cs: CSSStyleDeclaration) => ALSO_SEEN.map((k) => cs[k]);
+  return els.slice(0, LOOK_MAX).map((el) => {
+    const texts = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent?.trim()).map((n) => {
+      range.selectNodeContents(n);
+      const b = range.getBoundingClientRect();
+      return `${n.textContent!.trim()}@${Math.round(b.left - origin.left)},${Math.round(b.top - origin.top)}`;
+    });
+    const pseudo = ['::before', '::after'].map((p) => win.getComputedStyle(el, p)).filter((ps) => ps.content && ps.content !== 'none' && ps.content !== 'normal').map((ps) => `${ps.content} ${values(ps).join('|')}`);
+    const typed = `${'value' in el ? String(el.value) : ''}${'checked' in el && el.checked ? ' checked' : ''}`;
+    return [...texts, typed, ...CONTENT.map((name) => el.getAttribute(name) ?? ''), ...values(win.getComputedStyle(el)), ...pseudo].join('|');
+  });
+}
+
+export const lookLines = (stage: Element, win: Window): string[] => lookOf(Array.from(stage.querySelectorAll('*')), stage, win);
+
+function lookOf(els: Element[], from: Element, win: Window): string[] {
+  const origin = from.getBoundingClientRect();
   const values = (cs: CSSStyleDeclaration) => LOOK_PROPS.map((k) => cs[k]);
   const out: string[] = [];
-  for (const el of Array.from(stage.querySelectorAll('*')).slice(0, LOOK_MAX)) {
+  for (const el of els.slice(0, LOOK_MAX)) {
     const cs = win.getComputedStyle(el);
     if (cs.display === 'none') continue;
     const b = el.getBoundingClientRect();

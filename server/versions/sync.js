@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { ITEM_KINDS } from '../kinds.js';
-import { DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { damaged, DIRS, FOUNDATIONS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, tokensUnder, inWords, summarize } from './changes.js';
 import { kebab } from '../text.js';
 import { besideAppImports } from '../appImports.js';
@@ -124,6 +124,8 @@ function namesItem(d, kind, name) {
       return kind === 'rules';
     case 'product-changed':
       return kind === 'product';
+    case 'design-brief-changed':
+      return kind === 'design-brief';
     case 'approved':
     case 'tuned':
     case 'built-in-app':
@@ -150,6 +152,12 @@ function provenance(kind, name, changes, records) {
   const by = mine.at(-1);
   const what = summarize(changes);
   const described = changes.length > 0;
+  const outside = {
+    label: described && !changes.some((c) => c.startsWith('Styles changed') || c.startsWith('Structure')) ? what : 'Edited outside Flipbook',
+    source: { type: 'external' },
+    note: isItem(kind) ? 'The files changed on disk: an editor, an agent or git.' : 'The file changed on disk: an editor, an agent or git.',
+  };
+  if (by?.by === 'file' && !byAgent) return outside;
   switch (by?.action) {
     case 'approved': {
       const from = bookkeeping(kind, name).approvedFrom;
@@ -169,19 +177,15 @@ function provenance(kind, name, changes, records) {
     case 'tokens-changed':
     case 'standards-changed':
     case 'product-changed':
+    case 'design-brief-changed':
       return { label: what, source: edit() };
     case 'undo':
     case 'redo':
       return { label: `After ${by.action}: ${clip(by.what || 'a change', 60)}`, source: { type: 'undo' } };
     default:
   }
-  const codeChanged = changes.some((c) => c.startsWith('Styles changed') || c.startsWith('Structure'));
   if (byAgent || appRequests > 0) return { label: described ? what : byAgent ? 'Edited by your agent' : 'Edited in Flipbook', source: edit() };
-  return {
-    label: described && !codeChanged ? what : 'Edited outside Flipbook',
-    source: { type: 'external' },
-    note: isItem(kind) ? 'The files changed on disk: an editor, an agent or git.' : 'The file changed on disk: an editor, an agent or git.',
-  };
+  return outside;
 }
 
 function seed(kind, name, files) {
@@ -255,6 +259,20 @@ export function removeItem(kind, name, { forever = false } = {}) {
   return true;
 }
 
+const NAMES = /"names"\s*:\s*\[[^\]]*\]/;
+export function maybeKept(kind, name) {
+  if (!isItem(kind) || exists(indexFile(kind, name))) return null;
+  const mayName = (rel) => {
+    if (!S.problemIn(rel, S.isVersions)) return false;
+    const text = S.readText(path.join(S.getRoot(), rel));
+    return !text || !NAMES.test(text) || text.includes(JSON.stringify(name));
+  };
+  const trashed = S.trashedRel(kind, name);
+  if (S.problemIn(trashed, S.isVersions)) return trashed;
+  const other = S.listDir(kindDir(kind)).find((n) => n !== name && NAME_RE.test(n) && !exists(path.join(S.artifactDir(kind, n), 'spec.json')) && mayName(S.versionsRel(kind, n)));
+  return other ? S.versionsRel(kind, other) : null;
+}
+
 function adopt(kind, name, files) {
   if (!isItem(kind) || exists(itemDir(kind, name))) return;
   let siblings = [];
@@ -271,12 +289,14 @@ function adopt(kind, name, files) {
   }
   const trashed = trashDir(kind, name);
   const index = S.readJson(path.join(trashed, 'index.json'), null);
-  if (index?.versions?.some((v) => v.hash === hashFiles(kind, files))) {
+  if (index?.versions?.some((v) => isVersionOf(kind, v, hashFiles(kind, files)))) {
     fs.mkdirSync(kindDir(kind), { recursive: true });
     fs.renameSync(trashed, itemDir(kind, name));
     for (const dir of [trashed, itemDir(kind, name)]) S.forgetTree(dir);
   }
 }
+
+const isVersionOf = (kind, version, hash) => version.hash === hash || hashFiles(kind, filesOf(version)) === hash;
 
 const synced = new Map();
 const settled = new Map();
@@ -299,6 +319,10 @@ function syncOne(kind, name, mark, wanted = true) {
   if (unchangedSince(kind, name, inputs)) index = wanted ? readIndex(kind, name) : null;
   else {
     index = syncNow(kind, name);
+    if (!index) {
+      synced.delete(key);
+      return null;
+    }
     synced.set(key, { inputs, index: S.readText(indexFile(kind, name)) });
   }
   settled.set(key, mark);
@@ -331,10 +355,13 @@ export function forgetSyncs() {
 }
 
 function syncNow(kind, name) {
+  if (damaged(kind, name)) return null;
   const files = current(kind, name);
   if (!files) return readIndex(kind, name);
+  if (maybeKept(kind, name)) return null;
   adopt(kind, name, files);
   let index = readIndex(kind, name);
+  if (!index && exists(indexFile(kind, name))) return null;
   if (!index) {
     index = seed(kind, name, files);
     index.seen = new Date().toISOString();
@@ -343,10 +370,10 @@ function syncNow(kind, name) {
   }
   const hash = hashFiles(kind, files);
   const head = byId(index, index.head);
-  if (head && head.hash === hash) return index;
+  if (head && isVersionOf(kind, head, hash)) return index;
   const since = index.seen || head?.at || '';
   index.seen = new Date().toISOString();
-  const same = index.versions.findLast((v) => v.hash === hash);
+  const same = index.versions.findLast((v) => isVersionOf(kind, v, hash));
   if (same) {
     if (head && head.source?.type === 'restore' && head.parent === same.id && !head.title && !head.star && !index.versions.some((v) => v.parent === head.id)) {
       index.versions = index.versions.filter((v) => v.id !== head.id);
@@ -379,7 +406,7 @@ function syncNow(kind, name) {
 export function syncAll() {
   const mark = logMark();
   const quick = (kind, name) => syncOne(kind, name, mark, false);
-  for (const kind of ['tokens', 'rules', 'product']) {
+  for (const kind of FOUNDATIONS) {
     try {
       quick(kind, kind);
     } catch {

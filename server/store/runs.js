@@ -4,14 +4,16 @@ import { approveRefusal, choiceProblem, cleanChosen, withChoice } from '../round
 import { getRoot, repoRoot, prepareRoot, HttpError } from './root.js';
 import { getTokens, compileTokens } from './tokens.js';
 import { RUN_RE, checkRunId } from './names.js';
-import { hash, jsonEntry, readJsonShared, readJson, writeJson, listDir } from './files.js';
+import { isObject, isRound, refuseUnreadable, runRel } from './unreadable.js';
+import { hash, jsonEntry, readJsonShared, readJson, readText, writeJson, listDir } from './files.js';
 
 export function chooseOption(runId, decision, variant) {
   if (!RUN_RE.test(String(runId || ''))) throw new HttpError(400, 'Bad run id.');
   let run;
   try {
     run = getRun(runId);
-  } catch {
+  } catch (e) {
+    if (e.status === 409) throw e;
     throw new HttpError(400, `There is no round ${runId}.`);
   }
   const problem = choiceProblem(run, decision, variant);
@@ -97,7 +99,10 @@ function liveRun(stored) {
 
 export function getStoredRun(id) {
   const run = readJson(runFile(id), null);
-  if (!run) throw new HttpError(404, 'Run not found.');
+  if (!isRound(run)) {
+    refuseUnreadable(runRel(id), isRound);
+    throw new HttpError(404, 'Run not found.');
+  }
   return { ...run, id };
 }
 
@@ -107,7 +112,10 @@ export function getRun(id) {
   return liveRun(run);
 }
 
-export const saveStoredRun = (run) => writeJson(runFile(run.id), run, { compact: true });
+export function saveStoredRun(run) {
+  if (readText(runFile(run.id))?.trim() !== '') refuseUnreadable(runRel(run.id), isRound);
+  writeJson(runFile(run.id), run, { compact: true });
+}
 
 function keptPlan(stored, run, gone) {
   const hidden = stored.plan.filter((p) => gone.has(p?.id));
@@ -154,7 +162,7 @@ function scanRuns() {
     if (!RUN_RE.test(id)) continue;
     const entry = jsonEntry(path.join(base, id, 'run.json'));
     const run = entry?.ok ? entry.value : null;
-    if (run && typeof run === 'object' && run.kind !== 'system' && Array.isArray(run.variants) && run.variants.every((v) => v && typeof v === 'object')) out.push({ id, stamp: entry.load, run: run.id === id ? run : { ...run, id } });
+    if (run?.kind !== 'system' && isRound(run)) out.push({ id, stamp: entry.load, run: run.id === id ? run : { ...run, id } });
   }
   return out.sort((a, b) => (a.run.createdAt < b.run.createdAt ? 1 : -1));
 }
@@ -167,6 +175,22 @@ export function listRuns(kind, name) {
 
 export function listAllRuns() {
   return shownRuns().map((e) => liveRun(e.run));
+}
+
+const BEGUN = new Set(['ready', 'generating', 'error']);
+const begun = (run) => run.variants.some((v) => BEGUN.has(v.status));
+const askedAt = (run) => run.requestedAt ?? (Date.parse(run.createdAt) || 0);
+const cutShort = (run) => !run.approved && !run.dismissed && run.variants.length > 0 && run.variants.every((v) => v.status === 'stopped');
+
+export function openRounds(runs = listAllRuns()) {
+  const usedLater = new Set(runs.flatMap((r) => (r.kind === 'tokens' ? (r.picks || []).filter((p) => p.runId !== r.id).map((p) => p.runId) : [])));
+  const open = new Set();
+  for (const list of Map.groupBy(runs, (r) => `${r.kind}/${r.name}`).values()) {
+    const newest = list[0].kind === 'tokens' ? null : list.find(begun);
+    if (newest && !newest.approved) open.add(newest);
+    else if (cutShort(list[0]) && !list.some((r) => r.approved && (r.approvedAt ?? askedAt(r)) > askedAt(list[0]))) open.add(list[0]);
+  }
+  return runs.filter((r) => !r.dismissed && (open.has(r) || (r.kind === 'tokens' && begun(r) && !r.approved && !usedLater.has(r.id))));
 }
 
 export function listStoredRuns() {
@@ -256,7 +280,7 @@ export function recoverRuns() {
   for (const id of listDir(base)) {
     if (!RUN_RE.test(id)) continue;
     const run = readJsonShared(path.join(base, id, 'run.json'), null);
-    if (!run || !Array.isArray(run.variants) || !run.variants.some((v) => v?.status === 'generating')) continue;
+    if (!isRound(run) || !Array.isArray(run.variants) || !run.variants.some((v) => v?.status === 'generating')) continue;
     const variants = run.variants.map((v) => (v?.status === 'generating' ? { ...v, status: 'stopped', finishedAt: Date.now() } : v));
     saveStoredRun({ ...run, variants, id });
   }

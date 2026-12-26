@@ -172,6 +172,8 @@ export async function run({ port = DEFAULT_PORT, strict = false } = {}) {
   return `http://127.0.0.1:${at}`;
 }
 
+export const connectLine = (base) => `claude mcp add --transport http --scope user flipbook ${base}/mcp`;
+
 async function main(argv) {
   const began = performance.now();
   if (!hasBuild()) {
@@ -193,7 +195,8 @@ async function main(argv) {
   }
   console.log(`\n  Flipbook ready in ${Math.round(performance.now() - began)} ms\n`);
   console.log(`  Local:  ${base}/`);
-  console.log(`  MCP:    ${base}/mcp\n`);
+  console.log(`  MCP:    ${base}/mcp`);
+  console.log(`\n  Connect Claude Code:  ${connectLine(base)}\n`);
 }
 
 if (process.argv[1] && samePath(path.resolve(process.argv[1]), HERE)) await main(process.argv.slice(2));

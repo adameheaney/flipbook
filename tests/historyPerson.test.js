@@ -51,7 +51,7 @@ describe('who goes into the undo history', () => {
       await tool('flipbook_rules', { action: 'add', title: 'Calm motion', rule: 'Keep motion short.', said: 'keep the motion calm' }),
       await tool('flipbook_rules', { action: 'change', id: 'calm-motion', rule: 'Keep motion short and soft.', said: 'soft too' }),
       await tool('flipbook_rules', { action: 'remove', id: 'calm-motion' }),
-      await tool('flipbook_rules', { action: 'replace', rules: S.getStandards().slice(0, 1) }),
+      await tool('flipbook_rules', { action: 'replace', rules: S.getStandards().slice(0, 1), leaveOut: S.getStandards().slice(1).map((r) => r.id) }),
       await tool('flipbook_start_round', { kind: 'component', name: 'Ticket', brief: 'A support ticket card.', count: 1 }),
     ];
     fs.writeFileSync(path.join(ROOT, 'product.md'), '# Ledgerly\n\nBookkeeping for small studios.\n');

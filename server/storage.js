@@ -93,6 +93,7 @@ function staleViews() {
   const check = (dir, indexFile) => {
     if (!staysIn(S.getRoot(), dir)) return;
     const index = S.readJsonShared(indexFile, null);
+    if (index ? !S.isVersions(index) : fs.existsSync(indexFile)) return;
     for (const e of list(dir)) {
       if (!e.isDirectory()) continue;
       const version = index?.versions?.find((v) => v.id === e.name);
@@ -111,7 +112,7 @@ function staleViews() {
       else check(path.join(base, kind, e.name), indexFile);
     }
   }
-  for (const kind of ['tokens', 'rules', 'product']) check(path.join(base, kind), path.join(vbase, kind, 'index.json'));
+  for (const kind of V.FOUNDATIONS) check(path.join(base, kind), path.join(vbase, kind, 'index.json'));
   return out;
 }
 
@@ -220,6 +221,7 @@ export async function cleanup() {
   if (S.isGenerating()) throw new S.HttpError(409, 'A round is being written. Clean up when it is done.');
   const before = await scan(S.getRoot());
   if (S.isGenerating()) throw new S.HttpError(409, 'A round is being written. Clean up when it is done.');
+  H.refuseHeldHistory();
   const plan = cleanupPlan(before);
   for (const file of plan.act.leftovers) {
     removeInside(S.getRoot(), file);

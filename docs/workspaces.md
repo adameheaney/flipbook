@@ -58,7 +58,7 @@ A file that is hard-linked into several places is counted once. The dialog lists
 
 The button says how much it frees (**Clean up 1.8 MB**), or the dialog says **Nothing to clean up**; afterwards a message says what was freed. Clean up never touches what a version needs, the variants a round still shows, anything still being written, or anything Undo needs, and it does not run while a round is being written. Nothing in your design system is removed by it.
 
-How each scene that uses approved components last looked, as hashes, is outside the workspace, in `cache/looks` in Flipbook's settings folder (`~/.flipbook`), since it depends on the fonts of the computer. On another computer, or after you delete it, Flipbook draws each such scene once in the background, and what was already marked **Worth another look** stays as it was.
+How each scene that uses approved components last looked, as hashes, is outside the workspace, in `cache/looks` in Flipbook's settings folder (`~/.flipbook`), since it depends on the fonts of the computer. On another computer, or after you delete it, Flipbook draws each such scene once in the background, and what was already marked **Worth another look** stays as it was. For a scene approved with an earlier Flipbook, that first drawing adds `drawn` to its `checks.json` and keeps the time in it, so two computers that update on their own and find the same write the same.
 
 Flipbook also keeps built designs, compressed, in `cache/designs` in that same folder, so a design that uses a connected app's components opens quickly after a restart. An entry is used only while every file it was built from is unchanged. It holds code from the app, never leaves this machine, stays under about 200 MB, and can be deleted at any time.
 

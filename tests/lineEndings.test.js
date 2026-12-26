@@ -198,6 +198,7 @@ describe('a workspace Git checked out with Windows line endings', () => {
     checkedOutOnWindows();
     const css = path.join(ROOT, 'components/Card/Card.css');
     const spec = path.join(ROOT, 'components/Card/spec.json');
+    S.watching(ROOT, true);
     await S.readTogether([css, spec]);
     const read = mock.method(fs, 'readFileSync');
     try {
@@ -207,6 +208,7 @@ describe('a workspace Git checked out with Windows line endings', () => {
       assert.equal(read.mock.callCount(), 0);
     } finally {
       read.mock.restore();
+      S.watching(ROOT, false);
     }
   });
 

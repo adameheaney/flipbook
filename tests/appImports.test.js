@@ -765,6 +765,12 @@ test('a root app with workspaces and no config file is still the app, and shared
     clear('src');
     put('src/web/package.json', '{ "name": "web" }');
     assert.equal(home(), 'docs', 'a src folder of packages is not the code of the root');
+    clear('src');
+    put('pages/readme.md', '# Notes');
+    assert.equal(home(), 'docs', 'a folder of text alone is not code');
+    put('pages/shop/orders/index.tsx', '');
+    assert.equal(home(), null, 'code further down is');
+    clear('pages');
     root('react-scripts');
     put('src/App.js', '');
     assert.equal(home(), null, 'a package file inside src does not hide the code beside it');
@@ -781,7 +787,7 @@ test('a root app with workspaces and no config file is still the app, and shared
     root('typescript');
     assert.equal(home(), 'docs', 'nothing at the root builds an app');
   } finally {
-    clear('src', 'app', 'packages', 'index.html');
+    clear('src', 'app', 'pages', 'packages', 'index.html');
     fs.renameSync(moved, path.join(APP, 'src'));
     put('package.json', '{ "name": "live-app" }');
   }

@@ -77,9 +77,10 @@ const APP_TOOLS = ['react-scripts', 'react-app-rewired', '@craco/craco', 'next',
 const BUNDLERS = ['vite', 'webpack', '@rsbuild/core', '@rspack/core', 'parcel', 'esbuild', 'rollup'];
 const PAGES = ['index.html', 'public/index.html', 'src/index.html', ...['main', 'index', 'App'].flatMap((name) => [`src/${name}.tsx`, `src/${name}.jsx`])];
 const isPackage = (dir) => fs.existsSync(path.join(dir, 'package.json'));
-const holdsCode = (dir) => {
+const CODE_DEPTH = 5;
+const holdsCode = (dir, depth = CODE_DEPTH) => {
   try {
-    return !isPackage(dir) && (fs.readdirSync(dir).some((name) => /\.[jt]sx?$/.test(name)) || !foldersIn(dir).some(isPackage));
+    return !isPackage(dir) && (fs.readdirSync(dir).some((name) => /\.[jt]sx?$/.test(name)) || (depth > 1 && foldersIn(dir).some((inside) => holdsCode(inside, depth - 1))));
   } catch {
     return false;
   }

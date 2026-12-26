@@ -60,13 +60,13 @@ export async function inTurn(run) {
   }
 }
 
-async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, limit = LIMIT_MS, signal = undefined) {
-  const win = hiddenWindow({ width, height: piece });
+async function draw(hiddenWindow, origin, { path, width, from, piece, pieces, side }, limit = LIMIT_MS, signal = undefined) {
+  const win = hiddenWindow({ width, height: piece, side });
   const page = win.webContents;
   let over = false;
   let timer;
   const late = new Promise((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('The design took too long to draw.')), limit);
+    timer = setTimeout(() => reject(Object.assign(new Error('The design took too long to draw.'), { late: true })), limit);
     signal?.addEventListener('abort', () => reject(new Error('It is not needed any more.')), { once: true });
   });
   const take = async () => {
@@ -142,21 +142,24 @@ export async function comparePages(hiddenWindow, origin, { design, app, width, f
   const at = { width, from, piece, pieces: 1 };
   let until = 0;
   const stop = new AbortController();
-  const side = (path) => {
+  const side = (name, path) => {
     stop.signal.throwIfAborted();
     until ||= Date.now() + BOTH_MS;
-    return draw(hiddenWindow, origin, { ...at, path }, Math.min(LIMIT_MS, until - Date.now()), stop.signal);
+    return draw(hiddenWindow, origin, { ...at, path, side: name }, Math.min(LIMIT_MS, until - Date.now()), stop.signal).catch((e) => {
+      if (e.late) return { error: 'It took too long to draw. Its code may never stop.' };
+      throw e;
+    });
   };
   const first = inTurn(async () => {
     let seen;
     try {
-      seen = await side(design);
+      seen = await side('design', design);
       return seen;
     } finally {
       if (!seen || seen.error) stop.abort();
     }
   });
-  const second = inTurn(async () => side(app));
+  const second = inTurn(async () => side('app', app));
   second.catch(() => {});
   const one = await first;
   if (one.error) return { error: one.error, of: 'design' };

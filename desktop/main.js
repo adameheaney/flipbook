@@ -25,6 +25,7 @@ const SAFE = { sandbox: true, contextIsolation: true, nodeIntegration: false, we
 const SEEN = { ...SAFE, zoomFactor: ACTUAL_FACTOR };
 const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
+const COMPARED = { design: 'compared-design', app: 'compared-app' };
 const STOP_MS = 3000;
 const PRESS_MS = 5000;
 const LOOK_MS = 4000;
@@ -170,8 +171,8 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('context-menu', (_e, params) => editMenu(contents, params));
 });
 
-function hiddenWindow({ url, width = 1920, height = 1080 } = {}) {
-  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: HIDDEN, backgroundThrottling: false, disableDialogs: true } });
+function hiddenWindow({ url, width = 1920, height = 1080, side } = {}) {
+  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: COMPARED[side] ?? HIDDEN, backgroundThrottling: false, disableDialogs: true } });
   if (url) void win.loadURL(url).catch(() => {});
   return win;
 }
@@ -398,12 +399,14 @@ async function run() {
   if (MAC && app.isPackaged && runsFromDownload(process.execPath, writable(path.dirname(process.execPath)))) return moveIn();
   watchDesigns();
   serveIn(session.defaultSession);
-  serveIn(session.fromPartition(HIDDEN));
   session.defaultSession.on('will-download', (_event, item) => {
     item.setSaveDialogOptions({ title: 'Save' });
     saved.follow(item);
   });
-  session.fromPartition(HIDDEN).on('will-download', (event) => event.preventDefault());
+  for (const name of [HIDDEN, ...Object.values(COMPARED)]) {
+    serveIn(session.fromPartition(name));
+    session.fromPartition(name).on('will-download', (event) => event.preventDefault());
+  }
   menu();
   if (!TRIAL) {
     const ready = new Promise((done) => {

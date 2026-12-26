@@ -306,6 +306,41 @@ describe('several pictures on one sheet', () => {
     });
   });
 
+  test('name the side that never stops when a design is compared with the app', async (t) => {
+    const { comparePages } = await import('../desktop/shoot.js');
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p') }) };
+    const compared = async (endless) => {
+      const windows = [];
+      const open = ({ side = '' }) => {
+        const seen = { side, at: '', closed: false };
+        windows.push(seen);
+        const stuck = () => windows.some((w) => w.side === seen.side && !w.closed && w.at.endsWith(endless));
+        const webContents = {
+          isDestroyed: () => seen.closed,
+          debugger: { attach() {}, sendCommand: async () => {} },
+          capturePage: async () => image,
+          executeJavaScript: async (code) => (stuck() ? new Promise(() => {}) : /dataset\.error/.test(code) ? '' : 5),
+        };
+        return { webContents, loadURL: async (url) => {
+          if (stuck()) return new Promise(() => {});
+          seen.at = url;
+        }, isDestroyed: () => seen.closed, destroy: () => (seen.closed = true) };
+      };
+      let answer;
+      comparePages(open, 'http://x', { design: '/design', app: '/app', width: 10, from: 0, piece: 10 }, () => null).then((a) => (answer = a), (e) => (answer = e.message));
+      for (let i = 0; i < 400 && !answer; i++) {
+        t.mock.timers.tick(100);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.ok(windows.every((w) => w.closed));
+      return answer;
+    };
+    const error = 'It took too long to draw. Its code may never stop.';
+    assert.deepEqual(await compared('/app'), { error, of: 'app' });
+    assert.deepEqual(await compared('/design'), { error, of: 'design' });
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });

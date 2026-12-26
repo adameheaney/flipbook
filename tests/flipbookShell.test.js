@@ -4,6 +4,8 @@ import { TABS, addressOf, fromToday, parsePlace, placeOf, placeOfRound, placeOfT
 import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
 import { DOWN_AFTER, GATHER, createLive } from '../src/flipbook/shell/live.ts';
 import { comboOf, createShortcuts, pressTurn, turnOf } from '../src/flipbook/shell/shortcuts.ts';
+import { createSingleKeys } from '../src/flipbook/shell/singleKeys.ts';
+import { designKeys } from '../src/flipbook/help/words.ts';
 import { comesUpItself } from '../src/flipbook/shell/started.ts';
 import { createTheme } from '../src/flipbook/shell/theme.ts';
 import { createTeller } from '../src/flipbook/shell/teller.ts';
@@ -432,6 +434,40 @@ describe('keys', () => {
     assert.equal(n, 12);
     off();
     assert.equal(s.press(key('x')), false);
+  });
+
+  test('keys that work on their own can rest, and the choice is kept', () => {
+    const box = new Map();
+    const store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
+    const singles = createSingleKeys(store);
+    const s = createShortcuts(undefined, undefined, singles);
+    const pressed = [];
+    s.add(['X', '1', '/', '?', '+', 'ArrowRight', 'Escape', 'Ctrl+K', 'Alt+1'].map((keys) => ({ keys, label: '', run: () => pressed.push(keys) })));
+    assert.equal(s.get().length, 9, 'on until someone turns it off');
+    let told = 0;
+    s.subscribe(() => told++);
+    singles.turn(false);
+    assert.equal(told, 1, 'the designs hear which keys are left');
+    assert.deepEqual(s.get().map((x) => x.keys), ['ArrowRight', 'Escape', 'Ctrl+K', 'Alt+1']);
+    assert.equal(s.press(key('x')), false);
+    assert.equal(s.press(key('?', { shiftKey: true })), false);
+    assert.equal(s.press(key('Escape')), true);
+    assert.equal(s.press(key('k', { ctrlKey: true })), true);
+    assert.deepEqual(pressed, ['Escape', 'Ctrl+K']);
+    assert.deepEqual(designKeys(false).map(([keys]) => keys), [['←', '→']]);
+    assert.ok(designKeys(true).length > 5);
+    assert.equal(createSingleKeys(store).get(), false);
+    singles.turn(true);
+    assert.equal(s.press(key('x')), true);
+    box.set('flipbook.singleKeys', 'off');
+    singles.reread('something.else');
+    assert.equal(singles.get(), true);
+    singles.reread('flipbook.singleKeys');
+    assert.equal(singles.get(), false, 'another window turned it off');
+    const shut = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } };
+    const alone = createSingleKeys(shut);
+    alone.turn(false);
+    assert.equal(alone.get(), false);
   });
 });
 

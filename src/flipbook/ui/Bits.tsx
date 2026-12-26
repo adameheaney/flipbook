@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export const Kbd = ({ children }: { children: ReactNode }) => <kbd className="fb-kbd">{children}</kbd>;
+export const Kbd = ({ children }: { children: ReactNode }) => <kbd className="fb-kbd" data-single={String(children).length === 1 || undefined}>{children}</kbd>;
 
 export const Dot = ({ label }: { label: string }) => <i className="fb-dot" role="img" aria-label={label} />;
 

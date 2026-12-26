@@ -13,7 +13,8 @@ export const PIECES = 3;
 export async function screenshot(args) {
   const kind = kindOf(args.kind);
   if (!kind) return fail('kind is component, scene or shell.');
-  const name = S.checkName(String(args.name || ''));
+  if (!args.name) return fail(noName(args.runId));
+  const name = S.checkName(String(args.name));
   const variant = args.variant ? String(args.variant).toLowerCase() : '';
   if (args.compare && (args.runId || variant)) return fail('compare is for what the app draws now against the design it was built from. Leave runId and variant out.');
   if (Boolean(args.runId) !== Boolean(variant)) return fail('For a variant of a round, pass both runId and variant. For the approved design, pass neither.');
@@ -72,6 +73,17 @@ async function compared(address, from) {
     end < tall && `Call again with from: ${end} for the rest.`,
   ].filter(Boolean).join(' ');
   return { content: [{ type: 'text', text: said }, ...[images[0], images[1], share > 0 && images[2]].filter(Boolean).map(image)] };
+}
+
+function noName(runId) {
+  const missing = 'name is missing: the name of the component, scene or shell, for example "DataTable".';
+  if (!runId) return missing;
+  try {
+    const run = S.getRun(S.checkRunId(String(runId)));
+    return run.kind === 'tokens' ? missing : `name is missing. That round is about the ${run.kind === 'page' ? 'scene' : run.kind} ${run.name}: pass that kind and name too.`;
+  } catch {
+    return missing;
+  }
 }
 
 export const SCREENSHOT_TOOL = {

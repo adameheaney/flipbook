@@ -17,6 +17,7 @@ import { listAgents, connectAgent } from '../server/agents/index.js';
 import { configFile } from '../server/agents/config.js';
 import { hello, toolList } from '../server/mcp/server.js';
 import { callTool } from '../server/mcp/tools.js';
+import { startRun } from '../server/rounds/generate.js';
 import * as S from '../server/store.js';
 import * as V from '../server/versions.js';
 
@@ -211,6 +212,25 @@ describe('the screenshot tool', () => {
     assert.match(out.content[0].text, /5000px tall.*from: 4200/);
     assert.match(none.content[0].text, /no approved design/);
     assert.match(half.content[0].text, /both runId and variant/);
+  });
+
+  test('says that the name is missing, and which design the round is about', async () => {
+    const off = setHost({ shoot: async () => assert.fail('nothing to draw') });
+    try {
+      const ask = async (args) => {
+        const out = await callTool('flipbook_screenshot', { kind: 'component', ...args });
+        assert.ok(out.isError);
+        return out.content[0].text;
+      };
+      S.createArtifact('page', 'Returns');
+      const round = startRun({ kind: 'page', name: 'Returns', brief: 'A returns page', count: 1 });
+      assert.match(await ask({ kind: 'scene', runId: round.id, variant: 'a' }), /^name is missing\. That round is about the scene Returns: /);
+      assert.match(await ask({}), /^name is missing: the name of the component, scene or shell/);
+      assert.match(await ask({ runId: 'gone', variant: 'a' }), /^name is missing: /);
+      assert.match(await ask({ name: 'date picker' }), /PascalCase/, 'a wrong name still says how names are written');
+    } finally {
+      off();
+    }
   });
 
   test('compares what the app draws now with the design it was built from', async () => {

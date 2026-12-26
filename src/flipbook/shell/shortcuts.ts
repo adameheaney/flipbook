@@ -7,6 +7,9 @@ export function comboOf(e: Key): string {
   return [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey && (e.key.length > 1 || e.ctrlKey || e.metaKey) ? 'Shift' : '', key].filter(Boolean).join('+');
 }
 
+const TURNS: Record<string, 'undo' | 'redo'> = { 'Ctrl+Z': 'undo', 'Ctrl+Shift+Z': 'redo', 'Ctrl+Y': 'redo' };
+export const turnOf = (e: Key, text: string | null, saved: string) => (text === null || text === saved ? TURNS[comboOf(e)] : undefined);
+
 const NOT_TYPED = /^(button|checkbox|radio|range|color|file|submit|reset)$/;
 export const isTyping = (el: unknown) => {
   const x = el as { tagName?: string; type?: string; isContentEditable?: boolean } | null;

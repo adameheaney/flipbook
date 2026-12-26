@@ -396,6 +396,25 @@ function sameDesign(rel, now, expected) {
   return mine !== null && mine === design(expected);
 }
 
+const FROM_APPROVAL = ['approvedFrom', 'builtAgainst', 'status', 'specDirty', 'builtInApp'];
+
+function withLaterApproval(rel, change, side) {
+  if (path.basename(rel) !== 'spec.json' || change.before === null || change.after === null) return change[side];
+  try {
+    const [before, after, now] = [change.before, change.after, readTracked(S.getRoot(), rel)].map((text) => JSON.parse(plain(text)));
+    const from = (spec) => JSON.stringify(spec.approvedFrom ?? null);
+    if (from(before) !== from(after) || from(now) === from(after)) return change[side];
+    const target = side === 'before' ? before : after;
+    const next = Object.fromEntries(Object.entries(target).filter(([k]) => !FROM_APPROVAL.includes(k)));
+    for (const k of FROM_APPROVAL) if (now[k] !== undefined) next[k] = now[k];
+    return `${JSON.stringify(next, null, 2)}\n`;
+  } catch {
+    return change[side];
+  }
+}
+
+const keepingLater = (changes, side) => Object.fromEntries(Object.entries(changes).map(([rel, change]) => [rel, { ...change, [side]: withLaterApproval(rel, change, side) }]));
+
 function changedSince(changes, side) {
   const root = S.getRoot();
   const target = side === 'after' ? 'before' : 'after';
@@ -497,7 +516,7 @@ export function undo(only = '') {
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'after'), ...roundsChanged(snap, 'before', step.at)];
   if (moved.length) throw refuseOverwrite('undo', step.label, moved);
-  write(snap.changes, 'before');
+  write(keepingLater(snap.changes, 'before'), 'before');
   writeRuns(snap.runs, 'before');
   index.at -= 1;
   writeIndex(index);
@@ -513,7 +532,7 @@ export function redo() {
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'before'), ...roundsChanged(snap, 'after', step.at)];
   if (moved.length) throw refuseOverwrite('redo', step.label, moved);
-  write(snap.changes, 'after');
+  write(keepingLater(snap.changes, 'after'), 'after');
   writeRuns(snap.runs, 'after');
   index.at += 1;
   writeIndex(index);

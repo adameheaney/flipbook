@@ -70,7 +70,7 @@ function lookAt(run, variants) {
 
 export async function checks(args) {
   if (!args.runId) {
-    const open = S.listAllRuns().filter((r) => !r.approved);
+    const open = S.openRounds();
     if (open.length === 1) return checks({ ...args, runId: open[0].id });
     const some = open.slice(0, 5).map((r) => `${r.id} (${r.kind === 'tokens' ? 'a tokens round' : `${r.kind} ${r.name}`})`).join(', ');
     return fail(`Say which round with runId, as flipbook_start_round or flipbook_overview gives it. ${open.length ? `${open.length} rounds are open${open.length > 5 ? `, the newest ${some}` : `: ${some}`}.` : 'No round is open.'}`);

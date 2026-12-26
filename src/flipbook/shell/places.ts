@@ -1,7 +1,7 @@
 import type { Artifact, Kind, Project, Run } from '../../types';
 import { isDesign, isOpenTokenRound, itemKey, openRound, runsByItem } from '../../status.ts';
 import { approvedName, cardsOf, isDone, pickOf, questionsOf } from '../flip/cards.ts';
-import { ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
+import { COMPARE, ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
 
 export const TOKEN_GROUPS = ['color', 'type', 'space', 'motion', 'other'];
 export type Data = { project: Project; runs: Run[] };
@@ -111,7 +111,7 @@ function isOver(run: Run, runs: Run[]): boolean {
 export function resting(p: Place, runs: Run[]): Place {
   if (p.room === 'activity') return isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p;
   const run = runs.find((r) => r.id === p.round);
-  return { ...p, version: '', round: run && !isOver(run, runs) ? run.id : '' };
+  return { ...p, version: p.version === COMPARE ? COMPARE : '', round: run && !isOver(run, runs) ? run.id : '' };
 }
 
 export function createTrail() {

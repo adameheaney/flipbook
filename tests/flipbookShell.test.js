@@ -155,6 +155,8 @@ describe('what a place shows', () => {
     assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, id: 'newer' }, open])), addressOf(item));
     trail.note({ ...item, version: '2' });
     assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf(item));
+    trail.note({ ...item, version: 'design' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf({ ...item, version: 'design' }), 'a comparison with the design is not over');
   });
 
   test('a workspace has initials', () => {

@@ -39,7 +39,8 @@ export const isBroken = (failure: LoadFailure | undefined): boolean => Boolean(f
 
 const MARK = "can't be drawn: ";
 
-export function whyFailed({ headline, lost }: LoadFailure): string {
+export function whyFailed({ headline, lost, held }: LoadFailure): string {
+  if (held) return 'The previews did not start. A design that never stops working may be holding them up. Close every Flipbook tab, wait 15 seconds, then open Flipbook again.';
   if (lost) return 'Flipbook didn’t answer when asked for it.';
   const at = headline.indexOf(MARK);
   const why = at < 0 ? headline : headline.slice(at + MARK.length);

@@ -9,6 +9,7 @@ import * as W from './workspace.js';
 import * as H from './history/history.js';
 import { groupLabel, rulesLabel, specLabel, tokensLabel } from './history/labels.js';
 import * as A from './artifacts.js';
+import { saidOf } from './diskErrors.js';
 import * as Store from './storage.js';
 import { refuseCrossSite, refuseForeign } from './origin.js';
 import { setViewOrigin } from './viewAddress.js';
@@ -188,6 +189,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       S.saveDesignBrief(body.designBrief);
       S.logDecision({ action: 'design-brief-changed' });
       return { ok: true };
+    case 'GET /api/unreadable':
+      return { files: S.unreadableFiles() };
     case 'GET /api/design-guide':
       return designGuide();
     case 'PUT /api/design-guide':
@@ -444,7 +447,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
           const name = new URL(req.url, 'http://localhost').searchParams.get('name') || '';
           return send(res, 200, Board.saveImage(name, await Board.readImageBody(req)));
         } catch (e) {
-          return send(res, e.status || 500, { error: String(e.message || e) });
+          return send(res, e.status || 500, { error: saidOf(e) });
         }
       }
       if (req.url.startsWith('/api/tokens.css')) {
@@ -471,7 +474,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
         const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
         send(res, 200, HISTORY_LABELS[route] ? await tracked(route, body, run, res) : await run(), req);
       } catch (e) {
-        send(res, e.status || 500, { error: String(e.message || e) });
+        send(res, e.status || 500, { error: saidOf(e) });
       }
     },
     listening(address) {

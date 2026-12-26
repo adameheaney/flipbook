@@ -88,6 +88,9 @@ const remember = (cache, file, entry) => {
 };
 const missing = (cache, file) => (isWatched(file) ? remember(cache, file, { missing: true }) : cache.delete(file));
 
+const HELD_MS = 50;
+const HELD_AGAIN_MS = 1000;
+
 export function forget(file) {
   if (file === undefined) {
     textCache.clear();
@@ -135,6 +138,10 @@ export function jsonEntry(file) {
       return null;
     }
   }
+  if (text === undefined) {
+    jsonCache.delete(file);
+    return { ok: false };
+  }
   const was = jsonCache.get(file);
   const kept = found.settled === false && text !== undefined ? { ...found, text } : found;
   if (was?.text !== undefined && was.text === text) return remember(jsonCache, file, { ...kept, ok: was.ok, value: was.value, load: was.load });
@@ -158,9 +165,46 @@ export function readJson(file, fallback) {
   return shared === undefined ? fallback : structuredClone(shared);
 }
 
+const wrote = new Map();
+let writes = 0;
+let writesFrom = 0;
+export const writesNow = () => writes;
+export const wroteSince = (file, mark) => mark < writesFrom || (wrote.get(file) ?? 0) > mark;
+
 export function writeText(file, text) {
-  fs.writeFileSync(file, text);
+  try {
+    fs.writeFileSync(file, text);
+  } finally {
+    if (wrote.size >= MAX_CACHED) {
+      wrote.clear();
+      writesFrom = writes;
+    }
+    wrote.set(file, (writes += 1));
+    forget(file);
+  }
+}
+
+function isFile(file) {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return true;
+  }
+}
+
+function opens(file) {
   forget(file);
+  return readText(file) !== null;
+}
+
+let waitedAt = 0;
+export function heldShut(file) {
+  if (!isFile(file) || opens(file)) return false;
+  if (Date.now() - waitedAt > HELD_AGAIN_MS) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HELD_MS);
+    waitedAt = Date.now();
+  }
+  return !opens(file) && isFile(file);
 }
 
 export function writeJson(file, value, { compact = false } = {}) {

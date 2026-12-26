@@ -3,7 +3,10 @@ export const ALIAS = /\{([^}]+)\}/g;
 const ONE_ALIAS = /^\{([^}]+)\}$/;
 export const MAX_PROBLEMS = 20;
 const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const likeValue = (key) => /^\$v[a-z]{2,6}$/i.test(key) && !['$value', '$version'].includes(key);
 const known = (type) => typeof type === 'string' && Boolean(type) && type !== 'other';
+const badHex = (t, value) => (t.type === 'color' || !t.type) && /^#[^\s,]*$/.test(value.trim()) && !HEX.test(value.trim());
 
 export function loopFrom(start, byPath, own) {
   const done = new Set();
@@ -44,6 +47,8 @@ function tokensOf(raw, problems) {
       if (ok) out.push({ path: p, value: String(node.$value), type: typeof node.$type === 'string' ? node.$type : '', ...(typeof dark === 'string' && dark.trim() ? { dark } : {}) });
       return;
     }
+    const odd = Object.keys(node).find(likeValue);
+    if (trail.length && odd && !Object.keys(node).some((k) => isObject(node[k]) && !k.startsWith('$'))) problems.push({ code: 'shape', severity: 'error', path: p, text: `${p} has no "$value", so it is not a token. It has "${odd}": is that a typing mistake?` });
     for (const key of Object.keys(node)) {
       if (key.startsWith('$')) continue;
       if (isObject(node[key])) walk(node[key], [...trail, key]);
@@ -64,6 +69,7 @@ export function checkTokens(raw, { limit = MAX_PROBLEMS } = {}) {
     for (const t of flat) {
       if (mode === 'dark' && t.dark === undefined) continue;
       const value = own(t);
+      if (badHex(t, value)) problems.push({ code: 'color', severity: 'warn', path: t.path, ...inMode, text: `${t.path} is ${value.trim()}${mode === 'dark' ? ' in dark' : ''}, which is not a color: after the # come 3, 4, 6 or 8 digits from 0 to f.` });
       const missing = new Set();
       for (const m of value.matchAll(ALIAS)) {
         const to = m[1].trim();

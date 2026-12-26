@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { ITEM_KINDS } from '../kinds.js';
-import { DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { damaged, DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, tokensUnder, inWords, summarize } from './changes.js';
 import { kebab } from '../text.js';
 import { besideAppImports } from '../appImports.js';
@@ -255,6 +255,20 @@ export function removeItem(kind, name, { forever = false } = {}) {
   return true;
 }
 
+const NAMES = /"names"\s*:\s*\[[^\]]*\]/;
+export function maybeKept(kind, name) {
+  if (!isItem(kind) || exists(indexFile(kind, name))) return null;
+  const mayName = (rel) => {
+    if (!S.problemIn(rel, S.isVersions)) return false;
+    const text = S.readText(path.join(S.getRoot(), rel));
+    return !text || !NAMES.test(text) || text.includes(JSON.stringify(name));
+  };
+  const trashed = S.trashedRel(kind, name);
+  if (S.problemIn(trashed, S.isVersions)) return trashed;
+  const other = S.listDir(kindDir(kind)).find((n) => n !== name && NAME_RE.test(n) && !exists(path.join(S.artifactDir(kind, n), 'spec.json')) && mayName(S.versionsRel(kind, n)));
+  return other ? S.versionsRel(kind, other) : null;
+}
+
 function adopt(kind, name, files) {
   if (!isItem(kind) || exists(itemDir(kind, name))) return;
   let siblings = [];
@@ -299,6 +313,10 @@ function syncOne(kind, name, mark, wanted = true) {
   if (unchangedSince(kind, name, inputs)) index = wanted ? readIndex(kind, name) : null;
   else {
     index = syncNow(kind, name);
+    if (!index) {
+      synced.delete(key);
+      return null;
+    }
     synced.set(key, { inputs, index: S.readText(indexFile(kind, name)) });
   }
   settled.set(key, mark);
@@ -331,10 +349,13 @@ export function forgetSyncs() {
 }
 
 function syncNow(kind, name) {
+  if (damaged(kind, name)) return null;
   const files = current(kind, name);
   if (!files) return readIndex(kind, name);
+  if (maybeKept(kind, name)) return null;
   adopt(kind, name, files);
   let index = readIndex(kind, name);
+  if (!index && exists(indexFile(kind, name))) return null;
   if (!index) {
     index = seed(kind, name, files);
     index.seen = new Date().toISOString();

@@ -65,7 +65,14 @@ const hasBundler = (dir) => {
     return false;
   }
 };
-const hasWorkspaces = (dir) => Boolean(jsonIn(path.join(dir, 'package.json')).workspaces) || fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'));
+const textIn = (file) => {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+};
+const hasWorkspaces = (dir) => Boolean(jsonIn(path.join(dir, 'package.json')).workspaces) || /^packages\s*:/m.test(textIn(path.join(dir, 'pnpm-workspace.yaml')));
 export function frontendHome(root) {
   const at = path.resolve(root);
   if (path.basename(at) !== DS_DIR) return null;

@@ -8,10 +8,11 @@ import { bundlerConfigs, packageRoot } from './styles.js';
 const named = (p) => p.key?.name ?? p.key?.value;
 const literal = (v) => (v?.type === 'Literal' && ['string', 'number', 'boolean'].includes(typeof v.value) ? v.value : undefined);
 
-const MOST = { quantifiers: 3, stars: 6 };
+const MOST = { repeats: 2, quantifiers: 3, choices: 3, deep: 3, steps: 100_000 };
 function byPattern({ pattern, flags }) {
   const plain = pattern.replace(/\\./g, '').replace(/\[[^\]]*\]/g, '');
-  if (/\)[*+?{]|\(\?/.test(plain) || (plain.match(/[*+{]/g) ?? []).length > MOST.quantifiers) return null;
+  const count = (re) => (plain.match(re) ?? []).length;
+  if (/\)[*+?{]|\(\?/.test(plain) || count(/[*+{]/g) > MOST.repeats || count(/[*+{?]/g) > MOST.quantifiers || count(/\([^()]*\|/g) > MOST.choices) return null;
   try {
     const re = new RegExp(pattern, flags.replace(/[gy]/g, ''));
     return (file) => re.test(slash(file)) || re.test(slash(file).replaceAll('/', '\\'));
@@ -22,8 +23,11 @@ function byPattern({ pattern, flags }) {
 
 function byGlob(glob, dir) {
   if (/svg\?/i.test(glob)) return () => false;
+  const own = slash(glob).replace(slash(dir), '');
+  const plain = own.replace(/\{[^{}*]*\}/g, '');
+  if (/[?[\](){}]|^!/.test(plain) || /\{[^{}]*\.\./.test(own)) return null;
+  if ((own.match(/\{/g) ?? []).length > MOST.choices || (own.match(/\*\*/g) ?? []).length > MOST.deep || own.split('/').some((part) => part !== '**' && (part.match(/\*/g) ?? []).length > MOST.repeats)) return null;
   const absolute = slash(glob.startsWith('**') ? glob : path.resolve(dir, glob));
-  if ((absolute.match(/\*/g) ?? []).length > MOST.stars) return null;
   const source = absolute
     .split(/(\*\*\/|\*\*|\*|\{[^{}]*\})/)
     .map((part) => (part === '**/' ? '(?:.*/)?' : part === '**' ? '.*' : part === '*' ? '[^/]*' : /^\{.*\}$/.test(part) ? `(?:${part.slice(1, -1).split(',').map(escaped).join('|')})` : escaped(part)))
@@ -57,17 +61,24 @@ function condition(node, { dir, text, globs }) {
 
 const NONE = () => false;
 const SCOPES = new Set(['test', 'include', 'exclude', 'resource']);
+const given = (node, key) => node?.properties?.find((p) => named(p) === key)?.value;
 function scopeOf(node, from) {
   return node.properties.filter((p) => SCOPES.has(named(p))).map((p) => {
     const fits = condition(p.value, from);
-    if (!fits) return NONE;
+    if (!fits) return null;
     return named(p) === 'exclude' ? (file) => !fits(file) : fits;
   });
 }
+const FROM = ['/a.tsx', '/a.jsx', '/a.ts', '/a.js'];
+const fromStyles = (issuer) => {
+  const fits = issuer?.regex && byPattern(issuer.regex);
+  return Boolean(fits) && !FROM.some(fits);
+};
+const everywhere = (when) => !when || literal(given(when, 'not')) === 'foreign';
 
-export function svgSettings(name, text) {
+export function svgSettings(name, text, major = 4) {
   const rules = [];
-  const out = { componentAt: (file) => rules.some((scope) => scope.every((fits) => fits(file))) };
+  const out = { componentAt: (file) => rules.some((scope) => scope.every((fits) => fits?.(file))) };
   if (!/svgr/i.test(text)) return out;
   let program;
   try {
@@ -84,42 +95,101 @@ export function svgSettings(name, text) {
       if (named(p) === 'svgrOptions') sizes(p.value);
     }
   };
+  const vars = new Map();
+  let steps = 0;
+  const step = () => {
+    if (++steps > MOST.steps) throw new Error('too much to read');
+  };
+  const collect = (node) => {
+    if (!node || typeof node !== 'object') return;
+    step();
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) vars.set(node.id.name, node.init);
+    for (const value of Object.values(node)) collect(value);
+  };
+  const real = (node) => {
+    for (let i = 0; i < 5 && node?.type === 'Identifier' && vars.has(node.name); i++) node = vars.get(node.name);
+    return node;
+  };
+  const loaderOf = (node) => {
+    const at = real(node);
+    if (at?.type === 'ObjectExpression') return given(at, 'loader') ? loaderOf(given(at, 'loader')) : '';
+    return literal(at?.type === 'CallExpression' && at.callee.property?.name === 'resolve' ? real(at.arguments[0]) : at) ?? '';
+  };
   const plugin = (node, rsbuild) => {
     sizes(node);
     if (node?.type !== 'ObjectExpression') return;
-    const given = (key, at = node) => at?.properties?.find((p) => named(p) === key)?.value;
-    const asDefault = literal(given('exportAsDefault'));
-    const type = literal(given('exportType', given('svgrOptions')));
+    const asDefault = literal(given(node, 'exportAsDefault'));
+    const type = literal(given(real(given(node, 'svgrOptions')), 'exportType'));
     if (asDefault === false || type === 'named') return;
-    if (rsbuild ? type === 'default' : given('include') || asDefault === true) rules.push(scopeOf(node, { dir, text, globs: true }));
+    if (rsbuild ? type === 'default' : asDefault === true || (major >= 4 && given(node, 'include'))) rules.push(scopeOf(node, { dir, text, globs: !rsbuild }));
   };
-  const keepsAddress = (list) => list.some((e) => /^(?:url|file)-loader$/.test(literal(e) ?? literal(e?.properties?.find((p) => named(p) === 'loader')?.value) ?? ''));
+  const keepsAddress = (list) => list.some((e) => /^(?:url|file)-loader$/.test(loaderOf(e)));
+  const oneOf = (list, scope, onlyAsked) => {
+    let taken = [];
+    for (const each of list.map(real)) {
+      walk(each, [...scope, ...taken], onlyAsked);
+      if (each?.type !== 'ObjectExpression') taken = [...taken, null];
+      else if (!given(each, 'resourceQuery')?.regex) {
+        const own = scopeOf(each, { dir, text });
+        taken = [...taken, own.length && !own.includes(null) ? (file) => !own.every((fits) => fits(file)) : null];
+      }
+    }
+  };
+  const byKeys = (node, scope, onlyAsked) => {
+    for (const p of node.properties) {
+      const key = literal(p.key);
+      walk(p.value, [...scope, key === undefined ? null : byGlob(key.includes('/') ? key : `**/${key}`, dir)], onlyAsked);
+    }
+  };
   const walk = (node, scope = [], onlyAsked = false) => {
     if (!node || typeof node !== 'object') return;
+    step();
     if (Array.isArray(node)) return node.forEach((n) => walk(n, scope, onlyAsked || keepsAddress(node)));
-    if (node.type === 'Literal' && node.value === '@svgr/webpack' && !onlyAsked) rules.push(scope);
-    if (node.type === 'Property' && /\/[^/]*\.svg$/i.test(literal(node.key) ?? '')) scope = [...scope, byGlob(literal(node.key), dir) ?? NONE];
-    if (node.type === 'ObjectExpression') {
-      if (node.properties.some((p) => named(p) === 'resourceQuery' && p.value.regex)) onlyAsked = true;
-      if (node.properties.some((p) => ['use', 'loader', 'loaders', 'rules', 'oneOf'].includes(named(p)))) scope = [...scope, ...scopeOf(node, { dir, text })];
-      if (node.properties.some((p) => named(p) === 'loader' && literal(p.value) === '@svgr/webpack')) sizes(node.properties.find((p) => named(p) === 'options')?.value);
+    if (node.type === 'Identifier' && vars.has(node.name) && scope.length && scope.length < 20) return walk(real(node), scope, onlyAsked);
+    if (node.type === 'Literal' && node.value === '@svgr/webpack' && !onlyAsked && scope.length) rules.push(scope);
+    if (node.type === 'Property' && !node.computed) {
+      const value = real(node.value);
+      if (named(node) === 'rules' && value?.type === 'ObjectExpression') return byKeys(value, scope, onlyAsked);
+      if (named(node) === 'oneOf' && value?.type === 'ArrayExpression') return oneOf(value.elements, scope, onlyAsked);
     }
-    if (node.type === 'CallExpression' && /svgr/i.test(node.callee?.name ?? '')) plugin(node.arguments[0], /^plugin/i.test(node.callee.name));
+    if (node.type === 'ObjectExpression') {
+      if (loaderOf(node) === '@svgr/webpack') {
+        const options = real(given(node, 'options'));
+        sizes(options);
+        if (literal(given(options, 'exportType')) === 'named') return;
+      }
+      if (given(node, 'resourceQuery')?.regex) onlyAsked = true;
+      if (node.properties.some((p) => ['use', 'loader', 'loaders', 'rules', 'oneOf'].includes(named(p)))) scope = [...scope, ...scopeOf(node, { dir, text }), ...(fromStyles(given(node, 'issuer')) || !everywhere(given(node, 'condition')) ? [null] : [])];
+    }
+    if (node.type === 'CallExpression' && /svgr/i.test(node.callee?.name ?? '')) plugin(real(node.arguments[0]), /^plugin/i.test(node.callee.name));
     for (const [key, value] of Object.entries(node)) if (key !== 'type') walk(value, scope, onlyAsked);
   };
-  walk(program.body);
+  try {
+    collect(program.body);
+    walk(program.body);
+  } catch {
+    rules.length = 0;
+  }
   return out;
 }
 
+const pluginMajor = (dir) => {
+  try {
+    const { dependencies, devDependencies } = JSON.parse(readStamped(path.join(dir, 'package.json')).value);
+    return Number(/\d+/.exec({ ...dependencies, ...devDependencies }['vite-plugin-svgr'] ?? '')?.[0] ?? 4);
+  } catch {
+    return 4;
+  }
+};
 const PICTURES = { componentAt: NONE };
 export function svgSetup(file, { app, home, inputs, once = onceEach() }) {
   const inDir = (dir) => {
     const configs = bundlerConfigs(dir);
-    for (const at of configs) inputs?.set(at, stampOf(at));
+    for (const at of [...configs, path.join(dir, 'package.json')]) inputs?.set(at, stampOf(at));
     return once(`svgr ${dir}`, () => {
       const there = configs.filter((at) => fs.existsSync(at)).map((at) => ({ at, text: readStamped(at).value }));
       const asks = there.find(({ text }) => /svgr/i.test(text));
-      return asks ? svgSettings(asks.at, asks.text) : there.length ? PICTURES : null;
+      return asks ? svgSettings(asks.at, asks.text, pluginMajor(dir)) : there.length ? PICTURES : null;
     });
   };
   const own = once(`root ${path.dirname(file)}`, () => packageRoot(file, app));

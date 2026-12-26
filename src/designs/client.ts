@@ -33,6 +33,8 @@ const PING_MS = 5_000;
 const STUCK_MS = 15_000;
 const AGAIN_MS = 10_000;
 const FIRST_MS = 20_000;
+const HELD_MS = 60_000;
+const HELD_AGAIN_MS = 30_000;
 const NOT_FROM_DESIGNS = new Set(['ctrl+z', 'ctrl+shift+z', 'ctrl+y']);
 const LOST_MOST = 3;
 const LOST_WITHIN_MS = 5 * 60_000;
@@ -53,6 +55,7 @@ let mends = true;
 let retried = false;
 let losses: number[] = [];
 let openedAt = 0;
+let stuckBefore = false;
 let waitingToSend: ToDesigns[] = [];
 
 const STUCK_KEY = 'flipbook.designs.stuck';
@@ -263,8 +266,8 @@ function checkStuck() {
       lostAt &&= now;
       openedAt &&= now;
     }
-    const since = lostAt || openedAt;
-    if (mends && since && now - since >= AGAIN_MS * 2) sayHeld();
+    const waited = now - (lostAt || openedAt);
+    if (mends && waited >= (lostAt ? AGAIN_MS * 2 : stuckBefore ? HELD_AGAIN_MS : HELD_MS)) sayHeld();
     if (!mends || now - triedAt < (lostAt ? AGAIN_MS : FIRST_MS)) return;
     triedAt = now;
     retried = true;
@@ -288,7 +291,7 @@ function followFiles(e: Event) {
 
 function open() {
   if (runtime) return;
-  if (mends && wasStuck()) openedAt = Date.now();
+  stuckBefore = wasStuck();
   runtime = document.createElement('iframe');
   runtime.name = 'designs';
   runtime.title = '';
@@ -307,7 +310,7 @@ function open() {
   window.addEventListener('scroll', soon, { capture: true, passive: true });
   window.addEventListener('resize', soon);
   window.addEventListener(COMPILED_EVENT, followFiles);
-  heardAt = triedAt = lookedAt = Date.now();
+  heardAt = triedAt = lookedAt = openedAt = Date.now();
   setInterval(checkStuck, PING_MS);
   document.body.append(runtime);
 }

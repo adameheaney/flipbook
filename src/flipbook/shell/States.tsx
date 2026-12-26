@@ -99,6 +99,8 @@ export function StopBar() {
   );
 }
 
+const UNREAD_AGAIN_MS = 5000;
+
 export function UnreadBar({ off }: { off: string[] }) {
   const { phase, workspace } = useLive();
   const toAgent = useToAgent();
@@ -106,7 +108,13 @@ export function UnreadBar({ off }: { off: string[] }) {
   const root = workspace?.current.root;
   useEffect(() => void (phase === 'ready' && load()), [load, phase, root]);
   const told = (data?.files ?? []).filter((f) => !off.includes(f.file));
-  if (phase !== 'ready' || !told.length) return null;
+  const shown = phase === 'ready' && told.length > 0;
+  useEffect(() => {
+    if (!shown) return;
+    const again = setInterval(() => void load(), UNREAD_AGAIN_MS);
+    return () => clearInterval(again);
+  }, [shown, load]);
+  if (!shown) return null;
   const { title, line } = unreadSays(told);
   return (
     <div className="fb-stop-bar" role="alert" data-ground="panel">

@@ -4,9 +4,9 @@ import * as S from '../store.js';
 import { ITEM_KINDS, kindOfDir } from '../kinds.js';
 import { fontsOf } from '../fonts.js';
 import { removeInside } from '../paths.js';
-import { VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { FOUNDATIONS, indexFile, refuseDamaged, VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, inWords, telling, sameCode, without } from './changes.js';
-import { add, runOf, requestOf, approvedLabel, sync } from './sync.js';
+import { maybeKept, add, runOf, requestOf, approvedLabel, sync } from './sync.js';
 import { personExamples, withMarks } from '../rounds/personExamples.js';
 
 export function removeVersion(kind, name, id) {
@@ -59,7 +59,7 @@ export function builtFrom(kind, name, design) {
   writeIndex(kind, name, index);
 }
 
-export const exampleIds = (spec) => [...(spec?.examples ?? []), ...(spec?.states ?? [])].map((x) => x?.id).filter(Boolean);
+export const exampleIds = (spec) => [spec?.examples, spec?.states].flatMap((list) => (Array.isArray(list) ? list : [])).map((x) => x?.id).filter(Boolean);
 
 export function designBehind(kind, name) {
   const index = sync(kind, name);
@@ -82,6 +82,12 @@ function tokensOf(version, tokens) {
 
 export function list(kind, name) {
   const index = sync(kind, name);
+  if (!index) {
+    refuseDamaged(kind, name);
+    const before = maybeKept(kind, name);
+    if (before) S.refuseUnreadable(before, S.isVersions);
+    if (exists(indexFile(kind, name))) throw new S.HttpError(409, 'Flipbook could not open the files of an earlier version. Another program may hold them. Try again in a moment.');
+  }
   const versions = index ? shown(index) : [];
   if (isItem(kind)) {
     const head = byId(index || { versions: [] }, index?.head);
@@ -120,6 +126,7 @@ export function tokensCssAt(id) {
 }
 
 function known(kind, name, id) {
+  refuseDamaged(kind, name);
   const index = readIndex(kind, name);
   const version = index && byId(index, checkId(id));
   if (!version) throw new S.HttpError(404, 'That version does not exist.');
@@ -151,9 +158,7 @@ export function named() {
     const index = readIndex(kind, name);
     for (const v of index?.versions || []) if (v.title || v.star) out.push({ kind, name, id: v.id, n: v.n, title: v.title || '', star: Boolean(v.star), label: v.label, at: v.at, live: v.id === index.head });
   };
-  take('tokens', 'tokens');
-  take('rules', 'rules');
-  take('product', 'product');
+  for (const kind of FOUNDATIONS) take(kind, kind);
   for (const kind of ITEM_KINDS) {
     let names = [];
     try {
@@ -185,6 +190,7 @@ export function label(kind, name, id, { title, star } = {}) {
 export function restore(kind, name, id, { part = 'all' } = {}) {
   sync(kind, name);
   const { index, version } = known(kind, name, id);
+  if (Object.keys(filesOf(version)).length < Object.keys(version.files || {}).length) throw new S.HttpError(409, `Part of version ${version.n} is missing from versions/blobs, so it cannot come back whole. Nothing was changed.`);
   if (index.head === version.id && kind === 'tokens' && S.getTokens().broken) {
     S.saveTokens(parse(filesOf(version)['tokens.json'], {}), { replaceBroken: true });
     return { ok: true, id: version.id, n: version.n, from: version.n };
@@ -195,6 +201,7 @@ export function restore(kind, name, id, { part = 'all' } = {}) {
   if (kind === 'tokens') S.saveTokens(parse(files['tokens.json'], {}), { replaceBroken: true });
   else if (kind === 'rules') S.restoreStandards(parse(files['standards.json'], []));
   else if (kind === 'product') S.saveProduct(files['product.md'] ?? '');
+  else if (kind === 'design-brief') S.saveDesignBrief(files['design-brief.md'] ?? '');
   else {
     const dest = S.artifactDir(kind, name);
     const now = S.readJson(path.join(dest, 'spec.json'), null);

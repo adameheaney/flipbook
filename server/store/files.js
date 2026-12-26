@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { HttpError } from './root.js';
@@ -12,6 +13,7 @@ const dirCache = new Map();
 const MAX_DIRS = 2000;
 const SETTLED_MS = 2000;
 const watchedRoots = new Map();
+let edits = 0;
 
 function stampOf(file) {
   try {
@@ -29,6 +31,7 @@ const isWatched = (file) => {
 };
 
 export function watching(root, on) {
+  edits += 1;
   const n = (watchedRoots.get(root) || 0) + (on ? 1 : -1);
   if (n > 0) watchedRoots.set(root, n);
   else watchedRoots.delete(root);
@@ -48,6 +51,7 @@ export function watchingFromNow(root) {
 const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history)|versions[\\/]+blobs)[\\/]+[^\\/]+$/;
 
 export function changed(root, rel, event = 'rename') {
+  edits += 1;
   if (!rel) {
     for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(root, file)) cache.delete(file);
     return;
@@ -88,7 +92,11 @@ const remember = (cache, file, entry) => {
 };
 const missing = (cache, file) => (isWatched(file) ? remember(cache, file, { missing: true }) : cache.delete(file));
 
+const HELD_MS = 50;
+const HELD_AGAIN_MS = 1000;
+
 export function forget(file) {
+  edits += 1;
   if (file === undefined) {
     textCache.clear();
     jsonCache.clear();
@@ -107,19 +115,34 @@ export function forgetTree(dir) {
   forget(dir);
 }
 
-export function readText(file) {
+const plainLines = (text) => text.replace(/\r+\n/g, '\n');
+export const readPlain = (file) => plainLines(fs.readFileSync(file, 'utf8'));
+
+function textEntry(found, exact) {
+  const text = plainLines(exact);
+  return { ...found, text, ...(text === exact ? {} : { exact }) };
+}
+
+export const readText = (file) => readBoth(file)?.text ?? null;
+
+export function readExact(file) {
+  const entry = readBoth(file);
+  return entry?.exact ?? entry?.text ?? null;
+}
+
+function readBoth(file) {
   const found = cachedEntry(textCache, file);
   if (found.missing) return null;
-  if ('text' in found) return found.text;
-  let text;
+  if ('text' in found) return found;
+  let exact;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    exact = fs.readFileSync(file, 'utf8');
   } catch (e) {
     if (e.code === 'ENOENT') missing(textCache, file);
     else textCache.delete(file);
     return null;
   }
-  return remember(textCache, file, { ...found, text }).text;
+  return remember(textCache, file, textEntry(found, exact));
 }
 
 export function jsonEntry(file) {
@@ -128,13 +151,21 @@ export function jsonEntry(file) {
   if ('ok' in found) return found;
   let text;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = readPlain(file);
   } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'EISDIR') {
       missing(jsonCache, file);
       return null;
     }
   }
+  if (text === undefined) {
+    jsonCache.delete(file);
+    return { ok: false };
+  }
+  return keepJson(file, found, text);
+}
+
+function keepJson(file, found, text) {
   const was = jsonCache.get(file);
   const kept = found.settled === false && text !== undefined ? { ...found, text } : found;
   if (was?.text !== undefined && was.text === text) return remember(jsonCache, file, { ...kept, ok: was.ok, value: was.value, load: was.load });
@@ -148,6 +179,29 @@ export function jsonEntry(file) {
   return remember(jsonCache, file, { ...kept, ok, value, load: hash(text) });
 }
 
+async function readSoon(file) {
+  const [asText, asJson] = [cachedEntry(textCache, file), file.endsWith('.json') ? cachedEntry(jsonCache, file) : { ok: true }];
+  const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
+  if (!wants.text && !wants.json) return;
+  const began = edits;
+  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
+  if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
+  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, textEntry(asText, text));
+  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, plainLines(text));
+}
+
+export async function readTogether(files, { atOnce = 8, stopped = () => false } = {}) {
+  const left = files.values();
+  const work = async () => {
+    for (const file of left) {
+      if (stopped()) return;
+      await readSoon(file);
+    }
+  };
+  await Promise.all(Array.from({ length: atOnce }, work));
+  return !stopped();
+}
+
 export function readJsonShared(file, fallback) {
   const entry = jsonEntry(file);
   return entry?.ok ? entry.value : fallback;
@@ -158,9 +212,46 @@ export function readJson(file, fallback) {
   return shared === undefined ? fallback : structuredClone(shared);
 }
 
+const wrote = new Map();
+let writes = 0;
+let writesFrom = 0;
+export const writesNow = () => writes;
+export const wroteSince = (file, mark) => mark < writesFrom || (wrote.get(file) ?? 0) > mark;
+
 export function writeText(file, text) {
-  fs.writeFileSync(file, text);
+  try {
+    fs.writeFileSync(file, text);
+  } finally {
+    if (wrote.size >= MAX_CACHED) {
+      wrote.clear();
+      writesFrom = writes;
+    }
+    wrote.set(file, (writes += 1));
+    forget(file);
+  }
+}
+
+function isFile(file) {
+  try {
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  } catch {
+    return true;
+  }
+}
+
+function opens(file) {
   forget(file);
+  return readText(file) !== null;
+}
+
+let waitedAt = 0;
+export function heldShut(file) {
+  if (!isFile(file) || opens(file)) return false;
+  if (Date.now() - waitedAt > HELD_AGAIN_MS) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HELD_MS);
+    waitedAt = Date.now();
+  }
+  return !opens(file) && isFile(file);
 }
 
 export function writeJson(file, value, { compact = false } = {}) {
@@ -251,4 +342,16 @@ export function assertParses(file) {
   throw new HttpError(409, `${path.basename(file)} does not parse, so Flipbook changes nothing in it. Fix it by hand first.`);
 }
 
+export const drawnCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')])));
 export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));
+const withWindowsEndings = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')]));
+const codeAsStored = (dir, files) => Object.fromEntries(Object.keys(files).map((f) => [f, readExact(path.join(dir, f))]).filter(([, text]) => text !== null));
+const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, plainLines(text)]));
+
+export const earlierCodeHashes = (dir, files = readCode(dir)) => [codeHash(withWindowsEndings(files)), codeHash(codeAsStored(dir, files))];
+
+export function isCodeOf(dir, stored, files = readCode(dir)) {
+  if ([files, withWindowsEndings(files)].some((code) => codeHash(code) === stored)) return true;
+  const raw = codeAsStored(dir, files);
+  return codeHash(raw) === stored && codeHash(plainCode(raw)) === codeHash(files);
+}

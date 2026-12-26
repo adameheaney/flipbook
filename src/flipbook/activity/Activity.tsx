@@ -17,7 +17,9 @@ import { ASKED, stillAsked, type Asked } from './asked';
 import { FirstSteps } from './FirstSteps';
 import { HardToRead } from './HardToRead';
 import { NextSteps } from './NextSteps.tsx';
-import { drawingLine, earlierPlace, secondLooks, topCards, whyLook } from './rounds';
+import { drawingLine, earlierPlace, secondLooks, topCards } from './rounds';
+import { sharedChanges, whyLook } from '../whatChanged';
+import { ChangeLines } from '../shell/PlainLines';
 import { RoundThumb, type Paper } from './RoundThumb';
 import { firstStep, inSetup, stepRows } from './steps';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
@@ -145,15 +147,17 @@ function SecondLooks({ items, data, paper }: { items: Artifact[]; data: Data; pa
       requestAnimationFrame(keepFocus);
     });
   };
+  const shared = sharedChanges(items);
   return (
     <Group title="Worth another look" count={items.length}>
+      {shared.length > 0 && <ChangeLines changes={shared} />}
       {(all ? items : items.slice(0, FEW)).map((a, i) => {
         const card = nowCard(a)!;
         return (
           <Row
             key={`${a.kind}/${a.name}`}
             title={spoken(a.name)}
-            note={whyLook(a.stale)}
+            note={whyLook(a.stale, shared)}
             face={<Thumb card={{ ...card, mark: itemDrawKey(a.spec, shellPreviewKey(a.spec, artifacts, a.kind)) }} kind={a.kind} name={a.name} tokens={tokens.hash} example={examplesOf(a.spec)[0]?.id ?? ''} paper={paper} />}
             href={addressOf(itemPlace(a.kind, a.name)!)}
             action={<IconButton label={`${spoken(a.name)} looks fine`} icon={Check} aria-disabled={busy === 'fine' || undefined} onClick={(e) => void fine([a], e.currentTarget, i)} />}

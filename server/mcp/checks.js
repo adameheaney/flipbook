@@ -1,12 +1,13 @@
 import path from 'node:path';
 import * as S from '../store.js';
 import { withDerived } from '../rounds/tokenRound.js';
-import { canDraw } from './agentState.js';
+import { canDraw, hungDesigns } from './agentState.js';
 import { isItemKind, isWide } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
+import { crampedOnPhone } from '../checks/phoneRoom.js';
 import { appReady } from '../app/guide.js';
 import { recommendAsk, recommendSaid, wantsRecommend } from '../rounds/recommend.js';
-import { SPECIMEN_NOTE, tokenCheckWords, open } from './rounds.js';
+import { SPECIMEN_NOTE, changesWords, tokenCheckWords, open } from './rounds.js';
 import { entryLine } from './guide.js';
 import { notDrawing, viewUrl, ok, fail, wait } from './kit.js';
 import { canShoot } from '../host.js';
@@ -28,9 +29,8 @@ async function tokenChecks(runId, only, limit) {
       status: v.status,
       checked: Boolean(v.tokenChecks || v.specimenContrast),
       ...(run.plan?.find((p) => p.id === v.id)?.name ? { name: run.plan.find((p) => p.id === v.id).name } : {}),
-      changes: v.changes || [],
+      ...changesWords(v.changes),
       found: tokenCheckWords(derived, v),
-      ...(v.tokenChecks ? { unchanged: v.tokenChecks.unchanged || [], findings: v.tokenChecks.findings || [] } : v.specimenContrast ? { findings: v.specimenContrast.findings } : {}),
       ...(v.error ? { error: v.error } : {}),
     }));
   const unchecked = pending(run).map((v) => v.id);
@@ -70,7 +70,7 @@ function lookAt(run, variants) {
 
 export async function checks(args) {
   if (!args.runId) {
-    const open = S.listAllRuns().filter((r) => !r.approved);
+    const open = S.openRounds();
     if (open.length === 1) return checks({ ...args, runId: open[0].id });
     const some = open.slice(0, 5).map((r) => `${r.id} (${r.kind === 'tokens' ? 'a tokens round' : `${r.kind} ${r.name}`})`).join(', ');
     return fail(`Say which round with runId, as flipbook_start_round or flipbook_overview gives it. ${open.length ? `${open.length} rounds are open${open.length > 5 ? `, the newest ${some}` : `: ${some}`}.` : 'No round is open.'}`);
@@ -84,8 +84,10 @@ export async function checks(args) {
     const hash = S.checkBasis();
     const window = S.checkWindow(S.listAllRuns(), hash);
     const wanted = run.variants.filter((v) => (!only || v.id === only) && S.variantWantsCheck(run, v, hash));
+    const stopped = hungDesigns();
+    const hung = (v) => stopped.includes(`${run.id}/${v.id}`);
     const soon = (v) => Boolean(run.import) || window.has(`${run.id}/${v.id}`);
-    return { soon: wanted.filter(soon), later: wanted.filter((v) => !soon(v)) };
+    return { hung: wanted.filter(hung), soon: wanted.filter((v) => !hung(v) && soon(v)), later: wanted.filter((v) => !hung(v) && !soon(v)) };
   };
   let run = S.getRun(runId);
   while (canDraw() && due(run).soon.length && Date.now() - started < limit) {
@@ -108,20 +110,23 @@ export async function checks(args) {
         ...(v.error ? { error: v.error } : {}),
       };
     });
-  const { soon, later } = due(run);
+  const { hung, soon, later } = due(run);
   const ids = (list) => list.map((v) => v.id).join(', ');
   const older = out.filter((v) => v.checked && !v.current).map((v) => v.variant);
   const notes = [];
+  if (hung.length) notes.push(`Not checked: the page that draws the designs stopped answering or closed while it drew ${ids(hung)}. Look in the code of ${hung.length > 1 ? 'these, starting with the one you changed last,' : ids(hung)} for a loop that never ends or a render that sets state every time, fix that, and write it again with flipbook_write_variant. In a browser such a design holds up every other preview too.`);
   if (older.length) notes.push(`What rendering found in ${older.join(', ')} predates the last change to the tokens or to the workspace's app folder.${canDraw() ? ' Call again in a moment.' : ''}`);
   if (!canDraw() && (soon.length || later.length)) notes.push(`Not rendered yet: ${ids([...soon, ...later])}. ${notDrawing()}`);
   else {
     if (soon.length) notes.push(`Not rendered yet: ${ids(soon)}. Call again in a moment.`);
     if (later.length) notes.push(`Not rendered yet, and not next: ${ids(later)}. Flipbook renders the ${S.CHECK_BACKLOG} newest variants that need it across all undecided rounds, newest first, and these wait until the newer ones are done.`);
   }
+  const phone = crampedOnPhone(run, run.variants.filter((v) => (!only || v.id === only) && v.status === 'ready'));
   const said = { ...recommendSaid(run), ...(wantsRecommend(run) ? { recommendNext: recommendAsk(run) } : {}) };
   return ok({
     runId,
     variants: out,
+    ...(phone ? { phone } : {}),
     ...lookAt(run, out),
     ...said,
     ...(notes.length ? { note: notes.join(' ') } : {}),

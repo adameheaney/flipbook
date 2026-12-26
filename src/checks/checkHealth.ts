@@ -4,6 +4,7 @@ import { SLOW_FACTOR } from './tabClock.ts';
 const BROKEN = [
   /Cannot read properties of null \(reading 'use[A-Z]\w*'\)/,
   /\bInvalid hook call\b/,
+  /\bA hook is called outside a component\b/,
   /Failed to fetch dynamically imported module/i,
   /error loading dynamically imported module/i,
   /Importing a module script failed/i,

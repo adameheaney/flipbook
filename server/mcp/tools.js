@@ -1,7 +1,11 @@
 import * as S from '../store.js';
+import { fontsNotFound } from '../fonts.js';
 import { atomically } from '../history/history.js';
+import { saidOf } from '../diskErrors.js';
 import { WHY_LIMIT } from '../rounds/recommend.js';
 import { applyTokensPatch } from '../rounds/context.js';
+import { spelledOut } from '../rounds/tokenRound.js';
+import { ROLES } from '../tokenRoles.js';
 import { HOUSEKEEPING_TOOLS, reviewAnswer } from './housekeeping.js';
 import { mergeTokens, noteDiffers, noteWrote } from '../app/merge.js';
 import { openFor } from './agentWorkspace.js';
@@ -12,10 +16,12 @@ import { str, KIND, ROUND_KIND, NAME, RUN, VARIANT, ok, fail } from './kit.js';
 import { overview } from './overview.js';
 import { read } from './read.js';
 import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
+import { leftOut, notNamed, onPurpose, some } from './leaveOut.js';
 import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
 import { canShoot } from '../host.js';
 import * as V from '../versions.js';
+import { fontsOf } from '../fonts.js';
 
 export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
 
@@ -41,6 +47,36 @@ const DECISIONS = {
 
 const theirsStay = (differs) => (differs.length ? { keptTheirs: `${differs.length} differ from the app and kept the person's value: ${differs.slice(0, 40).map((d) => `${d.name}${d.mode === 'dark' ? ' (dark)' : ''}`).join(', ')}. Flipbook asks the person about them, so leave them.` } : {});
 
+const underPath = (name, given) => name === given || name === `${given} (dark)` || name === `${given} (from)` || name.startsWith(`${given}.`);
+
+const blankValue = (v) => v === null || v === undefined || (typeof v === 'string' && !v.trim());
+
+const tokenParts = (flat, only) =>
+  flat.filter((t) => !only || only.has(t.path)).flatMap((t) => [...(only ? [] : [t.path]), ...(t.dark !== undefined ? [`${t.path} (dark)`] : []), ...(t.from?.length ? [`${t.path} (from)`] : [])]);
+
+function lostTokens(before, raw, args, whole) {
+  const now = S.flattenTokens(raw);
+  const stay = new Set(now.map((t) => t.path));
+  const gone = whole ? [...before.flat.map((t) => t.path).filter((p) => !stay.has(p)), ...leftOut(tokenParts(before.flat, stay), tokenParts(now))] : [];
+  const had = new Set(before.flat.filter((t) => !blankValue(t.value)).map((t) => t.path));
+  if (whole) gone.push(...now.filter((t) => had.has(t.path) && blankValue(t.value)).map((t) => t.path));
+  return [...notNamed(gone, args, underPath), ...notNamed(leftOut(before.fonts.map((f) => f.family), fontsOf(raw).map((f) => f.family)), args)];
+}
+
+function plainForms(patch, flat) {
+  const short = (token) => Array.isArray(token) || typeof token === 'string' || typeof token === 'number';
+  const typeOf = (p) => flat.find((t) => t.path === p)?.type ?? ROLES.find((r) => r.path === p)?.type;
+  const alone = Object.entries(patch.set && typeof patch.set === 'object' ? patch.set : {}).filter(([, token]) => short(token)).map(([p]) => p);
+  const untyped = alone.filter((p) => !typeOf(p));
+  if (untyped.length) throw new Error(`The tokens.json patch adds ${untyped.slice(0, 12).join(', ')}${untyped.length > 12 ? ` and ${untyped.length - 12} more` : ''} as a value alone, and Flipbook does not know the type of a new token that is not a standard role. Give it as { "$value": "...", "$type": "color" }, with its dark value in "dark".`);
+  const out = spelledOut(patch, flat);
+  for (const p of alone) {
+    if (!String(out.set[p].$value).trim()) throw new Error(`The tokens.json patch gives ${p} an empty value.`);
+    if (typeOf(p) !== 'other') out.set[p] = { ...out.set[p], $type: typeOf(p) };
+  }
+  return out;
+}
+
 async function setTokens(args, { job } = {}) {
   const before = S.getTokens();
   let raw;
@@ -50,9 +86,13 @@ async function setTokens(args, { job } = {}) {
   if (whole) raw = args.tokens;
   else if (args.patch && typeof args.patch === 'object') {
     S.assertTokensReadable();
-    if (job?.tokens) merged = mergeTokens(job, before.raw, args.patch);
-    raw = applyTokensPatch(before.raw, merged?.patch ?? args.patch);
+    const patch = plainForms(args.patch, before.flat);
+    if (job?.tokens) merged = mergeTokens(job, before.raw, patch);
+    raw = applyTokensPatch(before.raw, merged?.patch ?? patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
+  if (before.broken && !S.flattenTokens(raw).length) return fail('Nothing was changed. This file has no tokens. tokens.json does not parse, so read its text, and send the whole file with what it holds.');
+  const wiped = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
+  if (wiped.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(wiped)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
   await atomically(() => {
     S.saveTokens(raw, { replaceBroken: whole });
     S.logDecision({ action: 'tokens-changed', note: String(args.note || '').slice(0, 300) });
@@ -67,7 +107,10 @@ async function setTokens(args, { job } = {}) {
   for (const t of now) if ((t.from || []).join(', ') !== (oldNames.get(t.path) || '')) lines.push(t.from ? `Token ${t.name} stands for ${t.from.join(', ')}` : `Token ${t.name} no longer stands for a repository name`);
   const fonts = S.getTokens().fonts;
   if (JSON.stringify(fonts) !== JSON.stringify(before.fonts)) lines.push(`Fonts the preview loads: ${fonts.map((f) => f.family).join(', ') || 'none'}`);
-  return ok({ changed: lines, ...theirsStay(merged?.differs ?? []), ...reviewAnswer('token'), ...(before.broken ? { kept: `tokens.json did not parse, so its text was copied to ${S.BROKEN_TOKENS} in the workspace folder before it was replaced. Tell the person, in case they want something from it.` } : {}) });
+  const repo = S.repoRoot();
+  const lost = 'fonts' in (args.patch ?? {}) || whole ? fontsNotFound(fonts, repo) : [];
+  const fontsMissing = lost.length ? `${lost.join('; ')}. Until that is fixed, designs draw in the next typeface of the stack.${repo && fontsNotFound(fonts.filter((f) => f.package), repo).length ? ` A package belongs in the app's own node_modules (install it in ${repo}, not in ${S.DS_DIR}).` : ''}` : '';
+  return ok({ changed: lines, ...(fontsMissing ? { fontsMissing } : {}), ...theirsStay(merged?.differs ?? []), ...reviewAnswer('token'), ...(before.broken ? { kept: `tokens.json did not parse, so its text was copied to ${S.BROKEN_TOKENS} in the workspace folder before it was replaced. Tell the person, in case they want something from it.` } : {}) });
 }
 
 const RECOMMEND = { type: 'object', required: ['variant', 'why'], properties: { variant: VARIANT, why: { type: 'string' } } };
@@ -107,8 +150,8 @@ export const TOOLS = [
   {
     name: 'flipbook_guide',
     title: 'Flipbook reference',
-    description: 'topic "designer" (default): writing a variant; "app": the connected app\'s components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": where to find art; "rules"; "roles": token names; "approved": designs (ids: names); "screenshots"; "guide": the design guide; "formats": files.',
-    inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "sites", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'sites', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references", "patterns" or "sites": only these. With "approved": the names of the designs.' } } },
+    description: 'A design round\'s brief brings "designer" (default: writing a variant) and "guide" (design guide, if on). Others: "app": its components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": art; "rules"; "roles": token names; "approved": designs (ids); "screenshots"; "formats": files (ids).',
+    inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "sites", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'sites', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references", "patterns" or "sites": only these. With "approved": the names of the designs. With "formats", which is long in full: the files or parts, such as "tokens.json", "standards.json", "board.json", "spec.json" or "Packages".' } } },
     annotations: { readOnlyHint: true },
     run: guide,
   },
@@ -176,18 +219,18 @@ export const TOOLS = [
     name: 'flipbook_set_tokens',
     title: 'Change the tokens',
     description: `Change tokens.json with a patch { set, remove, dark, from, fonts } or the whole file. Standard names: flipbook_guide topic "roles". from records the repository's names a token stands for. While tokens.json does not parse only the whole file is taken, and the text it replaces is copied to ${S.BROKEN_TOKENS} first.`,
-    inputSchema: { type: 'object', properties: { patch: { type: 'object' }, tokens: { type: 'object' }, note: str('Why, in a sentence.') } },
+    inputSchema: { type: 'object', properties: { patch: { type: 'object', description: 'In set, a token is { "$value", "$type" }. One that exists or is a standard role can be its value alone, and a color or shadow ["light", "dark"].' }, tokens: { type: 'object' }, leaveOut: { type: 'array', items: { type: 'string' }, description: 'A whole file, or fonts, that leaves out what is there is refused unless this names it: token paths, "color.bg (dark)" or "color.bg (from)", groups ("color") or font families that are meant to go.' }, note: str('Why, in a sentence.') } },
     run: setTokens,
   },
   {
     name: 'flipbook_rules',
     title: 'Manage design rules',
-    description: "Add, change, remove or replace rules in standards.json. For add, quote the person's words in said; only for something checkable they want kept (taste goes in the design brief). flipbook_guide topic \"rules\" lists rules Flipbook recommends, to suggest from.",
+    description: "List, add, change, remove or replace rules in standards.json. list only reads. For add, quote the person's words in said; only for something checkable they want kept (taste goes in the design brief). flipbook_guide topic \"rules\" lists rules Flipbook recommends, to suggest from.",
     inputSchema: {
       type: 'object',
       required: ['action'],
       properties: {
-        action: str('add, change, remove or replace.', { enum: ['add', 'change', 'remove', 'replace'] }),
+        action: str('list, add, change, remove or replace.', { enum: ['list', 'add', 'change', 'remove', 'replace'] }),
         id: str('With change or remove: the rule id from standards.json.'),
         title: str('With add or change: a short name for the rule.'),
         rule: str('With add or change: one or two plain sentences that can be checked.'),
@@ -196,7 +239,8 @@ export const TOOLS = [
         level: str('With add or change: prefer (default) or must.', { enum: ['prefer', 'must'] }),
         items: { type: ['array', 'null'], items: { type: 'string' }, description: 'With add or change: PascalCase names it applies to; [] or null for every item in scope.' },
         check: { type: ['object', 'null'], properties: { pattern: { type: 'string' }, message: { type: 'string' } }, description: 'With add or change: a JavaScript regular expression the linter flags in CSS or TSX; null removes it.' },
-        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules.' },
+        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name. A scope, level, items or check left out of a rule that is there stays as it is; null removes check or items.' },
+        leaveOut: { type: 'array', items: { type: 'string' }, description: 'With replace: the ids of the rules that are meant to go.' },
       },
     },
     run: manageRules,
@@ -214,7 +258,7 @@ export const TOOLS = [
   {
     name: 'flipbook_open',
     title: 'Open in Flipbook',
-    description: "Show an item, a round or a screen in the person's Flipbook.",
+    description: "Show an item (kind and name), a round (runId) or a screen in the person's Flipbook.",
     inputSchema: { type: 'object', properties: { kind: KIND, name: NAME, runId: RUN, screen: str('home, tokens or rules', { enum: SCREENS }) } },
     run: open,
   },
@@ -232,7 +276,7 @@ const quietly = (sync) => {
   }
 };
 
-const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action));
+const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action)) || (tool.name === 'flipbook_rules' && args.action === 'list');
 
 let last = Promise.resolve();
 const inTurn = (action) => {
@@ -260,6 +304,6 @@ export async function callTool(name, given, { session = null, job = null } = {})
     if (name === 'flipbook_library') return await keepingVersions(run);
     return await inTurn(() => keepingVersions(run));
   } catch (e) {
-    return fail(String(e?.message || e));
+    return fail(saidOf(e));
   }
 }

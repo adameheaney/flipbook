@@ -1,4 +1,4 @@
-import type { Artifact, Run, StaleReason } from '../../types';
+import type { Artifact, Run } from '../../types';
 import { NOW, cardsOf, firstCard, questionsOf, type Card } from '../flip/cards.ts';
 import { itemPlace, placeOf, type Place } from '../shell/address.ts';
 import { settledRounds, waitingRounds } from '../shell/places.ts';
@@ -31,13 +31,4 @@ export function drawingLine(run: Run, runs: Run[], quiet: boolean): string {
 export function secondLooks(artifacts: Artifact[], runs: Run[]): Artifact[] {
   const waiting = waitingRounds(runs);
   return artifacts.filter((a) => a.stale.length > 0 && !waiting.some((r) => r.kind === a.kind && r.name === a.name)).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-export function whyLook(stale: Pick<StaleReason, 'type' | 'id'>[]): string {
-  const of = (type: string) => new Set(stale.filter((r) => r.type === type).map((r) => r.id)).size;
-  const tokens = of('token');
-  const said = [tokens && (tokens === 1 ? 'a token' : `${tokens} tokens`), of('shell') && 'its app shell', of('app') && 'your app’s own code'].filter(Boolean);
-  if (!said.length) return 'Something it uses changed';
-  const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : String(said[0]);
-  return `${list[0].toUpperCase()}${list.slice(1)} changed`;
 }

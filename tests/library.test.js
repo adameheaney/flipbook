@@ -10,6 +10,7 @@ import { clearScanCache, scanRepo } from '../server/scan/scan.js';
 import { learnShortcuts } from '../server/scan/shortcuts.js';
 import { nameFromFile } from '../server/scan/source.js';
 import { addToLibrary, planLibrary, writeLibrary, groupOf, libraryNow, libraryProblems, linkCode, madeUp, searchLibrary } from '../server/app/library.js';
+import { causeOf } from '../server/app/causes.js';
 import { builtState } from '../server/app/builtState.js';
 import { librarySummary } from '../server/mcp/library.js';
 import { createCompiler } from '../server/compile/compiler.js';
@@ -296,6 +297,15 @@ test('renaming, moving, deleting and leaving out a linked component keep the pag
   const first = await say('flipbook_library', { action: 'add', ids: ['Tag'] });
   assert.deepEqual(first.json().names, ['Tag']);
   assert.deepEqual((await linkAll()).added, [], 'what was not picked stays out');
+  const chipSpec = path.join(S.artifactDir('component', 'Chip'), 'spec.json');
+  fs.mkdirSync(path.dirname(chipSpec), { recursive: true });
+  fs.writeFileSync(chipSpec, '{ "name": ');
+  const spoiled = await addToLibrary({ ids: ['Chip'] });
+  assert.deepEqual(spoiled.added, []);
+  assert.match(spoiled.kept.join(), /Chip: .*components\/Chip\/spec\.json/);
+  assert.equal(fs.readFileSync(chipSpec, 'utf8'), '{ "name": ', 'a file that cannot be read is not written over');
+  fs.rmSync(path.dirname(chipSpec), { recursive: true });
+  S.forget();
   assert.deepEqual((await addToLibrary({ ids: ['Chip'] })).added, ['Chip'], 'unless it is asked for by name');
 
   const demo = path.join(S.artifactDir('component', 'Tag'), 'Tag.demo.tsx');
@@ -373,6 +383,53 @@ test('components that do not draw are grouped by what is wrong, and a missing pr
   const { causes } = libraryProblems();
   assert.deepEqual(causes[0], { cause: 'useShop must be used inside a ShopProvider', setup: true, names: ['Counter', 'Toned'] });
   assert.equal(causes[1].setup, false);
+});
+
+test('what a component lacks is told apart, with advice that can fix it', async () => {
+  const link = (rel) => ({ file: rel });
+  put('src/themed/Tile.jsx', "import styled from '@emotion/styled';\nexport const Tile = styled.div`border: ${({ theme }) => theme.colors.border}; padding: ${({ theme }) => theme.space(2)};`;\n");
+  put('src/themed/Plain.jsx', "import { usePathname } from 'next/navigation';\nexport const Plain = ({ order }) => <p>{order.border}{usePathname().length}</p>;\n");
+  const why = (said, rel) => causeOf(said, said, link(rel));
+  assert.deepEqual(why("Cannot read properties of undefined (reading 'border')", 'src/themed/Tile.jsx'), why('theme.space is not a function', 'src/themed/Tile.jsx'), 'one cause, however it shows');
+  assert.equal(why('theme.space is not a function', 'src/themed/Tile.jsx').fix, 'theme');
+  assert.equal(why("Cannot read properties of undefined (reading 'border')", 'src/kit/button.jsx').setup, false, 'a value of its own is still a sample value');
+  assert.match(why("Cannot read properties of null (reading 'length')", 'src/themed/Plain.jsx').cause, /^next\/navigation only works in the running Next\.js app/);
+  assert.equal(why('Invalid time value', 'src/themed/Plain.jsx').fix, 'date');
+  assert.equal(why("Cannot destructure property 'id' of 'useParams$1(...)' as it is null.", 'src/themed/Plain.jsx').fix, 'next');
+  assert.equal(why("Cannot destructure property 'store' of 'useReduxContext(...)' as it is null.", 'src/themed/Plain.jsx').fix, undefined);
+  assert.equal(why("Cannot read properties of undefined (reading 'border')", 'src/themed/Plain.jsx').setup, false, 'its own rows are sample values, whatever it imports');
+  put('src/themed/Both.jsx', "import styled from '@emotion/styled';\nconst B = styled.b`border: ${({ theme }) => theme.colors.border};`;\nexport const Both = ({ order }) => <B>{order.border}</B>;\n");
+  assert.equal(why("Cannot read properties of undefined (reading 'border')", 'src/themed/Both.jsx').setup, false, 'the order may be what is missing');
+  put('.flipbook/app/config.json', '{ "standIns": { "next/navigation": "stand-ins/navigation.ts" } }');
+  assert.equal(why("Cannot read properties of null (reading 'length')", 'src/themed/Plain.jsx').fix, undefined, 'it has a stand-in already');
+  fs.rmSync(path.join(APP, '.flipbook', 'app', 'config.json'));
+  assert.equal(why('Minified React error #482; visit https://react.dev/errors/482', 'src/kit/button.jsx').fix, 'server');
+  put('src/themed/Region.jsx', 'export const Region = () => <p>{process.env.NEXT_PUBLIC_REGION.trim()}</p>;\n');
+  assert.deepEqual(why("Cannot read properties of undefined (reading 'trim')", 'src/themed/Region.jsx'), { cause: 'process.env.NEXT_PUBLIC_REGION has no value here', setup: true, fix: 'define' });
+  put('src/themed/List.jsx', 'export async function List() { return <p>{await rows()}</p>; }\nexport function Row() { return <i />; }\n');
+  const never = 'It did not render when it was checked: nothing was drawn within 25 seconds. Open its page to see where it stops';
+  assert.deepEqual(['List', 'Row'].map((name) => causeOf(never, never, { file: 'src/themed/List.jsx', export: name }).fix), ['server', undefined]);
+  assert.equal(why('__APP_VERSION__ is not defined', 'src/kit/button.jsx').fix, 'define');
+  assert.deepEqual(['google', '$', 'React'].map((name) => why(`${name} is not defined`, 'src/kit/button.jsx').fix), ['global', 'global', 'global']);
+  assert.equal(why('X can\'t be drawn: it imports the package "gone", which is not installed.', 'src/kit/button.jsx').fix, 'load');
+  const told = "its code does not compile: The app's styles in index.css did not compile: Cannot find module './gone'.";
+  assert.deepEqual(why(`Badge can't be drawn: ${told}`, 'src/kit/button.jsx'), why(`Card can't be drawn: ${told}`, 'src/kit/all.jsx'), 'one cause, whatever the component is called');
+  const styles = "The app's styles in index.css did not compile: Cannot find module 'gone-plugin'.";
+  S.saveChecks('component', 'Toned', [{ rule: 'render-error', text: `"Basic" could not render: Toned can't be drawn: its code does not compile: ${styles.slice(0, -9)}…` }], true);
+  S.saveChecks('component', 'Counter', [{ rule: 'render-error', text: `"Basic" could not render: Counter can't be drawn: its code does not compile: ${styles}` }], true);
+  assert.deepEqual(libraryProblems(['Toned', 'Counter']).causes.map((c) => [c.cause, c.names.length]), [[styles, 2]], 'the end that one message lost does not split them');
+  put('packages/kit/package.json', '{ "dependencies": { "clsx": "2" }, "devDependencies": { "@tailwindcss/postcss": "4" } }');
+  put('packages/kit/Tag.jsx', "import clsx from 'clsx';\nexport const Tag = () => <i className={clsx('a')} />;\n");
+  for (const said of ['Tag can\'t be drawn: it imports the package "clsx", which is not inst', "Tag can't be drawn: its code does not compile: The app's styles in a.css did not compile: Cannot find module '@tailwindcss/postc"]) assert.equal(why(said, 'packages/kit/Tag.jsx').fix, 'install');
+  put('packages/kit/node_modules/@tailwindcss/postcss/package.json', '{}');
+  assert.notEqual(why("Tag can't be drawn: its code does not compile: The app's styles in a.css did not compile: Cannot find module '@tailwindcss/postcss/nesting'.", 'packages/kit/Tag.jsx').fix, 'install', 'it is installed, so something else is wrong');
+  fs.rmSync(path.join(APP, 'packages'), { recursive: true });
+  assert.equal(why("X can't be drawn: its code does not compile: Unexpected token", 'src/kit/button.jsx').fix, undefined);
+  assert.equal(why('Error', 'src/kit/button.jsx').setup, true);
+  fs.rmSync(path.join(APP, 'src', 'themed'), { recursive: true });
+  S.saveChecks('component', 'Counter', [{ rule: 'render-error', text: '"Basic" could not render: __APP_VERSION__ is not defined' }], true);
+  const { doNotDraw } = (await say('flipbook_library', { action: 'status', ids: ['Counter'] })).json();
+  assert.match(doNotDraw[0].fix, /under define in app\/config\.json/);
 });
 
 test('a component is found by what it is for, what it shows and its name', async () => {

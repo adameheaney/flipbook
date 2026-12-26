@@ -28,7 +28,7 @@ export function againstHash(against: unknown): string {
 
 export const approvedKey = (kind: string, name: string, against: unknown) => `${kind}/${name}/${againstHash(against)}`;
 
-export type RecheckKeys = { has: (key: string) => boolean; start: (key: string) => void; release: (key: string) => void; giveUp: (key: string) => void };
+export type RecheckKeys = { has: (key: string) => boolean; start: (key: string) => void; release: (key: string) => void; giveUp: (key: string) => void; again: (key: string) => void };
 
 export function recheckKeys(): RecheckKeys {
   const busy = new Set<string>();
@@ -45,6 +45,7 @@ export function recheckKeys(): RecheckKeys {
       busy.delete(key);
       failed.add(key);
     },
+    again: (key) => void failed.delete(key),
   };
 }
 

@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
-import type { LoadFailure } from '../../preview/loadProblem';
+import type { Crash, LoadFailure } from '../../preview/loadProblem';
 import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Sheets, Trouble, TryAgain, useSlow } from '../shell/States';
-import { mendAsk, whyFailed } from './failures';
+import { crashFailure, mendAsk, troubleSays } from './failures';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export function useFailure(dir: string) {
@@ -16,9 +16,17 @@ export function useTurn(dir: string) {
   return useSyncExternalStore(failures.subscribe, () => failures.turn(dir));
 }
 
-export function useDrawing(dir: string) {
+export function useCrashes(dir: string) {
+  const { failures } = useTools();
+  return useSyncExternalStore(failures.subscribe, () => failures.crashes(dir));
+}
+
+export function useDrawing(dir: string, name: string, example: string, override?: Record<string, unknown>) {
+  const options = override ? JSON.stringify(override).slice(0, 300) : '';
   const { failures, toasts } = useTools();
-  const failed = useFailure(dir);
+  const unloaded = useFailure(dir);
+  const [crash, setCrash] = useState<(Crash & { options: string }) | null>(null);
+  const failed = unloaded ?? (crash?.said && crash.example === example ? crashFailure(name, crash) : undefined);
   const [waiting, setWaiting] = useState(true);
   const turn = useTurn(dir);
   const tried = useRef(false);
@@ -26,11 +34,22 @@ export function useDrawing(dir: string) {
   const onFail = useCallback(
     (failure: LoadFailure | null) => {
       failures.set(dir, failure);
-      if (asked.current && failure) toasts.show({ text: failure.lost ? 'It still didn’t load' : 'It still can’t be drawn' });
+      if (!failure) return;
+      if (asked.current) toasts.show({ text: failure.lost ? 'It still didn’t load' : 'It still can’t be drawn' });
       asked.current?.();
       asked.current = null;
     },
     [failures, toasts, dir],
+  );
+  const onCrash = useCallback(
+    (now: Crash) => {
+      setCrash({ ...now, options });
+      if (!options) failures.crash(dir, now);
+      if (asked.current && now.said) toasts.show({ text: 'It still can’t be drawn' });
+      asked.current?.();
+      asked.current = null;
+    },
+    [failures, toasts, dir, options],
   );
   const again = () =>
     new Promise<void>((done) => {
@@ -38,7 +57,7 @@ export function useDrawing(dir: string) {
       tried.current = true;
       failures.again(dir);
     });
-  return { failed, waiting, turn, tried, again, onWait: setWaiting, onFail };
+  return { failed, waiting, turn, tried, again, onWait: setWaiting, onFail, onCrash };
 }
 
 function Waiting({ name }: { name: string }) {
@@ -57,9 +76,10 @@ export function Cover({ name, dir, drawing }: { name: string; dir: string; drawi
   const { failed, waiting, again } = drawing;
   if (!failed) return waiting && <Waiting name={name} />;
   const ask = mendAsk(name, dir, failed);
+  const says = troubleSays(spoken(name), dir, failed);
   return (
     <div className="fb-cover" data-failed>
-      <Trouble title={`${spoken(name)} ${failed.lost ? 'didn’t load' : 'can’t be drawn'}`} line={whyFailed(failed)} where={failed.where} said={failed.details}>
+      <Trouble {...says}>
         {ask && <ForAgent look="main" onClick={() => void toAgent(ask)} />}
         <TryAgain then={again} main={!ask} />
       </Trouble>

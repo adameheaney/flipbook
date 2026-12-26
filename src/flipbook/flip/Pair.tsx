@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { designIn } from '../../designs/client';
 import type { Kind } from '../../types';
 import type { Card } from './cards';
-import { useFailure } from './Cover';
+import { useCrashes, useFailure } from './Cover';
 import { Sheet } from './Design';
 
 type PairProps = { cards: Card[]; kind: Kind; name: string; tokens: string; example: string; paper: 'light' | 'dark'; width: number; epoch: number; over: boolean };
@@ -12,7 +12,8 @@ const ECHO_MS = 250;
 export function Pair({ cards, kind, name, tokens, example, paper, width, epoch, over }: PairProps) {
   const box = useRef<HTMLDivElement>(null);
   const [grow, setGrow] = useState(1);
-  const failed = useFailure(cards[0].dir);
+  const crashed = useCrashes(cards[0].dir).has(example);
+  const failed = useFailure(cards[0].dir) || crashed;
   useEffect(() => {
     const designs = () => [...box.current!.querySelectorAll('.fb-half')].map((half) => designIn(half.querySelector('iframe')));
     let heard: (ReturnType<typeof designs>[number])[] = [];

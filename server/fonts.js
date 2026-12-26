@@ -100,6 +100,20 @@ export function fontPackageDir(name, repo) {
   return tried.find((d) => fs.existsSync(path.join(d, 'package.json'))) ?? null;
 }
 
+export function fontsNotFound(fonts, repo) {
+  const lost = (font) => {
+    if (font.package) {
+      const dir = fontPackageDir(font.package, repo);
+      if (!dir) return `${font.family}: the package ${font.package} is not installed`;
+      return realInside(dir, path.resolve(dir, font.file)) ? '' : `${font.family}: ${font.package} has no ${font.file}`;
+    }
+    if (!repo) return `${font.family}: no app is linked to find ${font.src.join(' or ')} in`;
+    const gone = font.src.filter((file) => !realInside(repo, path.resolve(repo, file)));
+    return gone.length ? `${font.family}: there is no ${gone.join(' or ')}` : '';
+  };
+  return fonts.map(lost).filter(Boolean);
+}
+
 export function fontFile(rel, { fonts, repo, fontsAt }) {
   let parts = String(rel || '').split('/').map((p) => {
     try {

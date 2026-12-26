@@ -58,9 +58,9 @@ function removeFolder(dir) {
   S.forgetTree(dir);
 }
 
-function notGenerating(kind, name) {
+function notGenerating(kind, name, rounds) {
   if (S.listRuns(kind, name).some((r) => (r.variants || []).some((v) => v.status === 'generating'))) throw new S.HttpError(409, `${name} is being written by your agent. Wait for it to finish, or stop it.`);
-  if (renameRunIds(kind, name).some((id) => S.isChanging(id))) throw new S.HttpError(409, `A design with ${name} in it is being changed by an agent Flipbook started. Wait until that is done, or stop it there.`);
+  if (renameRunIds(kind, name, rounds).some((id) => S.isChanging(id))) throw new S.HttpError(409, `A design with ${name} in it is being changed by an agent Flipbook started. Wait until that is done, or stop it there.`);
 }
 
 function usersOf(kind, name) {
@@ -80,6 +80,12 @@ function usersOf(kind, name) {
     .filter((a) => (a.spec.uses?.components || []).includes(name) || Object.values(S.readCode(S.artifactDir(a.kind, a.name))).some((text) => text.includes(`@ds/${name}/`)));
 }
 
+function readsAll(kind, name, doing) {
+  V.refuseDamaged(kind, name);
+  const [shut] = S.unreadableFiles().filter(({ file }) => (kind !== 'page' && file.endsWith('/spec.json')) || (doing === 'rename' && file.endsWith('/run.json')));
+  if (shut) throw new S.HttpError(409, `${shut.file} cannot be read, so Flipbook cannot tell whether it uses ${name}. Fix that file by hand first, then ${doing} ${name}. What is wrong with it: ${shut.error}.`);
+}
+
 function notUsed(kind, name, doing) {
   const users = usersOf(kind, name).map((a) => a.name);
   if (kind === 'shell') {
@@ -92,6 +98,7 @@ function notUsed(kind, name, doing) {
 export function deleteArtifact(kind, name) {
   const { dir } = ownFolder(kind, name);
   notGenerating(kind, name);
+  readsAll(kind, name, 'delete');
   notUsed(kind, name, 'delete');
   const { link } = S.getArtifact(kind, name).spec;
   if (link && kind !== 'page') leaveOutOfLibrary(link);
@@ -137,7 +144,9 @@ export function renameClassesIn(text, from, to, others = []) {
   return text.replace(new RegExp(`ds-${escapeRe(kf)}(?![a-z0-9])`, 'g'), (match, offset, all) => (theirs.some((t) => all.startsWith(t, offset) && !/[a-z0-9]/.test(all[offset + t.length] || '')) ? match : `ds-${kebab(to)}`));
 }
 
-function renameUses(kind, name, to, users, wasHash = null) {
+const usesRenamed = (spec, name, to) => (Array.isArray(spec.uses?.components) ? { ...spec, uses: { ...spec.uses, components: spec.uses.components.map((c) => (c === name ? to : c)) } } : spec);
+
+function renameUses(kind, name, to, users, wasHashes = [], stamped = []) {
   const nowHash = kind === 'shell' ? S.shellIndex().hashOf(to) : null;
   const others = S.listArtifacts().map((a) => a.name);
   for (const user of users) {
@@ -152,24 +161,48 @@ function renameUses(kind, name, to, users, wasHash = null) {
         const next = { ...spec };
         if (spec.shell && typeof spec.shell === 'object' && spec.shell.name === name) next.shell = { ...spec.shell, name: to };
         const stamp = spec.builtAgainst?.shell;
-        if (stamp?.name === name && stamp.hash === wasHash) next.builtAgainst = { ...spec.builtAgainst, shell: { name: to, hash: nowHash } };
+        if (stamp?.name === name && wasHashes.includes(stamp.hash)) next.builtAgainst = { ...spec.builtAgainst, shell: { name: to, hash: nowHash } };
         const was = next.builtAgainst?.before?.shell;
-        if (was?.name === name) next.builtAgainst = { ...next.builtAgainst, before: { ...next.builtAgainst.before, shell: { name: to, hash: was.hash === wasHash ? nowHash : was.hash } } };
+        if (was?.name === name) next.builtAgainst = { ...next.builtAgainst, before: { ...next.builtAgainst.before, shell: { name: to, hash: wasHashes.includes(was.hash) ? nowHash : was.hash } } };
         if (JSON.stringify(next) !== JSON.stringify(spec)) S.saveSpec(user.kind, user.name, next);
         continue;
       }
       if (file === 'spec.json') {
+        if (user.kind === 'page' && stamped.some((s) => s.name === user.name)) continue;
         const spec = JSON.parse(text);
-        if (Array.isArray(spec.uses?.components)) {
-          spec.uses = { ...spec.uses, components: spec.uses.components.map((c) => (c === name ? to : c)) };
-          S.saveSpec(user.kind, user.name, spec);
-        }
+        const next = usesRenamed(spec, name, to);
+        if (next !== spec) S.saveSpec(user.kind, user.name, next);
         continue;
       }
       if (/\.(tsx?|jsx?)$/.test(file)) next = renameClassesIn(renameImportsIn(text, name, to), name, to, others);
       else if (file.endsWith('.css')) next = renameClassesIn(text, name, to, others);
       if (next !== text) S.writeText(full, next);
     }
+  }
+}
+
+function stampsInStep(artifacts, name) {
+  const hashOf = S.componentHashes();
+  return artifacts
+    .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
+    .map((a) => ({ name: a.name, ...S.approvedWith(a.spec.builtAgainst.components, S.drawnRecord(a.name)), before: a.spec.builtAgainst.before?.components, code: S.drawnCodeHash(S.readCode(S.artifactDir('page', a.name))) }))
+    .filter((s) => s.base?.[name] || s.before?.[name])
+    .map((s) => ({ ...s, hashes: Object.fromEntries(Object.keys(s.base || {}).concat(Object.keys(s.before || {})).map((n) => [n, hashOf(n)])) }));
+}
+
+function keepStampsInStep(scenes, name, to) {
+  const hashOf = S.componentHashes();
+  for (const scene of scenes) {
+    const spec = S.readJson(path.join(S.artifactDir('page', scene.name), 'spec.json'), null);
+    if (!spec?.builtAgainst) continue;
+    const move = (components) => Object.fromEntries(Object.entries(components).map(([n, was]) => {
+      const now = n === name ? to : n;
+      return [now, scene.hashes[n] === was ? hashOf(now) : was];
+    }));
+    const { before } = spec.builtAgainst;
+    const base = scene.base ? { components: move(scene.base) } : {};
+    S.saveSpec('page', scene.name, { ...usesRenamed(spec, name, to), builtAgainst: { ...spec.builtAgainst, ...base, ...(before && scene.before ? { before: { ...before, components: move(scene.before) } } : {}) } });
+    if (scene.base) S.renameDrawn(scene.name, move, base.components, scene);
   }
 }
 
@@ -245,7 +278,7 @@ function variantDirsOf(run) {
 }
 
 function withFreshHashes(run, change) {
-  const asWritten = run.variants.filter((v) => v?.codeHash && S.VARIANT_ID_RE.test(v.id) && S.codeHash(S.readCode(S.variantDir(run.id, v.id))) === v.codeHash);
+  const asWritten = run.variants.filter((v) => v?.codeHash && S.VARIANT_ID_RE.test(v.id) && S.isCodeOf(S.variantDir(run.id, v.id), v.codeHash));
   change();
   for (const v of asWritten) v.codeHash = S.codeHash(S.readCode(S.variantDir(run.id, v.id)));
   S.saveStoredRun(run);
@@ -253,24 +286,35 @@ function withFreshHashes(run, change) {
 
 const codeFile = (dir, file) => /\.(tsx?|jsx?|css)$/.test(file) && fs.statSync(path.join(dir, file)).isFile();
 
-function roundsUsing(kind, name) {
+const DS_IMPORTS = /@ds\/(?=([A-Za-z0-9]+)\/)/g;
+
+function importsOfRounds() {
+  return S.listStoredRuns()
+    .filter((run) => run && run.kind !== 'tokens')
+    .map((run) => {
+      const names = new Set();
+      for (const dir of variantDirsOf(run)) {
+        for (const f of fs.readdirSync(dir)) {
+          if (!codeFile(dir, f)) continue;
+          for (const [, name] of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(DS_IMPORTS)) names.add(name);
+        }
+      }
+      return { run, names };
+    });
+}
+
+function roundsUsing(kind, name, rounds) {
   if (kind !== 'component') return [];
-  return S.listStoredRuns().filter(
-    (run) =>
-      run &&
-      run.kind !== 'tokens' &&
-      !(run.kind === kind && run.name === name) &&
-      variantDirsOf(run).some((dir) => fs.readdirSync(dir).some((f) => codeFile(dir, f) && fs.readFileSync(path.join(dir, f), 'utf8').includes(`@ds/${name}/`))),
-  );
+  return (rounds ?? importsOfRounds()).filter(({ run, names }) => names.has(name) && !(run.kind === kind && run.name === name)).map(({ run }) => run);
 }
 
-export function renameRunIds(kind, name) {
-  return [...S.listStoredRuns().filter((r) => isRoundOf(r, kind, name)), ...roundsUsing(kind, name)].map((r) => r.id);
+export function renameRunIds(kind, name, rounds) {
+  return [...S.listStoredRuns().filter((r) => isRoundOf(r, kind, name)), ...roundsUsing(kind, name, rounds)].map((r) => r.id);
 }
 
-function renameInRounds(kind, name, to, others) {
+function renameInRounds(kind, name, to, others, rounds) {
   const touched = [];
-  for (const { id } of roundsUsing(kind, name)) {
+  for (const { id } of roundsUsing(kind, name, rounds)) {
     const run = S.getStoredRun(id);
     withFreshHashes(run, () => {
       for (const dir of variantDirsOf(run)) {
@@ -294,15 +338,19 @@ export function renameArtifact(kind, name, to) {
   if (to === name) throw new S.HttpError(400, `It is already called ${name}.`);
   if (to.toLowerCase() === name.toLowerCase()) throw new S.HttpError(400, 'A new name has to differ in more than capital letters.');
   if (S.listArtifacts().some((a) => a.name.toLowerCase() === to.toLowerCase()) || fs.existsSync(S.artifactDir(kind, to))) throw new S.HttpError(409, `Something named ${to} already exists.`);
-  notGenerating(kind, name);
+  const rounds = kind === 'component' ? importsOfRounds() : [];
+  notGenerating(kind, name, rounds);
+  readsAll(kind, name, 'rename');
   const users = usersOf(kind, name);
   for (const u of users) {
     ownFolder(u.kind, u.name);
-    notGenerating(u.kind, u.name);
+    notGenerating(u.kind, u.name, rounds);
   }
-  const others = S.listArtifacts().map((a) => a.name);
+  const artifacts = S.listArtifacts();
+  const others = artifacts.map((a) => a.name);
   const { link } = S.getArtifact(kind, name).spec;
-  const wasHash = kind === 'shell' ? S.shellIndex().hashOf(name) : null;
+  const wasHashes = kind === 'shell' ? S.shellIndex().hashesOf(name) : [];
+  const inStep = kind === 'component' ? stampsInStep(artifacts, name) : [];
   const dest = S.artifactDir(kind, to);
   fs.mkdirSync(dest);
   for (const file of files) {
@@ -315,9 +363,10 @@ export function renameArtifact(kind, name, to) {
   if (link) S.writeText(path.join(dest, `${to}.tsx`), linkCodeFor(link, to));
   S.saveSpec(kind, to, spec);
   removeFolder(dir);
-  renameUses(kind, name, to, users, wasHash);
+  renameUses(kind, name, to, users, wasHashes, inStep);
+  keepStampsInStep(inStep, name, to);
   renameInRules(name, to);
-  const usingRounds = renameInRounds(kind, name, to, others);
+  const usingRounds = renameInRounds(kind, name, to, others, rounds);
   renameRounds(kind, name, to, others);
   V.renameItem(kind, name, to, (text, a, b) => renameInCode(text, a, b, others));
   S.logDecision({ action: 'renamed', kind, name, to, ...(users.length ? { updated: users.map((u) => u.name) } : {}) });

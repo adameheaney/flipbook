@@ -114,6 +114,7 @@ describe('app shells in the store', () => {
   test('approving a scene keeps the shell it was drawn in; approving a shell keeps it the default', () => {
     shell('MainShell');
     S.createArtifact('page', 'Home');
+    assert.equal(S.previewShell({ kind: 'page', name: 'Home', states: [], shell: 'none' }), null);
     S.saveSpec('page', 'Home', { ...S.getArtifact('page', 'Home').spec, shell: { name: 'MainShell', props: { title: 'Home' } } });
     S.saveRun({ id: 'r1', kind: 'page', name: 'Home', createdAt: 'x', picks: [], variants: [{ id: 'a', status: 'ready' }] });
     put('runs/r1/a/Home.tsx', 'export const Home = () => null;\n');
@@ -192,6 +193,14 @@ describe('what the designer is told about shells', () => {
     assert.doesNotMatch(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /What the shell shows/);
   });
 
+  test('a slot written as a bare prop name is read with what the shell says about that prop', () => {
+    shell('MainShell', { slots: ['page', null, { type: 'string' }, { prop: 'title', options: 'any' }] });
+    S.saveSpec('shell', 'MainShell', { ...S.getArtifact('shell', 'MainShell').spec, props: [{ name: 'page', type: "'shifts' | 'people'", description: 'The current page.' }] });
+    const text = shellSection({});
+    assert.match(text, /- page \('shifts' \| 'people'\): The current page\.\n- title\n/);
+    assert.doesNotMatch(text, /undefined/);
+  });
+
   test('a scene is told its Demo is a clickable prototype; a shell and a component are not', () => {
     assert.match(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /## A clickable Demo\nSettings\.demo\.tsx is a clickable prototype[^]*No fetching, routing/);
     assert.doesNotMatch(buildPrompt({ kind: 'shell', name: 'Frame', brief: 'x', index: 0, count: 1 }), /A clickable Demo/);
@@ -208,6 +217,9 @@ describe('the shell a scene is in is the person\'s choice', () => {
     assert.deepEqual(S.keptShell(undefined, { props: { title: 'New' } }), { props: { title: 'New' } });
     assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, undefined), { name: 'Main', props: { title: 'Old' } });
     assert.deepEqual(S.keptShell(undefined, { name: 'Main', props: {} }), undefined);
+    assert.equal(S.keptShell(undefined, 'none', true), 'none');
+    assert.equal(S.keptShell(undefined, 'none'), undefined, 'the person moved it to the default shell');
+    assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, 'none', true), { name: 'Main', props: { title: 'Old' } });
   });
 
   test('a round of a sign-in page with no shell is previewed with no shell', () => {

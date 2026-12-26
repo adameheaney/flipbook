@@ -1,3 +1,4 @@
+import { shortHash } from '../hash.ts';
 import type { Rect } from '../preview/rects.ts';
 
 export type Rule = 'overflow' | 'overlap' | 'truncation' | 'clipped' | 'render-error' | 'blank';
@@ -92,6 +93,37 @@ export function spills(frame: Rect, box: Rect, clips: Rect[]): number {
   return clips.some((c) => pastFrame(frame, c) === 0) ? 0 : past;
 }
 
+const LAYER_GAP = 32;
+export const layerNear = (layer: Rect, stage: Rect): boolean =>
+  layer.left <= stage.right + LAYER_GAP && layer.right >= stage.left - LAYER_GAP && layer.top <= stage.bottom + LAYER_GAP && layer.bottom >= stage.top - LAYER_GAP;
+
+export function layerSpill(layer: Rect, box: Rect, viewportWidth: number): number {
+  const reach = Math.max(box.right - layer.left, layer.right - box.left);
+  return pastFrame({ ...layer, left: 0, right: viewportWidth }, { ...box, left: 0, right: reach });
+}
+
+type Nested<T> = { parentElement: T | null };
+type Style = Partial<Record<'position' | 'transform' | 'translate' | 'rotate' | 'scale' | 'perspective' | 'filter' | 'backdropFilter' | 'willChange' | 'contain' | 'transformStyle' | 'contentVisibility', string>>;
+const isSet = (value?: string) => Boolean(value) && value !== 'none';
+export const placesFixed = (cs: Style): boolean =>
+  [cs.transform, cs.translate, cs.rotate, cs.scale, cs.perspective, cs.filter, cs.backdropFilter].some(isSet) || /\b(?:transform|translate|rotate|scale|perspective|filter)\b/.test(cs.willChange ?? '') || /\b(?:layout|paint|strict|content)\b/.test(cs.contain ?? '') || cs.transformStyle === 'preserve-3d' || cs.contentVisibility === 'auto';
+
+export function pinnedPart<T extends Nested<T>>(el: T, stage: T, styleOf: (el: T) => Style): T | null {
+  let pinned: T | null = null;
+  for (let n: T | null = el; n && n !== stage; n = n.parentElement) {
+    const cs = styleOf(n);
+    if (pinned && placesFixed(cs)) pinned = null;
+    if (!pinned && cs.position === 'fixed') pinned = n;
+  }
+  return pinned;
+}
+
+export const roomFor = (frame: Rect, pinned: boolean, viewportWidth: number): Rect => (pinned ? { ...frame, left: 0, right: viewportWidth } : frame);
+
+export const offScreen = (box: Rect, viewportWidth: number): boolean => box.right <= 0 || box.left >= viewportWidth;
+
+export const slippedOff = (box: Rect, wideLeft: number | undefined, viewportWidth: number): boolean => wideLeft !== undefined && box.left >= viewportWidth && Math.abs(box.left - wideLeft) <= TOLERANCE;
+
 export function samplePoints(box: Rect): [number, number][] {
   const y = (box.top + box.bottom) / 2;
   const w = box.right - box.left;
@@ -101,6 +133,16 @@ export function samplePoints(box: Rect): [number, number][] {
     [box.right - w / 4, y],
   ];
 }
+
+const SCROLLS = new Set(['auto', 'scroll']);
+
+export function scrollCut(box: Rect, { overflowX, overflowY }: { overflowX: string; overflowY: string }): Rect {
+  const across = SCROLLS.has(overflowX);
+  const down = SCROLLS.has(overflowY);
+  return { left: across ? box.left : -Infinity, right: across ? box.right : Infinity, top: down ? box.top : -Infinity, bottom: down ? box.bottom : Infinity };
+}
+
+export const isCutOff = (x: number, y: number, clips: Rect[]): boolean => clips.some((c) => x < c.left || x > c.right || y < c.top || y > c.bottom);
 
 export function isCovered(hits: ('self' | 'other' | 'none')[]): boolean {
   return hits[0] === 'other' && hits.filter((h) => h === 'other').length >= 2;
@@ -124,8 +166,18 @@ export function hiddenShare(clip: Rect, box: Rect): number {
   return 1 - seen / width;
 }
 
-export function isSqueezed(width: number, lines: number, fontSize: number, words: number): boolean {
+const FILLS_FRAME = 0.7;
+const HEADLINE = 24;
+
+export function isSqueezed(width: number, lines: number, fontSize: number, words: number, frame = Infinity): boolean {
+  if (fontSize >= HEADLINE && width >= frame * FILLS_FRAME) return false;
   return words >= 5 && lines >= 4 && width < fontSize * 7 && words / lines < 2.2;
+}
+
+export function widthOfDesign(roots: number[], stage: number, inWide = 0): number {
+  const alone = roots.length === 1 && roots[0] > 0;
+  const leftRoom = alone && roots[0] < inWide - 1 && roots[0] < stage * FILLS_FRAME;
+  return alone && !leftRoom ? roots[0] : stage;
 }
 
 export type Target = { tag: string; display: string; textBeside: boolean; inTrail: boolean; spaced?: boolean };
@@ -310,9 +362,16 @@ export function pendingChecks(runs: RunLike[], taken: Set<string>, tokensHash: s
   return newest.filter((j) => j.imported || design.includes(j));
 }
 
-export type Checked = { findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number> };
+export type Checked = { findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number>; look?: string };
+
+export function lookKey(seen: string[][]): string {
+  if (seen.some((lines) => !lines.length)) return '';
+  const lines = seen.flat();
+  return `${lines.length.toString(36)}-${shortHash(lines.join('\n'))}`;
+}
 
 export function checksBody(job: CheckJob, found: Checked) {
   return { runId: job.runId, variant: job.variant, writes: job.writes, findings: found.findings, shape: found.shape, contentWidths: found.contentWidths, tokens: job.tokens, ...(job.landed ? { kind: job.landed.kind, name: job.landed.name } : {}) };
 }
 
+export const withoutAddress = (line: string, address: string) => (address ? line.replaceAll(address, '') : line).replace(/([?&])v=[^"'()&|\s]*/g, '$1');

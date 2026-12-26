@@ -7,7 +7,7 @@ import { readFolder } from './context.js';
 import { lintFiles, RENDER_RULES, BREAKS, exportsOf, listApproved } from '../checks/lint.js';
 import { usedComponents } from '../checks/uses.js';
 import { startTokenRound } from './tokenRound.js';
-import { pickDir, VERSION_PICK } from '../versions.js';
+import { pickDir, sync, VERSION_PICK } from '../versions.js';
 import { homeProblem, madeBefore, refuseDismissed, refusePicked, removeRound, removeVariants } from './dropped.js';
 import { deleteArtifact } from '../artifacts.js';
 import { shapeOf, nearDuplicates } from '../checks/variantShape.js';
@@ -143,7 +143,9 @@ function checkedSpec({ runId, variant, kind, name }) {
   }
 }
 
-export function recordChecks({ runId, variant, kind, name, findings, shape, contentWidths, writes, against, tokens }) {
+const cleanLook = (look) => (typeof look === 'string' && /^[\w-]{1,64}$/.test(look) ? look : '');
+
+export function recordChecks({ runId, variant, kind, name, findings, shape, contentWidths, writes, against, tokens, look }) {
   const widths = cleanWidths(contentWidths);
   const seen = new Set();
   const clean = [];
@@ -158,13 +160,14 @@ export function recordChecks({ runId, variant, kind, name, findings, shape, cont
     if (clean.length >= 24) break;
   }
   if (!runId) {
-    S.getArtifact(S.checkKind(kind), S.checkName(name));
-    if (S.saveChecks(kind, name, clean, true, against).stale) return { ok: true, findings: 0, stale: true };
+    const marks = () => JSON.stringify(S.getArtifact(S.checkKind(kind), S.checkName(name)).stale);
+    const before = marks();
+    if (S.saveChecks(kind, name, clean, true, against, kind === 'page' ? cleanLook(look) : undefined).stale) return { ok: true, findings: 0, stale: true };
     if (kind === 'shell' && widths) {
       const art = S.getArtifact('shell', S.checkName(name));
       if (JSON.stringify(art.spec.contentWidths) !== JSON.stringify(widths)) S.saveSpec('shell', name, { ...art.spec, contentWidths: widths });
     }
-    return { ok: true, findings: clean.length };
+    return { ok: true, findings: clean.length, ...(marks() === before ? {} : { marked: true }) };
   }
   const run = S.getRun(runId);
   if (run.kind === 'tokens') throw new S.HttpError(400, 'A tokens round records its checks under /api/token-rounds.');
@@ -214,7 +217,7 @@ export function compareRound(runId) {
   return found;
 }
 
-const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, ...spec }) => spec;
+const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, contentWidths, ...spec }) => spec;
 
 function filesOfLinked(run) {
   const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir(run.kind, run.name));
@@ -498,7 +501,7 @@ function writableVariant(runId, variantId) {
 
 const fileOrNull = (file) => {
   try {
-    return fs.readFileSync(file, 'utf8');
+    return S.readPlain(file);
   } catch {
     return null;
   }
@@ -535,7 +538,7 @@ export function finishAgentVariant(runId, variantId, { notes } = {}) {
   if (odd.length) throw new S.HttpError(400, `${odd.join(', ')} in ${folder} ${odd.length === 1 ? 'is not a plain file' : 'are not plain files'} (a link, for example). Nothing was saved: put the file itself there.`);
   S.forgetTree(dir);
   const files = {};
-  for (const e of entries) if (e.name !== 'spec.json') files[e.name] = fs.readFileSync(path.join(dir, e.name), 'utf8');
+  for (const e of entries) if (e.name !== 'spec.json') files[e.name] = S.readPlain(path.join(dir, e.name));
   let read;
   try {
     read = readFolder(files, fileOrNull(path.join(dir, 'spec.json')), run.name, { folder });
@@ -573,7 +576,7 @@ function storeVariant(run, v, result, { again, keepWords }) {
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }
@@ -639,10 +642,40 @@ const seedMarkdown = () => {
 seedMarkdown();
 onWorkspaceChange(seedMarkdown);
 
+const VERSIONED = { 'product.md': 'product', 'design-brief.md': 'design-brief' };
+const KEEP_MS = 500;
+const keeping = new Map();
+
+const keepVersion = (kind) => {
+  try {
+    sync(kind, kind);
+  } catch {
+  }
+};
+
+export function keepMarkdown() {
+  for (const kind of Object.values(VERSIONED)) keepVersion(kind);
+}
+onWorkspaceChange(keepMarkdown);
+
+function keepSoon(root, kind) {
+  clearTimeout(keeping.get(kind));
+  const timer = setTimeout(() => {
+    keeping.delete(kind);
+    if (root === S.getRoot()) keepVersion(kind);
+  }, KEEP_MS);
+  timer.unref();
+  keeping.set(kind, timer);
+}
+
 onWorkspaceFile((root, rel) => {
   if (root !== S.getRoot()) return;
   const names = rel == null ? Object.keys(MARKDOWN) : [String(rel).replace(/\\/g, '/')];
-  for (const name of names) if (MARKDOWN[name] && S.markdownChanged(path.join(root, name))) S.logDecision({ action: MARKDOWN[name], by: 'file' });
+  for (const name of names) {
+    if (!MARKDOWN[name] || !S.markdownChanged(path.join(root, name))) continue;
+    S.logDecision({ action: MARKDOWN[name], by: 'file' });
+    if (VERSIONED[name]) keepSoon(root, VERSIONED[name]);
+  }
 });
 
 let rechecking = null;

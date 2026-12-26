@@ -1,6 +1,7 @@
 import * as S from '../store.js';
 import * as V from '../versions.js';
 import { atomically } from '../history/history.js';
+import { saidOf } from '../diskErrors.js';
 import { dismissRun, dismissVariant, optionRunIds } from '../rounds/generate.js';
 import { renameArtifact, renameRunIds } from '../artifacts.js';
 import { nounOf } from '../kinds.js';
@@ -11,12 +12,12 @@ const guarded = (fn) => async (args) => {
   try {
     return await fn(args && typeof args === 'object' ? args : {});
   } catch (e) {
-    return fail(String(e?.message || e));
+    return fail(saidOf(e));
   }
 };
 
-const FOUNDATIONS = ['tokens', 'rules', 'product'];
-const VERSION_KIND = str('component, scene (stored as "page"), shell, tokens, rules or product', { enum: ['component', 'scene', 'page', 'shell', ...FOUNDATIONS] });
+const FOUNDATIONS = V.FOUNDATIONS;
+const VERSION_KIND = str('component, scene (stored as "page"), shell, tokens, rules, product or design-brief', { enum: ['component', 'scene', 'page', 'shell', ...FOUNDATIONS] });
 const VERSION_ID = str('A version id such as v3, from flipbook_versions action "list".');
 const MAX_REVIEW = 20;
 const REVIEW_LISTED = 60;
@@ -31,8 +32,8 @@ const LISTED_VERSIONS = 20;
 
 function versionTarget(args) {
   const word = String(args.kind || '').trim().toLowerCase();
-  if (FOUNDATIONS.includes(word)) return { kind: word, name: word, item: false, what: word === 'product' ? 'the product description' : `the ${word}` };
-  if (!word) throw new S.HttpError(400, 'Give kind: component, scene, shell, tokens, rules or product.');
+  if (FOUNDATIONS.includes(word)) return { kind: word, name: word, item: false, what: word === 'product' ? 'the product description' : `the ${word.replace('-', ' ')}` };
+  if (!word) throw new S.HttpError(400, 'Give kind: component, scene, shell, tokens, rules, product or design-brief.');
   const kind = kindOf(word);
   const name = S.checkName(String(args.name || ''));
   S.getArtifact(kind, name);
@@ -245,7 +246,7 @@ export const HOUSEKEEPING_TOOLS = [
   {
     name: 'flipbook_versions',
     title: 'Versions of an item or a foundation',
-    description: `List, read or compare the versions Flipbook keeps of a design, the tokens, the rules or the product description. list gives the ${LISTED_VERSIONS} newest. A read past ${READ_LIMIT.toLocaleString('en-US')} characters lists its largest files under notShown: file reads one, offset and limit read it in parts (lines).`,
+    description: `List, read or compare the versions Flipbook keeps of a design, the tokens, the rules, the product description or the design brief. list gives the ${LISTED_VERSIONS} newest. A read past ${READ_LIMIT.toLocaleString('en-US')} characters lists its largest files under notShown: file reads one, offset and limit read it in parts (lines).`,
     inputSchema: {
       type: 'object',
       required: ['action', 'kind'],

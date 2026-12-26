@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { DEFAULT_DEVICE } from '../../devices';
 import { isWide } from '../../kinds';
-import { watchFar } from '../../nearView';
+import { createAhead } from '../../ahead';
+import { nearOptions, watchFar } from '../../nearView';
 import { useTools } from '../shell/context';
 import { Sheets, Torn } from '../shell/States';
 import { Preview } from '../../preview/Preview';
@@ -13,39 +14,59 @@ import { cutOff, growIn, nextWide, zoomToFit, type Wide } from './fitting';
 import { setReacts } from '../item/reacts';
 import { firstLayer, layerFails, layerWaits, layersOf, nextLayers, type Layers } from './layers';
 import { Pins } from './Comments';
-import { Cover, useDrawing, useFailure, useTurn } from './Cover';
+import { Cover, useCrashes, useDrawing, useFailure, useTurn } from './Cover';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export type Drawn = { card: Card; name: string; kind: Kind; tokens: string; example: string; paper: 'light' | 'dark'; vars?: Record<string, string>; played?: Played };
 
 const versionOf = ({ tokens, card }: Drawn, what: string) => `${tokens}-${what}-${card.mark}`;
 
-export function useNear() {
+const AHEAD_PX = 320;
+const ahead = createAhead((run) => setTimeout(run, 0));
+
+export function useNear(early = false) {
   const box = useRef<HTMLDivElement>(null);
+  const blank = useRef(false);
   const [near, setNear] = useState(false);
+  const [seen, setSeen] = useState(false);
   const [tall, setTall] = useState(0);
   useEffect(() => {
     const el = box.current!;
-    const watch = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: '160px' });
-    watch.observe(el);
+    const inView = new IntersectionObserver((entries) => {
+      const here = entries[entries.length - 1].isIntersecting;
+      setSeen(here);
+      if (!here) return;
+      if (blank.current) ahead.waits(el);
+      setNear(true);
+    });
+    inView.observe(el);
+    const coming = new IntersectionObserver((entries) => {
+      if (!entries[entries.length - 1].isIntersecting) return ahead.leaves(el);
+      ahead.hold(el, () => setNear(true));
+    }, nearOptions(el, AHEAD_PX));
+    if (early) coming.observe(el);
     const off = watchFar(el, (far) => {
       if (!far) return;
       setTall(el.offsetHeight);
       setNear(false);
     });
     return () => {
-      watch.disconnect();
+      inView.disconnect();
+      coming.disconnect();
+      ahead.leaves(el);
       off();
     };
   }, []);
-  return { box, near, tall };
+  return { box, near, seen, tall, blank };
 }
 
 export function Thumb(p: Drawn & { spot?: string; part?: string }) {
   const { failures } = useTools();
-  const { box, near } = useNear();
+  const { box, near, seen, blank } = useNear(true);
   const { card, kind, name, example, paper, spot, part, vars } = p;
-  const failed = useFailure(card.dir);
+  const unloaded = useFailure(card.dir);
+  const crashed = useCrashes(card.dir).has(example);
+  const failed = unloaded || crashed;
   const turn = useTurn(card.dir);
   const drawn = versionOf(p, 'thumb');
   const place = `${card.dir}|${name}|${paper}|${Boolean(spot)}|${turn}`;
@@ -57,11 +78,22 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
   useEffect(() => {
     if (shown && part) designIn(box.current?.querySelector('iframe'))?.bring(part);
   }, [shown, part, example]);
+  const [up, setUp] = useState(false);
+  if (up && !near) setUp(false);
+  const loading = (waiting || !up) && !failed && card.state === 'ready';
+  useLayoutEffect(() => {
+    blank.current = loading;
+  }, [loading]);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    if (seen && loading) ahead.waits(el);
+    else ahead.settles(el);
+  }, [seen, loading]);
   const wide = kind !== 'component';
   return (
     <div ref={box} className="fb-thumb" data-paper={paper} data-state={card.state} data-wide={wide || undefined} aria-hidden="true">
       {card.state !== 'ready' ? (
-        <Blank card={card} far={!near} />
+        <Blank card={card} far={!seen} />
       ) : (
         <>
           {near &&
@@ -69,15 +101,19 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
               <div key={`${place}|${version}`} className="fb-thumb-layer">
                 <Preview
                   dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} frameWidth={wide ? DEFAULT_DEVICE : undefined}
-                  onWait={(on) => setLayers((l) => layerWaits(l, place, version, on))}
+                  onWait={(on) => {
+                    if (!on) setUp(true);
+                    setLayers((l) => layerWaits(l, place, version, on));
+                  }}
                   onFail={(f) => {
                     if (f) setLayers((l) => layerFails(l, place, version));
                     if (version === now.wanted) failures.set(card.dir, f);
                   }}
+                  onCrash={(crash) => version === now.wanted && failures.crash(card.dir, crash)}
                 />
               </div>
             ))}
-          {(failed || waiting) && <Blank card={{ ...card, state: failed ? 'broken' : 'drawing' }} far={!near} />}
+          {(failed || waiting) && <Blank card={{ ...card, state: failed ? 'broken' : 'drawing' }} far={!seen} />}
         </>
       )}
     </div>
@@ -126,7 +162,7 @@ type SheetProps = Drawn & { width: number; epoch: number; spot?: string; part?: 
 export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetProps) {
   const { card, name, kind, example, paper, vars, played } = p;
   const box = useRef<HTMLDivElement>(null);
-  const drawing = useDrawing(card.dir);
+  const drawing = useDrawing(card.dir, name, example, played?.override);
   const { waiting, failed } = drawing;
   const small = kind === 'component' && !width;
   const room = useRoom(box);
@@ -148,11 +184,11 @@ export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetPro
     let gone = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const after = (ms: number, act: () => void) => void timers.push(setTimeout(() => !gone && act(), ms));
-    const show = () => setPlaced(true);
+    const show = () => void design.cue().then(() => !gone && setPlaced(true));
     const measure = () => design.measure().then((seen) => {
       if (gone) return;
       if (seen.count) setReacts(card.dir, seen.reacts);
-      if (!small) return;
+      if (!small) return void design.cue();
       onGrow(growIn({ w: sheet.clientWidth, h: sheet.clientHeight }, seen));
       const next = nextWide(wide, drawn, seen.w, cutOff(sheet.clientWidth, zoom, seen.w));
       if (next === wide) return after(SETTLE_MS, show);
@@ -169,13 +205,13 @@ export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetPro
   useEffect(() => {
     if (waiting || failed || !drawing.tried.current) return;
     drawing.tried.current = false;
-    if (document.activeElement === document.body) box.current?.focus();
+    if (document.activeElement?.matches('body, .fb-main')) box.current?.focus();
   }, [waiting, failed]);
   return (
     <div ref={box} tabIndex={-1} className="fb-sheet" data-paper={paper} data-waiting={waiting || Boolean(failed) || undefined} data-placing={(small && !placed) || undefined}>
       <Cover name={name} dir={card.dir} drawing={drawing} />
       <div inert={Boolean(failed)} style={small ? { zoom } : undefined}>
-        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={versionOf(p, 'sheet')} theme={paper} fill restart={isWide(kind)} spotlight={spot} vars={vars} override={played?.override} force={played?.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} />
+        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={versionOf(p, 'sheet')} theme={paper} fill restart={isWide(kind)} plays={small ? 'cued' : 'shown'} spotlight={spot} vars={vars} override={played?.override} force={played?.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
       </div>
       <Pins card={card} name={name} example={example} paper={paper} width={width} waiting={waiting} failed={Boolean(failed)} box={box} drawn={`${epoch}|${drawing.turn}|${placed}|${wide.w}|${grow}`} />
     </div>

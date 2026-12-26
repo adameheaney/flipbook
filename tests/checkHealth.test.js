@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkWasBroken, retryDelay, CHECK_TRIES } from '../src/checks/checkHealth.ts';
+import { plainReactError } from '../src/preview/reactErrors.ts';
 
 const err = (text) => ({ rule: 'render-error', text });
 
@@ -8,6 +9,7 @@ test('a check broken by a restarting dev server (errors recorded in a real round
   assert.equal(checkWasBroken([err('"Ready" could not render: Cannot read properties of null (reading \'useId\')')]), true);
   assert.equal(checkWasBroken([err('Could not load Card: Failed to fetch dynamically imported module: http://127.0.0.1:5199/x.tsx')]), true);
   assert.equal(checkWasBroken([err('"Default" could not render: Invalid hook call. Hooks can only be called inside of the body')]), true);
+  assert.equal(checkWasBroken([err(`"Default" could not render: ${plainReactError('Minified React error #321; visit https://react.dev/errors/321 for the full message')}`)]), true, 'the built app words it differently');
   assert.equal(checkWasBroken([err('"Default" could not render: Cannot read properties of undefined (reading \'map\')')]), false);
   assert.equal(checkWasBroken([err('"Default" could not render: Cannot read properties of null (reading \'length\')')]), false);
   assert.equal(checkWasBroken([{ rule: 'overflow', text: 'Failed to fetch the Panel width' }]), false, 'only render errors count');

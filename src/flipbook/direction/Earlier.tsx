@@ -7,7 +7,7 @@ import { useLive, useTools } from '../shell/context';
 import { Button, Dialog, IconButton } from '../ui';
 import { readSaid } from '../ui/failed';
 
-export function Earlier({ kind }: { kind: 'rules' | 'product' }) {
+export function Earlier({ kind }: { kind: 'rules' | 'product' | 'design-brief' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -19,7 +19,7 @@ export function Earlier({ kind }: { kind: 'rules' | 'product' }) {
   );
 }
 
-function Kept({ kind, close }: { kind: 'rules' | 'product'; close: () => void }) {
+function Kept({ kind, close }: { kind: 'rules' | 'product' | 'design-brief'; close: () => void }) {
   const { api, live } = useTools();
   const { project } = useLive();
   const [list, setList] = useState<Version[] | null>(null);

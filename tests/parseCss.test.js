@@ -1,3 +1,4 @@
+import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCss, selectorClasses } from '../server/checks/parseCss.js';

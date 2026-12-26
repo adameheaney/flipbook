@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { WebContentsView } from 'electron';
+import { coverOrder } from './coverOrder.js';
 
 export const START = '/start';
 const LONGEST_MS = 4000;
@@ -47,13 +48,11 @@ export function coverWindow(win, origin, webPreferences, follow) {
   win.once('closed', drop);
   webContents.once('render-process-gone', drop);
   const tell = (code) => (up && !webContents.isDestroyed() ? webContents.executeJavaScript(code) : Promise.resolve());
-  return {
-    drawn: webContents.loadURL(`${origin}${START}`).catch(drop),
-    start: () => void tell('void start()').catch(drop),
-    async lift() {
-      const to = await within(win.webContents.executeJavaScript(OPENED), LONGEST_MS);
-      await within(tell(`leave(${JSON.stringify(to)})`), LEAVE_MS);
-      drop();
-    },
-  };
+  const { drawn, lift } = coverOrder({
+    load: () => webContents.loadURL(`${origin}${START}`),
+    spot: () => within(win.webContents.executeJavaScript(OPENED), LONGEST_MS),
+    leave: (to) => within(tell(`leave(${JSON.stringify(to)})`), LEAVE_MS),
+    drop,
+  });
+  return { drawn, lift, start: () => void tell('void start()').catch(drop) };
 }

@@ -34,7 +34,7 @@ export type Spec = {
   rulesFor?: Record<string, string>;
   layout?: Record<string, { x: number; y: number }>;
   specDirty?: boolean;
-  builtAgainst?: { tokens: Record<string, string>; dark?: Record<string, string>; standards: Record<string, string>; shell?: { name: string; hash: string }; at: string; before?: Omit<NonNullable<Spec['builtAgainst']>, 'before'> };
+  builtAgainst?: { tokens: Record<string, string>; dark?: Record<string, string>; standards: Record<string, string>; shell?: { name: string; hash: string }; components?: Record<string, string>; at: string; before?: Omit<NonNullable<Spec['builtAgainst']>, 'before'> };
   approvedFrom?: { run: string; variant: string };
   link?: { file: string; export: string };
   builtInApp?: { file: string; why: string };
@@ -45,7 +45,7 @@ export type Spec = {
   group?: string;
 };
 export type ShellSlot = { prop: string; type?: string; description?: string; options?: string[] };
-export type StaleReason = { type: 'token' | 'shell'; id: string; text: string };
+export type StaleReason = { type: 'token' | 'shell' | 'component' | 'app'; id: string; text: string; dark?: boolean; was?: string; now?: string };
 export type Imported = { from: string; id: string; at: string; rawLeft: number };
 export type Artifact = { kind: Kind; name: string; dir: string; spec: Spec; hasCode: boolean; stale: StaleReason[]; imported?: Imported; inApp?: 'live' | 'standIn' | 'gone' | 'built' | 'waiting' };
 export type Warning = { file: string; rule: string; text: string; cells?: string[] };
@@ -60,5 +60,5 @@ export type Decision = { n: number; name: string; part?: string; question?: stri
 export type Run = { decisions?: Decision[]; chosen?: Record<string, string>; yourNotes?: Record<string, string>; id: string; kind: Kind | 'tokens'; showcase?: ShowcaseEntry[]; specimen?: boolean; beforeFull?: { light: Record<string, string>; dark: Record<string, string> }; name: string; brief: string; instruction: string; engine: 'agent'; picks: Pick[]; createdAt: string; variants: Variant[]; approved?: string; approvedAt?: number; beforeVars?: { light: Record<string, string>; dark: Record<string, string> }; flavors?: { id: string; name: string; type?: 'flavor' | 'library' | 'reference' | 'pattern' }[]; created?: boolean; planned?: number; plan?: { id: string; name: string; idea: string; axes: string[] }[]; recommend?: { variant: string; why: string; at: number } | null; recommends?: Record<string, { variant: string; why: string; at: number }>; dismissed?: number; requestedAt?: number; aside?: number; combine?: Combine };
 export type Combine = { state: 'working'; into: string; agent: string; at: number } | { state: 'failed'; said: string };
 export type Ref = { kind: Kind; name: string };
-export type TokenProblem = { code: 'shape' | 'alias-missing' | 'alias-loop' | 'alias-type'; severity: 'error' | 'warn'; path?: string; mode?: 'dark'; text: string };
+export type TokenProblem = { code: 'shape' | 'alias-missing' | 'alias-loop' | 'alias-type' | 'color'; severity: 'error' | 'warn'; path?: string; mode?: 'dark'; text: string };
 export type Project = { tokens: { raw: any; flat: Token[]; hash: string; checkBasis?: string; broken?: boolean; error?: string; problems?: TokenProblem[] }; standards: Standard[]; product: string; designBrief: string; artifacts: Artifact[]; approvedOnce?: boolean };

@@ -86,6 +86,8 @@ test('a scene can follow the default shell, name one, or have none', () => {
   assert.deepEqual(rows({ shell: 'none' }).filter((r) => r[1]).map((r) => r[0]), ['none']);
   assert.deepEqual(rows({ shell: { name: 'Shop' } }).filter((r) => r[1]).map((r) => r[0]), ['shell:Shop']);
   assert.deepEqual(shellRows({ states: [] }, []), []);
+  const bare = [shell('Blog', { default: true }), shell('Shop', { slots: ['current', null] })];
+  assert.deepEqual(shellRows({ states: [], shell: { props: { current: 'home' } } }, bare).find((r) => r.id === 'shell:Shop').shell.props, { current: 'home' }, 'a slot written as a bare name keeps its value');
 });
 
 test('a tuned value is drawn, can be put back, and is only kept on what you have now', () => {

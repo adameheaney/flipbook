@@ -63,6 +63,7 @@
 .fb-pop p { font-weight: 400; overflow-wrap: anywhere; }
 .fb-pop > button[aria-pressed='true'] { background-color: var(--color-selected); }
 .fb-view-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-related); }
+.fb-view-note { max-inline-size: 270px; color: var(--color-text-muted); font-size: var(--text-caption-size); line-height: var(--text-caption-line); }
 .fb-moment {
   position: relative;
   padding: var(--gap-related) var(--gap-related) var(--gap-related) 34px;
@@ -138,7 +139,7 @@
 .fb-bench-half > * { grid-area: 1 / 1; }
 .fb-bench-half > .fb-cover { z-index: 1; margin: -40px calc(-1 * var(--inset-xl)); padding: 40px var(--inset-xl); min-height: min(32vh, 280px); zoom: 1; }
 .fb-bench-half[data-covered] > div:not(.fb-cover) { opacity: 0; }
-.fb-bench-half:has(> [data-failed]) > div:not(.fb-cover) { height: 0; overflow: hidden; }
+.fb-bench-half > .fb-cover[data-failed] ~ div { height: 0; overflow: hidden; }
 .fb-bench-half[data-small] > div { zoom: 1.25; }
 .fb-bench-half > div.fb-pins:not(.fb-cover) { position: absolute; z-index: 2; inset: 0; grid-area: auto; place-self: stretch; height: auto; overflow: visible; opacity: 1; zoom: 1; pointer-events: none; }
 .fb-part[data-advised] :is(.fb-bench-half, .fb-bench-half > .fb-cover) { min-height: min(24vh, 200px); }

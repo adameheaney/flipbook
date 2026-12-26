@@ -65,12 +65,12 @@ export function standInsUsed(files, { app, root }) {
   return out;
 }
 
-export function appEnv(app) {
+export function appEnv(app, home) {
   const out = { MODE: 'development', DEV: true, PROD: false, SSR: false, BASE_URL: '/' };
-  for (const name of APP_ENV) {
+  for (const file of [app, ...(home ? [home] : [])].flatMap((dir) => APP_ENV.map((name) => path.join(dir, name)))) {
     let text = '';
     try {
-      text = fs.readFileSync(path.join(app, name), 'utf8');
+      text = fs.readFileSync(file, 'utf8');
     } catch {
       continue;
     }
@@ -79,8 +79,8 @@ export function appEnv(app) {
   return out;
 }
 
-export function appDefine(app, setup) {
-  const out = { 'import.meta.env': JSON.stringify(appEnv(app)) };
+export function appDefine(app, setup, home) {
+  const out = { 'import.meta.env': JSON.stringify(appEnv(app, home)) };
   for (const [name, value] of Object.entries(setup.define ?? {})) out[name] = JSON.stringify(value);
   return out;
 }
@@ -116,12 +116,12 @@ export function appResolve(source, from, { app, root, setup = appSetup(root) }) 
 }
 
 export const RELINK = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g;
-export function relinked(code, file, { app, root }) {
+export function relinked(code, file, { app, root, asPart = () => false }) {
   return code.replace(RELINK, (whole, lead, q, spec) => {
     if (spec.startsWith(APP_PREFIX)) return whole;
     const at = appResolve(spec, file, { app, root });
     if (!at) return whole;
-    const query = spec.includes('?') ? spec.slice(spec.indexOf('?')) : '';
+    const query = spec.includes('?') ? spec.slice(spec.indexOf('?')) : asPart(at) ? '?react' : '';
     return `${lead}${q}${APP_PREFIX}${slash(path.relative(app, at)).replace(/\.[cm]?[jt]sx?$/, '')}${query}${q}`;
   });
 }

@@ -79,6 +79,37 @@ describe('an agent cannot lose the person\'s work by leaving it out', () => {
     assert.deepEqual(families(), ['Lora']);
   });
 
+  test('a dark value, an app name or one of two font files is not lost either', async () => {
+    const bold = { family: 'Inter', src: ['fonts/bold.woff2'], weight: '700' };
+    S.saveTokens({ color: { bg: S.withFrom({ $type: 'color', $value: '#ffffff' }, ['--page']) }, $extensions: { fonts: [INTER, bold] } });
+    assert.ok(!(await call('flipbook_set_tokens', { patch: { dark: { 'color.bg': '#000000' } } })).refused);
+    const plain = { color: { bg: { $type: 'color', $value: '#eeeeee' } }, $extensions: { fonts: [INTER] } };
+    const out = await call('flipbook_set_tokens', { tokens: plain });
+    assert.match(out.text, /has: color\.bg \(dark\), color\.bg \(from\), Inter\./);
+    assert.equal(S.getTokens().flat[0].dark, '#000000');
+    assert.ok(!(await call('flipbook_set_tokens', { tokens: plain, leaveOut: ['color.bg', 'Inter'] })).refused);
+  });
+
+  test('a rule keeps the fields a list leaves out, and rules without an id count too', async () => {
+    const full = { ...RULES[0], level: 'must', check: { pattern: 'outline' }, source: { by: 'person', said: 'show focus' } };
+    put('standards.json', [full, { title: 'No id', rule: 'x', scope: 'all' }, { title: 'No id', rule: 'y', scope: 'all' }]);
+    const none = await call('flipbook_rules', { action: 'replace', rules: [full] });
+    assert.match(none.text, /has: No id, No id\./);
+    assert.ok(!(await call('flipbook_rules', { action: 'replace', rules: [{ id: 'focus', title: 'Visible focus', rule: 'Show a focus ring.' }], leaveOut: ['No id'] })).refused);
+    assert.deepEqual(S.getStandards(), [full]);
+    await call('flipbook_rules', { action: 'replace', rules: [{ id: 'focus', title: 'Visible focus', rule: 'Always.', check: null }] });
+    const [now] = S.getStandards();
+    assert.deepEqual([now.level, now.check, now.source.by], ['must', undefined, 'agent']);
+  });
+
+  test('a file that does not parse is said, not read as empty, and not replaced by nothing', async () => {
+    put('standards.json', '[{"id":');
+    assert.match((await call('flipbook_rules', { action: 'list' })).text, /does not parse/);
+    put('tokens.json', '{"color":');
+    assert.match((await call('flipbook_set_tokens', { tokens: {} })).text, /no tokens/);
+    assert.equal(S.getTokens().broken, true);
+  });
+
   test('a patch that names what it removes needs nothing more', async () => {
     assert.ok(!(await call('flipbook_set_tokens', { patch: { remove: ['space.s'] } })).refused);
     assert.deepEqual(paths(), ['color.bg', 'color.text']);

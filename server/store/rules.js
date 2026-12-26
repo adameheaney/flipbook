@@ -6,8 +6,9 @@ import { assertParses, hash, readJson, writeJson } from './files.js';
 
 const standardsFile = () => path.join(getRoot(), 'standards.json');
 export const getStandards = () => readJson(standardsFile(), []);
+export const assertStandardsReadable = () => assertParses(standardsFile());
 export function saveStandards(list) {
-  assertParses(standardsFile());
+  assertStandardsReadable();
   writeJson(standardsFile(), normalizeStandards(list, getStandards()));
 }
 export const writeStandardsAsIs = (list) => writeJson(standardsFile(), list);

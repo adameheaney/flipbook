@@ -69,6 +69,8 @@ describe('what the Activity list says', () => {
     const items = [stale('Post', [token('a')]), stale('Home', [token('a')]), stale('About', [token('a')]), stale('Fine', [])];
     assert.deepEqual(secondLooks(items, [run('r', 'Home', [v('a')])]).map((a) => a.name), ['About', 'Post']);
     assert.equal(whyLook([token('a'), token('a')]), 'A token changed');
+    assert.equal(whyLook([{ type: 'component', id: 'BerthCard' }]), 'Berth card changed');
+    assert.equal(whyLook([{ type: 'component', id: 'One' }, { type: 'component', id: 'Two' }, token('a')]), '2 components and a token changed');
     assert.equal(whyLook([token('a'), token('b'), { type: 'shell', id: 'Main' }]), '2 tokens and its app shell changed');
     assert.equal(whyLook([{ type: 'app', id: 'x' }]), 'Your app’s own code changed');
     assert.equal(whyLook([{ type: 'new-kind', id: 'x' }]), 'Something it uses changed');

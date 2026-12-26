@@ -1,7 +1,7 @@
 import type { Artifact, Run, StaleReason } from '../../types';
 import { NOW, cardsOf, firstCard, questionsOf, type Card } from '../flip/cards.ts';
 import { itemPlace, placeOf, type Place } from '../shell/address.ts';
-import { settledRounds, waitingRounds } from '../shell/places.ts';
+import { settledRounds, waitingRounds, spoken } from '../shell/places.ts';
 
 export function topCards(run: Run, artifact: Artifact | undefined, most = 3): Card[] {
   const cards = cardsOf(run, artifact).filter((c) => c.id !== NOW && !c.away);
@@ -36,7 +36,8 @@ export function secondLooks(artifacts: Artifact[], runs: Run[]): Artifact[] {
 export function whyLook(stale: Pick<StaleReason, 'type' | 'id'>[]): string {
   const of = (type: string) => new Set(stale.filter((r) => r.type === type).map((r) => r.id)).size;
   const tokens = of('token');
-  const said = [tokens && (tokens === 1 ? 'a token' : `${tokens} tokens`), of('shell') && 'its app shell', of('app') && 'your app’s own code'].filter(Boolean);
+  const parts = [...new Set(stale.filter((r) => r.type === 'component').map((r) => r.id))];
+  const said = [parts.length === 1 ? spoken(parts[0]) : parts.length && `${parts.length} components`, tokens && (tokens === 1 ? 'a token' : `${tokens} tokens`), of('shell') && 'its app shell', of('app') && 'your app’s own code'].filter(Boolean);
   if (!said.length) return 'Something it uses changed';
   const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : String(said[0]);
   return `${list[0].toUpperCase()}${list.slice(1)} changed`;

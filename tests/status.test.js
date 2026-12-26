@@ -18,6 +18,7 @@ describe('openRound', () => {
 
 test('staleLine names the first reason and counts the rest', () => {
   assert.equal(staleLine([]), '');
+  assert.equal(staleLine([{ type: 'component', id: 'BerthCard', text: 'Component BerthCard changed, and this scene uses it' }], () => 'Berth card'), 'Berth card changed, and this scene uses it');
   assert.equal(staleLine([{ type: 'token', id: 'a', text: 'Token --a changed' }]), 'Token --a changed');
   assert.equal(staleLine([{ type: 'token', id: 'a', text: 'Token --a changed' }, { type: 'token', id: 'b', text: 'x' }, { type: 'token', id: 'c', text: 'y' }]), 'Token --a changed, and 2 more changes');
 });

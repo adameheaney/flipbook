@@ -173,6 +173,29 @@ function renameUses(kind, name, to, users, wasHash = null) {
   }
 }
 
+function stampsInStep() {
+  const hashOf = S.componentHashes();
+  const inStep = (built) => Object.entries(built?.components || {}).filter(([n, was]) => hashOf(n) === was).map(([n]) => n);
+  return S.listArtifacts()
+    .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
+    .map((a) => ({ name: a.name, now: inStep(a.spec.builtAgainst), before: inStep(a.spec.builtAgainst.before) }));
+}
+
+function keepStampsInStep(scenes, name, to) {
+  const hashOf = S.componentHashes();
+  const moved = (built, inStep) => {
+    if (!built?.components) return built;
+    const components = Object.fromEntries(Object.entries(built.components).map(([n, was]) => (inStep.includes(n) ? [n === name ? to : n, hashOf(n === name ? to : n)] : [n === name ? to : n, was])));
+    return { ...built, components };
+  };
+  for (const scene of scenes) {
+    const { spec } = S.getArtifact('page', scene.name);
+    const built = moved(spec.builtAgainst, scene.now);
+    const next = { ...spec, builtAgainst: { ...built, ...(built.before ? { before: moved(built.before, scene.before) } : {}) } };
+    if (JSON.stringify(next) !== JSON.stringify(spec)) S.saveSpec('page', scene.name, next);
+  }
+}
+
 function renameInRules(name, to) {
   const rules = S.getStandards();
   if (!Array.isArray(rules)) return;
@@ -303,6 +326,7 @@ export function renameArtifact(kind, name, to) {
   const others = S.listArtifacts().map((a) => a.name);
   const { link } = S.getArtifact(kind, name).spec;
   const wasHash = kind === 'shell' ? S.shellIndex().hashOf(name) : null;
+  const inStep = kind === 'component' ? stampsInStep() : [];
   const dest = S.artifactDir(kind, to);
   fs.mkdirSync(dest);
   for (const file of files) {
@@ -316,6 +340,7 @@ export function renameArtifact(kind, name, to) {
   S.saveSpec(kind, to, spec);
   removeFolder(dir);
   renameUses(kind, name, to, users, wasHash);
+  keepStampsInStep(inStep, name, to);
   renameInRules(name, to);
   const usingRounds = renameInRounds(kind, name, to, others);
   renameRounds(kind, name, to, others);

@@ -173,7 +173,7 @@ describe('flipbook_mark_reviewed', () => {
     assert.deepEqual(S.getArtifact('component', 'Badge').stale, []);
     const nothing = await markReviewedTool({ items: [{ kind: 'component', name: 'Badge' }], reopen: true });
     assert.equal(nothing.isError, true);
-    assert.match(textOf(nothing), /nothing to review against the tokens and shell as they are now/);
+    assert.match(textOf(nothing), /nothing to review against the tokens, components and shell as they are now/);
     round('20261217000009-next', 'Badge', ['ready']);
     S.approveVariant('20261217000009-next', 'a');
     assert.equal(S.getArtifact('component', 'Badge').spec.builtAgainst.before, undefined);

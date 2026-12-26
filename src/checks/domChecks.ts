@@ -562,6 +562,16 @@ export function drawnIn(doc: Document, win: Window): number {
   return drawn || outsideStages(doc).filter((c) => !failedIn(c) && !c.matches('.pv-error') && drawsIn(c, win)).length;
 }
 
+const CONTENT = ['d', 'src', 'href', 'points', 'viewBox', 'placeholder', 'value'];
+
+export function drawnLines(stage: Element, win: Window): string[] {
+  const said = Array.from(stage.querySelectorAll('*')).slice(0, LOOK_MAX).map((el) => {
+    const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent || '').join(' ').trim();
+    return [own, ...CONTENT.map((name) => el.getAttribute(name) ?? '')].join('|');
+  });
+  return [...lookLines(stage, win), ...said];
+}
+
 export function lookLines(stage: Element, win: Window): string[] {
   const origin = stage.getBoundingClientRect();
   const values = (cs: CSSStyleDeclaration) => LOOK_PROPS.map((k) => cs[k]);

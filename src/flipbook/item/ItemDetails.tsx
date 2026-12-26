@@ -51,7 +51,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
       {now && artifact.stale.length > 0 && (
         <section>
           <h3>Worth another look</h3>
-          <p>{staleLine(artifact.stale)}</p>
+          <p>{staleLine(artifact.stale, spoken)}</p>
           <div className="fb-side-do">
             <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
             <ForAgent onClick={() => void toAgent(lookAgainAsk([artifact]))} />

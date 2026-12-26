@@ -265,22 +265,45 @@ describe('several pictures on one sheet', () => {
     assert.ok(calls.length <= taken + 1, 'and stops once the window is closed');
   });
 
-  test('tell why the design did not draw without waiting for the app', async () => {
-    const { comparePages } = await import('../desktop/shoot.js');
-    const open = () => {
-      let at = '';
-      let closed = false;
-      const webContents = {
-        isDestroyed: () => closed,
-        debugger: { attach() {}, sendCommand: async () => {} },
-        capturePage: async () => ({}),
-        executeJavaScript: (code) => (at.endsWith('/app') && /dataset\.ready/.test(code) ? new Promise((resolve) => setTimeout(resolve, 300)) : Promise.resolve(/dataset\.error/.test(code) ? 'Missing icon Foo' : 5)),
+  describe('when the design cannot be drawn', () => {
+    const compare = async () => {
+      const { comparePages } = await import('../desktop/shoot.js');
+      const windows = [];
+      const open = () => {
+        const seen = { at: '', closed: false };
+        windows.push(seen);
+        const webContents = {
+          isDestroyed: () => seen.closed,
+          debugger: { attach() {}, sendCommand: async () => {} },
+          capturePage: async () => ({}),
+          executeJavaScript: (code) => (seen.at.endsWith('/app') && /dataset\.ready/.test(code) ? new Promise(() => {}) : Promise.resolve(/dataset\.error/.test(code) ? 'Missing icon Foo' : 5)),
+        };
+        return { webContents, loadURL: async (url) => void (seen.at = url), isDestroyed: () => seen.closed, destroy: () => (seen.closed = true) };
       };
-      return { webContents, loadURL: async (url) => void (at = url), isDestroyed: () => closed, destroy: () => (closed = true) };
+      const answer = await comparePages(open, 'http://x', { design: '/design', app: '/app', width: 10, from: 0, piece: 10 }, () => null);
+      await new Promise((resolve) => setImmediate(resolve));
+      return { answer, windows };
     };
-    const began = Date.now();
-    assert.deepEqual(await comparePages(open, 'http://x', { design: '/design', app: '/app', width: 10, from: 0, piece: 10 }, () => null), { error: 'Missing icon Foo', of: 'design' });
-    assert.ok(Date.now() - began < 250);
+    const fault = { error: 'Missing icon Foo', of: 'design' };
+
+    test('say why at once, and close the window of the app', async () => {
+      const { answer, windows } = await compare();
+      assert.deepEqual(answer, fault);
+      assert.deepEqual(windows.map((w) => [w.at, w.closed]), [['http://x/design', true], ['http://x/app', true]]);
+    });
+
+    test('open no window for the app when it is still waiting its turn', async () => {
+      const { inTurn } = await import('../desktop/shoot.js');
+      const ends = [];
+      const busy = [0, 1].map(() => inTurn(() => new Promise((resolve) => ends.push(resolve))));
+      const { answer, windows } = await compare();
+      assert.deepEqual(answer, fault);
+      assert.deepEqual(windows.map((w) => w.at), ['http://x/design']);
+      const free = inTurn(async () => 'free');
+      assert.equal(await free, 'free');
+      for (const end of ends) end();
+      await Promise.all(busy);
+    });
   });
 
   test('keep each picture where its place says', () => {

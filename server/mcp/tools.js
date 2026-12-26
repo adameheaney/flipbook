@@ -12,10 +12,12 @@ import { str, KIND, ROUND_KIND, NAME, RUN, VARIANT, ok, fail } from './kit.js';
 import { overview } from './overview.js';
 import { read } from './read.js';
 import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
+import { leftOut, notNamed, onPurpose, some } from './leaveOut.js';
 import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
 import { canShoot } from '../host.js';
 import * as V from '../versions.js';
+import { fontsOf } from '../fonts.js';
 
 export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
 
@@ -41,6 +43,22 @@ const DECISIONS = {
 
 const theirsStay = (differs) => (differs.length ? { keptTheirs: `${differs.length} differ from the app and kept the person's value: ${differs.slice(0, 40).map((d) => `${d.name}${d.mode === 'dark' ? ' (dark)' : ''}`).join(', ')}. Flipbook asks the person about them, so leave them.` } : {});
 
+const underPath = (name, given) => name === given || name === `${given} (dark)` || name === `${given} (from)` || name.startsWith(`${given}.`);
+
+const blankValue = (v) => v === null || v === undefined || (typeof v === 'string' && !v.trim());
+
+const tokenParts = (flat, only) =>
+  flat.filter((t) => !only || only.has(t.path)).flatMap((t) => [...(only ? [] : [t.path]), ...(t.dark !== undefined ? [`${t.path} (dark)`] : []), ...(t.from?.length ? [`${t.path} (from)`] : [])]);
+
+function lostTokens(before, raw, args, whole) {
+  const now = S.flattenTokens(raw);
+  const stay = new Set(now.map((t) => t.path));
+  const gone = whole ? [...before.flat.map((t) => t.path).filter((p) => !stay.has(p)), ...leftOut(tokenParts(before.flat, stay), tokenParts(now))] : [];
+  const had = new Set(before.flat.filter((t) => !blankValue(t.value)).map((t) => t.path));
+  if (whole) gone.push(...now.filter((t) => had.has(t.path) && blankValue(t.value)).map((t) => t.path));
+  return [...notNamed(gone, args, underPath), ...notNamed(leftOut(before.fonts.map((f) => f.family), fontsOf(raw).map((f) => f.family)), args)];
+}
+
 async function setTokens(args, { job } = {}) {
   const before = S.getTokens();
   let raw;
@@ -53,6 +71,9 @@ async function setTokens(args, { job } = {}) {
     if (job?.tokens) merged = mergeTokens(job, before.raw, args.patch);
     raw = applyTokensPatch(before.raw, merged?.patch ?? args.patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
+  if (before.broken && !S.flattenTokens(raw).length) return fail('Nothing was changed. This file has no tokens. tokens.json does not parse, so read its text, and send the whole file with what it holds.');
+  const wiped = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
+  if (wiped.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(wiped)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
   await atomically(() => {
     S.saveTokens(raw, { replaceBroken: whole });
     S.logDecision({ action: 'tokens-changed', note: String(args.note || '').slice(0, 300) });
@@ -176,18 +197,18 @@ export const TOOLS = [
     name: 'flipbook_set_tokens',
     title: 'Change the tokens',
     description: `Change tokens.json with a patch { set, remove, dark, from, fonts } or the whole file. Standard names: flipbook_guide topic "roles". from records the repository's names a token stands for. While tokens.json does not parse only the whole file is taken, and the text it replaces is copied to ${S.BROKEN_TOKENS} first.`,
-    inputSchema: { type: 'object', properties: { patch: { type: 'object' }, tokens: { type: 'object' }, note: str('Why, in a sentence.') } },
+    inputSchema: { type: 'object', properties: { patch: { type: 'object' }, tokens: { type: 'object' }, leaveOut: { type: 'array', items: { type: 'string' }, description: 'A whole file, or fonts, that leaves out what is there is refused unless this names it: token paths, "color.bg (dark)" or "color.bg (from)", groups ("color") or font families that are meant to go.' }, note: str('Why, in a sentence.') } },
     run: setTokens,
   },
   {
     name: 'flipbook_rules',
     title: 'Manage design rules',
-    description: "Add, change, remove or replace rules in standards.json. For add, quote the person's words in said; only for something checkable they want kept (taste goes in the design brief). flipbook_guide topic \"rules\" lists rules Flipbook recommends, to suggest from.",
+    description: "List, add, change, remove or replace rules in standards.json. list only reads. For add, quote the person's words in said; only for something checkable they want kept (taste goes in the design brief). flipbook_guide topic \"rules\" lists rules Flipbook recommends, to suggest from.",
     inputSchema: {
       type: 'object',
       required: ['action'],
       properties: {
-        action: str('add, change, remove or replace.', { enum: ['add', 'change', 'remove', 'replace'] }),
+        action: str('list, add, change, remove or replace.', { enum: ['list', 'add', 'change', 'remove', 'replace'] }),
         id: str('With change or remove: the rule id from standards.json.'),
         title: str('With add or change: a short name for the rule.'),
         rule: str('With add or change: one or two plain sentences that can be checked.'),
@@ -196,7 +217,8 @@ export const TOOLS = [
         level: str('With add or change: prefer (default) or must.', { enum: ['prefer', 'must'] }),
         items: { type: ['array', 'null'], items: { type: 'string' }, description: 'With add or change: PascalCase names it applies to; [] or null for every item in scope.' },
         check: { type: ['object', 'null'], properties: { pattern: { type: 'string' }, message: { type: 'string' } }, description: 'With add or change: a JavaScript regular expression the linter flags in CSS or TSX; null removes it.' },
-        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules.' },
+        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name. A scope, level, items or check left out of a rule that is there stays as it is; null removes check or items.' },
+        leaveOut: { type: 'array', items: { type: 'string' }, description: 'With replace: the ids of the rules that are meant to go.' },
       },
     },
     run: manageRules,
@@ -232,7 +254,7 @@ const quietly = (sync) => {
   }
 };
 
-const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action));
+const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action)) || (tool.name === 'flipbook_rules' && args.action === 'list');
 
 let last = Promise.resolve();
 const inTurn = (action) => {

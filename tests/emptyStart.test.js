@@ -251,6 +251,7 @@ describe('review: building rounds after the workspace has tokens', () => {
   });
 
   test('approving a second building round replaces the tokens instead of merging', async () => {
+    S.saveTokens({ $extensions: { fonts: [{ family: 'Inter', package: '@fontsource/inter' }] } });
     const one = T.startTokenRound({ brief: 'Foundations', count: 1 });
     const two = T.startTokenRound({ brief: 'Foundations again', count: 1 });
     T.writeTokenVariant(one.id, 'a', reply(BUILT));
@@ -259,6 +260,7 @@ describe('review: building rounds after the workspace has tokens', () => {
     const out = await T.approveTokenVariant(two.id, 'a');
     assert.deepEqual(S.getTokens().flat.map((t) => t.path).sort(), Object.keys(GREEN.set).sort());
     assert.ok(out.changes.some((c) => /Removes token color-blue-600/.test(c)));
+    assert.deepEqual(S.getTokens().fonts.map((f) => f.family), ['Inter'], 'the fonts stay');
   });
 
   test('a specimen round stays a specimen round after a design is approved', () => {

@@ -36,9 +36,10 @@ src/designs/            The two sides of a preview: client.ts, on Flipbook's pag
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and
                         in each design's frame, though every frame asks for its own. The page keeps one pixel in sight, because Chromium slows a hidden page.
-                        It wakes a design's frame whenever an element, attribute or text in its document changes, and after each
-                        step when it has a canvas: what another page changes or draws there, as Motion does, is otherwise put
-                        on screen late or not at all.
+                        It wakes a design's frame whenever an element, attribute or text changes in its document or in a shadow root made
+                        with attachShadow, and after each step when one of those has a canvas: what this page changes or draws there, as
+                        Motion does, is otherwise put on screen late or not at all. Without a canvas, a step that changes only a stylesheet's rules or a
+                        scroll position wakes nothing.
                         preview/designs.html is the page runtime.ts runs on.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
 src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which

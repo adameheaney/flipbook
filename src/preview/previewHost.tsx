@@ -413,7 +413,10 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const room = designRoom(host, opts, fit, state);
   let drew = () => {};
   const drawnOnce = new Promise<void>((done) => (drew = done));
-  Promise.all([tokensIn, drawnOnce, room.first]).then(() => win.requestAnimationFrame(() => win.requestAnimationFrame(show)));
+  Promise.all([tokensIn, drawnOnce, room.first]).then(() => {
+    const clock = entrance?.plays() ? window : win;
+    clock.requestAnimationFrame(() => clock.requestAnimationFrame(show));
+  });
   void drawnOnce.then(() => win.setTimeout(show, SHOW_MAX_MS));
 
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });

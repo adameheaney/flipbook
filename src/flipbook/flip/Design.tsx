@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { DEFAULT_DEVICE } from '../../devices';
 import { isWide } from '../../kinds';
-import { watchFar } from '../../nearView';
+import { createAhead } from '../../ahead';
+import { nearOptions, watchFar } from '../../nearView';
 import { useTools } from '../shell/context';
 import { Sheets, Torn } from '../shell/States';
 import { Preview } from '../../preview/Preview';
@@ -20,30 +21,48 @@ export type Drawn = { card: Card; name: string; kind: Kind; tokens: string; exam
 
 const versionOf = ({ tokens, card }: Drawn, what: string) => `${tokens}-${what}-${card.mark}`;
 
-export function useNear() {
+const AHEAD_PX = 320;
+const ahead = createAhead((run) => setTimeout(run, 0));
+
+export function useNear(early = false) {
   const box = useRef<HTMLDivElement>(null);
+  const blank = useRef(false);
   const [near, setNear] = useState(false);
+  const [seen, setSeen] = useState(false);
   const [tall, setTall] = useState(0);
   useEffect(() => {
     const el = box.current!;
-    const watch = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: '160px' });
-    watch.observe(el);
+    const inView = new IntersectionObserver((entries) => {
+      const here = entries[entries.length - 1].isIntersecting;
+      setSeen(here);
+      if (!here) return;
+      if (blank.current) ahead.waits(el);
+      setNear(true);
+    });
+    inView.observe(el);
+    const coming = new IntersectionObserver((entries) => {
+      if (!entries[entries.length - 1].isIntersecting) return ahead.leaves(el);
+      ahead.hold(el, () => setNear(true));
+    }, nearOptions(el, AHEAD_PX));
+    if (early) coming.observe(el);
     const off = watchFar(el, (far) => {
       if (!far) return;
       setTall(el.offsetHeight);
       setNear(false);
     });
     return () => {
-      watch.disconnect();
+      inView.disconnect();
+      coming.disconnect();
+      ahead.leaves(el);
       off();
     };
   }, []);
-  return { box, near, tall };
+  return { box, near, seen, tall, blank };
 }
 
 export function Thumb(p: Drawn & { spot?: string; part?: string }) {
   const { failures } = useTools();
-  const { box, near } = useNear();
+  const { box, near, seen, blank } = useNear(true);
   const { card, kind, name, example, paper, spot, part, vars } = p;
   const unloaded = useFailure(card.dir);
   const crashed = useCrashes(card.dir).has(example);
@@ -59,11 +78,22 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
   useEffect(() => {
     if (shown && part) designIn(box.current?.querySelector('iframe'))?.bring(part);
   }, [shown, part, example]);
+  const [up, setUp] = useState(false);
+  if (up && !near) setUp(false);
+  const loading = (waiting || !up) && !failed && card.state === 'ready';
+  useLayoutEffect(() => {
+    blank.current = loading;
+  }, [loading]);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    if (seen && loading) ahead.waits(el);
+    else ahead.settles(el);
+  }, [seen, loading]);
   const wide = kind !== 'component';
   return (
     <div ref={box} className="fb-thumb" data-paper={paper} data-state={card.state} data-wide={wide || undefined} aria-hidden="true">
       {card.state !== 'ready' ? (
-        <Blank card={card} far={!near} />
+        <Blank card={card} far={!seen} />
       ) : (
         <>
           {near &&
@@ -71,7 +101,10 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
               <div key={`${place}|${version}`} className="fb-thumb-layer">
                 <Preview
                   dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} frameWidth={wide ? DEFAULT_DEVICE : undefined}
-                  onWait={(on) => setLayers((l) => layerWaits(l, place, version, on))}
+                  onWait={(on) => {
+                    if (!on) setUp(true);
+                    setLayers((l) => layerWaits(l, place, version, on));
+                  }}
                   onFail={(f) => {
                     if (f) setLayers((l) => layerFails(l, place, version));
                     if (version === now.wanted) failures.set(card.dir, f);
@@ -80,7 +113,7 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
                 />
               </div>
             ))}
-          {(failed || waiting) && <Blank card={{ ...card, state: failed ? 'broken' : 'drawing' }} far={!near} />}
+          {(failed || waiting) && <Blank card={{ ...card, state: failed ? 'broken' : 'drawing' }} far={!seen} />}
         </>
       )}
     </div>

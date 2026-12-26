@@ -107,7 +107,7 @@ The entry starts a small program, `flipbook-connector.mjs`, with the app's own p
 
 There is no port, so no other device can reach Flipbook, and no page in your browser can either. A website shown inside a design is refused: Electron says where each request comes from. The window loads `flipbook://localhost`, an address that exists only inside the app, and each request goes to the server over a named pipe, one per config folder (`desktop/place.js`). Windows lets only your account, administrators and the system write to that pipe. On a Mac and on Linux it is a socket file in the config folder, `flipbook.sock`, that only your account can use. Programs that run as you can still call Flipbook, as they can already change your files.
 
-Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 12 to 16 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`).
+Pages have no access to Node, cannot leave Flipbook, and are refused every browser permission except writing to the clipboard and full screen. Code your agent writes runs at `flipbook://designs`, in a process of its own that can reach neither Flipbook's page nor its API ([How designs are kept apart](limitations.md#how-designs-are-kept-apart)). When a design never stops working, the app ends that process after about 20 to 24 seconds and the previews start again (`endStuckDesigns` in `desktop/main.js`). The window can draw the same design once more after that; the previews then stop a second time, and that process is ended too. The frames of a process that ended stay listed for a while and cannot be read; `desktop/stuck.js` passes over them, so the next one is ended too.
 
 The app itself goes online only to ask GitHub whether a newer version is out ([Updates](#updates)), to download it when you ask, to look for [news](#news) unless you turned it off, and, where the system has no spelling checker of its own, as on Linux, to download a spelling dictionary. None of these sends anything about you or your designs.
 
@@ -134,6 +134,7 @@ desktop/saved.js                When a shared file is saved, and showing it in i
 desktop/windowPlace.js          Where the window opens.
 desktop/appLinks.js             Which links may leave the app: web links, and the ones that open an agent's app.
 desktop/zoom.js                 The zoom keys.
+desktop/stuck.js                Finds the processes designs run in, for ending one that never stops.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
 desktop/installer.mjs           Wraps the packaged app in an installer for the system it runs on, with electron-builder.

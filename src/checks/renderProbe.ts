@@ -1,7 +1,7 @@
 import type { Measured, ShapeEl } from '../bentoTypes';
 import { NOT_RENDERED } from './checkHealth';
 import { DEFAULT_DEVICE, DEVICE_WIDTHS } from '../devices';
-import { blankIn, clippedIn, contrastIn, designWidths, drawnIn, drawnLines, errorsIn, lookLines, overflowIn, overlapIn, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
+import { blankIn, clippedIn, contrastIn, designWidths, drawnIn, drawnLines, errorsIn, lookLines, overflowIn, overlapIn, pinnedLefts, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
 import { isWide, KINDS, kindOfDirPath } from '../kinds';
 import { whileProbing } from '../clipboardGuard';
 import { frames, mount, sleep, STAGE_MS, stopped, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
@@ -75,8 +75,9 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('blank', blankIn(doc, win, spec), 2);
     if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
     shape = shapeIn(doc, win);
-    for (const [cell, px] of overflowIn(doc, win)) wide.set(cell, px);
-    const covered = overlapIn(doc, win);
+    for (const [cell, px] of overflowIn(doc, win, kind === 'component')) wide.set(cell, px);
+    const covered = overlapIn(doc, win, kind === 'component');
+    const lefts = pinnedLefts(doc, win);
     const cut = truncationIn(doc, win, true);
     add('truncation', cut, 3);
     const clipped = clippedIn(doc, win);
@@ -85,8 +86,8 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('overflow', squeezedWide, 2);
     frame.style.inlineSize = `${NARROW[kind]}px`;
     await sleep(350);
-    for (const [cell, px] of overflowIn(doc, win)) if (!wide.has(cell)) narrow.set(cell, px);
-    add('overlap', [...new Set([...covered, ...overlapIn(doc, win)])], 3);
+    for (const [cell, px] of overflowIn(doc, win, false, lefts)) if (!wide.has(cell)) narrow.set(cell, px);
+    add('overlap', [...new Set([...covered, ...overlapIn(doc, win, kind === 'component')])], 3);
     add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
     add('overflow', squeezedIn(doc, win, inWide).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);

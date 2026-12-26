@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { pinnedPart, roomFor, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { movedAcross, pinnedPart, placesFixed, roomFor, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -297,16 +297,36 @@ test('what sits in a part pinned to the screen is measured against the screen', 
   const sidebar = { at: 'fixed', parentElement: stage };
   const link = { at: 'relative', parentElement: { at: 'static', parentElement: sidebar } };
   const own = { at: 'absolute', parentElement: stage };
-  const pinned = (el) => pinnedPart(el, stage, (n) => n.at);
+  const pinned = (el) => pinnedPart(el, stage, (n) => ({ position: n.at, transform: n.moved ?? 'none' }));
   assert.deepEqual([sidebar, link, own, stage].map(pinned), [sidebar, sidebar, null, null]);
+  sidebar.parentElement = { at: 'static', moved: 'matrix(1, 0, 0, 1, 0, 0)', parentElement: stage };
+  assert.equal(pinned(link), null, 'a transform around it places it, not the screen');
+  sidebar.parentElement.at = 'fixed';
+  assert.equal(pinned(link), sidebar.parentElement);
+  sidebar.parentElement = stage;
+  sidebar.moved = 'matrix(1, 0, 0, 1, 5, 0)';
+  assert.equal(pinned(link), sidebar, 'its own transform does not');
   stage.at = 'fixed';
   assert.equal(pinned(own), null, 'only what is inside the example counts');
 
-  const box = (left, right) => ({ left, right, top: 0, bottom: 100 });
+  const box = (left, right, over = {}) => ({ left, right, top: 0, bottom: 100, moved: 0, hidden: false, ...over });
   const frame = box(16, 284);
   assert.deepEqual(roomFor(frame, null, 300), frame);
   assert.equal(spills(roomFor(frame, box(0, 300), 300), box(0, 300), []), 0, 'a sidebar may reach the edge of the screen');
   assert.equal(spills(roomFor(frame, box(0, 300), 300), box(0, 480), []), 180, 'a dialog wider than the screen is still found');
   assert.equal(roomFor(frame, box(-260, 0), 300), null, 'a drawer waiting off the screen is not');
+  assert.equal(roomFor(frame, box(300, 560), 300), null);
+  assert.equal(roomFor(frame, box(340, 560, { moved: 260 }), 300), null, 'nor one a transform moved out');
+  assert.equal(roomFor(frame, box(420, 620, { hidden: true }), 300), null);
+  assert.equal(spills(roomFor(frame, box(420, 620), 300), box(420, 620), []), 320, 'a toast placed past the edge of a phone is found');
   assert.equal(spills(roomFor(frame, box(0, 0), 300), box(0, 480), []), 180, 'a holder with no width of its own hides nothing');
+});
+
+test('how far a transform moves a part, and what places a fixed one', () => {
+  assert.equal(movedAcross({ transform: 'none', translate: 'none' }, 200), 0);
+  assert.equal(movedAcross({ transform: 'matrix(1, 0, 0, 1, 200, 5)' }, 200), 200);
+  assert.equal(movedAcross({ transform: 'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 40, 0, 0, 1)', translate: '50% 10px' }, 200), 140);
+  assert.equal(movedAcross({ translate: '-30px' }, 200), -30);
+  for (const cs of [{ transform: 'matrix(1, 0, 0, 1, 0, 0)' }, { filter: 'blur(1px)' }, { willChange: 'opacity, transform' }, { contain: 'layout style' }, { backdropFilter: 'blur(2px)' }]) assert.equal(placesFixed(cs), true);
+  assert.equal(placesFixed({ transform: 'none', filter: 'none', willChange: 'scroll-position', contain: 'size' }), false);
 });

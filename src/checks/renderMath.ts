@@ -102,14 +102,37 @@ export function layerSpill(layer: Rect, box: Rect, viewportWidth: number): numbe
 }
 
 type Nested<T> = { parentElement: T | null };
-export function pinnedPart<T extends Nested<T>>(el: T, stage: T, positionOf: (el: T) => string): T | null {
-  for (let n: T | null = el; n && n !== stage; n = n.parentElement) if (positionOf(n) === 'fixed') return n;
-  return null;
+type Style = Partial<Record<'position' | 'transform' | 'translate' | 'rotate' | 'scale' | 'perspective' | 'filter' | 'backdropFilter' | 'willChange' | 'contain', string>>;
+const isSet = (value?: string) => Boolean(value) && value !== 'none';
+export const placesFixed = (cs: Style): boolean =>
+  [cs.transform, cs.translate, cs.rotate, cs.scale, cs.perspective, cs.filter, cs.backdropFilter].some(isSet) || /\b(?:transform|translate|rotate|scale|perspective|filter)\b/.test(cs.willChange ?? '') || /\b(?:layout|paint|strict|content)\b/.test(cs.contain ?? '');
+
+export function pinnedPart<T extends Nested<T>>(el: T, stage: T, styleOf: (el: T) => Style): T | null {
+  let pinned: T | null = null;
+  for (let n: T | null = el; n && n !== stage; n = n.parentElement) {
+    const cs = styleOf(n);
+    if (pinned && placesFixed(cs)) pinned = null;
+    if (!pinned && cs.position === 'fixed') pinned = n;
+  }
+  return pinned;
 }
 
-export function roomFor(frame: Rect, pinned: Rect | null, viewportWidth: number): Rect | null {
+const lengthIn = (value: string, size: number) => (value.endsWith('%') ? (parseFloat(value) / 100) * size : parseFloat(value)) || 0;
+export function movedAcross({ transform, translate }: Style, width: number): number {
+  const matrix = /^matrix(3d)?\(([^)]*)\)/.exec(transform ?? '');
+  const byMatrix = matrix ? Number(matrix[2].split(',')[matrix[1] ? 12 : 4]) || 0 : 0;
+  return byMatrix + (isSet(translate) ? lengthIn(translate!.split(' ')[0], width) : 0);
+}
+
+export type Pinned = Rect & { moved: number; hidden: boolean };
+export function roomFor(frame: Rect, pinned: Pinned | null, viewportWidth: number): Rect | null {
   if (!pinned) return frame;
-  if (pinned.right > pinned.left && (pinned.right <= 0 || pinned.left >= viewportWidth)) return null;
+  const pastLeft = pinned.right <= 0;
+  const pastRight = pinned.left >= viewportWidth;
+  if (pinned.right > pinned.left && (pastLeft || pastRight)) {
+    const putAway = pinned.hidden || pastLeft || pinned.left <= viewportWidth + TOLERANCE || pinned.left - pinned.moved < viewportWidth;
+    if (putAway) return null;
+  }
   return { ...frame, left: 0, right: viewportWidth };
 }
 

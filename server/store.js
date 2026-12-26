@@ -7,6 +7,7 @@ export * from './store/unreadable.js';
 export * from './store/rules.js';
 export * from './store/documents.js';
 export * from './store/checks.js';
+export * from './store/drawn.js';
 export * from './store/approve.js';
 export * from './store/runs.js';
 export * from './store/log.js';

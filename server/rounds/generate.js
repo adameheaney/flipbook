@@ -143,7 +143,9 @@ function checkedSpec({ runId, variant, kind, name }) {
   }
 }
 
-export function recordChecks({ runId, variant, kind, name, findings, shape, contentWidths, writes, against, tokens }) {
+const cleanLook = (look) => (typeof look === 'string' && /^[\w-]{1,64}$/.test(look) ? look : '');
+
+export function recordChecks({ runId, variant, kind, name, findings, shape, contentWidths, writes, against, tokens, look }) {
   const widths = cleanWidths(contentWidths);
   const seen = new Set();
   const clean = [];
@@ -158,13 +160,14 @@ export function recordChecks({ runId, variant, kind, name, findings, shape, cont
     if (clean.length >= 24) break;
   }
   if (!runId) {
-    S.getArtifact(S.checkKind(kind), S.checkName(name));
-    if (S.saveChecks(kind, name, clean, true, against).stale) return { ok: true, findings: 0, stale: true };
+    const marks = () => JSON.stringify(S.getArtifact(S.checkKind(kind), S.checkName(name)).stale);
+    const before = marks();
+    if (S.saveChecks(kind, name, clean, true, against, kind === 'page' ? cleanLook(look) : undefined).stale) return { ok: true, findings: 0, stale: true };
     if (kind === 'shell' && widths) {
       const art = S.getArtifact('shell', S.checkName(name));
       if (JSON.stringify(art.spec.contentWidths) !== JSON.stringify(widths)) S.saveSpec('shell', name, { ...art.spec, contentWidths: widths });
     }
-    return { ok: true, findings: clean.length };
+    return { ok: true, findings: clean.length, ...(marks() === before ? {} : { marked: true }) };
   }
   const run = S.getRun(runId);
   if (run.kind === 'tokens') throw new S.HttpError(400, 'A tokens round records its checks under /api/token-rounds.');

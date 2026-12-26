@@ -144,7 +144,9 @@ export function renameClassesIn(text, from, to, others = []) {
   return text.replace(new RegExp(`ds-${escapeRe(kf)}(?![a-z0-9])`, 'g'), (match, offset, all) => (theirs.some((t) => all.startsWith(t, offset) && !/[a-z0-9]/.test(all[offset + t.length] || '')) ? match : `ds-${kebab(to)}`));
 }
 
-function renameUses(kind, name, to, users, wasHash = null) {
+const usesRenamed = (spec, name, to) => (Array.isArray(spec.uses?.components) ? { ...spec, uses: { ...spec.uses, components: spec.uses.components.map((c) => (c === name ? to : c)) } } : spec);
+
+function renameUses(kind, name, to, users, wasHash = null, stamped = []) {
   const nowHash = kind === 'shell' ? S.shellIndex().hashOf(to) : null;
   const others = S.listArtifacts().map((a) => a.name);
   for (const user of users) {
@@ -166,17 +168,44 @@ function renameUses(kind, name, to, users, wasHash = null) {
         continue;
       }
       if (file === 'spec.json') {
+        if (user.kind === 'page' && stamped.some((s) => s.name === user.name)) continue;
         const spec = JSON.parse(text);
-        if (Array.isArray(spec.uses?.components)) {
-          spec.uses = { ...spec.uses, components: spec.uses.components.map((c) => (c === name ? to : c)) };
-          S.saveSpec(user.kind, user.name, spec);
-        }
+        const next = usesRenamed(spec, name, to);
+        if (next !== spec) S.saveSpec(user.kind, user.name, next);
         continue;
       }
       if (/\.(tsx?|jsx?)$/.test(file)) next = renameClassesIn(renameImportsIn(text, name, to), name, to, others);
       else if (file.endsWith('.css')) next = renameClassesIn(text, name, to, others);
       if (next !== text) S.writeText(full, next);
     }
+  }
+}
+
+function stampsInStep(artifacts, name) {
+  const hashOf = S.componentHashes();
+  return artifacts
+    .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
+    .map(({ name: scene, spec: { builtAgainst: built } }) => {
+      const drawn = S.drawnRecord(scene, built);
+      return { name: scene, drawn, base: S.approvedWith(built.components, drawn).base, before: built.before?.components };
+    })
+    .filter((s) => s.base?.[name] || s.before?.[name])
+    .map((s) => ({ ...s, hashes: Object.fromEntries(Object.keys(s.base || {}).concat(Object.keys(s.before || {})).map((n) => [n, hashOf(n)])) }));
+}
+
+function keepStampsInStep(scenes, name, to) {
+  const hashOf = S.componentHashes();
+  for (const scene of scenes) {
+    const spec = S.readJson(path.join(S.artifactDir('page', scene.name), 'spec.json'), null);
+    if (!spec?.builtAgainst) continue;
+    const move = (components) => Object.fromEntries(Object.entries(components).map(([n, was]) => {
+      const now = n === name ? to : n;
+      return [now, scene.hashes[n] === was ? hashOf(now) : was];
+    }));
+    const { before } = spec.builtAgainst;
+    const components = scene.base && move(scene.base);
+    const base = components ? { components, ...(scene.drawn ? { drawn: S.movedDrawn(scene.drawn, move, components) } : {}) } : {};
+    S.saveSpec('page', scene.name, { ...usesRenamed(spec, name, to), builtAgainst: { ...spec.builtAgainst, ...base, ...(before && scene.before ? { before: { ...before, components: move(scene.before) } } : {}) } });
   }
 }
 
@@ -308,9 +337,11 @@ export function renameArtifact(kind, name, to) {
     ownFolder(u.kind, u.name);
     notGenerating(u.kind, u.name);
   }
-  const others = S.listArtifacts().map((a) => a.name);
+  const artifacts = S.listArtifacts();
+  const others = artifacts.map((a) => a.name);
   const { link } = S.getArtifact(kind, name).spec;
   const wasHash = kind === 'shell' ? S.shellIndex().hashOf(name) : null;
+  const inStep = kind === 'component' ? stampsInStep(artifacts, name) : [];
   const dest = S.artifactDir(kind, to);
   fs.mkdirSync(dest);
   for (const file of files) {
@@ -323,7 +354,8 @@ export function renameArtifact(kind, name, to) {
   if (link) S.writeText(path.join(dest, `${to}.tsx`), linkCodeFor(link, to));
   S.saveSpec(kind, to, spec);
   removeFolder(dir);
-  renameUses(kind, name, to, users, wasHash);
+  renameUses(kind, name, to, users, wasHash, inStep);
+  keepStampsInStep(inStep, name, to);
   renameInRules(name, to);
   const usingRounds = renameInRounds(kind, name, to, others);
   renameRounds(kind, name, to, others);

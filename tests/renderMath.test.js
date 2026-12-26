@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN, lookKey } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -256,4 +256,11 @@ test('a finding from the narrow frame says so, with the mark of its cell or with
   const { inNarrowFrame, markCell } = await import('../src/checks/renderMath.ts');
   assert.equal(inNarrowFrame('In "Default", "Long" is cut', 300), 'In "Default" in a frame 300px wide, "Long" is cut');
   assert.equal(inNarrowFrame(`In "Default"${markCell('default')}, "Long" is cut`, 300), `In "Default"${markCell('default')} in a frame 300px wide, "Long" is cut`);
+});
+
+test('a drawing with nothing in it is not a look, so two of them never count as the same', () => {
+  assert.equal(lookKey([[], [], []]), '');
+  assert.equal(lookKey([['a'], ['b'], []]), '');
+  assert.equal(lookKey([['a'], ['b'], ['c']]), lookKey([['a'], ['b'], ['c']]));
+  assert.notEqual(lookKey([['a'], ['b'], ['c']]), lookKey([['a'], ['b'], ['d']]));
 });

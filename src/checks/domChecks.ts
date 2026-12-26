@@ -562,11 +562,40 @@ export function drawnIn(doc: Document, win: Window): number {
   return drawn || outsideStages(doc).filter((c) => !failedIn(c) && !c.matches('.pv-error') && drawsIn(c, win)).length;
 }
 
-export function lookLines(stage: Element, win: Window): string[] {
-  const origin = stage.getBoundingClientRect();
+const CONTENT = ['d', 'src', 'href', 'points', 'viewBox', 'placeholder'];
+
+const ALSO_SEEN = ['textAlign', 'textTransform', 'textDecorationLine', 'whiteSpace', 'visibility', 'transform', 'rotate', 'scale', 'translate', 'clipPath', 'maskImage', 'backdropFilter', 'backgroundPosition', 'backgroundSize', 'backgroundRepeat', 'objectFit', 'objectPosition', 'overflowX', 'overflowY', 'zIndex', 'strokeWidth', 'strokeDasharray', 'listStyleType', 'mixBlendMode', 'borderBottomStyle', 'borderLeftStyle', 'borderRightStyle'] as const;
+
+export function drawnLines(doc: Document, win: Window): string[] {
+  const stages = Array.from(doc.querySelectorAll('.pv-stage'));
+  const inside = (root: Element) => Array.from(root.querySelectorAll('*'));
+  const outside = outsideStages(doc).filter((c) => !stages.some((s) => c.contains(s))).flatMap((c) => [c, ...inside(c)]);
+  return [...stages.map((s) => [inside(s), s] as const), [outside, doc.documentElement] as const].flatMap(([els, from]) => [...lookOf(els, from, win), ...saidBy(els, from, win)]);
+}
+
+function saidBy(els: Element[], from: Element, win: Window): string[] {
+  const origin = from.getBoundingClientRect();
+  const range = from.ownerDocument.createRange();
+  const values = (cs: CSSStyleDeclaration) => ALSO_SEEN.map((k) => cs[k]);
+  return els.slice(0, LOOK_MAX).map((el) => {
+    const texts = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.textContent?.trim()).map((n) => {
+      range.selectNodeContents(n);
+      const b = range.getBoundingClientRect();
+      return `${n.textContent!.trim()}@${Math.round(b.left - origin.left)},${Math.round(b.top - origin.top)}`;
+    });
+    const pseudo = ['::before', '::after'].map((p) => win.getComputedStyle(el, p)).filter((ps) => ps.content && ps.content !== 'none' && ps.content !== 'normal').map((ps) => `${ps.content} ${values(ps).join('|')}`);
+    const typed = `${'value' in el ? String(el.value) : ''}${'checked' in el && el.checked ? ' checked' : ''}`;
+    return [...texts, typed, ...CONTENT.map((name) => el.getAttribute(name) ?? ''), ...values(win.getComputedStyle(el)), ...pseudo].join('|');
+  });
+}
+
+export const lookLines = (stage: Element, win: Window): string[] => lookOf(Array.from(stage.querySelectorAll('*')), stage, win);
+
+function lookOf(els: Element[], from: Element, win: Window): string[] {
+  const origin = from.getBoundingClientRect();
   const values = (cs: CSSStyleDeclaration) => LOOK_PROPS.map((k) => cs[k]);
   const out: string[] = [];
-  for (const el of Array.from(stage.querySelectorAll('*')).slice(0, LOOK_MAX)) {
+  for (const el of els.slice(0, LOOK_MAX)) {
     const cs = win.getComputedStyle(el);
     if (cs.display === 'none') continue;
     const b = el.getBoundingClientRect();

@@ -24,6 +24,7 @@ type Props = {
   thumb?: boolean;
   still?: boolean;
   restart?: boolean;
+  plays?: 'shown' | 'cued';
   frameWidth?: number;
   onWait?: (waiting: boolean) => void;
   onFail?: (failure: LoadFailure | null) => void;
@@ -36,17 +37,20 @@ const lastHeights = new Map<string, number>();
 const lastFramings = new Map<string, Framing>();
 const PLACE_MOST_MS = 700;
 
-export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, frameWidth = 0, onWait, onFail, onCrash }: Props) {
+export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, plays, frameWidth = 0, onWait, onFail, onCrash }: Props) {
   const tokensAt = useContext(TokensAtContext);
   const passive = Boolean(still || thumb);
+  const cues = plays === 'cued' && !fill;
+  const [waits, setWaits] = useState(true);
+  const [held, setHeld] = useState(cues);
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const handle = useRef<Design | null>(null);
   const [frameName] = useState(nextFrameName);
   const opened = useRef(false);
   const onOpen = useRef(() => {});
-  const latest = useRef({ state, props, override, force, vars, spotlight, frameWidth, onWait, onFail, onCrash });
-  latest.current = { state, props, override, force, vars, spotlight, frameWidth, onWait, onFail, onCrash };
+  const latest = useRef({ state, props, override, force, vars, spotlight, plays, frameWidth, onWait, onFail, onCrash });
+  latest.current = { state, props, override, force, vars, spotlight, plays, frameWidth, onWait, onFail, onCrash };
   const varsKey = JSON.stringify(vars || {});
   const propsKey = JSON.stringify(props || {});
   const overrideKey = keyOfOverride(override);
@@ -88,6 +92,15 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
     return () => clearTimeout(late);
   }, [framing.placing]);
 
+  useEffect(() => {
+    if (!cues || !held || waits || framing.placing) return;
+    let gone = false;
+    void handle.current?.cue().then(() => !gone && setHeld(false));
+    return () => {
+      gone = true;
+    };
+  }, [cues, held, waits, framing.placing]);
+
   const [shellOff] = useShellHidden();
   const shellKey = /^(pages\/|runs\/|versions\/\.view\/pages\/)/.test(dir) && shellOff;
   const used = useRef(false);
@@ -118,10 +131,15 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
         shell: !shellKey,
         reset: used.current,
         restart,
+        plays: latest.current.plays,
         onSize: (seen) => setFraming((f) => (thumb ? frameThumb(f, seen, latest.current.frameWidth) : frameOn(f, seen, { tight: passive, grid: mode === 'grid' }))),
         onFail: (failure) => latest.current.onFail?.(failure),
         onCrash: (crash) => latest.current.onCrash?.(crash),
-        onWait: (waiting) => latest.current.onWait?.(waiting),
+        onWait: (waiting) => {
+          if (cues) setHeld(waiting || Boolean(mounted?.moves()));
+          setWaits(waiting);
+          latest.current.onWait?.(waiting);
+        },
       });
       used.current = true;
       handle.current = mounted;
@@ -162,13 +180,13 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
     handle.current?.set({ over: framing.over });
   }, [framing.over]);
 
-  const held = useRef(0);
+  const lastBox = useRef(0);
   const crop = fill ? null : cropFrame(room.w, framing, minHeight);
   const own = crop && !framing.crop ? Math.max(crop.boxHeight, lastHeights.get(heightKey) || 0) : crop?.boxHeight;
-  const boxHeight = framing.placing && held.current ? held.current : own;
+  const boxHeight = framing.placing && lastBox.current ? lastBox.current : own;
   useEffect(() => {
     if (!crop || !framing.crop || framing.placing) return;
-    held.current = crop.boxHeight;
+    lastBox.current = crop.boxHeight;
     if (lastHeights.size > 2000) lastHeights.clear();
     lastHeights.set(heightKey, crop.boxHeight);
   }, [heightKey, crop?.boxHeight, framing.crop, framing.placing]);
@@ -183,7 +201,7 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
   const windowStyle: CSSProperties | undefined = crop ? { insetBlockStart: crop.window.y, insetInlineStart: crop.window.x, inlineSize: crop.window.w, blockSize: crop.window.h, ...(crop.cut ? { clipPath: crop.cut, zIndex: 3 } : null) } : undefined;
   return (
     <div ref={box} className="preview-box" data-fill={fill || undefined} style={crop ? { blockSize: boxHeight } : undefined}>
-      <div className="preview-window" data-placing={framing.placing || undefined} style={windowStyle}>
+      <div className="preview-window" data-placing={framing.placing || undefined} data-held={held || undefined} style={windowStyle}>
         <iframe
           ref={frame}
           name={frameName}

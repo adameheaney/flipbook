@@ -20,6 +20,7 @@ export type Mounting = Look & {
   thumb?: boolean;
   reset?: boolean;
   restart?: boolean;
+  plays?: 'shown' | 'cued';
   shell?: boolean;
 };
 
@@ -55,7 +56,7 @@ export type ToDesigns =
 export type FromDesigns =
   | { t: 'ready' }
   | { t: 'size'; id: number; seen: Extent }
-  | { t: 'shown'; id: number }
+  | { t: 'shown'; id: number; moves: boolean }
   | { t: 'drawing'; id: number; on: boolean }
   | { t: 'fail'; id: number; failure: LoadFailure | null }
   | { t: 'crash'; id: number; crash: Crash }

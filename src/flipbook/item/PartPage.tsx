@@ -46,7 +46,7 @@ function Bench({ card, name, tokens, vars, example, paper, width, epoch, played,
     <div ref={box} className="fb-bench-half" data-paper={paper} data-framed={width || undefined} data-small={(small && !width) || undefined} data-covered={waiting || Boolean(failed) || undefined}>
       <Cover name={name} dir={card.dir} drawing={drawing} />
       <div inert={Boolean(failed)}>
-        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={`${tokens}-bench-${card.mark}`} theme={paper} vars={vars} override={played.override} force={played.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
+        <Preview key={`${paper}|${epoch}|${drawing.turn}`} dir={card.dir} name={name} mode="single" state={example} version={`${tokens}-bench-${card.mark}`} theme={paper} plays="cued" vars={vars} override={played.override} force={played.force} frameWidth={width || undefined} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
       </div>
       <Pins card={card} name={name} example={example} paper={paper} width={width} waiting={waiting} failed={Boolean(failed)} box={box} drawn={`${epoch}|${drawing.turn}|${small}|${width}`} />
     </div>

@@ -22,6 +22,7 @@ import { keepInside } from './keepInside';
 import type { Mounted, MountHost, MountOptions } from './mountOptions';
 import { spotlightIn } from './spotlight';
 import { thumbFit } from './thumbFit';
+import { CUE_MOST_MS, entranceIn } from './entrance';
 import { trackTimers } from './framePage';
 import { guardNetwork } from './networkGuard';
 import { reduceMotion, whileReduced } from './stillMotion';
@@ -270,7 +271,7 @@ function Stage({ Demo, state, base, override, force, example = '', tell }: { exa
   );
 }
 
-type Live = { current: string | undefined; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force };
+type Live = { take?: number; current: string | undefined; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force };
 
 type Store = { get: () => Live; set: (change: Partial<Live>) => void; subscribe: (fn: () => void) => () => void };
 function createStore(initial: Live): Store {
@@ -290,7 +291,7 @@ function createStore(initial: Live): Store {
 }
 
 function App({ Demo, spec, mode, store, fresh, restart, tell }: { tell?: (crash: Crash) => void; Demo: ComponentType<any>; spec: Spec; mode: 'grid' | 'single'; store: Store; fresh?: boolean; restart?: boolean }) {
-  const { current, base, override, force } = useSyncExternalStore(store.subscribe, store.get);
+  const { take = 0, current, base, override, force } = useSyncExternalStore(store.subscribe, store.get);
   const states = spec.states?.length ? spec.states : [{ id: 'default', label: 'Default' }];
   const examples = (Array.isArray(spec.examples) ? spec.examples : []).filter((e) => e && typeof e.id === 'string' && !states.some((s) => s.id === e.id)).map(asState);
 
@@ -299,7 +300,7 @@ function App({ Demo, spec, mode, store, fresh, restart, tell }: { tell?: (crash:
     const own = stageKey(state.id, examples.includes(state), Boolean(restart));
     return (
       <div className="pv-single" data-kind={layoutKind(spec.kind)}>
-        <Stage key={fresh ? `${current}` : own} Demo={Demo} base={base} override={override} force={force} state={state} example={current} tell={tell} />
+        <Stage key={`${fresh ? current : own}|${take}`} Demo={Demo} base={base} override={override} force={force} state={state} example={current} tell={tell} />
       </div>
     );
   }
@@ -390,10 +391,14 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let framedNow = Boolean(opts.framed);
   host.wait(true);
   let shown = false;
+  let cueLate = 0;
   const show = () => {
     if (shown || dead) return;
     shown = true;
-    host.wait(false);
+    const moves = opts.plays === 'cued' && Boolean(entrance?.plays());
+    if (moves) cueLate = win.setTimeout(cue, CUE_MOST_MS);
+    else cue();
+    host.wait(false, moves);
   };
   let tokensReady = false;
   const tokensIn = packed ? Promise.resolve() : new Promise<void>((done) => {
@@ -414,6 +419,19 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
   const rootEl = doc.getElementById('root')!;
   const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary);
+  let entrance = opts.plays && !opts.thumb && !opts.probe && opts.mode === 'single' ? entranceIn(win, doc, rootEl) : null;
+  const cue = () => {
+    const was = entrance;
+    const plays = was?.plays();
+    was?.stop();
+    entrance = null;
+    win.clearTimeout(cueLate);
+    if (dead || !root || !plays) return false;
+    flushSync(() => store.set({ take: 1 }));
+    was?.release();
+    room.replayed();
+    return true;
+  };
   let root: Root | null = createRoot(rootEl, { onCaughtError });
   let tree: ReactNode = null;
   let drawnAt = 0;
@@ -451,6 +469,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     drawnAt = Date.now();
     paint();
     drew();
+    entrance?.begin();
     room.watch();
     room.settle();
     freezeSoon();
@@ -707,6 +726,8 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     },
     setOver,
     setSpotlight: (part) => spot?.set(part),
+    cue,
+    playing: room.playing,
     setFramed: (framed) => {
       setFramed(framed);
       framedNow = framed;
@@ -718,6 +739,8 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       reloaders.delete(reloadLive);
       leaveTurn();
       win.clearTimeout(freezeTimer);
+      win.clearTimeout(cueLate);
+      entrance?.stop();
       dropPseudo(doc);
       changes.disconnect();
       fit.stop();

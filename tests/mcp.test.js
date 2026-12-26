@@ -660,6 +660,17 @@ describe('fixes from review', () => {
     assert.ok(S.getRun(runId).variants[0].checked);
   });
 
+  test('flipbook_checks names a design that stopped the page instead of asking to call again', async (t) => {
+    const runId = await round('Looper', 1);
+    setChecker({ ready: () => true, hung: () => [`${runId}/a`] });
+    t.after(() => setChecker(null));
+    const started = Date.now();
+    const { note } = jsonOf(await call('flipbook_checks', { runId, waitSeconds: 5 }));
+    assert.ok(Date.now() - started < 3000, 'no wait for it');
+    assert.match(note, /stopped answering or closed while it drew a\..*loop that never ends/);
+    assert.doesNotMatch(note, /Call again/);
+  });
+
   test('flipbook_checks says when findings predate the tokens, and does not wait on a variant Flipbook will not check next', async (t) => {
     setChecker({ ready: () => true });
     t.after(() => setChecker(null));

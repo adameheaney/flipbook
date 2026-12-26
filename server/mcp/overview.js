@@ -103,7 +103,7 @@ export function overview() {
   const none = inApp() ? 'no window open' : 'not open in a browser';
   const at = inApp() ? '' : ` (${origin})`;
   return {
-    workspace: { root: S.getRoot(), ...(S.repoRoot() ? { repository: S.repoRoot() } : {}) },
+    workspace: { root: S.getRoot(), ...(S.repoRoot() ? { repository: S.repoRoot() } : {}), ...(S.missingWorkspace() ? { missing: `${S.missingWorkspace()} was open before and is not there any more, so this is the sample workspace. Do not design here for that app: ask the person where it is now, or open its folder with flipbook_open_workspace.` } : {}) },
     app: `${appTabs() ? (inApp() ? 'open' : `open in ${appTabs()} tab(s)`) : `${none}: flipbook_open needs it open${at}`}${checkerReady() ? '' : '. Nothing draws designs now: see flipbook_checks'}`,
     selection: { open: sel.open, picks: picksWithContext(sel.picks.map(withTuning)), tuned: tunedWithContext(sel.tuned) },
     health: health(artifacts),

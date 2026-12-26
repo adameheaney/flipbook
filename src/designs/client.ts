@@ -33,6 +33,8 @@ const PING_MS = 5_000;
 const STUCK_MS = 15_000;
 const AGAIN_MS = 10_000;
 const FIRST_MS = 20_000;
+const HELD_MS = 60_000;
+const HELD_AGAIN_MS = 30_000;
 const NOT_FROM_DESIGNS = new Set(['ctrl+z', 'ctrl+shift+z', 'ctrl+y']);
 const LOST_MOST = 3;
 const LOST_WITHIN_MS = 5 * 60_000;
@@ -52,7 +54,26 @@ let drawing = 0;
 let mends = true;
 let retried = false;
 let losses: number[] = [];
+let openedAt = 0;
+let stuckBefore = false;
 let waitingToSend: ToDesigns[] = [];
+
+const STUCK_KEY = 'flipbook.designs.stuck';
+function rememberStuck(stuck: boolean) {
+  try {
+    if (stuck) localStorage.setItem(STUCK_KEY, '1');
+    else localStorage.removeItem(STUCK_KEY);
+  } catch {
+    return;
+  }
+}
+function wasStuck() {
+  try {
+    return localStorage.getItem(STUCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 export const designIn = (frame: HTMLIFrameElement | null | undefined): Design | null => (frame ? (byFrame.get(frame) ?? null) : null);
 export const heardDesignsAt = () => heardAt;
@@ -123,7 +144,8 @@ function onReady() {
   const lost = lostAt > 0;
   const again = wasReady && !lost;
   wasReady = ready = true;
-  lostAt = drawing = 0;
+  lostAt = openedAt = drawing = 0;
+  if (mends) rememberStuck(false);
   heardAt = Date.now();
   if (again) refuseAll('The designs were loaded again');
   tellKeys();
@@ -206,9 +228,23 @@ function setAside(one: Live, sure: boolean) {
   one.opts.onFail?.({ headline: `${one.opts.name} can't be drawn: ${why}`, where: '', details: '', check: sure ? 'The design never stops working' : 'The designs stopped answering', ...(sure ? {} : { lost: true }) });
 }
 
+type Unopened = { name: string; onFail: (failure: LoadFailure) => void };
+const unopened = new Set<Unopened>();
+export function whileUnopened(one: Unopened) {
+  unopened.add(one);
+  return () => void unopened.delete(one);
+}
+
+const heldUp = (name: string): LoadFailure => ({ headline: `${name} didn't load: a design that never stops working holds up every preview`, where: '', details: '', check: 'The previews did not start again', lost: true, held: true });
+function sayHeld() {
+  for (const one of live.values()) if (!one.aside) one.opts.onFail?.(heldUp(one.opts.name));
+  for (const one of unopened) one.onFail(heldUp(one.name));
+}
+
 function lose(now: number) {
   const stuck = live.get(drawing);
   lostAt = triedAt = now;
+  rememberStuck(true);
   ready = false;
   drawing = 0;
   if (stuck) {
@@ -226,6 +262,12 @@ function checkStuck() {
   const slept = now - lookedAt > PING_MS * 2;
   lookedAt = now;
   if (!ready) {
+    if (slept || document.hidden) {
+      lostAt &&= now;
+      openedAt &&= now;
+    }
+    const waited = now - (lostAt || openedAt);
+    if (mends && waited >= (lostAt ? AGAIN_MS * 2 : stuckBefore ? HELD_AGAIN_MS : HELD_MS)) sayHeld();
     if (!mends || now - triedAt < (lostAt ? AGAIN_MS : FIRST_MS)) return;
     triedAt = now;
     retried = true;
@@ -249,6 +291,7 @@ function followFiles(e: Event) {
 
 function open() {
   if (runtime) return;
+  stuckBefore = wasStuck();
   runtime = document.createElement('iframe');
   runtime.name = 'designs';
   runtime.title = '';
@@ -267,7 +310,7 @@ function open() {
   window.addEventListener('scroll', soon, { capture: true, passive: true });
   window.addEventListener('resize', soon);
   window.addEventListener(COMPILED_EVENT, followFiles);
-  heardAt = triedAt = lookedAt = Date.now();
+  heardAt = triedAt = lookedAt = openedAt = Date.now();
   setInterval(checkStuck, PING_MS);
   document.body.append(runtime);
 }

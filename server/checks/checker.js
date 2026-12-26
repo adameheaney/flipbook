@@ -48,6 +48,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
   let dirty = true;
   let wanted = [];
   let left = new Map();
+  const hung = new Set();
   let tickedAt = 0;
   let problem = '';
   let retryAt = 0;
@@ -78,6 +79,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
     }
     const still = new Set(wanted);
     left = new Map([...left].filter(([k]) => still.has(k)));
+    for (const key of hung) if (!still.has(key)) hung.delete(key);
   }
 
   async function start() {
@@ -115,6 +117,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
 
   function giveUp(on = []) {
     const his = wanted.filter((key) => on.includes(designOf(key)));
+    for (const key of his) hung.add(key);
     for (const key of his.length ? his : wanted) {
       if (held(key)) continue;
       const tries = (left.get(key)?.tries || 0) + 1;
@@ -156,6 +159,11 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
   return {
     tick,
     ready,
+    hung: () => {
+      dirty = true;
+      refresh();
+      return [...new Set([...hung].map(designOf))];
+    },
     running: () => Boolean(session?.heardAt) && !session.stopping,
     changed: () => {
       dirty = true;
@@ -177,6 +185,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
       problem = '';
       retryAt = 0;
       left = new Map();
+      hung.clear();
     },
     status: () => ({ on: on(), ready: ready(), running: Boolean(session?.heardAt), browser: browser(), ...(own ? { own } : browserTurnedOff() ? { env: true } : {}), ...(failedNow() ? { problem } : {}) }),
     close() {

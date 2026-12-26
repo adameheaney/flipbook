@@ -4,14 +4,16 @@ import { approveRefusal, choiceProblem, cleanChosen, withChoice } from '../round
 import { getRoot, repoRoot, prepareRoot, HttpError } from './root.js';
 import { getTokens, compileTokens } from './tokens.js';
 import { RUN_RE, checkRunId } from './names.js';
-import { hash, jsonEntry, readJsonShared, readJson, writeJson, listDir } from './files.js';
+import { isObject, isRound, refuseUnreadable, runRel } from './unreadable.js';
+import { hash, jsonEntry, readJsonShared, readJson, readText, writeJson, listDir } from './files.js';
 
 export function chooseOption(runId, decision, variant) {
   if (!RUN_RE.test(String(runId || ''))) throw new HttpError(400, 'Bad run id.');
   let run;
   try {
     run = getRun(runId);
-  } catch {
+  } catch (e) {
+    if (e.status === 409) throw e;
     throw new HttpError(400, `There is no round ${runId}.`);
   }
   const problem = choiceProblem(run, decision, variant);
@@ -97,7 +99,10 @@ function liveRun(stored) {
 
 export function getStoredRun(id) {
   const run = readJson(runFile(id), null);
-  if (!run) throw new HttpError(404, 'Run not found.');
+  if (!isRound(run)) {
+    refuseUnreadable(runRel(id), isRound);
+    throw new HttpError(404, 'Run not found.');
+  }
   return { ...run, id };
 }
 
@@ -107,7 +112,10 @@ export function getRun(id) {
   return liveRun(run);
 }
 
-export const saveStoredRun = (run) => writeJson(runFile(run.id), run, { compact: true });
+export function saveStoredRun(run) {
+  if (readText(runFile(run.id))?.trim() !== '') refuseUnreadable(runRel(run.id), isRound);
+  writeJson(runFile(run.id), run, { compact: true });
+}
 
 function keptPlan(stored, run, gone) {
   const hidden = stored.plan.filter((p) => gone.has(p?.id));
@@ -154,7 +162,7 @@ function scanRuns() {
     if (!RUN_RE.test(id)) continue;
     const entry = jsonEntry(path.join(base, id, 'run.json'));
     const run = entry?.ok ? entry.value : null;
-    if (run && typeof run === 'object' && run.kind !== 'system' && Array.isArray(run.variants) && run.variants.every((v) => v && typeof v === 'object')) out.push({ id, stamp: entry.load, run: run.id === id ? run : { ...run, id } });
+    if (run?.kind !== 'system' && isRound(run)) out.push({ id, stamp: entry.load, run: run.id === id ? run : { ...run, id } });
   }
   return out.sort((a, b) => (a.run.createdAt < b.run.createdAt ? 1 : -1));
 }
@@ -272,7 +280,7 @@ export function recoverRuns() {
   for (const id of listDir(base)) {
     if (!RUN_RE.test(id)) continue;
     const run = readJsonShared(path.join(base, id, 'run.json'), null);
-    if (!run || !Array.isArray(run.variants) || !run.variants.some((v) => v?.status === 'generating')) continue;
+    if (!isRound(run) || !Array.isArray(run.variants) || !run.variants.some((v) => v?.status === 'generating')) continue;
     const variants = run.variants.map((v) => (v?.status === 'generating' ? { ...v, status: 'stopped', finishedAt: Date.now() } : v));
     saveStoredRun({ ...run, variants, id });
   }

@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import * as H from './history/history.js';
 import * as V from './versions.js';
+import { saidOf } from './diskErrors.js';
 import { refuseForeign } from './origin.js';
 import { readBody } from './http.js';
 
@@ -71,7 +72,7 @@ export function versionsMiddleware() {
         res.setHeader('Cache-Control', 'private, max-age=3600');
         res.end(css);
       } catch (e) {
-        send(res, e.status || 500, { error: String(e.message || e) });
+        send(res, e.status || 500, { error: saidOf(e) });
       }
       return;
     }
@@ -85,7 +86,7 @@ export function versionsMiddleware() {
         const body = req.method === 'GET' ? {} : await readBody(req);
         send(res, 200, await handle(`${req.method} ${url.pathname}`, Object.fromEntries(url.searchParams), body, (id) => res.setHeader('X-Flipbook-Step', id)));
       } catch (e) {
-        send(res, e.status || 500, { error: String(e.message || e) });
+        send(res, e.status || 500, { error: saidOf(e) });
       } finally {
         if (changes) V.appRequest.end();
       }

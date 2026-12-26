@@ -13,12 +13,40 @@ export const TEXT = /\.(tsx?|jsx?|css|json|md)$/;
 
 const dir = () => path.join(S.getRoot(), 'runs', '.history');
 const indexFile = () => path.join(dir(), 'index.json');
-function readIndex() {
-  const index = S.readJson(indexFile(), null);
-  const sound = Array.isArray(index?.entries) && index.entries.every((e) => /^[a-z0-9]+$/.test(e?.id || '')) && Number.isInteger(index.at) && index.at >= -1 && index.at < index.entries.length;
-  return sound ? index : { entries: [], at: -1 };
+const isHeld = (entry) => Boolean(entry) && !entry.ok && entry.load === undefined;
+function readIndex(onHeld = () => {}) {
+  let entry = S.jsonEntry(indexFile());
+  if (isHeld(entry) && !S.heldShut(indexFile())) entry = S.jsonEntry(indexFile());
+  if (isHeld(entry)) onHeld('the Undo history');
+  if (entry?.ok && S.isUndo(entry.value)) return structuredClone(entry.value);
+  return { entries: [], at: -1, ...(entry ? { broken: true } : {}) };
 }
-const writeIndex = (index) => S.writeJson(indexFile(), index, { compact: true });
+function tidy(file) {
+  try {
+    fs.rmSync(file, { force: true });
+  } catch {
+    return;
+  }
+}
+
+function writeIndex({ broken, ...index }) {
+  const next = path.join(dir(), 'index.tmp');
+  try {
+    if (broken) fs.copyFileSync(indexFile(), `${indexFile()}.broken`);
+    S.writeJson(next, index, { compact: true });
+    try {
+      fs.renameSync(next, indexFile());
+    } catch {
+      S.writeJson(indexFile(), index, { compact: true });
+    }
+  } catch (e) {
+    if (e?.path) e.path = 'the Undo history';
+    throw e;
+  } finally {
+    S.forget(indexFile());
+    tidy(next);
+  }
+}
 const snapFile = (id) => path.join(dir(), `${id}.json`);
 
 function packChanges(changes) {
@@ -65,6 +93,11 @@ export function historyRefs() {
   return out;
 }
 
+export function refuseHeldHistory() {
+  S.refuseUnreadable(S.UNDO_REL, S.isUndo);
+  for (const { id } of readIndex(notMoved).entries) if (S.heldShut(snapFile(id))) notMoved();
+}
+
 export function recordedTexts(rel) {
   const out = [];
   for (const e of readIndex().entries) {
@@ -102,28 +135,40 @@ function readAny(file) {
 const inRound = (rel) => rel.startsWith('runs/');
 const readTracked = (root, rel) => (inRound(rel) && !TEXT.test(rel) ? readAny(path.join(root, rel)) : S.readText(path.join(root, rel)));
 
-function walk(base, rel, out) {
+const notRead = (file) => {
+  throw new S.HttpError(409, `Flipbook could not open ${path.basename(file)}, so nothing was changed. Another program may hold it. Try again in a moment.`);
+};
+
+const notKept = (file) => {
+  throw new S.HttpError(409, `Flipbook could not open ${path.basename(file)} to keep an Undo step, so it took the change back. Another program may hold it. Try again in a moment.`);
+};
+
+function textOf(root, rel, onHeld) {
+  const text = readTracked(root, rel);
+  if (text !== null || !S.heldShut(path.join(root, rel))) return text ?? readTracked(root, rel);
+  onHeld(rel);
+  return null;
+}
+
+function walk(base, rel, out, onHeld) {
   for (const e of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) {
     const next = `${rel}/${e.name}`;
-    if (e.isDirectory()) walk(base, next, out);
-    else if (e.isFile() && inRound(next)) {
-      const text = readTracked(base, next);
-      if (text !== null) out[next] = text;
-    } else if (e.isFile() && TEXT.test(e.name)) {
-      const text = S.readText(path.join(base, next));
+    if (e.isDirectory()) walk(base, next, out, onHeld);
+    else if (e.isFile() && (inRound(next) || TEXT.test(e.name))) {
+      const text = textOf(base, next, onHeld);
       if (text !== null) out[next] = text;
     }
   }
 }
 
-function capture(dirs = []) {
+function capture(dirs = [], onHeld = notRead) {
   const root = S.getRoot();
   const files = {};
   for (const f of TRACKED_FILES) {
-    const text = S.readText(path.join(root, f));
+    const text = textOf(root, f, onHeld);
     if (text !== null) files[f] = text;
   }
-  for (const d of [...TRACKED_DIRS, ...dirs]) if (fs.existsSync(path.join(root, d))) walk(root, d, files);
+  for (const d of [...TRACKED_DIRS, ...dirs]) if (fs.existsSync(path.join(root, d))) walk(root, d, files, onHeld);
   return files;
 }
 
@@ -177,50 +222,100 @@ function homeOf(id) {
 }
 
 const runFile = (id) => `runs/${id}/run.json`;
-const runTexts = (ids) => Object.fromEntries(ids.map((id) => [runFile(id), S.readText(path.join(S.getRoot(), runFile(id)))]));
+const besides = (id) => [runFile(id), `runs/.comments/${id}.json`];
+const runTexts = (ids, onHeld = notRead) => Object.fromEntries(ids.flatMap(besides).map((rel) => [rel, textOf(S.getRoot(), rel, onHeld)]));
+const stampIn = (rel) => {
+  try {
+    const { size, mtimeMs, ctimeMs } = fs.statSync(path.join(S.getRoot(), rel));
+    return `${size}:${mtimeMs}:${ctimeMs}`;
+  } catch {
+    return '';
+  }
+};
 
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
-function rollBack(before, dirs, texts) {
+function rollBack({ dirs, ids, before, texts, stamps }) {
+  const left = [];
+  let unknown = false;
   try {
-    const now = { ...capture(dirs), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1])) };
+    const onHeld = (rel) => left.push(rel);
+    const now = { ...capture(dirs, onHeld), ...runTexts(ids, onHeld) };
     const was = { ...before, ...texts };
     const undo = {};
     for (const rel of new Set([...Object.keys(was), ...Object.keys(now)])) {
-      if ((was[rel] ?? null) !== (now[rel] ?? null)) undo[rel] = { before: was[rel] ?? null, after: now[rel] ?? null };
+      if (!left.includes(rel) && (was[rel] ?? null) !== (now[rel] ?? null)) undo[rel] = { before: was[rel] ?? null, after: now[rel] ?? null };
     }
-    if (Object.keys(undo).length) write(undo, 'before');
+    for (const side of [(c) => c.before === null, (c) => c.before !== null]) {
+      for (const [rel, change] of Object.entries(undo).filter(([, c]) => side(c))) {
+        try {
+          write({ [rel]: change }, 'before', { stop: false });
+        } catch {
+          left.push(rel);
+        }
+      }
+    }
   } catch {
+    unknown = true;
   }
-}
-
-export async function atomically(action, { runDirs = [], runIds = [] } = {}) {
-  const dirs = safeIds(runDirs).map((id) => `runs/${id}`);
-  const before = capture(dirs);
-  const texts = runTexts(safeIds(runIds));
+  const missed = left.filter((rel) => {
+    const was = before[rel] ?? texts[rel] ?? null;
+    if (was === null) return fs.existsSync(path.join(S.getRoot(), rel));
+    return readTracked(S.getRoot(), rel) !== was && (!stamps[rel] || stampIn(rel) !== stamps[rel]);
+  });
+  if (unknown) missed.push('the files of the change');
   try {
-    return await action();
-  } catch (e) {
-    rollBack(before, dirs, texts);
-    throw e;
+    S.compileTokens();
+  } catch {
+    missed.push('tokens.css');
   }
+  return missed;
 }
 
-export async function track(label, action, runIds = [], { runDirs = [], onStep = () => {} } = {}) {
+function failed(e, left) {
+  if (left.length && e && typeof e === 'object') e.notPutBack = left;
+  return e;
+}
+
+function start(runIds, runDirs) {
   const ids = safeIds(runIds);
   const dirs = safeIds(runDirs).map((id) => `runs/${id}`);
   const before = capture(dirs);
   const texts = runTexts(ids);
-  const marksBefore = Object.fromEntries(ids.map((id) => [id, marksOf(id)]));
-  const homesBefore = Object.fromEntries(safeIds(runDirs).map((id) => [id, homeOf(id)]));
-  let out;
+  return { ids, dirs, before, texts, stamps: Object.fromEntries(Object.keys({ ...before, ...texts }).map((rel) => [rel, stampIn(rel)])) };
+}
+
+async function whole(was, action) {
+  const logged = [];
   try {
-    out = await action();
+    return await S.collectingDecisions(logged, action);
   } catch (e) {
-    rollBack(before, dirs, texts);
-    throw e;
+    const left = rollBack(was);
+    S.takeBackDecisions(logged);
+    throw failed(e, left);
   }
-  const after = capture(dirs);
+}
+
+export const atomically = async (action, { runDirs = [], runIds = [] } = {}) => whole(start(runIds, runDirs), action);
+
+export async function track(label, action, runIds = [], { runDirs = [], onStep = () => {} } = {}) {
+  readIndex(notRead);
+  const was = start(runIds, runDirs);
+  const marksBefore = Object.fromEntries(was.ids.map((id) => [id, marksOf(id)]));
+  const homesBefore = Object.fromEntries(safeIds(runDirs).map((id) => [id, homeOf(id)]));
+  let step;
+  const out = await whole(was, async () => {
+    const done = await action();
+    step = keepStep(label, { ...was, marksBefore, homesBefore });
+    return done;
+  });
+  if (step) onStep(step);
+  return out;
+}
+
+function keepStep(label, { ids, dirs, before, marksBefore, homesBefore }) {
+  const after = capture(dirs, notKept);
+  runTexts(ids, notKept);
   const changes = {};
   for (const rel of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (before[rel] !== after[rel]) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
@@ -232,20 +327,23 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
     const change = runChange(marksBefore[id], marksAfter);
     if (change) runs[id] = change;
   }
-  if (!Object.keys(changes).length && !Object.keys(runs).length) return out;
+  if (!Object.keys(changes).length && !Object.keys(runs).length) return null;
   const homes = Object.fromEntries(Object.entries(homesBefore).filter(([id, home]) => home && changes[runFile(id)]?.after === null));
-  const index = readIndex();
-  for (const gone of index.entries.splice(index.at + 1)) fs.rmSync(snapFile(gone.id), { force: true });
+  const index = readIndex(notKept);
+  const old = index.entries.splice(index.at + 1).map((e) => e.id);
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  S.writeJson(snapFile(id), { v: 2, refs: packChanges(changes), ...(Object.keys(runs).length ? { runs } : {}), ...(Object.keys(homes).length ? { homes } : {}) }, { compact: true });
   index.entries.push({ id, label, at: new Date().toISOString() });
-  const evicted = [];
-  while (index.entries.length > MAX) evicted.push(index.entries.shift().id);
-  for (const gone of evicted) fs.rmSync(snapFile(gone), { force: true });
+  while (index.entries.length > MAX) old.push(index.entries.shift().id);
   index.at = index.entries.length - 1;
-  writeIndex(index);
-  onStep(id);
-  return out;
+  try {
+    S.writeJson(snapFile(id), { v: 2, refs: packChanges(changes), ...(Object.keys(runs).length ? { runs } : {}), ...(Object.keys(homes).length ? { homes } : {}) }, { compact: true });
+    writeIndex(index);
+  } catch (e) {
+    tidy(snapFile(id));
+    throw e;
+  }
+  for (const gone of old) tidy(snapFile(gone));
+  return id;
 }
 
 const stepRuns = (id) => S.readJson(snapFile(id), null)?.runs || {};
@@ -308,14 +406,14 @@ function writeRuns(runs = {}, side) {
 
 const runOfFile = (rel) => /^runs\/([a-z0-9-]+)\/run\.json$/.exec(rel)?.[1];
 
-function finishRound(root, id, text) {
+function finishRound(root, id, text, stop) {
   const dir = path.join(root, 'runs', id);
   if (text === null) fs.rmSync(dir, { recursive: true, force: true });
   else {
     const run = JSON.parse(text);
     const variants = (run.variants || []).filter((v) => S.VARIANT_ID_RE.test(v?.id));
     for (const v of variants) fs.mkdirSync(path.join(dir, v.id), { recursive: true });
-    const writing = variants.filter((v) => v.status === 'generating');
+    const writing = variants.filter((v) => stop && v.status === 'generating');
     for (const v of writing) Object.assign(v, { status: 'stopped', finishedAt: Date.now() });
     if (writing.length) S.saveStoredRun(run);
   }
@@ -329,7 +427,7 @@ function dropChecksLeftIn(folder) {
   if (left.length === 1 && left[0] === 'checks.json') fs.rmSync(path.join(folder, 'checks.json'), { force: true });
 }
 
-function write(changes, side) {
+function write(changes, side, { stop = true } = {}) {
   const root = S.getRoot();
   for (const [rel, change] of Object.entries(changes)) {
     const file = path.join(root, rel);
@@ -346,7 +444,7 @@ function write(changes, side) {
     }
     if (rel === 'product.md' || rel === 'design-brief.md' || rel === 'design-guide.md') S.noteMarkdown(file);
   }
-  for (const [rel, change] of Object.entries(changes)) if (runOfFile(rel)) finishRound(root, runOfFile(rel), change[side]);
+  for (const [rel, change] of Object.entries(changes)) if (runOfFile(rel)) finishRound(root, runOfFile(rel), change[side], stop);
   S.compileTokens();
 }
 
@@ -505,37 +603,57 @@ const state = (index) => ({
   redoLabel: index.at < index.entries.length - 1 ? index.entries[index.at + 1].label : '',
 });
 
+const notMoved = () => {
+  throw new S.HttpError(409, 'Flipbook could not open the Undo history. Another program may hold it. Try again in a moment.');
+};
+const nothing = (index, what) => new S.HttpError(index.broken ? 409 : 400, index.broken ? `${S.UNDO_REL} has a mistake in it, so there is nothing to ${what}. Fix it by hand, or carry on: Undo starts again with your next change.` : `Nothing to ${what}.`);
+
 export const history = () => state(readIndex());
 
+function move(index, at, snap, side) {
+  const rounds = [...new Set(Object.keys(snap.changes).map((rel) => /^runs\/([a-z0-9-]+)/.exec(rel)?.[1]).filter(Boolean))];
+  const was = start(Object.keys(snap.runs || {}), rounds);
+  try {
+    write(snap.changes, side);
+    writeRuns(snap.runs, side);
+    index.at = at;
+    writeIndex(index);
+  } catch (e) {
+    throw failed(e, rollBack(was));
+  }
+}
+
+function noteMove(action, what, snap) {
+  try {
+    S.logDecision({ action, what, touched: touchedBy(snap.changes) });
+  } catch {
+    return;
+  }
+}
+
 export function undo(only = '') {
-  const index = readIndex();
+  const index = readIndex(notMoved);
   const step = index.entries[index.at];
   if (only && step?.id !== only) throw new S.HttpError(409, 'Something else changed since. Use Undo at the top to go back one step at a time.');
-  if (!step) throw new S.HttpError(400, 'Nothing to undo.');
+  if (!step) throw nothing(index, 'undo');
   const snap = readStep(step.id);
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'after'), ...roundsChanged(snap, 'before', step.at)];
   if (moved.length) throw refuseOverwrite('undo', step.label, moved);
-  write(keepingLater(snap.changes, 'before'), 'before');
-  writeRuns(snap.runs, 'before');
-  index.at -= 1;
-  writeIndex(index);
-  S.logDecision({ action: 'undo', what: step.label, touched: touchedBy(snap.changes) });
+  move(index, index.at - 1, { ...snap, changes: keepingLater(snap.changes, 'before') }, 'before');
+  noteMove('undo', step.label, snap);
   return { ...state(index), did: step.label };
 }
 
 export function redo() {
-  const index = readIndex();
+  const index = readIndex(notMoved);
   const step = index.entries[index.at + 1];
-  if (!step) throw new S.HttpError(400, 'Nothing to redo.');
+  if (!step) throw nothing(index, 'redo');
   const snap = readStep(step.id);
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'before'), ...roundsChanged(snap, 'after', step.at)];
   if (moved.length) throw refuseOverwrite('redo', step.label, moved);
-  write(keepingLater(snap.changes, 'after'), 'after');
-  writeRuns(snap.runs, 'after');
-  index.at += 1;
-  writeIndex(index);
-  S.logDecision({ action: 'redo', what: step.label, touched: touchedBy(snap.changes) });
+  move(index, index.at + 1, { ...snap, changes: keepingLater(snap.changes, 'after') }, 'after');
+  noteMove('redo', step.label, snap);
   return { ...state(index), did: step.label };
 }

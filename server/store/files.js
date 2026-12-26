@@ -107,19 +107,34 @@ export function forgetTree(dir) {
   forget(dir);
 }
 
-export function readText(file) {
+const plainLines = (text) => text.replace(/\r+\n/g, '\n');
+export const readPlain = (file) => plainLines(fs.readFileSync(file, 'utf8'));
+
+function textEntry(found, exact) {
+  const text = plainLines(exact);
+  return { ...found, text, ...(text === exact ? {} : { exact }) };
+}
+
+export const readText = (file) => readBoth(file)?.text ?? null;
+
+export function readExact(file) {
+  const entry = readBoth(file);
+  return entry?.exact ?? entry?.text ?? null;
+}
+
+function readBoth(file) {
   const found = cachedEntry(textCache, file);
   if (found.missing) return null;
-  if ('text' in found) return found.text;
-  let text;
+  if ('text' in found) return found;
+  let exact;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    exact = fs.readFileSync(file, 'utf8');
   } catch (e) {
     if (e.code === 'ENOENT') missing(textCache, file);
     else textCache.delete(file);
     return null;
   }
-  return remember(textCache, file, { ...found, text }).text;
+  return remember(textCache, file, textEntry(found, exact));
 }
 
 export function jsonEntry(file) {
@@ -128,7 +143,7 @@ export function jsonEntry(file) {
   if ('ok' in found) return found;
   let text;
   try {
-    text = fs.readFileSync(file, 'utf8');
+    text = readPlain(file);
   } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'EISDIR') {
       missing(jsonCache, file);
@@ -252,3 +267,14 @@ export function assertParses(file) {
 }
 
 export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));
+const withWindowsEndings = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')]));
+const codeAsStored = (dir, files) => Object.fromEntries(Object.keys(files).map((f) => [f, readExact(path.join(dir, f))]).filter(([, text]) => text !== null));
+const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, plainLines(text)]));
+
+export const earlierCodeHashes = (dir, files = readCode(dir)) => [codeHash(withWindowsEndings(files)), codeHash(codeAsStored(dir, files))];
+
+export function isCodeOf(dir, stored, files = readCode(dir)) {
+  if ([files, withWindowsEndings(files)].some((code) => codeHash(code) === stored)) return true;
+  const raw = codeAsStored(dir, files);
+  return codeHash(raw) === stored && codeHash(plainCode(raw)) === codeHash(files);
+}

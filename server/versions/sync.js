@@ -271,12 +271,14 @@ function adopt(kind, name, files) {
   }
   const trashed = trashDir(kind, name);
   const index = S.readJson(path.join(trashed, 'index.json'), null);
-  if (index?.versions?.some((v) => v.hash === hashFiles(kind, files))) {
+  if (index?.versions?.some((v) => isVersionOf(kind, v, hashFiles(kind, files)))) {
     fs.mkdirSync(kindDir(kind), { recursive: true });
     fs.renameSync(trashed, itemDir(kind, name));
     for (const dir of [trashed, itemDir(kind, name)]) S.forgetTree(dir);
   }
 }
+
+const isVersionOf = (kind, version, hash) => version.hash === hash || hashFiles(kind, filesOf(version)) === hash;
 
 const synced = new Map();
 const settled = new Map();
@@ -343,10 +345,10 @@ function syncNow(kind, name) {
   }
   const hash = hashFiles(kind, files);
   const head = byId(index, index.head);
-  if (head && head.hash === hash) return index;
+  if (head && isVersionOf(kind, head, hash)) return index;
   const since = index.seen || head?.at || '';
   index.seen = new Date().toISOString();
-  const same = index.versions.findLast((v) => v.hash === hash);
+  const same = index.versions.findLast((v) => isVersionOf(kind, v, hash));
   if (same) {
     if (head && head.source?.type === 'restore' && head.parent === same.id && !head.title && !head.star && !index.versions.some((v) => v.parent === head.id)) {
       index.versions = index.versions.filter((v) => v.id !== head.id);

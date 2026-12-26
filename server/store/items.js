@@ -5,7 +5,7 @@ import { redesigns } from '../app/redesigns.js';
 import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from './tokens.js';
 import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
-import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash } from './files.js';
+import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, earlierCodeHashes } from './files.js';
 import { standardsFor, standardHash } from './rules.js';
 import { logDecision } from './log.js';
 import { personSpec, withoutMarks } from '../rounds/personExamples.js';
@@ -42,11 +42,18 @@ export function shellIndex() {
   const names = [...byName.keys()];
   const defaultName = names.find((n) => byName.get(n).spec.default === true) || names[0] || null;
   const hashes = new Map();
+  const withSlots = (code, name) => hash(`${code}\n${JSON.stringify(byName.get(name)?.spec.slots || [])}`);
   const hashOf = (name) => {
-    if (!hashes.has(name)) hashes.set(name, hash(`${codeHash(readCode(path.join(base, name)))}\n${JSON.stringify(byName.get(name)?.spec.slots || [])}`));
+    if (!hashes.has(name)) hashes.set(name, withSlots(codeHash(readCode(path.join(base, name))), name));
     return hashes.get(name);
   };
-  return { byName, defaultName, hashOf };
+  const accepted = new Map();
+  const hashesOf = (name) => {
+    if (!accepted.has(name)) accepted.set(name, [hashOf(name), ...earlierCodeHashes(path.join(base, name)).map((code) => withSlots(code, name))]);
+    return accepted.get(name);
+  };
+  const isHashOf = (name, stored) => stored === hashOf(name) || hashesOf(name).includes(stored);
+  return { byName, defaultName, hashOf, hashesOf, isHashOf };
 }
 
 export function shellFor(spec, index = shellIndex()) {
@@ -140,8 +147,9 @@ function staleReasons(kind, spec, shells = null) {
   }
   if (kind === 'page') {
     const was = built.shell || null;
-    const now = shellStamp(kind, spec, shells || shellIndex());
-    if (was && now && was.name === now.name && was.hash !== now.hash) reasons.push({ type: 'shell', id: now.name, text: `App shell ${now.name} changed` });
+    const index = shells || shellIndex();
+    const now = shellStamp(kind, spec, index);
+    if (was && now && was.name === now.name && !index.isHashOf(now.name, was.hash)) reasons.push({ type: 'shell', id: now.name, text: `App shell ${now.name} changed` });
     else if (was && now && was.name !== now.name) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}, not ${was.name}` });
     else if (was && !now) reasons.push({ type: 'shell', id: was.name, text: `No longer drawn in app shell ${was.name}` });
     else if (!was && now) reasons.push({ type: 'shell', id: now.name, text: `Now drawn in app shell ${now.name}` });

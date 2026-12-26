@@ -498,7 +498,7 @@ function writableVariant(runId, variantId) {
 
 const fileOrNull = (file) => {
   try {
-    return fs.readFileSync(file, 'utf8');
+    return S.readPlain(file);
   } catch {
     return null;
   }
@@ -535,7 +535,7 @@ export function finishAgentVariant(runId, variantId, { notes } = {}) {
   if (odd.length) throw new S.HttpError(400, `${odd.join(', ')} in ${folder} ${odd.length === 1 ? 'is not a plain file' : 'are not plain files'} (a link, for example). Nothing was saved: put the file itself there.`);
   S.forgetTree(dir);
   const files = {};
-  for (const e of entries) if (e.name !== 'spec.json') files[e.name] = fs.readFileSync(path.join(dir, e.name), 'utf8');
+  for (const e of entries) if (e.name !== 'spec.json') files[e.name] = S.readPlain(path.join(dir, e.name));
   let read;
   try {
     read = readFolder(files, fileOrNull(path.join(dir, 'spec.json')), run.name, { folder });

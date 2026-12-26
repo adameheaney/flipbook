@@ -100,7 +100,7 @@ function readAny(file) {
 }
 
 const inRound = (rel) => rel.startsWith('runs/');
-const readTracked = (root, rel) => (inRound(rel) && !TEXT.test(rel) ? readAny(path.join(root, rel)) : S.readText(path.join(root, rel)));
+const readTracked = (root, rel) => (inRound(rel) && !TEXT.test(rel) ? readAny(path.join(root, rel)) : S.readExact(path.join(root, rel)));
 
 function walk(base, rel, out) {
   for (const e of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) {
@@ -110,7 +110,7 @@ function walk(base, rel, out) {
       const text = readTracked(base, next);
       if (text !== null) out[next] = text;
     } else if (e.isFile() && TEXT.test(e.name)) {
-      const text = S.readText(path.join(base, next));
+      const text = S.readExact(path.join(base, next));
       if (text !== null) out[next] = text;
     }
   }
@@ -120,7 +120,7 @@ function capture(dirs = []) {
   const root = S.getRoot();
   const files = {};
   for (const f of TRACKED_FILES) {
-    const text = S.readText(path.join(root, f));
+    const text = S.readExact(path.join(root, f));
     if (text !== null) files[f] = text;
   }
   for (const d of [...TRACKED_DIRS, ...dirs]) if (fs.existsSync(path.join(root, d))) walk(root, d, files);
@@ -177,7 +177,7 @@ function homeOf(id) {
 }
 
 const runFile = (id) => `runs/${id}/run.json`;
-const runTexts = (ids) => Object.fromEntries(ids.map((id) => [runFile(id), S.readText(path.join(S.getRoot(), runFile(id)))]));
+const runTexts = (ids) => Object.fromEntries(ids.map((id) => [runFile(id), S.readExact(path.join(S.getRoot(), runFile(id)))]));
 
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
@@ -223,7 +223,7 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
   const after = capture(dirs);
   const changes = {};
   for (const rel of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (before[rel] !== after[rel]) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
+    if (before[rel] !== after[rel] && plain(before[rel] ?? null) !== plain(after[rel] ?? null)) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
   }
   const runs = {};
   for (const id of ids) {
@@ -350,7 +350,7 @@ function write(changes, side) {
   S.compileTokens();
 }
 
-const plain = (text) => (text === null ? null : text.replace(/^﻿/, '').replace(/\r\n/g, '\n'));
+const plain = (text) => (text === null ? null : text.replace(/^﻿/, '').replace(/\r+\n/g, '\n'));
 
 const inOrder = (value) => (Array.isArray(value) ? value.map(inOrder) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, inOrder(value[k])])) : value);
 

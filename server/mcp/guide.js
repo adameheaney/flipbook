@@ -20,6 +20,7 @@ const SHOT_GUIDE = `Seeing what you drew
 flipbook_screenshot gives you pictures of a design as Flipbook draws it, with every example and state. No browser is needed, and Flipbook's window does not change.
 - An approved design: kind and name.
 - A variant of a round: also runId and variant.
+- A variant of a tokens round: kind "tokens", runId and variant. It draws the showcase and a sample sheet with that variant's tokens. state is one part of it: the number of a showcase entry, or sample.
 - theme "dark", width (390 for a phone), state (one example or state, by its id in spec.json), shell false (a scene without its app shell).
 - compare true: the design a component, scene or app shell had before it was built into the app, what the app draws now, and where the two differ. Use it after flipbook_library with action "built".
 - A tall page comes in pieces: the answer says how tall it is and which from to pass for the rest.
@@ -30,7 +31,8 @@ const screenshotsGuide = () => canShoot() ? SHOT_GUIDE : `Seeing what you drew
 Every design has its own page in Flipbook. It shows every example and state, and follows the files live:
 - An approved design: ${flipbookOrigin()}/view/<components|scenes|shells>/<Name>
 - A variant of a round: ${flipbookOrigin()}/view/<components|scenes|shells>/<Name>/round/<runId>/<variant>
-flipbook_write_variant, flipbook_start_round, flipbook_open and flipbook_overview give you the address.
+- A variant of a tokens round: ${flipbookOrigin()}/view/tokens/round/<runId>/<variant>. It shows the showcase and a sample sheet with that variant's tokens. state is one part of it: the number of a showcase entry, or sample.
+flipbook_write_variant, flipbook_open and flipbook_overview give you the address, and flipbook_start_round that of a design.
 - The design an item had before it was built into the app: the same address with dir=versions/.view/<components|pages|shells>/<Name>/<version id>. flipbook_library with action "built" gives it beside the app's. Take both in the same width, theme and state, and compare.
 
 Options, as query parameters:

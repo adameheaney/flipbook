@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { fontLines } from '../../fontLines';
 import { bezier } from '../../roleBoard';
 import { faceOf, swingOf } from './sheets';
 
@@ -55,7 +56,7 @@ export function TokenFonts({ href }: { href: string }) {
     let on = true;
     fetch(href)
       .then((r) => (r.ok ? r.text() : ''))
-      .then((css) => on && setFaces((css.match(/@font-face\s*\{[^}]*\}/g) ?? []).join('\n')), () => {});
+      .then((css) => on && setFaces(fontLines(css)), () => {});
     return () => {
       on = false;
     };

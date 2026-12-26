@@ -8,7 +8,7 @@ import { ITEM_KINDS, kindFromWord, nounOf } from '../kinds.js';
 export const flipbookOrigin = () => viewOrigin() || 'http://127.0.0.1:5199';
 export const openFlipbook = () => (inApp() ? 'open Flipbook' : `open ${flipbookOrigin()}`);
 export const notOpen = () => (inApp() ? 'No Flipbook window is open' : 'Flipbook is not open in a browser');
-const shotOf = ({ kind, name, runId, variant, width }) => ['flipbook_screenshot', `kind=${kind === 'page' ? 'scene' : kind}`, `name=${name}`, ...(runId ? [`runId=${runId}`, `variant=${String(variant || 'a').toLowerCase()}`] : []), ...(width ? [`width=${width}`] : [])].join(' ');
+const shotOf = ({ kind, name, runId, variant, width }) => ['flipbook_screenshot', `kind=${kind === 'page' ? 'scene' : kind}`, ...(kind === 'tokens' ? [] : [`name=${name}`]), ...(runId ? [`runId=${runId}`, `variant=${String(variant || 'a').toLowerCase()}`] : []), ...(width ? [`width=${width}`] : [])].join(' ');
 export const viewUrl = (address) => (inApp() ? shotOf(address) : `${flipbookOrigin()}${viewPath(address)}`);
 
 export const str = (description, extra = {}) => ({ type: 'string', description, ...extra });

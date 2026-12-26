@@ -52,8 +52,9 @@ export function coverWindow(win, origin, webPreferences, follow) {
     drawn: webContents.loadURL(`${origin}${START}`).then(() => (seen = true), drop),
     start: () => void tell('void start()').catch(drop),
     async lift() {
+      if (!seen) return drop();
       const to = await within(win.webContents.executeJavaScript(OPENED), LONGEST_MS);
-      if (seen) await within(tell(`leave(${JSON.stringify(to)})`), LEAVE_MS);
+      await within(tell(`leave(${JSON.stringify(to)})`), LEAVE_MS);
       drop();
     },
   };

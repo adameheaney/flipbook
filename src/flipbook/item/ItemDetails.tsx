@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
+import type { Version } from '../../versions';
 import { AgentApproved } from './AgentApproved';
 import { WhatChanged } from './WhatChanged';
 import { Blend, Check } from '../icons';
@@ -18,7 +19,7 @@ import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
-type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: string; again: () => Promise<void> };
+type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: Version; again: () => Promise<void> };
 
 export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const { api, live } = useTools();
@@ -30,6 +31,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const uses = (spec?.uses?.components ?? []).filter((name) => artifacts.some((a) => a.kind === 'component' && a.name === name));
   if (!artifact) return <AboutIt noun="design" filled={uses.length > 0}><Uses names={uses} /></AboutIt>;
   const { kind, name } = artifact;
+  const approved = artifact.spec.approvedFrom ?? design?.source;
   const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
   const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
   const within = kind === 'component' ? usersOf(artifact, artifacts).filter((a) => a.kind === 'component') : kind === 'shell' ? usersOf(artifact, artifacts) : [];
@@ -58,7 +60,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
           </div>
         </section>
       )}
-      {now && <AgentApproved run={runs.find((r) => r.id === artifact.spec.approvedFrom?.run)} variant={artifact.spec.approvedFrom?.variant} />}
+      {now && <AgentApproved run={runs.find((r) => r.id === approved?.run)} variant={approved?.variant} />}
       {now && design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
         <div className="fb-side-do">
           <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>

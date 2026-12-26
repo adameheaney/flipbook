@@ -95,6 +95,14 @@ describe('stale detection covers both modes', () => {
     S.markReviewed('component', 'Chip');
     assert.deepEqual(stale(), []);
   });
+  test('what follows a token in dark names that token', () => {
+    put('tokens.json', { ...DARK_TOKENS, color: { ...DARK_TOKENS.color, focus: { $value: '{color.accent}', $type: 'color' } } });
+    chip();
+    put('components/Chip/Chip.css', '.ds-chip { color: var(--color-accent); outline-color: var(--color-focus); }\n');
+    S.markReviewed('component', 'Chip');
+    put('tokens.json', { ...DARK_TOKENS, color: { ...DARK_TOKENS.color, focus: { $value: '{color.accent}', $type: 'color' }, accent: { ...DARK_TOKENS.color.accent, $extensions: dark('#93c5fd') } } });
+    assert.deepEqual(stale().map((r) => [r.id, r.of, r.dark]), [['color-accent', undefined, true], ['color-focus', 'color-accent', true]]);
+  });
   test('a light change is reported once, not again for dark', () => {
     chip();
     put('tokens.json', { ...TOKENS, color: { ...TOKENS.color, bg: { $value: '#fafafa', $type: 'color' } } });

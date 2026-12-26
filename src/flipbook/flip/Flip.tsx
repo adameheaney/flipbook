@@ -362,7 +362,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
           {open && !combining && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <Change key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={questions.length ? undefined : (text) => act.copyNotes(at, text)} />}
           {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
-          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
+          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.versions.find((v) => v.id === story.versions!.design)} again={story.again} />}
         </About>,
         details,
       )}

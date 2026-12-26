@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { openRound, staleLine, openTokenRounds } from '../src/status.ts';
+import { openRound, openTokenRounds } from '../src/status.ts';
 
 const run = (id, name, statuses, over = {}) => ({ id, kind: 'component', name, brief: `brief ${id}`, instruction: '', engine: 'agent', picks: [], createdAt: `2026-01-01T00:00:${id}Z`, variants: statuses.map((status, i) => ({ id: 'abcd'[i], status })), ...over });
 
@@ -14,12 +14,6 @@ describe('openRound', () => {
     assert.equal(openRound([run('01', 'Badge', ['answer'])]), null);
     assert.equal(openRound([]), null);
   });
-});
-
-test('staleLine names the first reason and counts the rest', () => {
-  assert.equal(staleLine([]), '');
-  assert.equal(staleLine([{ type: 'token', id: 'a', text: 'Token --a changed' }]), 'Token --a changed');
-  assert.equal(staleLine([{ type: 'token', id: 'a', text: 'Token --a changed' }, { type: 'token', id: 'b', text: 'x' }, { type: 'token', id: 'c', text: 'y' }]), 'Token --a changed, and 2 more changes');
 });
 
 describe('tokens rounds', () => {

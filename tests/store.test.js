@@ -209,6 +209,10 @@ describe('stale detection (builtAgainst)', () => {
     raw.color.blue[600].$value = '#1e40af';
     put('tokens.json', raw);
     assert.deepEqual(stale().map((r) => [r.id, r.of]), [['color-focus', 'color-accent']]);
+    S.markReviewed('component', 'Chip');
+    raw.color.focus = { $value: '#ff0000', $type: 'color' };
+    put('tokens.json', raw);
+    assert.deepEqual(stale().map((r) => [r.id, r.of]), [['color-focus', undefined]], 'accent did not change, so it is not named');
   });
 
   test('a removed token is reported', () => {

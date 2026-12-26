@@ -131,7 +131,7 @@ export function overview() {
 function toBuild(artifacts) {
   const waiting = artifacts.filter((a) => builtState(a) === 'waiting').map((a) => a.name);
   if (!waiting.length) return {};
-  return { notInTheApp: { designs: waiting.slice(0, ITEM_LINES), next: `Approved, and the app does not have them yet. Build them only when the person asks. flipbook_read of each says how. It is done when flipbook_library with action "built" has them and you compared each with its design${canShoot() ? ' (flipbook_screenshot with compare true; it needs no browser of yours)' : ''}, on a phone width too when people will use it there. Tell the person what you compared, and what differs.` } };
+  return { notInTheApp: { designs: waiting.slice(0, ITEM_LINES), ...(waiting.length > ITEM_LINES ? { more: waiting.length - ITEM_LINES } : {}), next: `Approved, and the app does not have them yet. Build them only when the person asks. flipbook_read of each says how. It is done when flipbook_library with action "built" has them and you compared each with its design, except a scene kept with keepDesign${canShoot() ? ' (flipbook_screenshot with compare true; it needs no browser of yours)' : ''}, on a phone width too when people will use it there. Tell the person what you compared, and what differs.` } };
 }
 
 function flavorSummary() {

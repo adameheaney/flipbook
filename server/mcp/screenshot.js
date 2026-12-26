@@ -55,9 +55,12 @@ export async function firstDifference(pages, start, take = shoot, now = Date.now
   let shown = { from: start ?? 0, result: first };
   let end = (start ?? 0) + PIECE;
   const others = [];
-  while (start === undefined && !first.error && end < tall && now() < until) {
-    const next = await take({ ...pages, from: end });
-    if (next.error) return { ...shown, from: end, end: end + PIECE, tall, others, result: next };
+  let slowest = now() - (until - COMPARE_MS);
+  while (start === undefined && !first.error && end < tall && now() + slowest < until) {
+    const began = now();
+    const next = await take({ ...pages, from: end }).catch(() => null);
+    if (!next || next.error) break;
+    slowest = Math.max(slowest, now() - began);
     if (next.share > 0) {
       if (shown.result.share > 0) others.push(end);
       else shown = { from: end, result: next };
@@ -110,7 +113,7 @@ export const SCREENSHOT_TOOL = {
       width: { type: 'integer', minimum: 200, maximum: 3000, description: 'The width it is drawn in. Default 1440 for a scene or shell and 1180 for a component. 390 is a phone.' },
       state: str('Only this example or state, by its id in spec.json.'),
       shell: { type: 'boolean', description: 'false draws a scene without its app shell.' },
-      compare: { type: 'boolean', description: 'true, for a design built into the app: the design it was built from, what the app draws now, and where they differ, over the whole page. Without runId.' },
+      compare: { type: 'boolean', description: 'true, for a design built into the app: the design it was built from, what the app draws now, and where they differ, over the whole page unless from is given. Without runId.' },
       from: { type: 'integer', minimum: 0, description: 'Where to start on a tall page, in px from its top.' },
     },
   },

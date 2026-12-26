@@ -275,6 +275,15 @@ describe('the screenshot tool', () => {
     assert.equal(late.end < late.tall, true, 'it stops in time and says how far it got');
   });
 
+  test('a later part that does not draw keeps what was found', async () => {
+    const take = async ({ from }) => {
+      if (from === 2800) throw new Error('too long');
+      return { heights: { design: 5000, app: 5000 }, images: ['x'], share: from === 1400 ? 0.1 : 0, areas: [] };
+    };
+    const kept = await firstDifference({}, undefined, take);
+    assert.deepEqual([kept.from, kept.end, kept.result.share], [1400, 2800, 0.1]);
+  });
+
   async function compare(args, answer) {
     let asked;
     const off = setHost({ shoot: async (what) => ((asked = what), answer) });

@@ -263,5 +263,6 @@ test('a finding from the narrow frame says so, with the mark of its cell or with
 
 test('an app shell that leaves its page too little of a phone is one finding', () => {
   assert.deepEqual(roomLines({ 390: 118, 768: 496 }), ['On a phone 390px wide, this app shell leaves its page only 118px: below that width, fold the navigation away or put it above or under the page']);
+  assert.match(roomLines({ 390: 0 })[0], /only 0px/);
   assert.deepEqual([roomLines({ 390: 390 }), roomLines({ 390: 342 }), roomLines({ 1440: 200 }), roomLines(null)], [[], [], [], []]);
 });

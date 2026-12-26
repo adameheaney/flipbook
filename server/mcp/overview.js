@@ -93,7 +93,10 @@ export function overview() {
   const all = S.listAllRuns().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runs = all.slice(0, RECENT_ROUNDS);
   const recent = new Set(runs.map((r) => r.id));
-  const older = S.openRounds(all).filter((r) => !recent.has(r.id));
+  const undecided = S.openRounds(all);
+  const laterOne = (r) => (r.kind === 'tokens' ? all.some((o) => o.kind === 'tokens' && o.id !== r.id && o.picks?.some((p) => p.runId === r.id)) : all.slice(0, all.indexOf(r)).some((o) => o.kind === r.kind && o.name === r.name));
+  const replaced = (r) => !r.approved && !S.isDismissed(r) && !undecided.includes(r) && laterOne(r);
+  const older = undecided.filter((r) => !recent.has(r.id));
   const openTokens = older.filter((r) => r.kind === 'tokens');
   const olderOpen = older.filter((r) => r.kind !== 'tokens' && r.variants.some((v) => v.status === 'ready'));
   const origin = flipbookOrigin();
@@ -120,7 +123,7 @@ export function overview() {
     references: referenceSummary(),
     patterns: patternSummary(),
     recommendedRules: { count: RULE_CATALOG.length, more: 'flipbook_guide topic "rules" lists recommended rules; one is in force only once it is in standards.json.' },
-    recentRounds: runs.map(roundLine),
+    recentRounds: runs.map((r) => ({ ...roundLine(r), ...(replaced(r) ? { replaced: true } : {}) })),
     ...(openTokens.length ? { openTokenRounds: openTokens.map(roundLine) } : {}),
     ...(olderOpen.length ? { olderOpenRounds: olderOpen.slice(0, OLDER_OPEN_ROUNDS).map(openRoundLine) } : {}),
     ...(olderOpen.length > OLDER_OPEN_ROUNDS ? { moreOlderOpenRounds: olderOpen.length - OLDER_OPEN_ROUNDS } : {}),

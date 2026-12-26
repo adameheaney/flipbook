@@ -1036,6 +1036,21 @@ describe('health, size and what reaches the agent', () => {
     setSelection({});
   });
 
+  test('a round a newer one replaced says so among the recent rounds', async () => {
+    resetRoot();
+    const first = await tunableRound('Twice');
+    S.saveStoredRun({ ...S.getStoredRun(first), createdAt: '2020-01-01T00:00:00.000Z' });
+    const second = await tunableRound('Twice');
+    const said = async () => jsonOf(await call('flipbook_overview')).recentRounds.map((r) => [r.id, r.replaced]);
+    assert.deepEqual(await said(), [[second, undefined], [first, true]]);
+    const half = S.getStoredRun(second);
+    S.saveStoredRun({ ...half, variants: half.variants.map((v) => ({ ...v, status: 'stopped' })) });
+    assert.deepEqual(await said(), [[second, undefined], [first, undefined]], 'the one stopped halfway replaced nothing, and nothing replaced it');
+    S.saveStoredRun(half);
+    await call('flipbook_approve', { runId: second, variant: 'a', knobs: {} });
+    assert.deepEqual(await said(), [[second, undefined], [first, true]]);
+  });
+
   test('an undecided round older than the recent ones keeps its id in the overview', async () => {
     resetRoot();
     const ids = [];

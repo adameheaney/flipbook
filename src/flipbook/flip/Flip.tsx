@@ -36,6 +36,8 @@ import { Compare } from './Compare';
 import { Coming, useComing } from './Coming';
 import { NotesOn, useNotes, type Followed } from './Comments';
 import { useCrashes, useFailure } from './Cover';
+import { ChangedSince, Elsewhere } from './BeforeApprove';
+import type { TokenChange } from './otherLooks';
 import { Earlier } from './Earlier';
 import { UseAnyway } from './UseAnyway';
 import { versionTrouble } from './failures';
@@ -192,6 +194,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
   const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
   const { on: rules, rest, all: found } = withRules(card, foundOn(card, checks), ruled?.rules ?? null);
+  const changedSince = useAnswer<{ since: Record<string, TokenChange[]> }>(`runs/tokens-since?run=${encodeURIComponent(run?.id ?? '')}`, 'tokens', 'runs').data?.since;
   const failed = useFailure(card?.dir ?? '');
   const crashes = useCrashes(card?.dir ?? '');
   const crashed = crashes.has(example);
@@ -347,6 +350,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const single = paper === 'dark' ? 'dark' : 'light';
   const href = card?.state === 'ready' ? viewPath({ kind, name, ...(at === NOW ? {} : { runId: run!.id, variant: at }), theme: single, state: example || undefined, width: part ? width || undefined : undefined, vars: tuning(card).vars }) : '';
   const now = at === NOW && Boolean(artifact);
+  const weighing = open && !combining && !board && card?.state === 'ready' && at !== NOW && !card.away;
+  const since = weighing ? (changedSince?.[at] ?? []) : [];
   const parts = questions.some((q) => q.part);
   const shown = { kind, name, tokens };
   const note = gone || (open && card?.away) ? 'Bring it back to keep it like this.' : questions.length ? (open ? 'Your agent hears how you tuned it.' : '') : open ? 'Approving keeps it like this.' : '';
@@ -362,6 +367,8 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     <>
       {details && createPortal(
         <About title={spoken(name)} card={card} run={run} question={question} best={best}>
+          {weighing && drawn && <Elsewhere card={card} {...shown} example={example} vars={tuning(card).vars} ownDark={run?.variants.find((v) => v.id === at)?.drawnWith?.ownDark} />}
+          {weighing && <ChangedSince changes={since} />}
           {drawn && !part && <TryIt examples={examples} example={example} keys={!questions.length} tryWith={setTried} />}
           {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
@@ -437,7 +444,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (
-        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={open ? strips : ''}>
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={open && strips && strips !== '\u00a0' ? strips : since.length ? `Your tokens changed after ${card.tag} was drawn, so it may look different now.` : open ? strips : ''}>
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}

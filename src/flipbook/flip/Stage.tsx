@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { DEVICES } from '../../devices';
+import { DEVICES, deviceOf } from '../../devices';
+import { isWide } from '../../kinds';
 import { TokensAtContext } from '../../preview/Preview';
 import type { Kind } from '../../types';
 import { Columns2, Laptop, LayoutGrid, Maximize, Monitor, Moon, PanelRightOpen, Smartphone, Sun, Tablet } from '../icons';
@@ -118,7 +119,7 @@ export function Pile({ cards, at, kind, name, tokens, example, epoch, quick, spo
   const [grown, setGrown] = useState({ key: '', k: 1 });
   const grow = grown.key === fitted ? grown.k : 1;
   return (
-    <Deck cards={cards} at={at} width={width} both={papers.length > 1} quick={quick} draw={(c) =>
+    <Deck cards={cards} at={at} width={width} tall={isWide(kind) ? deviceOf(width).height : 0} both={papers.length > 1} quick={quick} draw={(c) =>
       c.state !== 'ready' ? (
         <Held card={c} others={others?.(c.id) ?? ''} ask={ask?.(c)} />
       ) : (

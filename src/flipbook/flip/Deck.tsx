@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { liveOnes, type Card } from './cards';
 import { designIn } from '../../designs/client';
+import { deckFit } from './fitting';
 import { TUCK, goesBack, tuck } from './tuck';
 
 const REST = 400;
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pagesIn = (layer: Element | undefined) => [...(layer?.querySelectorAll('iframe') ?? [])].map(designIn);
 
-export function Deck({ cards, at, width, both, quick, draw }: { cards: Card[]; at: string; width: number; both: boolean; quick?: boolean; draw: (card: Card) => ReactNode }) {
+export function Deck({ cards, at, width, tall = 0, both, quick, draw }: { cards: Card[]; at: string; width: number; tall?: number; both: boolean; quick?: boolean; draw: (card: Card) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(at);
   const trail = useRef({ at, was: '' });
@@ -51,7 +52,7 @@ export function Deck({ cards, at, width, both, quick, draw }: { cards: Card[]; a
     };
   }, [at]);
   return (
-    <div className="fb-deck" ref={box} style={width && width < 1000 ? { maxInlineSize: both ? width * 2 + 16 : width } : undefined} data-stack={ids.length > 1 || undefined} data-both={both || undefined}>
+    <div className="fb-deck" ref={box} style={deckFit(width, tall, both)} data-device={deckFit(width, tall, both)?.aspectRatio ? '' : undefined} data-stack={ids.length > 1 || undefined} data-both={both || undefined}>
       {cards.map((c) => (
         <div key={c.id} className="fb-layer" data-id={c.id} data-on={c.id === at || undefined} inert={c.id !== at}>
           {(seen.has(c.id) || c.id === at) && draw(c)}

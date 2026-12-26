@@ -93,6 +93,8 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the
                         flip's motion, view.ts the canvas's fit and zoom, look.ts the size and theme kept in the browser,
+                        BeforeApprove and otherLooks.ts the pictures of an option on another screen and in the other theme
+                        (`GET /api/runs/tokens-since`, server/rounds/drawnWith.js, says which tokens changed after it was drawn),
                         useRound.ts what approving, dismissing and picking send. Deck shows one design at a time, Board all of
                         them on a Canvas, and Design draws each through src/preview/. A scene or an app shell starts over
                         each time you try it with another state; a component keeps its instance, so the change animates. Stage is the frame Flip (a round, or

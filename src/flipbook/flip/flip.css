@@ -8,6 +8,7 @@
 
 .fb-stage > .fb-state { grid-row: 1 / -1; }
 .fb-deck { position: relative; width: calc(100% - 2 * var(--page-padding)); margin: 4px auto var(--inset-lg); }
+.fb-deck[data-device] { width: auto; height: calc(100% - 4px - var(--inset-lg)); justify-self: center; margin-inline: 0; }
 .fb-deck[data-stack]::before, .fb-deck[data-stack]::after { content: ''; position: absolute; inset: auto 10px -6px; height: 40px; border-radius: 14px; background: var(--color-surface); box-shadow: 0 0 0 var(--border-width) var(--color-border); }
 .fb-deck[data-stack]::before { inset: auto 20px -12px; opacity: var(--state-quiet-opacity); }
 .fb-deck[data-both]::after { clip-path: inset(34px -2px -2px); }
@@ -83,8 +84,8 @@
   & pre { max-height: 200px; overflow: auto; padding: var(--inset-md); border-radius: var(--control-radius); background: var(--color-surface-sunken); font: var(--text-code-weight) var(--text-code-size) / var(--text-code-line) var(--font-family-mono); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 
-:where(.fb-card, .fb-asks button, .fb-frame > button, .fb-frame-label > div > button, .fb-zoom > button, .fb-lines button) { appearance: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-:is(.fb-card, .fb-asks button, .fb-frame > button, .fb-frame-label button, .fb-zoom > button, .fb-lines button):focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
+:where(.fb-card, .fb-asks button, .fb-frame > button, .fb-frame-label > div > button, .fb-zoom > button, .fb-lines button, .fb-elsewhere button:not(.fb-icon)) { appearance: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+:is(.fb-card, .fb-asks button, .fb-frame > button, .fb-frame-label button, .fb-zoom > button, .fb-lines button, .fb-elsewhere button):focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
 
 .fb-pick-mark { flex: none; color: var(--color-gold); fill: color-mix(in oklab, currentColor 30%, transparent); }
 :is(.fb-card > span, .fb-frame-label i) > .fb-pick-mark { width: 14px; height: 14px; stroke-width: 2.25; }
@@ -218,6 +219,26 @@
   & .fb-slider input::-moz-range-track { height: 3px; }
   & .fb-slider input::-webkit-slider-thumb { width: 14px; height: 14px; margin-block-start: -5.5px; }
   & .fb-slider input::-moz-range-thumb { width: 14px; height: 14px; }
+}
+.fb-elsewhere { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--gap-related);
+
+  &:has([data-place='phone']):has([data-place='laptop']) { grid-template-columns: 5fr 8fr; }
+  & > div { position: relative; min-width: 0; }
+  & button:not(.fb-icon) { display: grid; gap: var(--gap-tight); width: 100%; border-radius: var(--control-radius); color: var(--color-text-muted); font-size: var(--text-caption-size); text-align: start; }
+  & button:not(.fb-icon):hover { color: var(--color-text); }
+  & .fb-thumb { aspect-ratio: 16 / 10; box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-card); }
+  & [data-place='phone'] .fb-thumb { aspect-ratio: 390 / 844; }
+  & > :only-child { grid-column: 1 / -1; }
+  & > [data-place='phone']:only-child { width: 50%; }
+  & .fb-tip-host { position: absolute; inset: 4px 4px auto auto; opacity: 0; transition: opacity var(--motion-duration-hover); }
+  & .fb-icon { width: 24px; height: 24px; background-color: var(--color-surface); box-shadow: var(--shadow-card); }
+  & > div:hover .fb-tip-host, & .fb-tip-host:focus-within { opacity: 1; }
+}
+.fb-since { display: grid; gap: var(--gap-tight); margin: 0; padding: 0; list-style: none;
+
+  & li { display: flex; align-items: center; gap: var(--gap-related); }
+  & span { flex: none; display: flex; gap: 2px; }
+  & i { width: 16px; height: 16px; border: var(--border-width) solid var(--color-border); border-radius: 4px; }
 }
 .fb-lines {
   display: grid;

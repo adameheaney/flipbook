@@ -41,16 +41,19 @@ export function useNear() {
   return { box, near, tall };
 }
 
-export function Thumb(p: Drawn & { spot?: string; part?: string }) {
+export function Thumb(p: Drawn & { spot?: string; part?: string; width?: number }) {
   const { failures } = useTools();
   const { box, near } = useNear();
   const { card, kind, name, example, paper, spot, part, vars } = p;
   const unloaded = useFailure(card.dir);
-  const crashed = useCrashes(card.dir).has(example);
+  const small = p.width !== undefined;
+  const [ownCrash, setOwnCrash] = useState({ example: '', said: '' });
+  const known = useCrashes(card.dir).has(example);
+  const crashed = small ? Boolean(ownCrash.said) && ownCrash.example === example : known;
   const failed = unloaded || crashed;
   const turn = useTurn(card.dir);
-  const drawn = versionOf(p, 'thumb');
-  const place = `${card.dir}|${name}|${paper}|${Boolean(spot)}|${turn}`;
+  const drawn = versionOf(p, p.width === undefined ? 'thumb' : `thumb${p.width}`);
+  const place = `${card.dir}|${name}|${paper}|${Boolean(spot)}|${turn}|${p.width ?? ''}`;
   const [layers, setLayers] = useState<Layers>(() => firstLayer(place, drawn));
   const now = nextLayers(layers, place, drawn);
   if (now !== layers) setLayers(now);
@@ -70,13 +73,13 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
             layersOf(now).map((version) => (
               <div key={`${place}|${version}`} className="fb-thumb-layer">
                 <Preview
-                  dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} frameWidth={wide ? DEFAULT_DEVICE : undefined}
+                  dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} frameWidth={p.width || (wide ? DEFAULT_DEVICE : undefined)}
                   onWait={(on) => setLayers((l) => layerWaits(l, place, version, on))}
                   onFail={(f) => {
                     if (f) setLayers((l) => layerFails(l, place, version));
                     if (version === now.wanted) failures.set(card.dir, f);
                   }}
-                  onCrash={(crash) => version === now.wanted && failures.crash(card.dir, crash)}
+                  onCrash={(crash) => version === now.wanted && (small ? setOwnCrash(crash) : failures.crash(card.dir, crash))}
                 />
               </div>
             ))}

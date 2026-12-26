@@ -2,6 +2,7 @@ import { TMP } from './setup.js';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import { allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '../des
 import { ACTUAL, ACTUAL_FACTOR, zoomAfter, zoomBy } from '../desktop/zoom.js';
 import { differ } from '../desktop/differ.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
-import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, withScreen } from '../desktop/place.js';
+import { pipePath, runsFromDownload, sampleWorkspace, screenOf, whyItStopped, whyNotOpened, withScreen } from '../desktop/place.js';
 import { setHost } from '../server/host.js';
 import { listAgents, connectAgent } from '../server/agents/index.js';
 import { configFile } from '../server/agents/config.js';
@@ -61,6 +62,20 @@ test('the package holds every file of the desktop app that the app opens', () =>
 test('a failed start shows the error, not a line of its stack', () => {
   assert.equal(whyItStopped('Error: ENOTDIR, not a directory\n    at createError (node:internal:3:3982)\n\nNode.js v24'), 'Error: ENOTDIR, not a directory');
   assert.equal(whyItStopped('nothing useful'), 'Its server stopped.');
+});
+
+test('a config folder too deep for a socket is named when Flipbook cannot open there', async () => {
+  const pipe = path.join(TMP, 'deep'.repeat(30), 'flipbook.sock');
+  const opened = { code: 'EINVAL', error: `listen EINVAL: invalid argument ${pipe}` };
+  if (process.platform !== 'win32') {
+    fs.mkdirSync(path.dirname(pipe));
+    const [err] = await once(http.createServer().listen(pipe), 'error');
+    assert.equal(err.code, opened.code);
+  }
+  const why = whyNotOpened(opened, pipe);
+  assert.ok(why.includes(path.dirname(pipe)) && why.includes('FLIPBOOK_CONFIG_DIR'), why);
+  assert.match(whyNotOpened({ code: 'EADDRINUSE', error: 'x' }, pipe), /still closing/);
+  assert.equal(whyNotOpened({ code: 'EACCES', error: 'x' }, pipe), 'x');
 });
 
 describe('where the window opens', () => {

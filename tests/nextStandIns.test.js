@@ -141,16 +141,46 @@ test('without Next.js 13 or newer the parts are not replaced', async () => {
   assert.match((await drawn('Links')).html, /^<a class="nav"/);
 });
 
+test('fonts in a .js file with JSX, one file in a list and a family the app names itself all work', async () => {
+  put('src/old.js', "import { Inter } from 'next/font/google';\nimport localFont from 'next/font/local';\nconst inter = Inter({ subsets: ['latin'] });\nconst own = localFont({ src: [{ path: './own.woff2', weight: '700' }], declarations: [{ prop: 'font-family', value: 'Acme' }] });\nexport const Old = () => <p className={inter.className}><b className={own.className}>B</b></p>;\n");
+  put('src/parts.tsx', `${fs.readFileSync(path.join(APP, 'src/parts.tsx'), 'utf8')}export { Old } from './old';\n`);
+  const { html, css } = await drawn('Old');
+  const [, inter, own] = html.match(/class="(\S+)"><b class="(\S+)">/);
+  assert.match(css, new RegExp(`\\.${inter} \\{ font-family: 'Inter', sans-serif;`));
+  assert.match(css, new RegExp(`\\.${own} \\{ font-family: 'Acme', sans-serif; font-weight: 700; \\}`));
+  assert.match(css, /@font-face \{ font-family: 'Acme';/);
+});
+
+test('an imported SVG with only a viewBox gets its size from it', async () => {
+  put('src/mark.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><path stroke-width="2" d="M0 0h24"/></svg>');
+  put('src/parts.tsx', `import mark from './mark.svg';\n${fs.readFileSync(path.join(APP, 'src/parts.tsx'), 'utf8')}export const Mark = () => <><Image src={mark} alt="" /><Image src={mark} alt="" width={48} /></>;\n`);
+  assert.match((await drawn('Mark')).html, /^<img alt="" width="24" height="12" [^>]*><img alt="" width="48" src=/);
+});
+
+test('a stand-in also answers a package, and an alias in the app\'s bundler config wins', async () => {
+  put('.flipbook/app/config.json', '{ "standIns": { "next/navigation": "stand-ins/navigation.ts" } }');
+  put('.flipbook/app/stand-ins/navigation.ts', "export const usePathname = () => '/mine';\nexport const useRouter = () => ({ push() {} });\nexport const useParams = () => ({});\nexport const useSearchParams = () => new URLSearchParams();\nexport const useSelectedLayoutSegment = () => null;\nexport const redirect = () => {};\n");
+  assert.match((await drawn('Where')).html, />\/mine .*\/mine</);
+  gone('.flipbook/app/config.json');
+  put('vite.config.js', "import path from 'node:path';\nexport default { resolve: { alias: { 'next/link': path.resolve(__dirname, 'src/our-link.tsx') } } };\n");
+  put('src/our-link.tsx', 'export default ({ children }) => <s>{children}</s>;\nexport const useLinkStatus = () => ({});\n');
+  clearScanCache();
+  assert.match((await drawn('Links')).html, /^<s>Orders<\/s>/);
+  gone('vite.config.js');
+  gone('src/our-link.tsx');
+  clearScanCache();
+});
+
 test('the status names the stand-ins in use and the Google fonts that are not loaded', async () => {
   gone('.flipbook/pages');
   openWorkspace(APP);
   clearScanCache();
   assert.equal(S.repoRoot(), APP);
-  assert.deepEqual(nextInUse(scanRepo(APP), { root: ROOT, standIns: { 'next/image': 'stand-ins/image.tsx' } }), { parts: ['next/link', 'next/navigation', 'next/font/google', 'next/font/local'], webFonts: ['Instrument Sans', 'JetBrains Mono'] });
+  assert.deepEqual(nextInUse(scanRepo(APP), { standIns: { 'next/image': 'stand-ins/image.tsx' } }), { parts: ['next/link', 'next/navigation', 'next/font/google', 'next/font/local'], webFonts: ['Instrument Sans', 'Inter', 'JetBrains Mono'] });
   await addToLibrary({ ids: ['Links'] });
   const said = JSON.parse((await callTool('flipbook_library', { action: 'status', waitSeconds: 0 })).content[0].text);
   assert.deepEqual(said.nextStandIns.inUse, ['next/link', 'next/image', 'next/navigation', 'next/font/google', 'next/font/local']);
-  assert.match(said.nextStandIns.note, /not loaded: Instrument Sans, JetBrains Mono/);
+  assert.match(said.nextStandIns.note, /does not load these Google fonts: Instrument Sans, Inter, JetBrains Mono/);
 });
 
 test('the guide speaks of the ready stand-ins only in an app that has them', () => {

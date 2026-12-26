@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { parseSync } from 'oxc-parser';
 import { readStamped } from '../fileStamp.js';
 import { installedPackage, packageRootOf } from '../compile/packages.js';
+import { nodeModulesDirs } from '../packagePaths.js';
 import { jsonIn } from '../paths.js';
 
 export const NEXT_ID = '\0flipbook-next:';
@@ -10,7 +11,7 @@ const FIRST_MAJOR = 13;
 const FONT = /^next\/font\/(google|local)$/;
 const PARTS = ['next/link', 'next/image', 'next/navigation', 'next/font/google', 'next/font/local'];
 
-function nextPart(source) {
+export function nextPart(source) {
   const name = source.replace(/\.js$/, '');
   return PARTS.includes(name) ? name : null;
 }
@@ -49,13 +50,19 @@ export const useLinkStatus = () => ({ pending: false });
 
 const IMAGE = `import { createElement } from 'react';
 const FILL = { position: 'absolute', height: '100%', width: '100%', left: 0, top: 0, right: 0, bottom: 0 };
+const svgSize = (address) => {
+  if (typeof address !== 'string' || !address.startsWith('data:image/svg+xml;base64,')) return {};
+  const open = atob(address.slice(address.indexOf(',') + 1)).match(/<svg\\b[^>]*>/i)?.[0] ?? '';
+  const [, , width, height] = (open.match(/\\bviewBox\\s*=\\s*["']([^"']+)/i)?.[1] ?? '').trim().split(/[\\s,]+/).map(Number);
+  return /\\s(?:width|height)\\s*=/i.test(open) || !(width > 0 && height > 0) ? {} : { width, height };
+};
 const imgProps = ({ src, fill, width, height, style, alt, loader, quality, unoptimized, loading, priority, preload, placeholder, blurDataURL, onLoadingComplete, overrideSrc, layout, objectFit, objectPosition, lazyBoundary, lazyRoot, ...rest }) => {
   const file = src?.default ?? src;
   const known = file && typeof file === 'object' ? file : null;
   const address = known ? known.src : file;
   const [w, h] = [Number(width) || undefined, Number(height) || undefined];
   const filled = fill || layout === 'fill';
-  const size = filled ? {} : known && !w && !h ? { width: known.width, height: known.height } : known && w && !h ? { width: w, height: Math.round((known.height * w) / known.width) || undefined } : known && h && !w ? { width: Math.round((known.width * h) / known.height) || undefined, height: h } : { width: w, height: h };
+  const size = filled ? {} : known && !w && !h ? { width: known.width, height: known.height } : known && w && !h ? { width: w, height: Math.round((known.height * w) / known.width) || undefined } : known && h && !w ? { width: Math.round((known.width * h) / known.height) || undefined, height: h } : w || h ? { width: w, height: h } : svgSize(address);
   return {
     ...rest,
     alt,
@@ -125,7 +132,7 @@ function literal(node) {
 }
 
 function fontCalls(file, code, name) {
-  const { module, program } = parseSync(file, code);
+  const { module, program } = parseSync(file, code, /\.[cm]?js$/i.test(file) ? { lang: 'jsx' } : {});
   const imported = new Map();
   for (const i of module.staticImports) {
     if (nextPart(i.moduleRequest.value) !== name) continue;
@@ -158,15 +165,16 @@ const only = (value) => {
 function madeFont(font, options, file) {
   const local = font === 'default';
   const id = createHash('sha256').update(`${local ? file : font}\n${JSON.stringify(options)}`).digest('hex').slice(0, 8);
-  const own = local ? `next_font_${id}` : familyOf(font);
+  const named = (options.declarations ?? []).find((d) => d.prop === 'font-family')?.value;
+  const own = local ? (named ?? `next_font_${id}`).replace(/^["']|["']$/g, '') : familyOf(font);
   const family = [quoted(own), ...(options.fallback?.length ? options.fallback.map((f) => (/^[\w-]+$/.test(f) ? f : quoted(f))) : [generic(own)])].join(', ');
-  const several = Array.isArray(options.src);
-  const weight = several ? null : only(options.weight);
-  const style = several ? null : only(options.style ?? (local ? null : 'normal'));
+  const files = [options.src ?? []].flat().map((one) => (typeof one === 'string' ? { path: one } : one));
+  const weight = files.length > 1 ? null : only(files[0]?.weight ?? options.weight);
+  const style = files.length > 1 ? null : only(files[0]?.style ?? options.style ?? (local ? null : 'normal'));
   const css = [];
   if (local) {
-    for (const one of several ? options.src : [{ path: options.src }]) {
-      const says = [['font-weight', one.weight ?? options.weight], ['font-style', one.style ?? options.style], ['font-display', 'block'], ...(options.declarations ?? []).map((d) => [d.prop, d.value])];
+    for (const one of files) {
+      const says = [['font-weight', one.weight ?? options.weight], ['font-style', one.style ?? options.style], ['font-display', 'block'], ...(options.declarations ?? []).filter((d) => d.prop !== 'font-family').map((d) => [d.prop, d.value])];
       css.push(`@font-face { font-family: ${quoted(own)}; src: url(${JSON.stringify(one.path)}); ${says.filter(([, v]) => v).map(([k, v]) => `${plain(k)}: ${plain(v)};`).join(' ')} }`);
     }
   }
@@ -204,20 +212,28 @@ export function nextIsReady(root) {
   return Boolean(at) && nextIsKnown(at);
 }
 
-export function nextInUse(scan, { root, standIns = {} }) {
-  if (!scan?.next?.length || !nextIsReady(root)) return null;
-  const used = scan.next.filter((n) => !standIns[n.name]);
+const nextFor = (file) => nodeModulesDirs(path.dirname(file)).map((dir) => path.join(dir, 'next')).some(nextIsKnown);
+
+export function nextInUse(scan, { standIns = {}, aliases = {} }) {
+  const own = (name) => name in standIns || Object.keys(aliases).some((a) => name === a || name.startsWith(`${a}/`));
+  const used = (scan?.next ?? []).filter((n) => !own(n.name) && nextFor(path.join(scan.root, n.file)));
   if (!used.length) return null;
   return { parts: used.map((n) => n.name), webFonts: used.filter((n) => n.name === 'next/font/google').flatMap((n) => n.names.map(familyOf)) };
 }
 
 export function nextImports(mods) {
   const found = new Map();
-  for (const mod of mods.values()) for (const { spec, entries } of mod.imports) {
-    const name = nextPart(spec);
-    const names = entries.filter((e) => !e.isType).map((e) => e.imported);
-    if (!name || !names.length || mod.resolved.get(spec)?.kind === 'file') continue;
-    found.set(name, new Set([...(found.get(name) ?? []), ...names]));
+  for (const mod of mods.values()) {
+    const taken = [
+      ...mod.imports.map(({ spec, entries }) => ({ spec, names: entries.filter((e) => !e.isType).map((e) => e.imported) })),
+      ...mod.reexports.map((r) => ({ spec: r.spec, names: [r.imported] })),
+    ];
+    for (const { spec, names } of taken) {
+      const name = nextPart(spec);
+      if (!name || !names.length || mod.resolved.get(spec)?.kind === 'file') continue;
+      if (!found.has(name)) found.set(name, { file: mod.rel, names: new Set() });
+      for (const one of names) if (one) found.get(name).names.add(one);
+    }
   }
-  return PARTS.filter((name) => found.has(name)).map((name) => ({ name, names: [...found.get(name)].sort() }));
+  return PARTS.filter((name) => found.has(name)).map((name) => ({ name, file: found.get(name).file, names: [...found.get(name).names].sort() }));
 }

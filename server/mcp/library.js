@@ -119,9 +119,9 @@ function shellToAdd(now) {
 }
 
 function nextParts(now) {
-  const used = nextInUse(now.scan, { root: S.getRoot(), standIns: appSetup(S.getRoot()).standIns });
+  const used = nextInUse(now.scan, appSetup(S.getRoot()));
   if (!used) return {};
-  return { nextStandIns: { inUse: used.parts, note: `Flipbook draws its own small stand-ins for these parts of Next.js, since the app has none: links and the router go nowhere, and pictures and fonts are not optimized. Tell the person.${used.webFonts.length ? ` These Google fonts are not loaded: ${used.webFonts.join(', ')}. Load them in app/preview.tsx, or the text is drawn in another font.` : ''}` } };
+  return { nextStandIns: { inUse: used.parts, note: `Flipbook draws its own small stand-ins for these parts of Next.js, which the app\'s files import: links and the router go nowhere, and pictures and fonts are not optimized. Tell the person.${used.webFonts.length ? ` Flipbook does not load these Google fonts: ${used.webFonts.join(', ')}. Unless app/preview.tsx brings them, their text is drawn in another font.` : ''}` } };
 }
 
 function leftToFix(seen, filler) {

@@ -19,7 +19,8 @@ export function appState() {
 const NEXT_BY_HAND = ' In Next.js: next/link (default: a component that draws an <a> and prevents its click), next/image (default: a component that draws an <img>), next/navigation (useRouter, usePathname, useSearchParams, useParams and whatever else the files you import use), and next/font when a file you import calls it.';
 const NEXT_READY = `
 - Next.js 13 or newer: write no stand-in for next/link, next/image, next/navigation, next/font/google or next/font/local. Flipbook has its own and uses them unless standIns or one of the app's shortcuts names another file. Links and the router go nowhere. status names the ones in use; tell the person.
-  - The address: in Preview, import { NextPath } from 'next/navigation' (a name only Flipbook adds) and draw <NextPath path={path}>{children}</NextPath>. It takes params too: params={{ id: '42' }}. A shell can put another one around its navigation. useSelectedLayoutSegment answers as it does in the root layout.
+  - The address: in Preview, import { NextPath } from 'next/navigation' (a name only Flipbook adds) and draw <NextPath path={path}>{children}</NextPath>. It takes params too: params={{ id: '42' }}. A shell can put another one around its navigation. useSelectedLayoutSegment answers with the first part of the address.
+  - Images: an image the app imports is only its address here, so code that reads its .src or .width finds nothing. next/image draws it at its own size.
   - Fonts: a file for next/font/local is drawn. A Google font gives its class and variable, but Flipbook does not load it: load it under its own name ('Instrument Sans') in app/fonts.css or from a package. Fonts made in a file of their own can be imported: put their variable classes in page. For fonts made in the app's layout, set the same variables on :root in app/fonts.css.
   - Other parts that need the running app, such as next/router and next/headers, still need a stand-in of yours.`;
 

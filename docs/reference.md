@@ -476,7 +476,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `state=<n>` or `state=sample` | A variant of a tokens round: only that entry of the showcase, by its number, or only the sample sheet. By default the whole showcase, then the sheet. Of the other options, a tokens round takes `theme`, `width` and `live=0`. |
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 
-When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. Over MCP, `flipbook_write_variant`, `flipbook_start_round` and `flipbook_open` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.
+When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. A variant of a tokens round sets it only when nothing drew: a showcase entry that is gone or fails says so in its own place, beside the others. Over MCP, `flipbook_write_variant`, `flipbook_open` and, for a design, `flipbook_start_round` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.
 
 ## Tests
 

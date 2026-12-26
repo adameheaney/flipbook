@@ -108,7 +108,7 @@ export const SCREENSHOT_TOOL = {
       runId: RUN,
       variant: VARIANT,
       theme: str('light (default) or dark', { enum: ['light', 'dark'] }),
-      width: { type: 'integer', minimum: 200, maximum: 3000, description: 'The width it is drawn in. Default 1440 for a scene or shell and 1180 for a component. 390 is a phone.' },
+      width: { type: 'integer', minimum: 200, maximum: 3000, description: 'The width it is drawn in. Default 1440 for a scene or shell, or tokens shown on one, else 1180. 390 is a phone.' },
       state: str('Only this example or state, by its id in spec.json. For tokens, one part: the number of a showcase entry, or sample.'),
       shell: { type: 'boolean', description: 'false draws a scene without its app shell.' },
       compare: { type: 'boolean', description: 'true, for a design built into the app: the design it was built from, what the app draws now, and where they differ. Without runId.' },

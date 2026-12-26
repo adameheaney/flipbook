@@ -37,7 +37,7 @@ export function roundSummary(run) {
       ...(run.plan?.find((p) => p.id === v.id)?.name ? { plan: run.plan.find((p) => p.id === v.id).name } : {}),
       ...(currentFindings(v.warnings).length ? { warnings: currentFindings(v.warnings).length } : {}),
       ...(v.status === 'ready' ? { checked: Boolean(run.kind === 'tokens' ? v.tokenChecks : v.checked) } : {}),
-      ...(!run.approved && v.status === 'ready' && isItemKind(run.kind) ? { view: viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }) } : {}),
+      ...(!run.approved && v.status === 'ready' ? { view: viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }) } : {}),
     })),
   };
 }

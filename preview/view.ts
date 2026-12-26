@@ -1,20 +1,18 @@
 import { mountDesign, warmDesigns, type Design } from '../src/designs/client';
-import { cropFrame, frameOn, rebase, startFraming, viewOf } from '../src/preview/frameFit';
 import { announceCompiled } from '../src/preview/compiledDesign';
 import { subscribeEvents } from '../src/sharedEvents';
 import { parsePicture, parseTokenSet, parseViewAddress, viewDir, VIEW_PREFIX, type ViewAddress } from '../src/viewAddress';
 import { isItemKind, isWide, kindOfSection } from '../src/kinds';
 import { spoken } from '../src/flipbook/shell/places';
-import { frames, loaded, newFrame, NOT_DRAWN, settle as settled } from './frames';
+import { fingerprint, fitter, frames, loaded, newFrame, NOT_DRAWN, readFiles, settle as settled } from './frames';
 import { showPicture } from './picture';
 import { makeRoom } from './windowBar';
-import { changesLook, dsImports, filesUrl, fittedHeight, keptDir, printOf, screenHeight, screensOf, type FilesBody, type ViewScreen } from '../src/viewScreens';
+import { changesLook, filesUrl, fittedHeight, keptDir, screenHeight, screensOf, type ViewScreen } from '../src/viewScreens';
 
 const SHAPE = '/view/<components|scenes|shells>/<Name>[/round/<runId>/<variant>]?theme=dark&width=390&height=844&state=<stateId>&shell=0&live=0&tune=<knob>:<value>;<knob>:<value>';
 const LIVE_TOPICS = ['tokens', 'standards', 'artifacts', 'runs'];
 const COALESCE_MS = 150;
 const REFIT_MS = 200;
-const DEPTH = 3;
 
 const root = document.documentElement;
 const room = makeRoom();
@@ -58,46 +56,9 @@ function showProblem(message: string, design = true) {
   root.dataset.ready = '1';
 }
 
-async function readFiles(url: string): Promise<FilesBody> {
-  try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return null;
-    const body = await res.json();
-    return body && typeof body === 'object' ? body : null;
-  } catch {
-    return null;
-  }
-}
-
 async function readSpec(dir: string, name: string): Promise<{ kind?: unknown; states?: unknown; examples?: unknown } | null> {
   const body = await readFiles(filesUrl(dir, name));
   return body && body.spec && typeof body.spec === 'object' ? body.spec : null;
-}
-
-async function fingerprint(dir: string, name: string): Promise<string> {
-  const own = await readFiles(filesUrl(dir, name));
-  if (!own) return '';
-  const parts: Record<string, string> = { own: printOf(own) };
-  const shell = own.shell && typeof own.shell === 'object' ? String((own.shell as { name?: unknown }).name || '') : '';
-  const queue: { depth: number; files: unknown }[] = [{ depth: 0, files: own.files }];
-  if (shell) {
-    const body = await readFiles(`/api/files?kind=shell&name=${encodeURIComponent(shell)}`);
-    parts[`shell:${shell}`] = printOf(body);
-    queue.push({ depth: 1, files: body?.files });
-  }
-  const seen = new Set<string>();
-  while (queue.length) {
-    const next = queue.shift()!;
-    if (next.depth >= DEPTH) continue;
-    for (const used of dsImports(next.files)) {
-      if (seen.has(used)) continue;
-      seen.add(used);
-      const body = await readFiles(`/api/files?kind=component&name=${encodeURIComponent(used)}`);
-      parts[`component:${used}`] = printOf(body);
-      queue.push({ depth: next.depth + 1, files: body?.files });
-    }
-  }
-  return JSON.stringify(parts);
 }
 
 type Slot = { screen: ViewScreen; frame: HTMLIFrameElement; mounted: Design | null; used: boolean; ready: Promise<void> };
@@ -160,21 +121,7 @@ function start(addr: ViewAddress) {
     const mode = addr.state ? 'single' : 'grid';
     const width = addr.width || page.clientWidth;
     const high = screenHeight(width);
-    let framing = startFraming({ w: width, h: high });
-    const place = () => {
-      const { crop, float, over } = framing;
-      const shown = crop && float ? { ...framing, float: null, crop: { ...crop, top: Math.min(crop.top, float.top), bottom: Math.max(crop.bottom, float.bottom) } } : framing;
-      const { y, boxHeight } = cropFrame(framing.base.w, shown);
-      frame.style.blockSize = `${viewOf(framing).h}px`;
-      if (framing.high) page.style.scrollbarGutter = 'stable';
-      if (!crop) return;
-      frame.style.marginBlockStart = `${y}px`;
-      sheet.style.blockSize = `${boxHeight}px`;
-      if ((frame.dataset.over ?? '') !== over) mounted?.set({ over });
-      frame.dataset.over = over;
-    };
-    delete frame.dataset.over;
-    place();
+    const fit = fitter(frame, sheet, { w: width, h: high }, { grid: mode === 'grid', set: (look) => mounted?.set(look), grew: () => void (page.style.scrollbarGutter = 'stable') });
     try {
       mounted = mountDesign(frame, {
         dir,
@@ -187,10 +134,7 @@ function start(addr: ViewAddress) {
         framed: Boolean(addr.width),
         reset: again,
         version: String(Date.now()),
-        onSize: (seen) => {
-          framing = frameOn(rebase(framing, { w: seen.view.w, h: high }), seen, { grid: mode === 'grid', fixed: true });
-          place();
-        },
+        onSize: fit,
       });
     } catch (e) {
       finish(id, String((e as Error).message || e));

@@ -100,6 +100,9 @@ describe('the MCP tools', () => {
     assert.ok([...overview.recentRounds, ...(overview.openTokenRounds || [])].some((r) => r.id === head.runId && r.item === 'tokens'));
 
     assert.match(jsonOf(wrote).view, new RegExp(`/view/tokens/round/${head.runId}/a$`));
+    const there = [...overview.recentRounds].find((r) => r.id === head.runId).variants.map((v) => v.view);
+    assert.ok(there.every((v, i) => v.endsWith(`/view/tokens/round/${head.runId}/${'ab'[i]}`)));
+    assert.ok((await call('flipbook_open', { runId: head.runId })).content[0].text.includes(there[1]));
     const asked = [];
     const off = setHost({ shoot: async (what) => (asked.push(what), { height: 900, images: ['AA'] }) });
     const shoot = (args) => call('flipbook_screenshot', { kind: 'tokens', runId: head.runId, ...args });

@@ -117,7 +117,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
 
   function tend(at) {
     if (!room) return;
-    room.look();
+    room.look(at);
     const waiting = new Set(wanted.filter((key) => !held(key)).map(designOf)).size;
     const inUse = at - usedAt < UNUSED_MS;
     const enough = inUse || !room.toStay() || waiting <= helpers.length;
@@ -189,10 +189,13 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
     const at = now();
     const slept = tickedAt && at - tickedAt > SLEPT_MS;
     tickedAt = at;
-    if (slept && session) {
-      if (session.heardAt) session.heardAt = at;
-      else session.startedAt = at;
-      session.movedAt = at;
+    if (slept) {
+      for (const s of [session, ...helpers]) {
+        if (!s) continue;
+        if (s.heardAt) s.heardAt = at;
+        else s.startedAt = at;
+        s.movedAt = at;
+      }
     }
     if (session) {
       if (!session.browser || session.stopping) return;

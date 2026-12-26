@@ -336,6 +336,15 @@ test('the first browser does not give up while a helper is still drawing', async
   assert.equal(world.closed, 0);
 });
 
+test('waking from sleep sets no helper aside', async () => {
+  const { world, checker, from } = await helped();
+  from(1, ['r1/v1']);
+  world.at += SILENT_MS * 10;
+  await checker.tick();
+  assert.equal(world.closed, 0);
+  assert.deepEqual(from(0).skip, []);
+});
+
 test('closing Flipbook closes every browser', async () => {
   const { world, checker } = await helped();
   checker.close();
@@ -343,14 +352,15 @@ test('closing Flipbook closes every browser', async () => {
 });
 
 test('there is room only on a computer with cores and memory to spare', () => {
-  const seen = { idle: 0, busy: 0, free: START.free, cores: CORES };
+  const seen = { idle: 0, busy: 0, free: START.free, cores: CORES, at: 0 };
   const room = makeRoom({ cpus: () => [{ times: { user: seen.busy, nice: 0, sys: 0, idle: seen.idle, irq: 0 } }], free: () => seen.free, cores: () => seen.cores });
   const pass = (idle, busy) => {
     seen.idle += idle;
     seen.busy += busy;
-    room.look();
+    seen.at += 2_000;
+    room.look(seen.at);
   };
-  room.look();
+  room.look(0);
   assert.equal(room.toStart(), false, 'nothing is known yet');
   pass(80, 20);
   assert.equal(room.toStart(), true);
@@ -362,7 +372,11 @@ test('there is room only on a computer with cores and memory to spare', () => {
   assert.equal(room.toStay(), true);
   pass(5, 95);
   assert.equal(room.toStay(), false);
+  seen.at += 60 * 60_000;
+  pass(9_000, 100);
+  assert.equal(room.toStart(), false, 'an hour old reading says nothing');
   pass(80, 20);
+  assert.equal(room.toStart(), true);
   seen.free = STAY.free - 1;
   assert.equal(room.toStay(), false);
 });

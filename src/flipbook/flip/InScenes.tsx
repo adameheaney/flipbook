@@ -11,7 +11,7 @@ import { Thumb } from './Design';
 
 type Tried = { name: string; dir: string; mark: string };
 
-export function InScenes({ run, card, name, tokens, paper }: { run: string; card: Card; name: string; tokens: string; paper: 'light' | 'dark' }) {
+export function InScenes({ run, card, name, tokens, paper, whole }: { run: string; whole: boolean; card: Card; name: string; tokens: string; paper: 'light' | 'dark' }) {
   const { artifacts } = useLive().project!;
   const { data } = useAnswer<{ scenes: Tried[] }>(`versions/tried?run=${encodeURIComponent(run)}&variant=${encodeURIComponent(card.id)}`, 'runs', 'artifacts');
   const [open, setOpen] = useState('');
@@ -46,7 +46,7 @@ export function InScenes({ run, card, name, tokens, paper }: { run: string; card
         {at && (
           <>
             <h2>{spoken(at.name)}</h2>
-            <p>{`Only a look. ${spoken(at.name)} changes when you approve ${card.tag}.`}</p>
+            <p>{whole ? `Only a look. ${spoken(at.name)} changes when you approve ${card.tag}.` : 'Only a look. Nothing changes.'}</p>
             {at.examples.length > 1 && <Segments label="Example" value={example} onChange={setPicked} options={at.examples.map((e) => ({ id: e.id, label: e.label }))} />}
             <div className="fb-tried-pair">
               {[{ said: 'Now', card: at.now }, { said: `With ${card.tag}`, card: at.tried }].map((side) => (

@@ -77,11 +77,46 @@ describe('an option of a component inside the approved scenes that use it', () =
 
   test('refuses what is not an option of a component, and other folders', () => {
     assert.throws(() => triedScenes(RUN, 'z'), /not an option/);
-    assert.throws(() => triedFilesAt(`versions/.view/tried/${RUN}/a/pages/Plain`), /does not use/);
+    assert.throws(() => triedFilesAt(`versions/.view/tried/${RUN}/a/pages/Plain`), /does not show/);
     assert.equal(triedFilesAt('versions/.view/pages/Home/v1'), null);
     assert.equal(triedFilesAt(`versions/.view/tried/${RUN}/a/pages/../../../../../pages/Home`), null);
     option('x', 'generating');
     assert.deepEqual(triedScenes(RUN, 'a').scenes, []);
+  });
+
+  test('never writes through a link', () => {
+    const laid = path.join(ROOT, 'versions/.view/tried', RUN, 'a');
+    fs.rmSync(laid, { recursive: true, force: true });
+    fs.mkdirSync(laid, { recursive: true });
+    fs.symlinkSync(path.join(ROOT, 'components'), path.join(laid, 'components'), 'junction');
+    assert.throws(() => triedScenes(RUN, 'a'), /is a link/);
+    fs.unlinkSync(path.join(laid, 'components'));
+    assert.match(file('components/Card', 'Card.tsx'), /now/);
+  });
+
+  test('finds every way to import the component, also in files beside the scene', () => {
+    put('pages/Plain/Plain.tsx', "import { cell } from './cells';\nexport const Plain = () => cell;\n");
+    put('pages/Plain/cells.ts', "export { Card as cell } from '@ds/Card/Card.tsx';\nconst later = () => import('@ds/Card/Card');\n");
+    const { dir } = triedScenes(RUN, 'a').scenes.find((s) => s.name === 'Plain');
+    assert.doesNotMatch(file(dir, 'cells.ts'), /@ds/);
+  });
+
+  test('an option that uses a component built from it is laid out once', () => {
+    put(`runs/${RUN}/a/Card.tsx`, `${uses(['CardList'])}export const Card = () => <b />;\n`);
+    const first = triedScenes(RUN, 'a');
+    const at = path.join(ROOT, first.scenes[0].dir, '../../components/Card/.manifest');
+    const was = fs.statSync(at).mtimeMs;
+    assert.deepEqual(triedScenes(RUN, 'a'), first);
+    assert.equal(fs.statSync(at).mtimeMs, was);
+  });
+
+  test('leaves out scenes built in the app, and those that draw app parts when the component stands for one', () => {
+    put('pages/Home/spec.json', { name: 'Home', kind: 'page', status: 'approved', builtInApp: { file: 'src/Home.tsx' } });
+    assert.deepEqual(scenesWith('Card'), ['Week']);
+    put('pages/Week/Week.tsx', `${uses(['CardList'])}import { Bar } from '@app/src/Bar';\nexport const Week = () => <Bar />;\n`);
+    assert.deepEqual(scenesWith('Card'), ['Week']);
+    put('components/Card/spec.json', { name: 'Card', kind: 'component', status: 'approved', replaces: { file: 'src/Card.tsx', export: 'Card' } });
+    assert.deepEqual(scenesWith('Card'), []);
   });
 
   test('Clean up removes it once the round is decided', async () => {

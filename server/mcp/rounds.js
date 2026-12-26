@@ -196,7 +196,7 @@ function inScenes(name) {
   const scenes = scenesWith(name);
   if (!scenes.length) return {};
   const said = scenes.length > 6 ? `${scenes.slice(0, 6).join(', ')} and ${scenes.length - 6} more` : scenes.join(', ');
-  return { inScenes: `This round's page shows the person each option inside the approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.` };
+  return { inScenes: `This round's page shows the person each ready option inside these approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.` };
 }
 
 const roundViews = (run) => (!isItemKind(run.kind) ? [] : run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id })));

@@ -1,71 +1,125 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
-import { staysIn } from '../paths.js';
 import { base, ignoreViews } from './files.js';
 
 const TRIED = /^versions\/\.view\/tried\/([a-z0-9-]+)\/([a-z0-9]+)\/pages\/([A-Z][A-Za-z0-9]*)$/;
+const CODE = /\.(tsx?|jsx?|css)$/;
+const PART = /(["'])@ds\/(\w+)(?=\/)/g;
 
 export const triedBase = () => path.join(base(), '.view', 'tried');
 
-function optionOf(runId, variant) {
-  const run = S.getRun(S.checkRunId(runId));
-  const v = run.variants.find((x) => x.id === variant);
-  if (run.kind !== 'component' || !v) throw new S.HttpError(404, 'That is not an option of a component.');
-  return { run, files: v.status === 'ready' ? S.readCode(S.variantDir(run.id, v.id)) : {} };
+function read(dir) {
+  const code = {};
+  const others = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+  }
+  for (const e of entries) {
+    if (!e.isFile() || e.name === 'checks.json') continue;
+    if (CODE.test(e.name)) code[e.name] = S.readText(path.join(dir, e.name)) ?? '';
+    else others.push(e.name);
+  }
+  return { dir, code, others };
 }
 
-const usesItself = (name, files) => S.importsOf(files).found.has(name) || S.importsOf(files).missing.includes(name);
+const partsIn = (code) => new Set(Object.values(code).flatMap((text) => [...text.matchAll(PART)].map((m) => m[2])));
 
-export const scenesWith = (name) =>
-  S.listArtifacts()
-    .filter((a) => a.kind === 'page' && a.hasCode && a.spec?.status === 'approved' && usesItself(name, S.readCode(S.artifactDir('page', a.name))))
-    .map((a) => a.name);
+function planFor(name) {
+  const items = S.listArtifacts();
+  const parts = new Map(items.filter((a) => a.kind === 'component').map((a) => [a.name, read(S.artifactDir('component', a.name))]));
+  const uses = new Map([...parts].map(([n, p]) => [n, partsIn(p.code)]));
+  const swapped = new Set([name]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [n, used] of uses) {
+      if (swapped.has(n) || ![...used].some((u) => swapped.has(u))) continue;
+      swapped.add(n);
+      grew = true;
+    }
+  }
+  const own = items.find((a) => a.kind === 'component' && a.name === name)?.spec ?? {};
+  const fromApp = Boolean(own.replaces || own.link);
+  const touchesApp = (code) => {
+    const seen = new Set([name]);
+    const walk = (files) => Object.values(files).some((text) => text.includes('@app/')) || [...partsIn(files)].some((n) => !seen.has(n) && seen.add(n) && parts.has(n) && walk(parts.get(n).code));
+    return walk(code);
+  };
+  const scenes = new Map();
+  for (const a of items) {
+    if (a.kind !== 'page' || !a.hasCode || a.spec?.status !== 'approved' || a.spec.link || a.spec.builtInApp) continue;
+    const scene = read(S.artifactDir('page', a.name));
+    if (![...partsIn(scene.code)].some((n) => swapped.has(n))) continue;
+    if (fromApp && touchesApp(scene.code)) continue;
+    scenes.set(a.name, scene);
+  }
+  return { parts, swapped, scenes };
+}
 
-function layOut(dir, from, files, swapped, up) {
-  const to = (text) => text.replace(/(["'])@ds\/(\w+)\//g, (all, quote, name) => (swapped.has(name) ? `${quote}${up}components/${name}/` : all));
-  const written = Object.entries(files).map(([f, text]) => [f, /\.(tsx?|jsx?)$/.test(f) ? to(text) : text]);
-  const others = fs.existsSync(from) ? fs.readdirSync(from, { withFileTypes: true }).filter((e) => e.isFile() && !(e.name in files) && e.name !== 'checks.json').map((e) => e.name) : [];
-  const stamp = S.hash(JSON.stringify([written, others.map((f) => [f, fs.statSync(path.join(from, f)).mtimeMs])]));
+export const scenesWith = (name) => [...planFor(name).scenes.keys()];
+
+function ownPlace(dir) {
+  const root = S.getRoot();
+  let at = root;
+  for (const part of path.relative(root, dir).split(path.sep)) {
+    at = path.join(at, part);
+    if (fs.lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) throw new S.HttpError(409, `${at} is a link, so nothing was laid out there. Remove the link and try again.`);
+  }
+}
+
+function layOut(dir, from, swapped) {
+  ownPlace(dir);
+  const written = Object.entries(from.code).map(([f, text]) => [f, text.replace(PART, (all, quote, name) => (swapped.has(name) ? `${quote}../../components/${name}` : all))]);
+  const stamp = S.hash(JSON.stringify([written, from.others.map((f) => {
+    const { mtimeMs, size } = fs.statSync(path.join(from.dir, f));
+    return [f, mtimeMs, size];
+  })]));
   if (S.readText(path.join(dir, '.manifest')) === stamp) return stamp;
-  if (!staysIn(S.getRoot(), dir)) throw new S.HttpError(409, `${dir} leads outside the workspace, so the scene was not laid out. Remove the link and try again.`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of others) fs.copyFileSync(path.join(from, f), path.join(dir, f));
+  for (const f of from.others) {
+    fs.copyFileSync(path.join(from.dir, f), path.join(dir, f));
+    S.forget(path.join(dir, f));
+  }
   for (const [f, text] of written) S.writeText(path.join(dir, f), text);
   S.writeText(path.join(dir, '.manifest'), stamp);
   return stamp;
 }
 
-function lay(runId, variant, scene) {
-  const { run, files } = optionOf(runId, variant);
-  if (!files[`${run.name}.tsx`]) return null;
-  const root = path.join(triedBase(), run.id, variant);
-  const from = S.artifactDir('page', scene);
-  const code = S.readCode(from);
-  const between = [...S.importsOf(code).found].filter(([n, theirs]) => n !== run.name && usesItself(run.name, theirs));
-  const swapped = new Set([run.name, ...between.map(([n]) => n)]);
-  ignoreViews();
-  const marks = [layOut(path.join(root, 'components', run.name), S.variantDir(run.id, variant), files, new Set([...swapped].filter((n) => n !== run.name)), '../../')];
-  for (const [n, theirs] of between) marks.push(layOut(path.join(root, 'components', n), S.artifactDir('component', n), theirs, swapped, '../../'));
-  const dir = path.join(root, 'pages', scene);
-  marks.push(layOut(dir, from, code, swapped, '../../'));
-  return { dir, mark: S.hash(marks.join()) };
+function optionOf(runId, variant) {
+  const run = S.getRun(S.checkRunId(runId));
+  const v = run.variants.find((x) => x.id === variant);
+  if (run.kind !== 'component' || !v) throw new S.HttpError(404, 'That is not an option of a component.');
+  const option = v.status === 'ready' ? read(S.variantDir(run.id, v.id)) : { code: {} };
+  return { run, option: option.code[`${run.name}.tsx`] ? option : null };
 }
 
-export function triedScenes(runId, variant) {
-  const { run, files } = optionOf(runId, variant);
-  if (!files[`${run.name}.tsx`]) return { scenes: [] };
-  return {
-    scenes: scenesWith(run.name).map((name) => ({ name, dir: `versions/.view/tried/${run.id}/${variant}/pages/${name}`, mark: lay(run.id, variant, name).mark })),
-  };
+function lay(runId, variant, only) {
+  const { run, option } = optionOf(runId, variant);
+  if (!option) return [];
+  const { parts, swapped, scenes } = planFor(run.name);
+  const wanted = [...scenes].filter(([name]) => !only || name === only);
+  if (!wanted.length) return [];
+  const root = path.join(triedBase(), run.id, variant);
+  ownPlace(root);
+  ignoreViews();
+  const under = [...swapped].sort().map((n) => layOut(path.join(root, 'components', n), n === run.name ? option : parts.get(n), swapped));
+  return wanted.map(([name, scene]) => ({
+    name,
+    dir: `versions/.view/tried/${run.id}/${variant}/pages/${name}`,
+    mark: S.hash([...under, layOut(path.join(root, 'pages', name), scene, swapped)].join()),
+  }));
 }
+
+export const triedScenes = (runId, variant) => ({ scenes: lay(runId, variant) });
 
 export function triedFilesAt(dir) {
   const m = TRIED.exec(String(dir || ''));
   if (!m) return null;
-  const at = scenesWith(optionOf(m[1], m[2]).run.name).includes(m[3]) ? lay(m[1], m[2], m[3]) : null;
-  if (!at) throw new S.HttpError(404, 'That scene does not use this component any more.');
-  const spec = S.readJson(path.join(at.dir, 'spec.json'), null);
-  return { spec, files: S.readCode(at.dir), shell: S.previewShell(spec) };
+  if (!lay(m[1], m[2], m[3]).length) throw new S.HttpError(404, 'That scene does not show this option.');
+  const at = path.join(S.getRoot(), ...dir.split('/'));
+  const spec = S.readJson(path.join(at, 'spec.json'), null);
+  return { spec, files: S.readCode(at), shell: S.previewShell(spec) };
 }

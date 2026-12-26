@@ -301,7 +301,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
   - **What Flipbook starts it for** has a row for **Comments and picks** and one for **Sync**, each with its own agent and model. The agents are the connected ones Flipbook can start, Claude Code and Codex (on Windows, Codex can sync only with its `elevated` sandbox). For comments and picks, one connected through another copy of Flipbook counts too. Until you choose, it is the one you used last. For comments the model starts as Sonnet or GPT-6.2-Sol; for a sync it is the agent's own default. The model is remembered for each agent, on this computer, and counts from the next run.
 - **App.**
   - **Theme** for Flipbook itself: **Like my computer**, **Light** or **Dark**.
-- **Open on**: **Activity**, or **Where I left off**. A round you already approved in Activity does not open again by itself.
+  - **Open on**: **Activity**, or **Where I left off**. A round you already approved in Activity does not open again by itself.
   - **Check designs in the background**: draws new designs in a hidden browser window and tells your agent what overflows or gets cut off. It uses Edge or Chrome on this computer, or the desktop app's own window, never the tab you have open. The line under it says what it is doing. See [Background checks](briefs-and-checks.md#background-checks).
   - **News from Flipbook**, in the desktop app: turned off, Flipbook does not look for any.
 - **Workspace.**

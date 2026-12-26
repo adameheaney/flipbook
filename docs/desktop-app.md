@@ -123,6 +123,7 @@ desktop/server.js               Runs server/handlers.js in a process of its own 
 desktop/place.js                The pipe's name and the greeting file.
 desktop/shoot.js                Pictures of a design's page, for flipbook_screenshot (server/mcp/screenshot.js).
 desktop/differ.js               Finds where two of those pictures differ.
+desktop/sheets.js               Puts several of them side by side on one.
 desktop/opening.js, start.html  What covers the window while Flipbook starts: a view of its own, so the app loading under it
                                 never makes it stutter. It goes when the page sets `data-opened`, after 4 seconds at most.
 desktop/appMenu.js              What Menu holds. The page asks for it at /menu, and is told what was chosen when it closes.

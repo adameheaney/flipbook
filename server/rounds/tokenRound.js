@@ -271,10 +271,8 @@ function aliasProblem(patch, flat) {
   return null;
 }
 
-const NOTHING = { raw: {}, flat: [] };
-
 function patched(patch, base = S.getTokens(), building = false) {
-  const from = building ? NOTHING : base;
+  const from = building ? { raw: base.raw?.$extensions ? { $extensions: base.raw.$extensions } : {}, flat: [] } : base;
   const problem = patchProblem(patch, from.flat, building);
   if (problem) throw bad(problem);
   let raw;

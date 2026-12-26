@@ -9,9 +9,12 @@ export const getStandards = () => {
   const list = readJson(standardsFile(), []);
   return Array.isArray(list) ? list : [];
 };
-export function saveStandards(list) {
+export function assertStandardsReadable() {
   assertParses(standardsFile());
   if (!Array.isArray(readJson(standardsFile(), []))) throw new HttpError(409, 'standards.json is not a list of rules, so Flipbook changes nothing in it. Fix it by hand first.');
+}
+export function saveStandards(list) {
+  assertStandardsReadable();
   writeJson(standardsFile(), normalizeStandards(list, getStandards()));
 }
 export const writeStandardsAsIs = (list) => writeJson(standardsFile(), list);

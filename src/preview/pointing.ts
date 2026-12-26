@@ -1,6 +1,6 @@
-import { SPOT_MOST, type Pointed, type Spot, type Tracked, type TrackedSpot } from '../designs/wire';
-import { rectOf } from './reachDom';
-import { STEP_KEYS, boxIn, classesOf, findSpot, inShell, isWrapper, pathOf, spokenSpot, stepFrom, tagOf, textOf, type Elem, type Fiber } from './spots';
+import { SPOT_MOST, type Pointed, type Spot, type Tracked, type TrackedSpot } from '../designs/wire.ts';
+import { rectOf } from './reachDom.ts';
+import { STEP_KEYS, boxIn, classesOf, findSpot, inShell, isWrapper, pathOf, spokenSpot, stepFrom, tagOf, textOf, type Elem, type Fiber } from './spots.ts';
 
 const SHOW_MS = 120;
 const MOVING_MS = 1000;
@@ -160,7 +160,7 @@ function speakerIn(doc: Document) {
   return { host, say: (text: string) => void (words.textContent !== text && (words.textContent = text)) };
 }
 
-export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: Pointed) => void; tracked: (now: Tracked) => void }) {
+export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: Pointed) => void; tracked: (now: Tracked) => void; left: () => void }) {
   let on = false;
   let at: { x: number; y: number } | null = null;
   let chosen: Element | null = null;
@@ -241,9 +241,11 @@ export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: P
     const { key, ctrlKey, metaKey, altKey } = e as KeyboardEvent;
     if (!e.isTrusted || ctrlKey || metaKey || altKey) return;
     const picks = key === 'Enter' || key === ' ';
-    if (!picks && !STEP_KEYS.includes(key)) return;
+    const leaves = key === 'Escape' && !(e as KeyboardEvent).isComposing;
+    if (!picks && !leaves && !STEP_KEYS.includes(key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (leaves) return void ((e as KeyboardEvent).repeat || tell.left());
     if (picks) return void ((e as KeyboardEvent).repeat || point(chosen?.isConnected ? chosen : doc.activeElement));
     settle();
     chosen = stepFrom(choices(), chosen, key);

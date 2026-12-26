@@ -26,7 +26,7 @@ type Notes = {
   agent: CommentsNow['agent'];
   known: boolean;
   on: boolean;
-  setOn: (on: boolean) => void;
+  setOn: (on: boolean, byKey?: boolean) => void;
   from: RefObject<HTMLElement | null>;
   keyed: boolean;
   draft: Draft | null;
@@ -48,10 +48,11 @@ export function useNotes({ round, can, design, follow, begun }: NotesFor) {
   const [on, setPicking] = useState(false);
   const [keyed, setKeyed] = useState(false);
   const from = useRef<HTMLElement | null>(null);
-  const setOn = (next: boolean) => {
+  const setOn: Notes['setOn'] = (next, byKey) => {
     if (next) {
-      from.current = document.activeElement as HTMLElement | null;
-      setKeyed(Boolean(from.current?.matches(':focus-visible')));
+      const held = document.activeElement as HTMLElement | null;
+      from.current = held && held !== document.body ? held : document.querySelector<HTMLElement>('.fb-main');
+      setKeyed(byKey || Boolean(held?.matches(':focus-visible')));
     }
     setPicking(next);
   };

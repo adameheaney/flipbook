@@ -119,7 +119,7 @@ Saving drops unknown fields, trims the `id`, `items`, `source` and the check's `
 
 ## design-brief.md
 
-Optional, beside `product.md`: a few paragraphs of prose about what the design system is going for and why, and how that shows in type, color, space, shape, motion and interaction. It has no required shape. The Design brief page asks for four parts, each saved as a `##` heading: `The feeling`, `Look`, `Motion` and `Stay away from`. You write it there, or your agent edits the file; the agent writes only from what you have said or asked for. It goes in the brief of every round. Edits on the Design brief page have Undo like `product.md`; the agent takes back its own changes by writing the text again.
+Optional, beside `product.md`: a few paragraphs of prose about what the design system is going for and why, and how that shows in type, color, space, shape, motion and interaction. It has no required shape. The Design brief page asks for four parts, each saved as a `##` heading: `The feeling`, `Look`, `Motion` and `Stay away from`. You write it there, or your agent edits the file; the agent writes only from what you have said or asked for. It goes in the brief of every round. It has versions like `product.md` (`versions/design-brief/`), and edits on the Design brief page have Undo; the agent takes back its own changes by writing the text again, or restores an earlier version when the person asks.
 
 ## design-guide.md
 

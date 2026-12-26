@@ -5,9 +5,11 @@ import * as S from '../store.js';
 import { ITEM_KINDS, dirOf, isItemKind } from '../kinds.js';
 import { isPlainName, staysIn } from '../paths.js';
 
-export const DIRS = { ...Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)])), tokens: 'tokens', rules: 'rules', product: 'product' };
+export const DIRS = { ...Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)])), tokens: 'tokens', rules: 'rules', product: 'product', 'design-brief': 'design-brief' };
 
-export const SINGLE_FILE = { tokens: 'tokens.json', rules: 'standards.json', product: 'product.md' };
+export const FOUNDATIONS = ['tokens', 'rules', 'product', 'design-brief'];
+
+export const SINGLE_FILE = { tokens: 'tokens.json', rules: 'standards.json', product: 'product.md', 'design-brief': 'design-brief.md' };
 const ID_RE = /^v[1-9][0-9]{0,5}$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
 export const VERSION_PICK = 'version';
@@ -34,7 +36,7 @@ export const exists = (p) => fs.existsSync(p);
 export function current(kind, name) {
   if (!isItem(kind)) {
     const text = S.readText(path.join(S.getRoot(), SINGLE_FILE[kind]));
-    if (kind === 'product') {
+    if (SINGLE_FILE[kind].endsWith('.md')) {
       if (text !== null) return { [SINGLE_FILE[kind]]: text };
       return exists(indexFile(kind, name)) ? { [SINGLE_FILE[kind]]: '' } : null;
     }
@@ -143,9 +145,7 @@ function allIndexes() {
     const index = S.readJson(file, null);
     if (index && Array.isArray(index.versions)) out.push(index);
   };
-  take(path.join(kindDir('tokens'), 'index.json'));
-  take(path.join(kindDir('rules'), 'index.json'));
-  take(path.join(kindDir('product'), 'index.json'));
+  for (const kind of FOUNDATIONS) take(path.join(kindDir(kind), 'index.json'));
   for (const kind of ITEM_KINDS) {
     for (const name of itemNames(kind)) take(path.join(kindDir(kind), name, 'index.json'));
     let trashed = [];

@@ -383,9 +383,10 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const show = () => {
     if (shown || dead) return;
     shown = true;
-    if (!opts.cue) cue();
-    else cueLate = win.setTimeout(cue, CUE_MOST_MS);
-    host.wait(false);
+    const moves = opts.plays === 'cued' && Boolean(entrance?.plays());
+    if (moves) cueLate = win.setTimeout(cue, CUE_MOST_MS);
+    else cue();
+    host.wait(false, moves);
   };
   let tokensReady = false;
   const tokensIn = packed ? Promise.resolve() : new Promise<void>((done) => {
@@ -406,14 +407,16 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
   const rootEl = doc.getElementById('root')!;
   const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary);
-  let entrance = host.hides && !opts.thumb && !opts.probe && opts.mode === 'single' ? entranceIn(win, doc, rootEl) : null;
+  let entrance = opts.plays && !opts.thumb && !opts.probe && opts.mode === 'single' ? entranceIn(win, doc, rootEl) : null;
   const cue = () => {
-    const plays = entrance?.plays();
-    entrance?.stop();
+    const was = entrance;
+    const plays = was?.plays();
+    was?.stop();
     entrance = null;
     win.clearTimeout(cueLate);
     if (dead || !root || !plays) return false;
     flushSync(() => store.set({ take: 1 }));
+    was?.release();
     room.replayed();
     return true;
   };
@@ -703,6 +706,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     setOver,
     setSpotlight: (part) => spot?.set(part),
     cue,
+    playing: room.playing,
     setFramed: (framed) => {
       setFramed(framed);
       framedNow = framed;

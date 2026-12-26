@@ -8,14 +8,17 @@ export const CUE_MOST_MS = 1500;
 const PLAY_MOST_MS = 1500;
 const PLAY_CALM_MS = 120;
 
-export function holdAtEnd(doc: Pick<Document, 'getAnimations' | 'timeline'>): boolean {
-  let held = false;
+const targetOf = (one: Animation) => (one.effect as KeyframeEffect | null)?.target;
+
+export function holdAtEnd(doc: Pick<Document, 'getAnimations' | 'timeline'>): Animation[] {
+  const held: Animation[] = [];
   for (const one of doc.getAnimations()) {
+    if (targetOf(one)?.closest('[data-spotlight]')) continue;
     const end = one.effect?.getComputedTiming().endTime;
     if ((one.playState !== 'running' && !one.pending) || one.timeline !== doc.timeline || typeof end !== 'number' || !Number.isFinite(end)) continue;
     one.pause();
     one.currentTime = Math.max(0, end - JUST_BEFORE_MS);
-    held = true;
+    held.push(one);
   }
   return held;
 }
@@ -35,16 +38,27 @@ export function stylesMove() {
   };
 }
 
-export type Entrance = { begin: () => void; plays: () => boolean; stop: () => void };
+export function playAgain(held: Iterable<Animation>) {
+  for (const one of held) {
+    if (!targetOf(one)?.isConnected) continue;
+    one.currentTime = 0;
+    one.play();
+  }
+}
+
+export type Entrance = { begin: () => void; plays: () => boolean; release: () => void; stop: () => void };
 
 export function entranceIn(win: Window, doc: Document, root: Element): Entrance {
   const styles = stylesMove();
   const Observer = (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver;
   const changes = new Observer((records) => styles.seen(records));
-  let held = false;
+  const held = new Set<Animation>();
   let timer = 0;
+  const holdNow = () => {
+    for (const one of holdAtEnd(doc)) held.add(one);
+  };
   const hold = () => {
-    held = holdAtEnd(doc) || held;
+    holdNow();
     timer = win.setTimeout(hold, HOLD_MS);
   };
   const stop = () => {
@@ -59,9 +73,10 @@ export function entranceIn(win: Window, doc: Document, root: Element): Entrance 
     },
     plays() {
       styles.seen(changes.takeRecords());
-      held = holdAtEnd(doc) || held;
-      return held || styles.moves();
+      holdNow();
+      return held.size > 0 || styles.moves();
     },
+    release: () => playAgain(held),
     stop,
   };
 }

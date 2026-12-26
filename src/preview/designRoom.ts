@@ -45,7 +45,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
 
   const look = () => {
     if (dead() || !settled || !reports || !doc.body || !win.innerWidth || !win.innerHeight) return;
-    if (entrance.playing()) return lookLater();
+    if (!used && entrance.playing()) return lookLater();
     const el = doc.documentElement;
     const [stage] = stages();
     if (page() && single) {
@@ -150,6 +150,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       entrance.start();
       if (settled) follow();
     },
+    playing: entrance.playing,
     remeasure: () => {
       fit.leaveScreen();
       if (!settled || !used || !doc.hasFocus()) return settle();

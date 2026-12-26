@@ -7,9 +7,8 @@ export type MountHost = {
   win: Window;
   doc: Document;
   distance: () => number;
-  wait: (waiting: boolean) => void;
+  wait: (waiting: boolean, moves?: boolean) => void;
   drawing?: (on: boolean) => void;
-  hides?: boolean;
 };
 
 export type MountOptions = {
@@ -30,7 +29,7 @@ export type MountOptions = {
   framed?: boolean;
   reset?: boolean;
   restart?: boolean;
-  cue?: boolean;
+  plays?: 'shown' | 'cued';
   probe?: boolean;
   shell?: boolean;
   spotlight?: string;
@@ -38,4 +37,4 @@ export type MountOptions = {
   onSize: (seen: Extent) => void;
   onFail?: (failure: LoadFailure | null) => void;
 };
-export type Mounted = { setState: (id: string) => void; setProps: (props: Record<string, unknown>) => void; setOverride: (override: Record<string, unknown>) => void; setForce: (force: Force) => void; setVars: (vars: Record<string, string>) => void; setFramed: (framed: boolean) => void; setOver: (over: Framing['over']) => void; setSpotlight: (part: string) => void; cue: () => boolean; destroy: () => void };
+export type Mounted = { setState: (id: string) => void; setProps: (props: Record<string, unknown>) => void; setOverride: (override: Record<string, unknown>) => void; setForce: (force: Force) => void; setVars: (vars: Record<string, string>) => void; setFramed: (framed: boolean) => void; setOver: (over: Framing['over']) => void; setSpotlight: (part: string) => void; cue: () => boolean; playing: () => boolean; destroy: () => void };

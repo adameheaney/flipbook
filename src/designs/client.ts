@@ -18,7 +18,8 @@ export type Design = {
   set: (look: Look0) => void;
   settled: (signal?: AbortSignal) => Promise<Settled>;
   measure: () => Promise<Measured>;
-  cue: () => Promise<void>;
+  moves: () => boolean;
+  cue: () => Promise<boolean>;
   watch: (seen: (now: Measured) => void) => () => void;
   point: (seen: (what: Pointed) => void) => () => void;
   track: (spots: TrackedSpot[], seen: (now: Tracked) => void) => () => void;
@@ -28,13 +29,14 @@ export type Design = {
   scrollTo: (top: number) => void;
   destroy: () => void;
 };
-type Live = { id: number; frame: HTMLIFrameElement; opts: DesignOptions; look: Look0; waiting: boolean; aside: boolean; top: number; back: number; loading?: () => void; watchers: Set<(now: Measured) => void>; pointers: Set<{ seen: (what: Pointed) => void }>; trackers: Set<{ spots: TrackedSpot[]; seen: (now: Tracked) => void }>; scrollers: Set<(top: number) => void> };
+type Live = { id: number; frame: HTMLIFrameElement; opts: DesignOptions; look: Look0; waiting: boolean; moves: boolean; aside: boolean; top: number; back: number; loading?: () => void; watchers: Set<(now: Measured) => void>; pointers: Set<{ seen: (what: Pointed) => void }>; trackers: Set<{ spots: TrackedSpot[]; seen: (now: Tracked) => void }>; scrollers: Set<(top: number) => void> };
 
 const PING_MS = 5_000;
 const STUCK_MS = 15_000;
 const AGAIN_MS = 10_000;
 const FIRST_MS = 20_000;
 const NOT_FROM_DESIGNS = new Set(['ctrl+z', 'ctrl+shift+z', 'ctrl+y']);
+const CUE_MS = 1_000;
 const LOST_MOST = 3;
 const LOST_WITHIN_MS = 5 * 60_000;
 
@@ -168,6 +170,7 @@ function hear(message: FromDesigns) {
   else if (message.t === 'shown') {
     if (!one.waiting) return;
     one.waiting = false;
+    one.moves = message.moves === true;
     delete one.frame.dataset.wait;
     one.opts.onWait?.(false);
     if (one.watchers.size) send({ t: 'watch', id: one.id, on: true });
@@ -305,7 +308,7 @@ export const nextFrameName = () => `design-${++frames}`;
 
 export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Design {
   const { state, props, override, force, vars, framed, over, spotlight } = opts;
-  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
+  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, moves: false, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
   live.set(one.id, one);
   frame.dataset.wait = '';
   opts.onWait?.(true);
@@ -317,7 +320,13 @@ export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Desi
     },
     settled: (signal) => callDesigns<Settled>('settled', [one.id], signal),
     measure: () => callDesigns('measure', [one.id]).then(readMeasured),
-    cue: () => callDesigns('cue', [one.id]),
+    moves: () => one.moves,
+    cue: async () => {
+      if (!one.moves) return false;
+      one.moves = false;
+      const late = new Promise<false>((done) => setTimeout(() => done(false), CUE_MS));
+      return (await Promise.race([callDesigns('cue', [one.id]), late]).catch(() => false)) === true;
+    },
     watch(seen) {
       one.watchers.add(seen);
       send({ t: 'watch', id: one.id, on: true });

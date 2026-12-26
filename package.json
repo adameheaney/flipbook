@@ -26,7 +26,7 @@
     "start": "node scripts/start.mjs",
     "prepack": "npm run build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"tests/*.test.js\"",
+    "test": "node --test --test-timeout=60000 \"tests/*.test.js\"",
     "check": "npm run typecheck && npm test",
     "comments:check": "node scripts/comments.mjs check",
     "comments:baseline": "node scripts/comments.mjs baseline",

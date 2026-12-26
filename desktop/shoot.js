@@ -66,10 +66,11 @@ async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, 
 }
 
 const encoded = (picture) => picture.toPNG().toString('base64');
+const sized = (picture, scale) => (scale === 1 ? picture : picture.resize({ width: Math.round(picture.getSize().width * scale), quality: 'best' }));
 
 export async function shootPage(hiddenWindow, origin, what) {
   const { pictures, ...rest } = await draw(hiddenWindow, origin, what);
-  return { ...rest, images: pictures.map(encoded) };
+  return { ...rest, images: pictures.map((p) => encoded(sized(p, what.scale ?? 1))) };
 }
 
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {

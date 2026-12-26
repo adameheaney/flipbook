@@ -202,10 +202,13 @@ describe('the screenshot tool', () => {
     const asked = [];
     const off = setHost({ shoot: async (what) => (asked.push(what), { height: 5000, images: ['AA', 'BB', 'CC'] }) });
     const out = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', theme: 'dark', width: 390 });
+    const one = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', state: 'open' });
     const none = await callTool('flipbook_screenshot', { kind: 'component', name: 'Nothing' });
     const half = await callTool('flipbook_screenshot', { kind: 'component', name: 'Shot', runId: 'x' });
     off();
-    assert.equal(asked.length, 1);
+    assert.deepEqual(asked.map((a) => a.scale), [0.6, 1], 'everything smaller, one state at full size');
+    assert.match(out.content[0].text, /60% size.*Pass state/);
+    assert.doesNotMatch(one.content[0].text, /60% size/);
     assert.equal(asked[0].path, '/view/components/Shot?theme=dark&width=390&live=0');
     assert.deepEqual(out.content.map((c) => c.type), ['text', 'image', 'image', 'image']);
     assert.match(out.content[0].text, /5000px tall.*from: 4200/);

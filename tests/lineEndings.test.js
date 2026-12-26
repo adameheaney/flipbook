@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../server/store.js';
 import * as V from '../server/versions.js';
+import * as A from '../server/artifacts.js';
 import { finishAgentVariant } from '../server/rounds/generate.js';
 
 const texts = (dir = ROOT) => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).filter((f) => !path.relative(ROOT, f).startsWith('runs'));
@@ -107,6 +108,39 @@ describe('a workspace Git checked out with Windows line endings', () => {
     S.forget();
     assert.deepEqual(S.getArtifact('page', 'Home').stale.map((r) => r.text), ['App shell Frame changed']);
   });
+
+  test('a version an earlier Flipbook made from them is still the current one', () => {
+    checkedOutOnWindows();
+    for (const file of texts().filter((f) => f.includes('blobs'))) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n').replaceAll('\n', '\r\n'));
+    for (const index of ['components/Card', 'product']) {
+      const rel = `versions/${index}/index.json`;
+      const kept = JSON.parse(read(rel));
+      kept.versions[0].hash = 'of-crlf';
+      put(rel, kept);
+    }
+    S.forget();
+    V.forgetSyncs();
+    const before = everything();
+    V.syncAll();
+    assert.deepEqual(everything(), before);
+    put('components/Card/Card.css', '.ds-card { color: red; }\r\n');
+    S.forget();
+    assert.equal(V.list('component', 'Card').versions.length, 2);
+  });
+
+  for (const [how, ending] of [['Windows', ['\r\n', '\r\n']], ['mixed', ['\n', '\r\n']]]) {
+    test(`renaming an app shell stamped with ${how} line endings marks no scene`, () => {
+      put('shells/Frame/Frame.tsx', `import './Frame.css';${ending[0]}export const Frame = ({ children }: any) => <div>{children}</div>;${ending[0]}`);
+      put('shells/Frame/Frame.css', `.ds-frame {${ending[1]}  color: red;${ending[1]}}${ending[1]}`);
+      put('shells/Frame/spec.json', { name: 'Frame', kind: 'shell', status: 'approved', default: true });
+      S.forget();
+      const { spec } = S.getArtifact('page', 'Home');
+      S.saveSpec('page', 'Home', { ...spec, builtAgainst: { ...spec.builtAgainst, shell: { name: 'Frame', hash: raw(S.artifactDir('shell', 'Frame'), '\n[]') } } });
+      assert.deepEqual(S.getArtifact('page', 'Home').stale, []);
+      A.renameArtifact('shell', 'Frame', 'Chrome');
+      assert.deepEqual(S.getArtifact('page', 'Home').stale, []);
+    });
+  }
 
   test('a doubled return is one line ending', () => {
     put('components/Card/Card.css', '.ds-card {\r\r\n  color: red;\r\r\n}\r\n');

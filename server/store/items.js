@@ -5,7 +5,7 @@ import { redesigns } from '../app/redesigns.js';
 import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from './tokens.js';
 import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
-import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, windowsCodeHash } from './files.js';
+import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, earlierCodeHashes } from './files.js';
 import { isObject, refuseUnreadable, specRel } from './unreadable.js';
 import { standardsFor, standardHash } from './rules.js';
 import { approvedWith, componentHashes, dependenciesOf, drawnRecord, partsChangedUnder, partsOf } from './drawn.js';
@@ -44,13 +44,14 @@ export function shellIndex() {
   const names = [...byName.keys()];
   const defaultName = names.find((n) => byName.get(n).spec.default === true) || names[0] || null;
   const hashes = new Map();
-  const hashWith = (of, name) => hash(`${of(readCode(path.join(base, name)))}\n${JSON.stringify(byName.get(name)?.spec.slots || [])}`);
+  const withSlots = (code, name) => hash(`${code}\n${JSON.stringify(byName.get(name)?.spec.slots || [])}`);
   const hashOf = (name) => {
-    if (!hashes.has(name)) hashes.set(name, hashWith(codeHash, name));
+    if (!hashes.has(name)) hashes.set(name, withSlots(codeHash(readCode(path.join(base, name))), name));
     return hashes.get(name);
   };
-  const isHashOf = (name, stored) => stored === hashOf(name) || stored === hashWith(windowsCodeHash, name);
-  return { byName, defaultName, hashOf, isHashOf, componentHash: componentHashes() };
+  const hashesOf = (name) => [hashOf(name), ...earlierCodeHashes(path.join(base, name)).map((code) => withSlots(code, name))];
+  const isHashOf = (name, stored) => stored === hashOf(name) || hashesOf(name).includes(stored);
+  return { byName, defaultName, hashOf, hashesOf, isHashOf, componentHash: componentHashes() };
 }
 
 export function shellFor(spec, index = shellIndex()) {

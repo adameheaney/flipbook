@@ -184,10 +184,10 @@ async function readSoon(file) {
   const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
   if (!wants.text && !wants.json) return;
   const began = edits;
-  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: plainLines(read) }), (e) => ({ code: e.code }));
+  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
   if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
-  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, { ...asText, text });
-  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, text);
+  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, textEntry(asText, text));
+  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, plainLines(text));
 }
 
 export async function readTogether(files, { atOnce = 8, stopped = () => false } = {}) {

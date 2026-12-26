@@ -105,12 +105,17 @@ const twoVersions = () => {
 const blobs = () => fs.readdirSync(at('versions/blobs')).sort();
 const rel = 'versions/components/Good/index.json';
 
-test('a damaged list of versions of the design brief is named', () => {
-  put('versions/design-brief/index.json', '<<<<<<< HEAD\n{');
-  S.forget();
-  assert.equal(S.unreadableFiles().find((f) => f.file === 'versions/design-brief/index.json')?.what, 'the list of versions of the design brief');
-  fs.rmSync(path.join(S.getRoot(), 'versions/design-brief'), { recursive: true, force: true });
-  S.forget();
+test('a damaged list of versions is named for the tokens, the rules, the product and the design brief', () => {
+  assert.ok(V.FOUNDATIONS.includes('design-brief'));
+  for (const kind of V.FOUNDATIONS) {
+    const rel = `versions/${kind}/index.json`;
+    const was = fs.existsSync(at(rel)) ? text(rel) : null;
+    put(rel, '<<<<<<< HEAD\n{');
+    assert.equal(S.unreadableFiles().find((f) => f.file === rel)?.what, `the list of versions of the ${kind.replace('-', ' ')}`);
+    if (was === null) fs.rmSync(at(`versions/${kind}`), { recursive: true, force: true });
+    else put(rel, was);
+    S.forget();
+  }
 });
 
 test('a damaged list of versions is never written over, and its files are kept', async () => {

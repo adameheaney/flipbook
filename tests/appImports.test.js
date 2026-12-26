@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCompiler } from '../server/compile/compiler.js';
+import { frontendHome } from '../server/compile/packages.js';
 import { appPublicFile } from '../server/compile/routes.js';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
@@ -542,4 +543,127 @@ test('an inline style on an svg brought in as a component reaches React as an ob
   const { code, problems } = await built("import Dot from '@app/src/ui/dot.svg?react';\nexport const Home = () => <Dot />;\n");
   assert.deepEqual(problems, []);
   assert.match(code, /"?style"?: \{\s*"?fill"?: "red",\s*"?strokeWidth"?: "2",\s*"--tone": "1"\s*\}/);
+});
+
+const icon = (attrs = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"${attrs}><path d="M4 4h16"/></svg>`;
+const drawnWith = async (config, code) => {
+  for (const [name, text] of Object.entries(config)) put(name, text);
+  try {
+    return await shown(code);
+  } finally {
+    for (const name of Object.keys(config)) fs.rmSync(path.join(APP, name));
+  }
+};
+
+test('an svg component gets the size the app\'s own svgr setting gives it', async () => {
+  put('src/ui/anchor.svg', icon());
+  const code = "import Anchor from '@app/src/ui/anchor.svg?react';\nexport default () => <Anchor />;\n";
+  assert.match(await shown(code), /<svg width="24" height="24"/);
+  assert.match(await drawnWith({ 'vite.config.ts': "import svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr({ svgrOptions: { icon: true } })] };\n" }, code), /<svg width="1em" height="1em"/);
+  assert.match(await drawnWith({ 'vite.config.ts': "import svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr({ svgrOptions: { dimensions: false } })] };\n" }, code), /<svg viewBox=/);
+});
+
+test('an svg is a component without a query when the app\'s bundler makes it one, and a picture otherwise', async () => {
+  put('src/ui/anchor.svg', icon());
+  put('src/ui/Both.tsx', "import Anchor, { ReactComponent as Named } from './anchor.svg';\nimport address from './anchor.svg?url';\nexport const Both = () => <p>{typeof Anchor === 'string' ? <img src={Anchor} /> : <Anchor />}<Named className=\"named\" /><img src={address} /></p>;\n");
+  const code = "import { Both } from '@app/src/ui/Both';\nexport default () => <Both />;\n";
+  assert.match(await shown(code), /^<p><img src="data:image\/svg[^>]*><svg[^>]*class="named"/);
+  for (const config of [
+    { 'next.config.mjs': "export default { turbopack: { rules: { '*.svg': { loaders: ['@svgr/webpack'], as: '*.js' } } } };\n" },
+    { 'webpack.config.js': "module.exports = { module: { rules: [{ test: /\\.svg$/, use: [{ loader: '@svgr/webpack', options: { icon: true } }] }] } };\n" },
+    { 'vite.config.ts': "import svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr({ include: '**/*.svg' })] };\n" },
+    { 'vite.config.ts': "import svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr({ include: /\\.svg$/ })] };\n" },
+    { 'rsbuild.config.ts': "import { pluginSvgr } from '@rsbuild/plugin-svgr';\nexport default { plugins: [pluginSvgr({ svgrOptions: { exportType: 'default' } })] };\n" },
+    { 'vite.config.ts': "export default { test: {} };\n", 'next.config.mjs': "export default { turbopack: { rules: { '*.svg': { loaders: ['@svgr/webpack'], as: '*.js' } } } };\n" },
+  ]) assert.match(await drawnWith(config, code), /^<p><svg[^>]*>.*<img src="data:image\/svg/, Object.keys(config)[0]);
+  for (const config of [
+    { 'webpack.config.js': "module.exports = { module: { rules: [{ test: /\\.svg$/, use: ['@svgr/webpack', 'url-loader'] }] } };\n" },
+    { 'webpack.config.js': "module.exports = { module: { rules: [{ test: /\\.svg$/, resourceQuery: /react/, use: ['@svgr/webpack'] }] } };\n" },
+    { 'vite.config.ts': "import svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr({ include: '**/*.svg?react' })] };\n" },
+  ]) assert.match(await drawnWith(config, code), /^<p><img/, Object.keys(config)[0]);
+});
+
+test('an svg with a comment, single quotes and aria attributes becomes a component as it is', async () => {
+  put('src/ui/odd.svg', "<?xml version='1.0'?>\n<!-- <svg> by hand -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4' aria-hidden='true' stroke-width='2'><circle r='2'/></svg>\n");
+  assert.equal(await shown("import Odd from '@app/src/ui/odd.svg?react';\nexport default () => <Odd />;\n"), '<svg viewBox="0 0 4 4" aria-hidden="true" stroke-width="2"><circle r=\'2\'/></svg>');
+});
+
+test('a shared package\'s svg follows the app that bundles it, and an edit to that config is noticed', async () => {
+  put('package.json', '{ "name": "live", "workspaces": ["packages/*", "apps/*"], "devDependencies": { "react": "19" } }');
+  put('packages/icons/package.json', '{ "name": "icons" }');
+  put('packages/icons/anchor.svg', icon());
+  put('apps/shop/package.json', '{ "name": "shop", "dependencies": { "react": "19" } }');
+  put('apps/shop/.env', 'VITE_REGION=shop\n');
+  put('apps/shop/Mark.tsx', "import Anchor from '../../packages/icons/anchor.svg';\nexport const Mark = () => <p>{typeof Anchor === 'string' ? 'picture' : <Anchor />}{import.meta.env.VITE_REGION}</p>;\n");
+  const svgr = (options) => `import svgr from 'vite-plugin-svgr';\nexport default { plugins: [svgr({ include: '**/*.svg', svgrOptions: { ${options} } })] };\n`;
+  put('apps/shop/vite.config.ts', svgr(''));
+  put('.flipbook/pages/Home/Home.tsx', "import { Mark } from '@app/apps/shop/Mark';\nexport default Mark;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const code = async () => (await compiler.serve((await compiler.compile('pages/Home/Home.tsx')).url)).body;
+  try {
+    assert.match(await code(), /"?width"?: "24"[^]*shop/);
+    put('apps/shop/vite.config.ts', svgr('icon: true, titleProp: true'));
+    assert.match(await code(), /"?width"?: "1em"/);
+    put('packages/icons/vite.config.ts', 'export default {};\n');
+    assert.doesNotMatch(await code(), /"?width"?: "1em"/, 'a package with a config of its own follows no other');
+    fs.rmSync(path.join(APP, 'packages', 'icons', 'vite.config.ts'));
+    assert.match(appSeed({ file: 'apps/shop/Mark.tsx', export: 'Mark' }, 'Mark', { app: APP, root: ROOT }), /@app\/packages\/icons\/anchor\.svg\?react'/);
+  } finally {
+    compiler.close();
+    put('package.json', '{ "name": "live-app" }');
+    for (const at of ['packages', 'apps']) fs.rmSync(path.join(APP, at), { recursive: true, force: true });
+  }
+});
+
+test('the frontend package is the only one with React and a bundler, and never a guess', () => {
+  const home = () => frontendHome(ROOT) && path.basename(frontendHome(ROOT));
+  const react = '{ "dependencies": { "react": "19" } }';
+  try {
+    put('packages/ui/package.json', '{ "peerDependencies": { "react": "19" } }');
+    put('packages/ui/node_modules/.keep', '');
+    assert.equal(home(), null);
+    put('apps/shop/package.json', react);
+    put('apps/shop/vite.config.ts', '');
+    assert.equal(home(), 'shop');
+    put('apps/admin/package.json', react);
+    put('apps/admin/next.config.mjs', '');
+    assert.equal(home(), null, 'two could be it');
+    put('.flipbook/app/config.json', '{ "package": "apps/admin" }');
+    assert.equal(home(), 'admin');
+    fs.rmSync(path.join(ROOT, 'app', 'config.json'));
+    fs.rmSync(path.join(APP, 'apps', 'admin'), { recursive: true });
+    put('package.json', react);
+    put('vite.config.ts', '');
+    assert.equal(home(), null, 'the app at the root is the frontend itself');
+  } finally {
+    put('package.json', '{ "name": "live-app" }');
+    for (const at of ['packages', 'apps', 'vite.config.ts', '.flipbook/app/config.json']) fs.rmSync(path.join(APP, at), { recursive: true, force: true });
+  }
+});
+
+test('a picture named with new URL and import.meta.url is found', async () => {
+  put('src/ui/anchor.svg', icon());
+  put('src/ui/Pictured.tsx', "const at = new URL('./anchor.svg', import.meta.url).href;\nexport const Pictured = () => <img src={at} />;\n");
+  const { code, problems } = await built("import { Pictured } from '@app/src/ui/Pictured';\nexport default Pictured;\n");
+  assert.deepEqual(problems, []);
+  assert.match(code, /data:image\/svg/);
+  assert.match(code, /new URL\(\w+, location\.href\)/);
+  put('src/ui/Pictured.tsx', "const at = () => new URL('./gone.png', import.meta.url).href;\nexport const Pictured = () => <p>{typeof at}</p>;\n");
+  assert.equal(await shown("import { Pictured } from '@app/src/ui/Pictured';\nexport default Pictured;\n"), '<p>function</p>', 'one that is not there stops nothing');
+  fs.writeFileSync(path.join(TMP, 'outside.png'), 'x');
+  put('src/ui/Pictured.tsx', "const at = () => new URL('../../../outside.png', import.meta.url).href;\nexport const Pictured = () => <p>{typeof at}</p>;\n");
+  assert.equal(await shown("import { Pictured } from '@app/src/ui/Pictured';\nexport default Pictured;\n"), '<p>function</p>', 'nor one outside the app');
+});
+
+test('the frontend package of a monorepo gives its own VITE_ values, before the root\'s', async () => {
+  put('.env', 'VITE_REGION=root\nVITE_SHARED=both\n');
+  put('apps/shop/package.json', '{ "name": "shop", "dependencies": { "react": "19" } }');
+  put('apps/shop/.env', 'VITE_REGION=shop\n');
+  put('apps/shop/Where.tsx', 'export const Where = () => <p>{import.meta.env.VITE_REGION} {import.meta.env.VITE_SHARED}</p>;\n');
+  put('.flipbook/app/config.json', '{ "package": "apps/shop" }');
+  try {
+    assert.equal(await shown("import { Where } from '@app/apps/shop/Where';\nexport default Where;\n"), '<p>shop both</p>');
+  } finally {
+    for (const at of ['.env', 'apps', '.flipbook/app/config.json']) fs.rmSync(path.join(APP, at), { recursive: true, force: true });
+  }
 });

@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { movedAcross, ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, pinnedPart, ratioText, roomFor, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type Pinned, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, offScreen, parseColor, pinnedPart, ratioText, roomFor, samplePoints, scrollCut, SHORT_TEXT, shownChars, slippedOff, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -90,13 +90,24 @@ function openLayer(el: Element, stage: Element, win: Window): Element | null {
 }
 
 const pinnedIn = (el: Element, stage: Element, win: Window) => pinnedPart(el, stage, (n) => win.getComputedStyle(n));
-function pinnedAt(el: Element, win: Window): Pinned {
-  const cs = win.getComputedStyle(el);
-  const box = rectOf(el);
-  return { ...box, moved: movedAcross(cs, box.right - box.left), hidden: Boolean(el.closest('[aria-hidden="true"], [inert]')) || Number(cs.opacity) === 0 };
+function hiddenIn(el: Element, stage: Element, win: Window): boolean {
+  if (el.closest('[aria-hidden="true"], [inert]')) return true;
+  for (let n: Element | null = el; n && n !== stage; n = n.parentElement) if (Number(win.getComputedStyle(n).opacity) === 0) return true;
+  return false;
 }
 
-export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<string, Spill> {
+export function pinnedLefts(doc: Document, win: Window): Map<Element, number> {
+  const width = doc.documentElement.clientWidth;
+  const out = new Map<Element, number>();
+  for (const stage of Array.from(doc.querySelectorAll('.pv-stage'))) {
+    for (const el of Array.from(stage.querySelectorAll('*'))) if (pinnedIn(el, stage, win) && !offScreen(rectOf(el), width) && !hiddenIn(el, stage, win)) out.set(el, rectOf(el).left);
+  }
+  return out;
+}
+
+const hasOwnText = (el: Element) => Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim());
+
+export function overflowIn(doc: Document, win: Window, sideBySide = false, wideLefts?: Map<Element, number>): Map<string, Spill> {
   const out = new Map<string, Spill>();
   const width = doc.documentElement.clientWidth;
   const stages = Array.from(doc.querySelectorAll('.pv-stage'));
@@ -110,10 +121,10 @@ export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<
       if (box.right - box.left <= 1 || box.bottom - box.top <= 1) continue;
       if (box.right <= frame.right + 1.5 && box.left >= frame.left - 1.5) continue;
       const cs = win.getComputedStyle(el);
-      if (cs.position === 'fixed' || cs.visibility === 'hidden' || cs.display === 'none') continue;
+      if ((cs.position === 'fixed' && !hasOwnText(el)) || cs.visibility === 'hidden' || cs.display === 'none') continue;
       const pinned = pinnedIn(el, stage, win);
-      const room = roomFor(frame, pinned && pinnedAt(pinned, win), width);
-      if (!room) continue;
+      if (pinned && offScreen(box, width) && (!slippedOff(box, wideLefts?.get(el), width) || hiddenIn(el, stage, win))) continue;
+      const room = roomFor(frame, Boolean(pinned), width);
       const clips: Rect[] = [];
       for (let n = el.parentElement; n && n !== stage && n !== pinned?.parentElement; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
       const past = spills(room, box, clips);
@@ -144,6 +155,7 @@ export function overlapIn(doc: Document, win: Window, sideBySide = false): strin
         const hit = doc.elementsFromPoint(x, y).find((n) => {
           const other = n.closest('.pv-stage');
           if (pinned) return other === stage || (!other && !n.querySelector('.pv-stage'));
+          if (other && other !== stage && pinnedIn(n, other, win)) return false;
           return !sideBySide || !other || other === stage || !(open || openLayer(n, other, win));
         });
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;

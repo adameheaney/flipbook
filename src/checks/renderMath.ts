@@ -102,10 +102,10 @@ export function layerSpill(layer: Rect, box: Rect, viewportWidth: number): numbe
 }
 
 type Nested<T> = { parentElement: T | null };
-type Style = Partial<Record<'position' | 'transform' | 'translate' | 'rotate' | 'scale' | 'perspective' | 'filter' | 'backdropFilter' | 'willChange' | 'contain', string>>;
+type Style = Partial<Record<'position' | 'transform' | 'translate' | 'rotate' | 'scale' | 'perspective' | 'filter' | 'backdropFilter' | 'willChange' | 'contain' | 'transformStyle' | 'contentVisibility', string>>;
 const isSet = (value?: string) => Boolean(value) && value !== 'none';
 export const placesFixed = (cs: Style): boolean =>
-  [cs.transform, cs.translate, cs.rotate, cs.scale, cs.perspective, cs.filter, cs.backdropFilter].some(isSet) || /\b(?:transform|translate|rotate|scale|perspective|filter)\b/.test(cs.willChange ?? '') || /\b(?:layout|paint|strict|content)\b/.test(cs.contain ?? '');
+  [cs.transform, cs.translate, cs.rotate, cs.scale, cs.perspective, cs.filter, cs.backdropFilter].some(isSet) || /\b(?:transform|translate|rotate|scale|perspective|filter)\b/.test(cs.willChange ?? '') || /\b(?:layout|paint|strict|content)\b/.test(cs.contain ?? '') || cs.transformStyle === 'preserve-3d' || cs.contentVisibility === 'auto';
 
 export function pinnedPart<T extends Nested<T>>(el: T, stage: T, styleOf: (el: T) => Style): T | null {
   let pinned: T | null = null;
@@ -117,24 +117,11 @@ export function pinnedPart<T extends Nested<T>>(el: T, stage: T, styleOf: (el: T
   return pinned;
 }
 
-const lengthIn = (value: string, size: number) => (value.endsWith('%') ? (parseFloat(value) / 100) * size : parseFloat(value)) || 0;
-export function movedAcross({ transform, translate }: Style, width: number): number {
-  const matrix = /^matrix(3d)?\(([^)]*)\)/.exec(transform ?? '');
-  const byMatrix = matrix ? Number(matrix[2].split(',')[matrix[1] ? 12 : 4]) || 0 : 0;
-  return byMatrix + (isSet(translate) ? lengthIn(translate!.split(' ')[0], width) : 0);
-}
+export const roomFor = (frame: Rect, pinned: boolean, viewportWidth: number): Rect => (pinned ? { ...frame, left: 0, right: viewportWidth } : frame);
 
-export type Pinned = Rect & { moved: number; hidden: boolean };
-export function roomFor(frame: Rect, pinned: Pinned | null, viewportWidth: number): Rect | null {
-  if (!pinned) return frame;
-  const pastLeft = pinned.right <= 0;
-  const pastRight = pinned.left >= viewportWidth;
-  if (pinned.right > pinned.left && (pastLeft || pastRight)) {
-    const putAway = pinned.hidden || pastLeft || pinned.left <= viewportWidth + TOLERANCE || pinned.left - pinned.moved < viewportWidth;
-    if (putAway) return null;
-  }
-  return { ...frame, left: 0, right: viewportWidth };
-}
+export const offScreen = (box: Rect, viewportWidth: number): boolean => box.right <= 0 || box.left >= viewportWidth;
+
+export const slippedOff = (box: Rect, wideLeft: number | undefined, viewportWidth: number): boolean => wideLeft !== undefined && box.left >= viewportWidth && Math.abs(box.left - wideLeft) <= TOLERANCE;
 
 export function samplePoints(box: Rect): [number, number][] {
   const y = (box.top + box.bottom) / 2;

@@ -12,10 +12,8 @@ import { configDir } from './brand.js';
 import { setHost } from './host.js';
 import { packageVersion } from './about.js';
 import { onWorkspaceChange } from './workspace.js';
-import { readAhead, readFirst } from './readAhead.js';
+import { readFirst, readingSoon } from './readAhead.js';
 
-const READ_AHEAD_MS = 1000;
-const READ_BY_MS = 15_000;
 
 export { packageVersion };
 
@@ -34,22 +32,12 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
   const forget = setActiveCompiler(compiler);
   const warm = () => void compiler.warm().catch(() => {});
   const first = setTimeout(warm, 0);
-  let reading = null;
-  let round = 0;
-  const readSoon = () => {
-    const mine = ++round;
-    clearTimeout(reading);
-    return new Promise((done) => {
-      reading = setTimeout(() => void readAhead(() => mine !== round).catch(() => {}).finally(done), READ_AHEAD_MS);
-      reading.unref();
-      setTimeout(done, READ_BY_MS).unref();
-    });
-  };
+  const reading = readingSoon();
   const unfollow = onWorkspaceChange(() => {
     itemsRead = readItems();
     compiler.letGo();
     warm();
-    readSoon();
+    reading.again();
   });
   const shared = sharedModules();
   const chain = [designsMiddleware(), compiledMiddleware({ compiler, shared }), viewMiddleware(), versionsMiddleware(), api.handle, mcpMiddleware({ version })];
@@ -65,14 +53,14 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
       return step();
     },
     listening(address) {
-      api.listening(address, readSoon());
+      reading.again();
+      api.listening(address, reading.done());
       shared.warm();
     },
     compiler,
     close() {
       clearTimeout(first);
-      clearTimeout(reading);
-      round += 1;
+      reading.close();
       unfollow();
       api.close();
       compiler.close();

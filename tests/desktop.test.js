@@ -265,6 +265,24 @@ describe('several pictures on one sheet', () => {
     assert.ok(calls.length <= taken + 1, 'and stops once the window is closed');
   });
 
+  test('tell why the design did not draw without waiting for the app', async () => {
+    const { comparePages } = await import('../desktop/shoot.js');
+    const open = () => {
+      let at = '';
+      let closed = false;
+      const webContents = {
+        isDestroyed: () => closed,
+        debugger: { attach() {}, sendCommand: async () => {} },
+        capturePage: async () => ({}),
+        executeJavaScript: (code) => (at.endsWith('/app') && /dataset\.ready/.test(code) ? new Promise((resolve) => setTimeout(resolve, 300)) : Promise.resolve(/dataset\.error/.test(code) ? 'Missing icon Foo' : 5)),
+      };
+      return { webContents, loadURL: async (url) => void (at = url), isDestroyed: () => closed, destroy: () => (closed = true) };
+    };
+    const began = Date.now();
+    assert.deepEqual(await comparePages(open, 'http://x', { design: '/design', app: '/app', width: 10, from: 0, piece: 10 }, () => null), { error: 'Missing icon Foo', of: 'design' });
+    assert.ok(Date.now() - began < 250);
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });

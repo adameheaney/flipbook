@@ -3,6 +3,7 @@ import { differ } from './differ.js';
 import { joined, sheetsOf } from './sheets.js';
 
 const LIMIT_MS = 30_000;
+const BOTH_MS = 45_000;
 const SHEET_MS = 45_000;
 const AT_ONCE = 3;
 const JOINING_MS = 3_000;
@@ -138,8 +139,15 @@ export async function sheetPages(hiddenWindow, origin, { shots, piece, until = s
 
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
   const at = { width, from, piece, pieces: 1 };
-  const [one, two] = await Promise.all([design, app].map((path) => inTurn(() => draw(hiddenWindow, origin, { ...at, path }))));
+  let until = 0;
+  const [first, second] = [design, app].map((path) => inTurn(() => {
+    until ||= Date.now() + BOTH_MS;
+    return draw(hiddenWindow, origin, { ...at, path }, Math.min(LIMIT_MS, until - Date.now()));
+  }));
+  second.catch(() => {});
+  const one = await first;
   if (one.error) return { error: one.error, of: 'design' };
+  const two = await second;
   if (two.error) return { error: two.error, of: 'app' };
   const heights = { design: one.height, app: two.height };
   const height = Math.min(piece, Math.max(one.height, two.height) - from);

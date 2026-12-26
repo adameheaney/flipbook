@@ -56,14 +56,6 @@ describe('tokens.css', () => {
     assert.match(css, /:root \{[^}]*--color-bg: #ffffff;/);
     assert.doesNotMatch(read('tokens.ts'), /dark/);
   });
-  test('in a preview the tokens win over an app that sets the same names, in light, dark and dark areas', () => {
-    put('tokens.json', DARK_TOKENS);
-    S.compileTokens();
-    const css = S.tokensOverApp(read('tokens.css'));
-    assert.match(css, /^:root:root \{$/m);
-    assert.match(css, /^\[data-theme="dark"\], :root\[data-theme="dark"\] \{$/m);
-    assert.equal(css.replace(':root:root {', ':root {').replace(', :root[data-theme="dark"]', ''), read('tokens.css'));
-  });
 });
 
 describe('stale detection covers both modes', () => {

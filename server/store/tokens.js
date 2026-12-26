@@ -220,9 +220,6 @@ export function tokensCss(flat, fonts = [], fontBase = '/api/fonts') {
   return `/* Generated from tokens.json. Do not edit by hand. */\n${fontsCss(fonts, fontBase)}:root {\n${lines.join('\n')}\n}\n${darkBlock}`;
 }
 
-const OVER_APP = { ':root {': ':root:root {', '[data-theme="dark"] {': '[data-theme="dark"], :root[data-theme="dark"] {' };
-export const tokensOverApp = (css) => css.replace(/^(?::root|\[data-theme="dark"\]) \{$/gm, (line) => OVER_APP[line]);
-
 export function usedTokenNames(files) {
   const names = new Set();
   const motionNames = motionTokenMap().names;

@@ -4,6 +4,7 @@ import { withDerived } from '../rounds/tokenRound.js';
 import { canDraw } from './agentState.js';
 import { isItemKind, isWide } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
+import { crampedOnPhone } from '../checks/phoneRoom.js';
 import { appReady } from '../app/guide.js';
 import { recommendAsk, recommendSaid, wantsRecommend } from '../rounds/recommend.js';
 import { SPECIMEN_NOTE, tokenCheckWords, open } from './rounds.js';
@@ -118,10 +119,12 @@ export async function checks(args) {
     if (soon.length) notes.push(`Not rendered yet: ${ids(soon)}. Call again in a moment.`);
     if (later.length) notes.push(`Not rendered yet, and not next: ${ids(later)}. Flipbook renders the ${S.CHECK_BACKLOG} newest variants that need it across all undecided rounds, newest first, and these wait until the newer ones are done.`);
   }
+  const phone = crampedOnPhone(run, run.variants.filter((v) => (!only || v.id === only) && v.status === 'ready'));
   const said = { ...recommendSaid(run), ...(wantsRecommend(run) ? { recommendNext: recommendAsk(run) } : {}) };
   return ok({
     runId,
     variants: out,
+    ...(phone ? { phone } : {}),
     ...lookAt(run, out),
     ...said,
     ...(notes.length ? { note: notes.join(' ') } : {}),

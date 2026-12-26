@@ -7,6 +7,7 @@ import { app, BrowserWindow, Menu, dialog, nativeImage, nativeTheme, net, protoc
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
 import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
+import { soonest } from './coverOrder.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
 import { comparePages, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
@@ -208,7 +209,7 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const cover = coverWindow(win, ORIGIN, SEEN, followColor);
   followColor(win);
   mainWindow = win;
-  const shown = Promise.race([cover.drawn, new Promise((late) => setTimeout(late, SHOW_BY_MS))]).then(() => {
+  const shown = soonest(cover.drawn, SHOW_BY_MS).then(() => {
     if (win.isDestroyed()) return;
     if (quietly) {
       Object.assign(win, { quietly, wasMaximized: maximized });

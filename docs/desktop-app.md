@@ -131,6 +131,7 @@ desktop/keys.js                 The public halves of the two keys. npm run sign 
 desktop/update.js               Whether a newer version is out, and downloading and checking its installer. The page asks at /update.
 desktop/news.js                 What news may hold. The page asks for it at /news.
 desktop/saved.js                When a shared file is saved, and showing it in its folder. The page asks at /saved.
+desktop/coverOrder.js           When the window opens without its cover, and when the cover leaves or is left out.
 desktop/windowPlace.js          Where the window opens.
 desktop/appLinks.js             Which links may leave the app: web links, and the ones that open an agent's app.
 desktop/zoom.js                 The zoom keys.
@@ -145,4 +146,4 @@ desktop/trial/installed.mjs     Checks an installed app from outside, through it
 server/host.js                  What the app gives the server: the connector and the screenshots.
 ```
 
-`tests/installer.test.js` runs `closeFlipbook.ps1` on Windows. `tests/desktop.test.js` covers the connector, the agents' settings, the screenshot tool, how two pictures are compared and the window's place. For the rest, set `FLIPBOOK_TRIAL` to an existing folder and start the app from the checkout, or a build made with `npm run pack -- --trial` (in `desktop/dist/trial`): it runs `probe.js` in hidden windows, writes a report and pictures there, and quits. `FLIPBOOK_TRIAL_APPS` names copies of apps to link, separated by `;`. `FLIPBOOK_TRIAL_CONNECT=1` also presses Connect, so set `CLAUDE_CONFIG_DIR` to an empty folder with it. `FLIPBOOK_TRIAL_HOSTILE=1` runs `hostile.js` instead: a design that tries to reach Flipbook, your files and other sites, and one that never stops. Run it after changing `server/designsHost.js`, `src/designs/` or how `main.js` handles requests.
+`tests/installer.test.js` runs `closeFlipbook.ps1` on Windows. `tests/desktop.test.js` covers the connector, the agents' settings, the screenshot tool, how two pictures are compared, the window's place and the order of its cover. For the rest, set `FLIPBOOK_TRIAL` to an existing folder and start the app from the checkout, or a build made with `npm run pack -- --trial` (in `desktop/dist/trial`): it runs `probe.js` in hidden windows, writes a report and pictures there, and quits. `FLIPBOOK_TRIAL_APPS` names copies of apps to link, separated by `;`. `FLIPBOOK_TRIAL_CONNECT=1` also presses Connect, so set `CLAUDE_CONFIG_DIR` to an empty folder with it. `FLIPBOOK_TRIAL_HOSTILE=1` runs `hostile.js` instead: a design that tries to reach Flipbook, your files and other sites, and one that never stops. Run it after changing `server/designsHost.js`, `src/designs/` or how `main.js` handles requests.

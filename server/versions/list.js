@@ -183,6 +183,7 @@ export function label(kind, name, id, { title, star } = {}) {
 export function restore(kind, name, id, { part = 'all' } = {}) {
   sync(kind, name);
   const { index, version } = known(kind, name, id);
+  if (Object.keys(filesOf(version)).length < Object.keys(version.files || {}).length) throw new S.HttpError(409, `Part of version ${version.n} is missing from versions/blobs, so it cannot come back whole. Nothing was changed.`);
   if (index.head === version.id && kind === 'tokens' && S.getTokens().broken) {
     S.saveTokens(parse(filesOf(version)['tokens.json'], {}), { replaceBroken: true });
     return { ok: true, id: version.id, n: version.n, from: version.n };

@@ -171,6 +171,35 @@ describe('versions of the design brief', () => {
     assert.equal(read('design-brief.md'), BRIEF);
   });
 
+  for (const [kind, file, save, action] of [['design-brief', 'design-brief.md', S.saveDesignBrief, 'design-brief-changed'], ['product', 'product.md', S.saveProduct, 'product-changed']]) {
+    test(`a wipe of ${file} on disk right after a save in the app does not take the place of that save`, () => {
+      save('One\n');
+      V.sync(kind, kind);
+      save(BRIEF);
+      S.logDecision({ action });
+      V.sync(kind, kind);
+      put(file, '# Wiped\n');
+      S.logDecision({ action, by: 'file' });
+      const kept = V.list(kind, kind).versions;
+      assert.deepEqual(kept.map((v) => v.source.type), ['external', 'edit', 'seed']);
+      V.restore(kind, kind, 'v2');
+      assert.equal(read(file), BRIEF);
+    });
+  }
+
+  test('a version whose text is gone is refused, and the file stays', () => {
+    S.saveDesignBrief('One\n');
+    V.sync('design-brief', 'design-brief');
+    S.saveDesignBrief(BRIEF);
+    S.logDecision({ action: 'design-brief-changed' });
+    V.sync('design-brief', 'design-brief');
+    const first = V.readIndex('design-brief', 'design-brief').versions[0];
+    fs.rmSync(V.blobFile(first.files['design-brief.md'], 'design-brief.md'));
+    S.forget();
+    assert.throws(() => V.restore('design-brief', 'design-brief', 'v1'), /cannot come back whole/);
+    assert.equal(read('design-brief.md'), BRIEF);
+  });
+
   test('an edit in the app is told apart, a named version is found, and undoing it is known', () => {
     S.saveDesignBrief(BRIEF);
     V.sync('design-brief', 'design-brief');

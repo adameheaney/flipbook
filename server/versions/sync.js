@@ -152,6 +152,12 @@ function provenance(kind, name, changes, records) {
   const by = mine.at(-1);
   const what = summarize(changes);
   const described = changes.length > 0;
+  const outside = {
+    label: described && !changes.some((c) => c.startsWith('Styles changed') || c.startsWith('Structure')) ? what : 'Edited outside Flipbook',
+    source: { type: 'external' },
+    note: isItem(kind) ? 'The files changed on disk: an editor, an agent or git.' : 'The file changed on disk: an editor, an agent or git.',
+  };
+  if (by?.by === 'file' && !byAgent) return outside;
   switch (by?.action) {
     case 'approved': {
       const from = bookkeeping(kind, name).approvedFrom;
@@ -178,13 +184,8 @@ function provenance(kind, name, changes, records) {
       return { label: `After ${by.action}: ${clip(by.what || 'a change', 60)}`, source: { type: 'undo' } };
     default:
   }
-  const codeChanged = changes.some((c) => c.startsWith('Styles changed') || c.startsWith('Structure'));
   if (byAgent || appRequests > 0) return { label: described ? what : byAgent ? 'Edited by your agent' : 'Edited in Flipbook', source: edit() };
-  return {
-    label: described && !codeChanged ? what : 'Edited outside Flipbook',
-    source: { type: 'external' },
-    note: isItem(kind) ? 'The files changed on disk: an editor, an agent or git.' : 'The file changed on disk: an editor, an agent or git.',
-  };
+  return outside;
 }
 
 function seed(kind, name, files) {

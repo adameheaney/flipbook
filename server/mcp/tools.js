@@ -72,8 +72,8 @@ async function setTokens(args, { job } = {}) {
     raw = applyTokensPatch(before.raw, merged?.patch ?? args.patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
   if (before.broken && !S.flattenTokens(raw).length) return fail('Nothing was changed. This file has no tokens. tokens.json does not parse, so read its text, and send the whole file with what it holds.');
-  const lost = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
-  if (lost.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(lost)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
+  const wiped = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
+  if (wiped.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(wiped)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
   await atomically(() => {
     S.saveTokens(raw, { replaceBroken: whole });
     S.logDecision({ action: 'tokens-changed', note: String(args.note || '').slice(0, 300) });

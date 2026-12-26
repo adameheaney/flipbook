@@ -149,7 +149,7 @@ Without Claude Code or Codex connected, the card has **Copy for your agent** ins
 
 Opening a scene, component or app shell shows its waiting round if there is one, otherwise the approved design. The tools at the top:
 
-- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together. Designs follow Flipbook's own theme until you pick another one here, and picking the one Flipbook is in follows it again. A design system with no dark values starts in light. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
+- The **View** button says how the design is shown, such as **Laptop, light** or **Phone, dark**, and opens the choices. In a narrow window it says only the size. **Theme** is light, dark, or both together. Designs follow Flipbook's own theme until you pick another one here, and picking the one Flipbook is in follows it again. A design system with no dark values starts in light, and a line under **Theme** says that dark may be hard to read. You can still choose it, since a design can have dark styles of its own. Below it are the sizes: **Laptop** (1440), **Monitor** (1920), **Tablet** (768) or **Phone** (390). A component also has **Fit**, its own size: a small one is drawn larger, and one wider than the page is drawn smaller so all of it shows. It appears once it is in place, and going from one example to another of the same size moves nothing. In a round, **Show** switches between one option at a time and all of them.
 - **Share** saves the design so you can send it to someone ([Sharing a design](#sharing-a-design)).
 - **Your rules**, a small button beside the name, shows how the design in view stands with each of your rules. When the checks found something it becomes **N problems**, with the problems first. From there you can jump to the example it was found in, or copy a request to fix it. Nothing here stops you from approving. Each rule is one of:
   - **Broken**, in red: Flipbook found something that does not follow it.
@@ -214,6 +214,8 @@ The button beside a design's name says which round or version you are looking at
 - While there are no rounds, **Copy for your agent** asks for three directions.
 
 Opening a version shows how the design looked then. You can flip through the versions, see what changed and what you asked for, and give one a name. **Use this again** makes it the design you have now, as a new version. **Use only the look**, when offered, brings back its code and tuning and keeps today's examples. If your tokens were different then, **Draw it with** switches between today's tokens and the ones it had.
+
+A version draws with today's components, so an old one can stop working when they change. It then says **This version can’t be drawn anymore**, or **here** when only the example you are looking at fails, with the error folded under **What the error said**. **Copy for your agent** asks for a new round that brings the version back so it works with today's components. **Use this again** becomes **Use it anyway**, which tells you what breaks and asks first, and so does **Use only the look**. Flipbook knows only about the examples it has drawn, so look at each one before you use an old version.
 
 ### Compare with the design
 
@@ -305,5 +307,5 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
 
 - **Flipbook stopped.** A bar at the top says so. You can look around, but nothing you change is saved. Start Flipbook again and the page finds it, or use **Try again**.
 - **The folder is gone.** If the workspace was moved, renamed or deleted, type where it is now, or open the sample.
-- **A design can't be drawn.** The message says why and where. **Copy for your agent** asks for a fix.
+- **A design can't be drawn.** The message says why and where. **Copy for your agent** asks for a fix. When its code stops with an error on one example, only that example says so, and the others still draw.
 - **Your tokens can't be read.** `tokens.json` has a mistake in it. The Tokens page says where, and Flipbook leaves the file alone until it is fixed. **Copy for your agent** asks for a fix, and **Use the last version** goes back to the last one Flipbook kept.

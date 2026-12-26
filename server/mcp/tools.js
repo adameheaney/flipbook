@@ -3,6 +3,8 @@ import { atomically } from '../history/history.js';
 import { saidOf } from '../diskErrors.js';
 import { WHY_LIMIT } from '../rounds/recommend.js';
 import { applyTokensPatch } from '../rounds/context.js';
+import { spelledOut } from '../rounds/tokenRound.js';
+import { ROLES } from '../tokenRoles.js';
 import { HOUSEKEEPING_TOOLS, reviewAnswer } from './housekeeping.js';
 import { mergeTokens, noteDiffers, noteWrote } from '../app/merge.js';
 import { openFor } from './agentWorkspace.js';
@@ -60,6 +62,20 @@ function lostTokens(before, raw, args, whole) {
   return [...notNamed(gone, args, underPath), ...notNamed(leftOut(before.fonts.map((f) => f.family), fontsOf(raw).map((f) => f.family)), args)];
 }
 
+function plainForms(patch, flat) {
+  const short = (token) => Array.isArray(token) || typeof token === 'string' || typeof token === 'number';
+  const typeOf = (p) => flat.find((t) => t.path === p)?.type ?? ROLES.find((r) => r.path === p)?.type;
+  const alone = Object.entries(patch.set && typeof patch.set === 'object' ? patch.set : {}).filter(([, token]) => short(token)).map(([p]) => p);
+  const untyped = alone.filter((p) => !typeOf(p));
+  if (untyped.length) throw new Error(`The tokens.json patch adds ${untyped.slice(0, 12).join(', ')}${untyped.length > 12 ? ` and ${untyped.length - 12} more` : ''} as a value alone, and Flipbook does not know the type of a new token that is not a standard role. Give it as { "$value": "...", "$type": "color" }, with its dark value in "dark".`);
+  const out = spelledOut(patch, flat);
+  for (const p of alone) {
+    if (!String(out.set[p].$value).trim()) throw new Error(`The tokens.json patch gives ${p} an empty value.`);
+    if (typeOf(p) !== 'other') out.set[p] = { ...out.set[p], $type: typeOf(p) };
+  }
+  return out;
+}
+
 async function setTokens(args, { job } = {}) {
   const before = S.getTokens();
   let raw;
@@ -69,8 +85,9 @@ async function setTokens(args, { job } = {}) {
   if (whole) raw = args.tokens;
   else if (args.patch && typeof args.patch === 'object') {
     S.assertTokensReadable();
-    if (job?.tokens) merged = mergeTokens(job, before.raw, args.patch);
-    raw = applyTokensPatch(before.raw, merged?.patch ?? args.patch);
+    const patch = plainForms(args.patch, before.flat);
+    if (job?.tokens) merged = mergeTokens(job, before.raw, patch);
+    raw = applyTokensPatch(before.raw, merged?.patch ?? patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
   if (before.broken && !S.flattenTokens(raw).length) return fail('Nothing was changed. This file has no tokens. tokens.json does not parse, so read its text, and send the whole file with what it holds.');
   const lost = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
@@ -129,8 +146,8 @@ export const TOOLS = [
   {
     name: 'flipbook_guide',
     title: 'Flipbook reference',
-    description: 'topic "designer" (default): writing a variant; "app": the connected app\'s components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": where to find art; "rules"; "roles": token names; "approved": designs (ids: names); "screenshots"; "guide": the design guide; "formats": files.',
-    inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "sites", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'sites', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references", "patterns" or "sites": only these. With "approved": the names of the designs.' } } },
+    description: 'A design round\'s brief brings "designer" (default: writing a variant) and "guide" (design guide, if on). Others: "app": its components; "tokens"; "flavors", "libraries", "references", "patterns": directions; "sites": art; "rules"; "roles": token names; "approved": designs (ids); "screenshots"; "formats": files (ids).',
+    inputSchema: { type: 'object', properties: { topic: str('"designer" (default), "app", "tokens", "flavors", "libraries", "references", "patterns", "sites", "rules", "roles", "approved", "screenshots", "guide" or "formats"', { enum: ['designer', 'app', 'tokens', 'flavors', 'libraries', 'references', 'patterns', 'sites', 'rules', 'roles', 'approved', 'screenshots', 'guide', 'formats'] }), ids: { type: 'array', items: { type: 'string' }, description: 'With topic "flavors", "libraries", "references", "patterns" or "sites": only these. With "approved": the names of the designs. With "formats", which is long in full: the files or parts, such as "tokens.json", "standards.json", "board.json", "spec.json" or "Packages".' } } },
     annotations: { readOnlyHint: true },
     run: guide,
   },
@@ -198,7 +215,7 @@ export const TOOLS = [
     name: 'flipbook_set_tokens',
     title: 'Change the tokens',
     description: `Change tokens.json with a patch { set, remove, dark, from, fonts } or the whole file. Standard names: flipbook_guide topic "roles". from records the repository's names a token stands for. While tokens.json does not parse only the whole file is taken, and the text it replaces is copied to ${S.BROKEN_TOKENS} first.`,
-    inputSchema: { type: 'object', properties: { patch: { type: 'object' }, tokens: { type: 'object' }, leaveOut: { type: 'array', items: { type: 'string' }, description: 'A whole file, or fonts, that leaves out what is there is refused unless this names it: token paths, "color.bg (dark)" or "color.bg (from)", groups ("color") or font families that are meant to go.' }, note: str('Why, in a sentence.') } },
+    inputSchema: { type: 'object', properties: { patch: { type: 'object', description: 'In set, a token is { "$value", "$type" }. One that exists or is a standard role can be its value alone, and a color or shadow ["light", "dark"].' }, tokens: { type: 'object' }, leaveOut: { type: 'array', items: { type: 'string' }, description: 'A whole file, or fonts, that leaves out what is there is refused unless this names it: token paths, "color.bg (dark)" or "color.bg (from)", groups ("color") or font families that are meant to go.' }, note: str('Why, in a sentence.') } },
     run: setTokens,
   },
   {

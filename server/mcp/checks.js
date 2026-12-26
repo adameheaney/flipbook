@@ -6,7 +6,7 @@ import { isItemKind, isWide } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
 import { appReady } from '../app/guide.js';
 import { recommendAsk, recommendSaid, wantsRecommend } from '../rounds/recommend.js';
-import { SPECIMEN_NOTE, tokenCheckWords, open } from './rounds.js';
+import { SPECIMEN_NOTE, changesWords, tokenCheckWords, open } from './rounds.js';
 import { entryLine } from './guide.js';
 import { notDrawing, viewUrl, ok, fail, wait } from './kit.js';
 import { canShoot } from '../host.js';
@@ -28,9 +28,8 @@ async function tokenChecks(runId, only, limit) {
       status: v.status,
       checked: Boolean(v.tokenChecks || v.specimenContrast),
       ...(run.plan?.find((p) => p.id === v.id)?.name ? { name: run.plan.find((p) => p.id === v.id).name } : {}),
-      changes: v.changes || [],
+      ...changesWords(v.changes),
       found: tokenCheckWords(derived, v),
-      ...(v.tokenChecks ? { unchanged: v.tokenChecks.unchanged || [], findings: v.tokenChecks.findings || [] } : v.specimenContrast ? { findings: v.specimenContrast.findings } : {}),
       ...(v.error ? { error: v.error } : {}),
     }));
   const unchecked = pending(run).map((v) => v.id);

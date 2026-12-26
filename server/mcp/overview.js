@@ -16,7 +16,7 @@ import { flipbookOrigin, viewUrl } from './kit.js';
 import { inApp } from '../host.js';
 import { picksWithContext, withTuning, tunedWithContext } from './selection.js';
 
-const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round.';
+const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round (kind tokens for a tokens round).';
 const VIEW_ABOUT = 'Its own page: every example and state. Add theme=dark, width=<px>, state=<id> or shell=0; flipbook_guide topic "screenshots" says how.';
 
 export function roundSummary(run) {
@@ -37,7 +37,7 @@ export function roundSummary(run) {
       ...(run.plan?.find((p) => p.id === v.id)?.name ? { plan: run.plan.find((p) => p.id === v.id).name } : {}),
       ...(currentFindings(v.warnings).length ? { warnings: currentFindings(v.warnings).length } : {}),
       ...(v.status === 'ready' ? { checked: Boolean(run.kind === 'tokens' ? v.tokenChecks : v.checked) } : {}),
-      ...(!run.approved && v.status === 'ready' && isItemKind(run.kind) ? { view: viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }) } : {}),
+      ...(!run.approved && v.status === 'ready' ? { view: viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }) } : {}),
     })),
   };
 }
@@ -207,7 +207,7 @@ function moodBoardSummary() {
   return {
     pins,
     ...(pins ? { read: `board.json${images ? ' and its images in board/' : ''}: what the person likes` } : {}),
-    pin: 'Only when the person asks. flipbook_guide topic "formats" says how',
+    pin: 'If asked: flipbook_guide "formats", ids ["board.json"]',
     ...(problems.length ? { problems: problems.slice(0, 5), ...(problems.length > 5 ? { moreProblems: problems.length - 5 } : {}) } : {}),
   };
 }

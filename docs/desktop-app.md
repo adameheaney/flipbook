@@ -92,7 +92,7 @@ The entry starts a small program, `flipbook-connector.mjs`, with the app's own p
 ## What differs from the browser version
 
 - **Checks** run in a hidden window of the app, so no Edge or Chrome is needed and a covered or minimized window does not slow them. `FLIPBOOK_BROWSER` has no effect.
-- **Screenshots.** Agents get one more tool, `flipbook_screenshot`, which draws a design in a hidden window and returns pictures of it. A page taller than 4,200px comes in several calls. A design's own page has no web address an agent's browser could open. With `compare` it draws a linked item and the design it was built from, and marks what differs, 1,400px at a time.
+- **Screenshots.** Agents get one more tool, `flipbook_screenshot`, which draws a design in a hidden window and returns pictures of it. It also draws a variant of a tokens round, on the round's showcase and a sample sheet. A page taller than 4,200px comes in several calls. A design's own page has no web address an agent's browser could open. With `compare` it draws a linked item and the design it was built from, and marks what differs, 1,400px at a time.
 - **Sharing.** **Share** can also save a picture, asks where to save, and then offers **Show in folder** ([Sharing a design](using-flipbook.md#sharing-a-design)).
 - **Links.** Web links open in your browser, and **Open in** opens your agent's app: only the exact links in `desktop/appLinks.js`, which carry no text, and only right after a click or a key. **Open in its own window** (**Open in new tab** in a browser) opens a design in a second Flipbook window, with a bar that names the design. A picture on the mood board opens the same way. Neither happens unless you clicked or pressed a key just before, so a design cannot open them by itself. A link to a Flipbook screen always opens in the same window: holding Ctrl, Shift or Alt changes nothing, and the middle button does nothing.
 - **The window** has a bar across the top with **Menu**, **Back**, **Forward** and the workspace's name. Drag it to move the window.
@@ -125,6 +125,7 @@ desktop/server.js               Runs server/handlers.js in a process of its own 
 desktop/place.js                The pipe's name and the greeting file.
 desktop/shoot.js                Pictures of a design's page, for flipbook_screenshot (server/mcp/screenshot.js).
 desktop/differ.js               Finds where two of those pictures differ.
+desktop/sheets.js               Puts several of them side by side on one.
 desktop/opening.js, start.html  What covers the window while Flipbook starts: a view of its own, so the app loading under it
                                 never makes it stutter. It goes when the page sets `data-opened`, after 4 seconds at most.
 desktop/appMenu.js              What Menu holds. The page asks for it at /menu, and is told what was chosen when it closes.

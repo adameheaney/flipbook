@@ -20,17 +20,20 @@ const SHOT_GUIDE = `Seeing what you drew
 flipbook_screenshot gives you pictures of a design as Flipbook draws it, with every example and state. No browser is needed, and Flipbook's window does not change.
 - An approved design: kind and name.
 - A variant of a round: also runId and variant.
+- A variant of a tokens round: kind "tokens", runId and variant. It draws the showcase and a sample sheet with that variant's tokens. state is one part of it: the number of a showcase entry, or sample.
 - theme "dark", width (390 for a phone), state (one example or state, by its id in spec.json), shell false (a scene without its app shell).
 - compare true: the design a component, scene or app shell had before it was built into the app, what the app draws now, and where the two differ. Use it after flipbook_library with action "built".
 - A tall page comes in pieces: the answer says how tall it is and which from to pass for the rest.
+- shots: several states in one call, each with its own theme and width, side by side on a few pictures, each up to its first 1,400px, and at 60% size from a width of 768 up. Ask for the states you check together this way, not one call each. Some models get large pictures shrunk (Claude before 4.7 does): if text is hard to read, ask for fewer shots at once, or one with state.
 
-The usual set: the default width in light and dark, and width 390. When a design failed to draw, the answer says why, and flipbook_checks says more.`;
+The usual set: the default width in light and dark, and width 390, then the main states with shots, and the one you doubt at full size with state. When a design failed to draw, the answer says why, and flipbook_checks says more.`;
 
 const screenshotsGuide = () => canShoot() ? SHOT_GUIDE : `Seeing what you drew
 Every design has its own page in Flipbook. It shows every example and state, and follows the files live:
 - An approved design: ${flipbookOrigin()}/view/<components|scenes|shells>/<Name>
 - A variant of a round: ${flipbookOrigin()}/view/<components|scenes|shells>/<Name>/round/<runId>/<variant>
-flipbook_write_variant, flipbook_start_round, flipbook_open and flipbook_overview give you the address.
+- A variant of a tokens round: ${flipbookOrigin()}/view/tokens/round/<runId>/<variant>. It shows the showcase and a sample sheet with that variant's tokens. state is one part of it: the number of a showcase entry, or sample.
+flipbook_write_variant, flipbook_open and flipbook_overview give you the address, and flipbook_start_round that of a design.
 - The design an item had before it was built into the app: the same address with dir=versions/.view/<components|pages|shells>/<Name>/<version id>. flipbook_library with action "built" gives it beside the app's. Take both in the same width, theme and state, and compare.
 
 Options, as query parameters:
@@ -48,6 +51,37 @@ With a browser tool you have (a browser pane, a Chrome extension, Playwright MCP
 With only a shell, use the Edge or Chrome on this machine, headless:
 ${HEADLESS_SHOT}
 For Chrome, chrome in place of msedge. Full paths when they are not on the PATH: ${BROWSER_PATHS}. Both are needed: live=0 on the address, or the page's live connection keeps the headless browser waiting forever, and its own --user-data-dir, or the command is handed to the browser the person already has open. Set the width in --window-size to the one you want (390 with width=390). It captures only the window, not the whole page, so make the height generous. Give the PNG a name of its own, with the round id in it, so that a picture from another session is not taken for yours. Edge returns before the picture is written: wait until the file is there (up to about 20 seconds) before you call it missing, read it, or delete the temp folder.`;
+
+const plainHeading = (line) => line.replace(/^#+\s*/, '').replace(/`/g, '');
+
+export function formatSections(doc) {
+  const out = [];
+  let fenced = false;
+  for (const line of doc.split('\n')) {
+    if (line.startsWith('```')) fenced = !fenced;
+    const level = fenced ? 0 : /^(#{2,3}) /.exec(line)?.[1].length ?? 0;
+    if (level) out.push({ heading: plainHeading(line), level, lines: [line] });
+    else out.at(-1)?.lines.push(line);
+  }
+  return out.map(({ heading, level, lines }) => ({ heading, level, text: lines.join('\n').trim() }));
+}
+
+export function formatsGuide(doc, ids) {
+  const asked = (Array.isArray(ids) ? ids : []).map((id) => String(id).trim().toLowerCase()).filter(Boolean);
+  if (!asked.length) return { text: doc };
+  const sections = formatSections(doc);
+  const chosen = new Set();
+  const unknown = asked.filter((id) => {
+    const found = sections.flatMap((s, i) => (s.heading.toLowerCase().includes(id) ? [i] : []));
+    for (const i of found) {
+      chosen.add(i);
+      for (let j = i + 1; sections[i].level === 2 && sections[j]?.level === 3; j++) chosen.add(j);
+    }
+    return !found.length;
+  });
+  if (unknown.length) return { unknown, headings: sections.map((s) => s.heading) };
+  return { text: sections.filter((_, i) => chosen.has(i)).map((s) => s.text).join('\n\n') };
+}
 
 function chosenOf(all, ids) {
   const asked = Array.isArray(ids) ? ids.map(String) : [];
@@ -181,11 +215,14 @@ export function guide(args) {
     return ok(`${g.source === 'workspace' ? `This workspace's design guide, ${g.file}.` : "Flipbook's built-in design guide."}\n\n${g.text}`);
   }
   if (topic === 'formats') {
+    let doc;
     try {
-      return ok(fs.readFileSync(FORMATS_FILE, 'utf8'));
+      doc = fs.readFileSync(FORMATS_FILE, 'utf8');
     } catch {
       return fail('The file formats document is missing.');
     }
+    const { text, unknown, headings } = formatsGuide(doc.replace(/\r\n/g, '\n'), args.ids);
+    return unknown ? fail(`No part of the file formats is about ${unknown.join(', ')}. Its parts: ${headings.join('; ')}.`) : ok(text);
   }
   return ok(manual());
 }

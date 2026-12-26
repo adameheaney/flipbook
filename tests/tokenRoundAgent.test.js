@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { putTokens } from './fixtures/folder.js';
+import { setHost } from '../server/host.js';
 
 const stampOf = (runId, id) => {
   const now = S.getRun(runId);
@@ -98,8 +99,22 @@ describe('the MCP tools', () => {
     const overview = jsonOf(await call('flipbook_overview', {}));
     assert.ok([...overview.recentRounds, ...(overview.openTokenRounds || [])].some((r) => r.id === head.runId && r.item === 'tokens'));
 
-    const shot = await call('flipbook_screenshot', { runId: head.runId });
-    assert.ok(shot.isError);
+    assert.match(jsonOf(wrote).view, new RegExp(`/view/tokens/round/${head.runId}/a$`));
+    const there = [...overview.recentRounds].find((r) => r.id === head.runId).variants.map((v) => v.view);
+    assert.ok(there.every((v, i) => v.endsWith(`/view/tokens/round/${head.runId}/${'ab'[i]}`)));
+    assert.ok((await call('flipbook_open', { runId: head.runId })).content[0].text.includes(there[1]));
+    const asked = [];
+    const off = setHost({ shoot: async (what) => (asked.push(what), { height: 900, images: ['AA'] }) });
+    const shoot = (args) => call('flipbook_screenshot', { kind: 'tokens', runId: head.runId, ...args });
+    const shot = await shoot({ variant: 'B', theme: 'dark' });
+    const one = await shoot({ variant: 'b', state: 'sample', width: 390 });
+    const refused = [await shoot({}), await shoot({ variant: 'z' }), await shoot({ variant: 'b', compare: true }), await call('flipbook_screenshot', { runId: head.runId, variant: 'a' })];
+    off();
+    assert.deepEqual(asked.map((a) => a.path), [`/view/tokens/round/${head.runId}/b?theme=dark&width=1180&live=0`, `/view/tokens/round/${head.runId}/b?width=390&state=sample&live=0`]);
+    assert.match(textOf(shot), /^Tokens, variant b, dark, 1180px wide/);
+    assert.equal(one.content.length, 2);
+    assert.deepEqual(refused.map((r) => Boolean(r.isError)), [true, true, true, true]);
+    assert.match(textOf(refused[1]), /It has a, b/);
 
     const ok = jsonOf(await call('flipbook_approve', { runId: head.runId, variant: 'a' }));
     assert.ok(ok.changed.some((line) => /color-accent/.test(line)));

@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { atomically } from '../history/history.js';
 import { rulesLabel } from '../history/labels.js';
 import { vetRule } from '../checks/ruleSource.js';
+import { LEAVE_OUT, notNamed, some } from './leaveOut.js';
 import { ok, fail } from './kit.js';
 
 const today = () => {
@@ -74,7 +75,7 @@ async function removeRule(args) {
 }
 
 async function setRules(args) {
-  if (!Array.isArray(args.rules)) return fail('Give the whole rules list as rules (read standards.json in the workspace first).');
+  if (!Array.isArray(args.rules)) return fail('Give the whole rules list as rules (action "list" reads it).');
   const before = S.getStandards();
   const was = new Map(before.map((s) => [s?.id, s]));
   const known = new Set(before.map(S.ruleKey));
@@ -88,12 +89,17 @@ async function setRules(args) {
     if (blank(r.id) || blank(r.title) || blank(r.rule)) return fail('Every rule needs an id, a title and a rule.');
     list.push(vetRule(r, was.get(r.id)));
   }
+  const staying = new Set(list.map((r) => r.id));
+  const lost = notNamed(before.map((r) => String(r?.id ?? '')).filter((id) => id && !staying.has(id)), args);
+  if (lost.length) return fail(`Nothing was changed. This list leaves out rules the person has: ${some(lost)}. To read the rules, use action "list". To add or change one, use "add" or "change", which keep the rest. Only when the person wants these gone, name them in ${LEAVE_OUT}.`);
   await saveRules(list);
   return ok({ rules: list.length });
 }
 
 export async function manageRules(args) {
   switch (args.action) {
+    case 'list':
+      return ok({ rules: S.getStandards() });
     case 'add':
       return addRule(args);
     case 'change':
@@ -103,6 +109,6 @@ export async function manageRules(args) {
     case 'replace':
       return setRules(args);
     default:
-      return fail('Give action: "add", "change", "remove" or "replace".');
+      return fail('Give action: "list", "add", "change", "remove" or "replace".');
   }
 }

@@ -12,10 +12,12 @@ import { str, KIND, ROUND_KIND, NAME, RUN, VARIANT, ok, fail } from './kit.js';
 import { overview } from './overview.js';
 import { read } from './read.js';
 import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
+import { LEAVE_OUT, notNamed, some } from './leaveOut.js';
 import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
 import { canShoot } from '../host.js';
 import * as V from '../versions.js';
+import { fontsOf } from '../fonts.js';
 
 export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
 
@@ -41,6 +43,17 @@ const DECISIONS = {
 
 const theirsStay = (differs) => (differs.length ? { keptTheirs: `${differs.length} differ from the app and kept the person's value: ${differs.slice(0, 40).map((d) => `${d.name}${d.mode === 'dark' ? ' (dark)' : ''}`).join(', ')}. Flipbook asks the person about them, so leave them.` } : {});
 
+const underPath = (name, given) => name === given || name.startsWith(`${given}.`);
+
+function lostTokens(before, raw, args, whole) {
+  const paths = new Set(whole ? S.flattenTokens(raw).map((t) => t.path) : []);
+  const families = new Set(fontsOf(raw).map((f) => f.family));
+  return [
+    ...(whole ? notNamed(before.flat.map((t) => t.path).filter((p) => !paths.has(p)), args, underPath) : []),
+    ...notNamed(before.fonts.map((f) => f.family).filter((f) => !families.has(f)), args),
+  ];
+}
+
 async function setTokens(args, { job } = {}) {
   const before = S.getTokens();
   let raw;
@@ -53,6 +66,8 @@ async function setTokens(args, { job } = {}) {
     if (job?.tokens) merged = mergeTokens(job, before.raw, args.patch);
     raw = applyTokensPatch(before.raw, merged?.patch ?? args.patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
+  const lost = before.broken ? [] : lostTokens(before, raw, args, whole);
+  if (lost.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(lost)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}Only when the person wants these gone, name them in ${LEAVE_OUT}.`);
   await atomically(() => {
     S.saveTokens(raw, { replaceBroken: whole });
     S.logDecision({ action: 'tokens-changed', note: String(args.note || '').slice(0, 300) });
@@ -176,18 +191,18 @@ export const TOOLS = [
     name: 'flipbook_set_tokens',
     title: 'Change the tokens',
     description: `Change tokens.json with a patch { set, remove, dark, from, fonts } or the whole file. Standard names: flipbook_guide topic "roles". from records the repository's names a token stands for. While tokens.json does not parse only the whole file is taken, and the text it replaces is copied to ${S.BROKEN_TOKENS} first.`,
-    inputSchema: { type: 'object', properties: { patch: { type: 'object' }, tokens: { type: 'object' }, note: str('Why, in a sentence.') } },
+    inputSchema: { type: 'object', properties: { patch: { type: 'object' }, tokens: { type: 'object' }, leaveOut: { type: 'array', items: { type: 'string' }, description: 'A whole file, or fonts, that leaves out what is there is refused unless this names it: what the person wants gone, as token paths, groups ("color") or font families.' }, note: str('Why, in a sentence.') } },
     run: setTokens,
   },
   {
     name: 'flipbook_rules',
     title: 'Manage design rules',
-    description: "Add, change, remove or replace rules in standards.json. For add, quote the person's words in said; only for something checkable they want kept (taste goes in the design brief). flipbook_guide topic \"rules\" lists rules Flipbook recommends, to suggest from.",
+    description: "List, add, change, remove or replace rules in standards.json. list only reads. For add, quote the person's words in said; only for something checkable they want kept (taste goes in the design brief). flipbook_guide topic \"rules\" lists rules Flipbook recommends, to suggest from.",
     inputSchema: {
       type: 'object',
       required: ['action'],
       properties: {
-        action: str('add, change, remove or replace.', { enum: ['add', 'change', 'remove', 'replace'] }),
+        action: str('list, add, change, remove or replace.', { enum: ['list', 'add', 'change', 'remove', 'replace'] }),
         id: str('With change or remove: the rule id from standards.json.'),
         title: str('With add or change: a short name for the rule.'),
         rule: str('With add or change: one or two plain sentences that can be checked.'),
@@ -196,7 +211,8 @@ export const TOOLS = [
         level: str('With add or change: prefer (default) or must.', { enum: ['prefer', 'must'] }),
         items: { type: ['array', 'null'], items: { type: 'string' }, description: 'With add or change: PascalCase names it applies to; [] or null for every item in scope.' },
         check: { type: ['object', 'null'], properties: { pattern: { type: 'string' }, message: { type: 'string' } }, description: 'With add or change: a JavaScript regular expression the linter flags in CSS or TSX; null removes it.' },
-        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules.' },
+        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name.' },
+        leaveOut: { type: 'array', items: { type: 'string' }, description: 'With replace: the ids of the rules the person wants gone.' },
       },
     },
     run: manageRules,

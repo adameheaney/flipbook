@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { ITEM_KINDS } from '../kinds.js';
-import { DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { damaged, DIRS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, tokensUnder, inWords, summarize } from './changes.js';
 import { kebab } from '../text.js';
 import { besideAppImports } from '../appImports.js';
@@ -331,6 +331,7 @@ export function forgetSyncs() {
 }
 
 function syncNow(kind, name) {
+  if (damaged(kind, name)) return null;
   const files = current(kind, name);
   if (!files) return readIndex(kind, name);
   adopt(kind, name, files);

@@ -137,11 +137,16 @@ const itemNames = (kind) => {
   }
 };
 
+export const damaged = (kind, name) => S.problemIn(S.versionsRel(checkKind(kind), name), S.isVersions);
+export const refuseDamaged = (kind, name) => S.refuseUnreadable(S.versionsRel(checkKind(kind), name), S.isVersions);
+
 function allIndexes() {
   const out = [];
+  let whole = true;
   const take = (file) => {
-    const index = S.readJson(file, null);
-    if (index && Array.isArray(index.versions)) out.push(index);
+    const entry = S.jsonEntry(file);
+    if (entry?.ok && S.isVersions(entry.value)) out.push(entry.value);
+    else if (entry) whole = false;
   };
   take(path.join(kindDir('tokens'), 'index.json'));
   take(path.join(kindDir('rules'), 'index.json'));
@@ -155,12 +160,14 @@ function allIndexes() {
     }
     for (const name of trashed) take(path.join(base(), '.trash', DIRS[kind], name, 'index.json'));
   }
-  return out;
+  return whole ? out : null;
 }
 
 export function sweep({ dryRun = false } = {}) {
+  const indexes = allIndexes();
+  if (!indexes) return { removed: 0, bytes: 0 };
   const used = new Set();
-  for (const index of allIndexes()) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));
+  for (const index of indexes) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));
   if (!staysIn(S.getRoot(), blobDir())) return { removed: 0, bytes: 0 };
   let names = [];
   try {

@@ -218,6 +218,7 @@ export function cleanupPlan(sizes = null) {
 
 export async function cleanup() {
   if (S.isGenerating()) throw new S.HttpError(409, 'A round is being written. Clean up when it is done.');
+  S.refuseUnreadable(S.UNDO_REL, S.isUndo);
   const before = await scan(S.getRoot());
   if (S.isGenerating()) throw new S.HttpError(409, 'A round is being written. Clean up when it is done.');
   const plan = cleanupPlan(before);

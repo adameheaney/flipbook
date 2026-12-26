@@ -4,7 +4,7 @@ import * as S from '../store.js';
 import { ITEM_KINDS, kindOfDir } from '../kinds.js';
 import { fontsOf } from '../fonts.js';
 import { removeInside } from '../paths.js';
-import { VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { refuseDamaged, VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, inWords, telling, sameCode, without } from './changes.js';
 import { add, runOf, requestOf, approvedLabel, sync } from './sync.js';
 import { personExamples, withMarks } from '../rounds/personExamples.js';
@@ -82,6 +82,7 @@ function tokensOf(version, tokens) {
 
 export function list(kind, name) {
   const index = sync(kind, name);
+  if (!index) refuseDamaged(kind, name);
   const versions = index ? shown(index) : [];
   if (isItem(kind)) {
     const head = byId(index || { versions: [] }, index?.head);
@@ -120,6 +121,7 @@ export function tokensCssAt(id) {
 }
 
 function known(kind, name, id) {
+  refuseDamaged(kind, name);
   const index = readIndex(kind, name);
   const version = index && byId(index, checkId(id));
   if (!version) throw new S.HttpError(404, 'That version does not exist.');

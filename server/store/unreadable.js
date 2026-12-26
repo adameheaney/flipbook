@@ -47,7 +47,7 @@ function readsNow(text, sound) {
   }
 }
 
-function problemIn(rel, sound = isObject) {
+export function problemIn(rel, sound = isObject) {
   const file = path.join(getRoot(), ...rel.split('/'));
   const entry = jsonEntry(file);
   if (!entry || (entry.ok && sound(entry.value))) return null;
@@ -66,6 +66,11 @@ export function refuseUnreadable(rel, sound) {
 export const specRel = (kind, name) => `${KIND_DIR[kind]}/${name}/spec.json`;
 export const runRel = (id) => `runs/${id}/run.json`;
 
+export const versionsRel = (kind, name) => `versions/${KIND_DIR[kind] ? `${KIND_DIR[kind]}/${name}` : kind}/index.json`;
+export const UNDO_REL = 'runs/.history/index.json';
+export const isVersions = (x) => Array.isArray(x?.versions);
+export const isUndo = (x) => Array.isArray(x?.entries) && x.entries.every((e) => /^[a-z0-9]+$/.test(e?.id || '')) && Number.isInteger(x.at) && x.at >= -1 && x.at < x.entries.length;
+
 export const unreadableSpec = (kind, name) => problemIn(specRel(kind, name));
 
 export function unreadableFiles() {
@@ -79,7 +84,10 @@ export function unreadableFiles() {
   look('board.json', 'the mood board', (x) => Array.isArray(x?.pins), true);
   for (const kind of Object.keys(KIND_DIR)) {
     for (const name of listDir(path.join(getRoot(), KIND_DIR[kind]))) if (NAME_RE.test(name)) look(specRel(kind, name), `the ${nounOf(kind)} ${name}`);
+    for (const name of listDir(path.join(getRoot(), 'versions', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(versionsRel(kind, name), `the list of versions of the ${nounOf(kind)} ${name}`, isVersions);
   }
+  for (const kind of ['tokens', 'rules', 'product']) look(versionsRel(kind), `the list of versions of the ${kind}`, isVersions);
+  look(UNDO_REL, 'the Undo history', isUndo);
   for (const id of listDir(path.join(getRoot(), 'runs'))) if (RUN_RE.test(id)) look(runRel(id), 'a round', isRound);
   return out;
 }

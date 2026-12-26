@@ -169,6 +169,22 @@ export function listAllRuns() {
   return shownRuns().map((e) => liveRun(e.run));
 }
 
+const BEGUN = new Set(['ready', 'generating', 'error']);
+const begun = (run) => run.variants.some((v) => BEGUN.has(v.status));
+const askedAt = (run) => run.requestedAt ?? (Date.parse(run.createdAt) || 0);
+const cutShort = (run) => !run.approved && !run.dismissed && run.variants.length > 0 && run.variants.every((v) => v.status === 'stopped');
+
+export function openRounds(runs = listAllRuns()) {
+  const usedLater = new Set(runs.flatMap((r) => (r.kind === 'tokens' ? (r.picks || []).filter((p) => p.runId !== r.id).map((p) => p.runId) : [])));
+  const open = new Set();
+  for (const list of Map.groupBy(runs, (r) => `${r.kind}/${r.name}`).values()) {
+    const newest = list[0].kind === 'tokens' ? null : list.find(begun);
+    if (newest && !newest.approved) open.add(newest);
+    else if (cutShort(list[0]) && !list.some((r) => r.approved && (r.approvedAt ?? askedAt(r)) > askedAt(list[0]))) open.add(list[0]);
+  }
+  return runs.filter((r) => !r.dismissed && (open.has(r) || (r.kind === 'tokens' && begun(r) && !r.approved && !usedLater.has(r.id))));
+}
+
 export function listStoredRuns() {
   return scanRuns().map((e) => e.run);
 }

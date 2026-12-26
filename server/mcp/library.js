@@ -3,6 +3,8 @@ import { backToTheApp, hasShell, isFromTheApp, keepAsDesigned, libraryNow, libra
 import { candidateList } from '../app/candidates.js';
 import { acceptShell, writtenShell } from '../app/ownShell.js';
 import { appReady } from '../app/guide.js';
+import { nextInUse } from '../app/next.js';
+import { appSetup } from '../app/files.js';
 import { JOB_OVER } from './jobs.js';
 import { isLocked } from '../app/merge.js';
 import { splitWork, tellOnce } from './fixPlan.js';
@@ -116,6 +118,12 @@ function shellToAdd(now) {
   return { appShell: { next: `Flipbook found no frame around the app's screens. Read its entry file. When there is one, link it or write it (${SHELL_GUIDE}).` } };
 }
 
+function nextParts(now) {
+  const used = nextInUse(now.scan, { root: S.getRoot(), standIns: appSetup(S.getRoot()).standIns });
+  if (!used) return {};
+  return { nextStandIns: { inUse: used.parts, note: `Flipbook draws its own small stand-ins for these parts of Next.js, since the app has none: links and the router go nowhere, and pictures and fonts are not optimized. Tell the person.${used.webFonts.length ? ` These Google fonts are not loaded: ${used.webFonts.join(', ')}. Load them in app/preview.tsx, or the text is drawn in another font.` : ''}` } };
+}
+
 function leftToFix(seen, filler) {
   const nearOf = new Map(S.listArtifacts().filter((a) => a.spec.link).map((a) => [a.name, a.spec.link.file]));
   const names = [...new Set([...seen.causes.filter((c) => !c.setup).flatMap((c) => c.names), ...filler])];
@@ -135,6 +143,7 @@ async function statusOf(seconds) {
   return {
     ...summary(now),
     ...frame,
+    ...(seen.linked ? nextParts(now) : {}),
     ...(left.length ? { leftOut: `${left.length} of the app's components are not on the page. Designs can still import them, and flipbook_find_component finds them.` } : {}),
     ...(pages.length ? { pages: some(pages.map((e) => `${e.component.name} (${e.component.file})`), 20) } : {}),
     ...(seen.causes.length ? { doNotDraw: doNotDraw(seen.causes) } : {}),

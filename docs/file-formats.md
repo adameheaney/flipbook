@@ -231,7 +231,7 @@ These calls from a design are stopped before they leave the page: `fetch`, `XMLH
 
 A component's `spec.json` can have `replaces`: `{ "file": "src/ui/Button.tsx", "export": "Button" }`, the app's component it redesigns. Flipbook writes it when a round started with `replaces` is approved. While the component is approved, every design that uses the app's one gets this one instead. A redesigned scene that was linked has `replaces` too, for the view it was drawn from; nothing else is drawn with it. When the app's file changes after that, the item needs review.
 
-`standIns` in `config.json` maps a package, or one of the app's own files (`"@app/src/ui/Card.vue"`, with its extension), to a file in `app/` that is used in its place, in designs and inside the app's other files. A stand-in for an app file is a React mockup of a part that cannot run here. Approving a design keeps which of the app's files its stand-ins copy (`builtAgainst.standIns` in its `spec.json`); when one of them changes, the design needs review.
+`standIns` in `config.json` maps a package, or one of the app's own files (`"@app/src/ui/Card.vue"`, with its extension), to a file in `app/` that is used in its place, in designs and inside the app's other files. A stand-in for an app file is a React mockup of a part that cannot run here. Approving a design keeps which of the app's files its stand-ins copy (`builtAgainst.standIns` in its `spec.json`); when one of them changes, the design needs review. In an app on Next.js 13 or newer, `next/link`, `next/image`, `next/navigation`, `next/font/google` and `next/font/local` need no entry: Flipbook draws its own stand-ins for them, unless `standIns` or the app's own shortcuts name another file.
 
 ### Packages in a design
 

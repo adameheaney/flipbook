@@ -15,6 +15,7 @@ import { onAppFiles, onWorkspaceFile } from '../watch.js';
 import { PROJECT, nodeModulesDirs, packageNameOf, runtimePackages } from '../packagePaths.js';
 import { INSTALL_STAMPS, FLIPBOOK_SHIPS, frontendFolders, installedPackage, isBare, isBuiltinName, linkedPackageRoot, packageNameOfSpec, packageRootOf, workspaceModuleDirs } from './packages.js';
 import { APP_PREFIX, appDefine, appFile, appPreview, appSetup, appTarget, isSecret, standInEntries } from '../app/files.js';
+import { NEXT_ID, nextCode, readyMade } from '../app/next.js';
 import { appEntry, appId, appImporter, legacyReact, loadApp, serverActions } from '../app/load.js';
 import { appSettings, appStyleText, globFolders, isAppStyle, warmStyles, stopHelpers } from '../app/styles.js';
 import { ORIGINAL, SHARED_WITH_REDESIGN, swapId, redesignOf, redesigns } from '../app/redesigns.js';
@@ -521,6 +522,13 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
           if (SHARED.includes(source)) return from && !ownFile(from) ? SHARED_ID + source : { id: source, external: true };
           if (source.startsWith('\0')) return source;
           if (source.startsWith(ICON_PREFIX)) return `\0${source}`;
+          if (appDir && from) {
+            const next = await readyMade(source, from, { designs: ownFile(from) ? rootOf() : null, resolve: () => this.resolve(source, from, { skipSelf: true }) });
+            if (next) {
+              stampPackage(inputs, path.join(next.dir, 'package.json'));
+              return next.id;
+            }
+          }
           if (from && !ownFile(from)) return fromPackage(this, source, from, extra?.kind);
           let target = null;
           if (source === '@tokens') target = resolveFile(path.join(rootOf(), 'tokens.ts'));
@@ -542,6 +550,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
         },
       },
       async load(id) {
+        if (id.startsWith(NEXT_ID)) return { code: nextCode(id, { inputs, addStyle, inline }), moduleType: 'js' };
         if (appDir) {
           const got = await loadApp(id, { app: appDir, root: rootOf(), inputs, addStyle, inline, changes, once });
           if (got) return got;

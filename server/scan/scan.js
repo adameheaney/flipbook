@@ -4,6 +4,7 @@ import { readModules } from './readModules.js';
 import { moduleLinks } from './links.js';
 import { findRoutes } from './routes.js';
 import { candsOf, collectItems, nameItems, reachable } from './items.js';
+import { nextImports } from '../app/next.js';
 import { itemLinks, noteProvided, placesSeen } from './usage.js';
 import { findShell } from './shell.js';
 import { appItems, itemsMounted } from './appItems.js';
@@ -153,6 +154,7 @@ function computeScan(root) {
     app,
     skipped: skipped.slice(0, MAX_SKIPPED),
     galleries: tree.galleries,
+    next: nextImports(mods),
     learned,
     shortcuts: [...shortcuts, ...learned],
     truncated,

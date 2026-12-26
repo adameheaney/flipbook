@@ -1,9 +1,10 @@
 import { ROOT, put, read, resetRoot } from './setup.js';
-import { beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../server/store.js';
+import * as H from '../server/history/history.js';
 import * as V from '../server/versions.js';
 import * as A from '../server/artifacts.js';
 import { finishAgentVariant } from '../server/rounds/generate.js';
@@ -141,6 +142,41 @@ describe('a workspace Git checked out with Windows line endings', () => {
       assert.deepEqual(S.getArtifact('page', 'Home').stale, []);
     });
   }
+
+  test('Undo gives back the very text that was there, Windows line endings included', async () => {
+    checkedOutOnWindows();
+    const css = read('components/Card/Card.css');
+    const product = read('product.md');
+    assert.match(css, /\r\n/);
+    await H.track('A change', () => {
+      S.writeText(path.join(ROOT, 'components/Card/Card.css'), '.ds-card { color: red; }\n');
+      S.saveProduct('# Another shop\n');
+    });
+    await H.undo();
+    assert.equal(read('components/Card/Card.css'), css);
+    assert.equal(read('product.md'), product);
+    await H.redo();
+    assert.equal(read('components/Card/Card.css'), '.ds-card { color: red; }\n');
+  });
+
+  test('an app shell many scenes are compared with is read once in a listing, and may be gone', () => {
+    put('shells/Frame/Frame.tsx', 'export const Frame = ({ children }: any) => <div>{children}</div>;\n');
+    put('shells/Frame/spec.json', { name: 'Frame', kind: 'shell', status: 'approved', default: true });
+    S.forget();
+    const index = S.shellIndex();
+    fs.rmSync(path.join(ROOT, 'shells/Frame/Frame.tsx'));
+    S.forget();
+    assert.equal(index.isHashOf('Frame', 'another'), false);
+    const read = mock.method(fs, 'readFileSync');
+    const stat = mock.method(fs, 'statSync');
+    try {
+      for (let i = 0; i < 50; i++) index.isHashOf('Frame', 'another');
+      assert.equal(read.mock.callCount() + stat.mock.callCount(), 0);
+    } finally {
+      read.mock.restore();
+      stat.mock.restore();
+    }
+  });
 
   test('a doubled return is one line ending', () => {
     put('components/Card/Card.css', '.ds-card {\r\r\n  color: red;\r\r\n}\r\n');

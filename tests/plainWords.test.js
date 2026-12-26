@@ -48,6 +48,7 @@ const PROBLEMS = [
   ['missing-app-file', '"@app/src/x" needs a connected app, and this workspace has none', 'This design can’t be shown: it uses a part of an app, and no app is connected.'],
   ['unknown-icon', 'lucide-react has no icon named MusicSheet, so this cannot render', 'This design can’t be shown: it uses an icon that does not exist, “Music Sheet”.'],
   ['unknown-part', '@ds/ChoirCard/ChoirCard does not export Stub, so this cannot render. It exports ChoirCard', 'This design can’t be shown: it uses a piece that your Choir card does not have.'],
+  ['unknown-choice', 'Banner has no tone "danger", so it may not render or look as meant. Its spec.json lists: info, success', 'Your Banner is asked for “danger”, a choice it does not have, so it may look wrong.'],
   ['unknown-component', 'There is no approved component ChoirCard to import from "@ds/ChoirCard", so this cannot render', 'This design can’t be shown: it uses “Choir card”, which you have not approved.'],
   ['unknown-token', '--color-brand is not a defined token: did you mean --color-accent?', 'A color used here, “brand”, is not one of yours, so part of this may look wrong.'],
   ['hand-built-control', 'This draws its own <button> while the workspace has an approved Button. Import it with import { Button } from "@ds/Button/Button" and use it', 'A button here is drawn by hand instead of using your Button.'],

@@ -84,6 +84,10 @@ const PLAIN: Record<string, Teller> = {
   'disallowed-import': () => `This design ${CANNOT}: it uses something Flipbook can’t load.`,
   'unknown-icon': (t) => `This design ${CANNOT}: it uses an icon that does not exist${/named (\w+),/.test(t) ? `, ${said(names(/named (\w+),/.exec(t)![1]))}` : ''}.`,
   'unknown-part': (t) => `This design ${CANNOT}: it uses a piece that your ${mine(/^@ds\/(\w+)\//.exec(t)?.[1] ?? 'component')} does not have.`,
+  'unknown-choice': (t) => {
+    const [, component, value] = new RegExp(`^(\\w+) has no \\w+ ${PART}`).exec(t) ?? [];
+    return `${component ? `Your ${mine(component)}` : 'A component'} is asked for ${value ? `${said(value)}, ` : ''}a choice it does not have, so it may look wrong.`;
+  },
   'unknown-component': (t) => `This design ${CANNOT}: it uses ${said(mine(/approved component (\w+)/.exec(t)?.[1] ?? 'component'))}, which you have not approved.`,
   'unknown-token': (t) => {
     const name = /^--([\w-]+)/.exec(t)?.[1] ?? '';

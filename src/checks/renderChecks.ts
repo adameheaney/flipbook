@@ -67,6 +67,11 @@ const SAMPLE_LIMIT_MS = 6_000;
 const clock = makeClock({ now: () => Date.now(), hidden: () => document.hidden });
 const doing = new Set<string>();
 let skipped = new Set<string>();
+let elsewhere = new Set<string>();
+const setAside = new Map<string, { at: string; job?: CheckJob; again: () => void }>();
+let askedAgainAt = 0;
+let showAfter = 0;
+const ASK_AGAIN_MS = 2_000;
 let told: { state: TabState | ''; at: number; busy?: boolean } = { state: '', at: 0 };
 let checkerId = 'none';
 let yielding = false;
@@ -89,8 +94,10 @@ async function tellServer(): Promise<boolean> {
   const busy = busyChecking();
   told = { state, at: Date.now(), busy };
   try {
-    const answer = await withinLimit(() => api<{ othersInView?: boolean; due?: boolean; skip?: string[] }>('POST', TELL_URL, { id: checkerId, busy, doing: [...doing] }), TELL_LIMIT_MS);
+    const answer = await withinLimit(() => api<{ othersInView?: boolean; due?: boolean; skip?: string[]; elsewhere?: string[] }>('POST', TELL_URL, { id: checkerId, busy, doing: [...doing] }), TELL_LIMIT_MS);
     skipped = new Set(answer.skip ?? []);
+    elsewhere = new Set(answer.elsewhere ?? []);
+    bringBack();
     const yielded = yielding;
     yielding = answer.othersInView === true;
     if (yielded && !yielding) setTimeout(() => resume(false), 0);
@@ -127,6 +134,22 @@ function hold(job: CheckJob) {
   gate.hold(job);
 }
 
+function bringBack() {
+  const now = Date.now();
+  if (now - askedAgainAt < ASK_AGAIN_MS) return;
+  askedAgainAt = now;
+  for (const [key, { at, again }] of [...setAside]) {
+    if (skipped.has(at) || doing.has(at)) continue;
+    setAside.delete(key);
+    again();
+  }
+}
+
+function leaveFor(job: CheckJob, at: string) {
+  taken.delete(job.key);
+  setAside.set(job.key, { at, job, again: () => pool.add(job) });
+}
+
 async function beat() {
   const before = told.state;
   const state = gate.state();
@@ -151,7 +174,8 @@ async function check(job: CheckJob) {
   doing.add(at);
   try {
     if (!(await mayRun(job.key))) return hold(job);
-    if (!skipped.has(at)) await draw(job);
+    if (elsewhere.has(at) || skipped.has(at)) return leaveFor(job, at);
+    await draw(job);
   } finally {
     doing.delete(at);
   }
@@ -228,7 +252,7 @@ async function drawShowcase(job: TokenJob, themes: Theme[]): Promise<{ readings:
 }
 
 async function showWork() {
-  if (showWorking) return;
+  if (showWorking || Date.now() < showAfter) return;
   showWorking = true;
   const aside: TokenJob[] = [];
   try {
@@ -246,38 +270,43 @@ async function showWork() {
       const done = () => ats.forEach((at) => doing.delete(at));
       ats.forEach((at) => doing.add(at));
       const may = await mayRun(job.key);
-      if (!may || ats.some((at) => skipped.has(at))) {
+      const beside = ats.some((at) => elsewhere.has(at));
+      if (!may || beside || ats.some((at) => skipped.has(at))) {
         done();
-        if (!may) putBack();
+        if (!may || beside) putBack();
+        if (beside) showAfter = Date.now() + ASK_AGAIN_MS;
         continue;
       }
-      const watch = clock.watch();
-      const themes = themesFor(showCtx.dark, variants);
-      let drawn: { readings: (Reading[] | null)[]; broken: boolean } | null = null;
       try {
-        drawn = await drawShowcase(todo, themes);
-      } catch {
-        await designsAnswer();
-      } finally {
-        watch.end();
-        done();
-      }
-      if (!drawn || drawn.broken) {
-        if ((await gate.fault(job.key, job.key, watch)) === 'tab') {
-          putBack();
-          continue;
-        }
-      } else gate.drew();
-      if (!drawn) {
-        if (showAgain(todo)) continue;
-        drawn = { readings: todo.showcase.map(() => null), broken: true };
-      }
-      if (drawn.broken && showAgain(todo)) continue;
-      for (const result of resultsOf(todo, themes, drawn.readings)) {
+        const watch = clock.watch();
+        const themes = themesFor(showCtx.dark, variants);
+        let drawn: { readings: (Reading[] | null)[]; broken: boolean } | null = null;
         try {
-          await withinLimit(() => api('POST', `token-rounds/${todo.runId}/checks`, checkBody(todo, result)));
+          drawn = await drawShowcase(todo, themes);
         } catch {
+          await designsAnswer();
+        } finally {
+          watch.end();
         }
+        if (!drawn || drawn.broken) {
+          if ((await gate.fault(job.key, job.key, watch)) === 'tab') {
+            putBack();
+            continue;
+          }
+        } else gate.drew();
+        if (!drawn) {
+          if (showAgain(todo)) continue;
+          drawn = { readings: todo.showcase.map(() => null), broken: true };
+        }
+        if (drawn.broken && showAgain(todo)) continue;
+        for (const result of resultsOf(todo, themes, drawn.readings)) {
+          try {
+            await withinLimit(() => api('POST', `token-rounds/${todo.runId}/checks`, checkBody(todo, result)));
+          } catch {
+          }
+        }
+      } finally {
+        done();
       }
     }
   } finally {
@@ -288,9 +317,8 @@ async function showWork() {
 
 export function queueTokenChecks(runs: Parameters<typeof pendingTokenChecks>[0], keys: DrawKeys, dark: boolean) {
   showCtx = { tokens: keys.tokens, dark };
-  const jobs = pendingTokenChecks(runs, shown, keys);
-  if (!jobs.length) return;
-  showQueue = jobs;
+  showQueue = pendingTokenChecks(runs, shown, keys);
+  if (!showQueue.length) return;
   showWork();
 }
 
@@ -322,7 +350,18 @@ async function recheck(job: ApprovedJob) {
   doing.add(at);
   try {
     await tellServer();
-    if (skipped.has(at)) return rechecked.giveUp(job.key);
+    if (elsewhere.has(at)) return rechecked.release(job.key);
+    if (skipped.has(at)) {
+      rechecked.giveUp(job.key);
+      setAside.set(job.key, {
+        at,
+        again: () => {
+          rechecked.again(job.key);
+          window.dispatchEvent(new Event(CHECKS_CHANGED));
+        },
+      });
+      return;
+    }
     await redraw(job);
   } finally {
     doing.delete(at);
@@ -394,7 +433,7 @@ async function recheckWork() {
       going.add(run);
       if (job.linked && !triedBefore(job)) continue;
       await run;
-      if (!job.first) await gap();
+      if (!job.first && !elsewhere.has(`${job.kind}/${job.name}`)) await gap();
     }
     await Promise.all(going);
   } finally {
@@ -425,6 +464,7 @@ export function RenderChecks({ project }: { project: Project | null }) {
     ctx = { tokens };
     const jobs = pendingChecks(runs, taken, tokens);
     gate.keepOnly(new Set(jobs.map((j) => j.key)));
+    for (const [key, { job }] of [...setAside]) if (job) setAside.delete(key);
     if (!jobs.length) return;
     pool.set(jobs);
   }, [runs, tokens]);

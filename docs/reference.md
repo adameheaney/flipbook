@@ -344,6 +344,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     tokenContrast.js    Measures text contrast from token values, for a tokens round with no showcase.
     browser.js          Finds the Edge or Chrome on the machine, starts it with no window and closes it.
     checker.js          Background checks: when to start and close that browser, and what waits for a check.
+    room.js             Whether the computer has room for more checking browsers.
     tokenCheck.js       Checks tokens.json on every read and save: a token's shape, aliases to tokens that do not
                         exist, alias loops and aliases to a token of another type.
     lint.js             The linter; deadCss.js finds the rules in an imported item's CSS that its

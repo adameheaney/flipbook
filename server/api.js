@@ -95,6 +95,8 @@ function runIdsOf(route, body) {
   return safely(() => optionRunIds(body.runId), []);
 }
 
+const BY_ITSELF = /^POST \/api\/(?:agent\/checker|checks|token-rounds\/[^/]+\/checks|load-problem|compiled|workspace\/check)$/;
+
 const KEPT = {
   'PUT /api/product': { file: 'product.md', read: S.getProduct },
   'PUT /api/design-brief': { file: 'design-brief.md', read: S.getDesignBrief },
@@ -475,6 +477,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser, itemsRead }
       }
       try {
         const url = new URL(req.url, 'http://localhost');
+        if (req.method !== 'GET' && !BY_ITSELF.test(`${req.method} ${url.pathname}`)) checker.used();
         const body = req.method === 'GET' ? {} : await readBody(req);
         const route = `${req.method} ${url.pathname}`;
         const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, itemsRead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });

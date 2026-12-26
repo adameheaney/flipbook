@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
 import { differ } from './differ.js';
+import { joined, sheetsOf } from './sheets.js';
 
 const LIMIT_MS = 30_000;
 const BOTH_MS = 45_000;
+const SHEET_MS = 45_000;
+const AT_ONCE = 3;
+const JOINING_MS = 3_000;
+const NO_TIME = 'There was no time left for it. Ask for it again.';
 const LOOK_MS = 120;
 const ARRIVING = { times: 3, limit: 2_500 };
 const SCROLLED = { times: 1, limit: 1_000 };
@@ -66,10 +71,48 @@ async function draw(hiddenWindow, origin, { path, width, from, piece, pieces }, 
 }
 
 const encoded = (picture) => picture.toPNG().toString('base64');
+const sized = (picture, scale) => (scale === 1 ? picture : picture.resize({ width: Math.round(picture.getSize().width * scale), quality: 'best' }));
 
 export async function shootPage(hiddenWindow, origin, what) {
   const { pictures, ...rest } = await draw(hiddenWindow, origin, what);
   return { ...rest, images: pictures.map(encoded) };
+}
+
+export const sheetUntil = () => Date.now() + SHEET_MS;
+
+export async function inTime(sheet, { shots }, until) {
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ heights: shots.map(() => 0), errors: shots.map(() => NO_TIME), images: [], places: [] }), until + JOINING_MS - Date.now());
+  });
+  try {
+    return await Promise.race([sheet, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function sheetPages(hiddenWindow, origin, { shots, piece, until = sheetUntil() }, pictureOf) {
+  const all = shots.map(() => ({ height: 0, error: NO_TIME }));
+  let next = 0;
+  const work = async () => {
+    while (next < shots.length && until - Date.now() > 1000) {
+      const n = next++;
+      const { path, width, scale } = shots[n];
+      const { error, height, pictures: [picture] } = await draw(hiddenWindow, origin, { path, width, from: 0, piece, pieces: 1 }, Math.min(LIMIT_MS, until - Date.now())).catch((e) => ({ error: e.message, height: 0, pictures: [] }));
+      const small = picture && !error ? sized(picture, scale) : null;
+      all[n] = { height, error: error || (small ? '' : 'It is empty.'), drawn: small && { n, bits: small.toBitmap(), ...small.getSize() } };
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  const drawn = all.map((a) => a.drawn).filter(Boolean);
+  const sheets = sheetsOf(drawn);
+  return {
+    heights: all.map((a) => a.height),
+    errors: all.map((a) => a.error),
+    images: sheets.map((s) => encoded(pictureOf(joined(s, drawn), { width: s.width, height: s.height }))),
+    places: sheets.map((s) => s.places.map((p) => drawn[p.i].n)),
+  };
 }
 
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {

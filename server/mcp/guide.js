@@ -23,8 +23,9 @@ flipbook_screenshot gives you pictures of a design as Flipbook draws it, with ev
 - theme "dark", width (390 for a phone), state (one example or state, by its id in spec.json), shell false (a scene without its app shell).
 - compare true: the design a component, scene or app shell had before it was built into the app, what the app draws now, and where the two differ. Use it after flipbook_library with action "built".
 - A tall page comes in pieces: the answer says how tall it is and which from to pass for the rest.
+- shots: several states in one call, each with its own theme and width, side by side on a few pictures, each up to its first 1,400px, and at 60% size from a width of 768 up. Ask for the states you check together this way, not one call each. Some models get large pictures shrunk (Claude before 4.7 does): if text is hard to read, ask for fewer shots at once, or one with state.
 
-The usual set: the default width in light and dark, and width 390. When a design failed to draw, the answer says why, and flipbook_checks says more.`;
+The usual set: the default width in light and dark, and width 390, then the main states with shots, and the one you doubt at full size with state. When a design failed to draw, the answer says why, and flipbook_checks says more.`;
 
 const screenshotsGuide = () => canShoot() ? SHOT_GUIDE : `Seeing what you drew
 Every design has its own page in Flipbook. It shows every example and state, and follows the files live:

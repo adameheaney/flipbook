@@ -97,8 +97,8 @@ describe('the connector an agent starts', () => {
   let server;
   const open = () => once(server.listen(pipePath(env)), 'listening');
   const heard = [];
-  const talk = (messages) => new Promise((resolve) => {
-    const child = spawn(process.execPath, [CONNECTOR], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const talk = (messages, given = env) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [CONNECTOR], { env: given, stdio: ['pipe', 'pipe', 'inherit'] });
     let text = '';
     child.stdout.on('data', (d) => (text += d));
     child.once('close', () => resolve(text.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))));
@@ -121,6 +121,12 @@ describe('the connector an agent starts', () => {
     assert.equal(by[1].serverInfo.version, '9.9.9');
     assert.ok(by[2].tools.some((t) => t.name === 'flipbook_overview'));
     assert.deepEqual(by[3], {});
+  });
+
+  test('says that the config folder is too deep, instead of an error code', { skip: process.platform === 'win32' && 'Windows uses a named pipe, whose name is always short' }, async () => {
+    const deep = path.join(TMP, 'deeper'.repeat(20));
+    const [{ error }] = await talk([{ id: 1, method: 'tools/call', params: { name: 'flipbook_overview' } }], { ...env, FLIPBOOK_CONFIG_DIR: deep });
+    assert.ok(error.message.includes(deep) && error.message.includes('FLIPBOOK_CONFIG_DIR'), error.message);
   });
 
   test('greets Flipbook before the first call, and keeps the session it gets', async () => {

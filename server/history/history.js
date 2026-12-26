@@ -133,7 +133,7 @@ function readAny(file) {
 }
 
 const inRound = (rel) => rel.startsWith('runs/');
-const readTracked = (root, rel) => (inRound(rel) && !TEXT.test(rel) ? readAny(path.join(root, rel)) : S.readText(path.join(root, rel)));
+const readTracked = (root, rel) => (inRound(rel) && !TEXT.test(rel) ? readAny(path.join(root, rel)) : S.readExact(path.join(root, rel)));
 
 const notRead = (file) => {
   throw new S.HttpError(409, `Flipbook could not open ${path.basename(file)}, so nothing was changed. Another program may hold it. Try again in a moment.`);
@@ -319,7 +319,7 @@ function keepStep(label, { ids, dirs, before, marksBefore, homesBefore }) {
   runTexts(ids, notKept);
   const changes = {};
   for (const rel of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (before[rel] !== after[rel]) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
+    if (before[rel] !== after[rel] && plain(before[rel] ?? null) !== plain(after[rel] ?? null)) changes[rel] = { before: before[rel] ?? null, after: after[rel] ?? null };
   }
   const runs = {};
   for (const id of ids) {
@@ -449,7 +449,7 @@ function write(changes, side, { stop = true } = {}) {
   S.compileTokens();
 }
 
-const plain = (text) => (text === null ? null : text.replace(/^﻿/, '').replace(/\r\n/g, '\n'));
+const plain = (text) => (text === null ? null : text.replace(/^﻿/, '').replace(/\r+\n/g, '\n'));
 
 const inOrder = (value) => (Array.isArray(value) ? value.map(inOrder) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, inOrder(value[k])])) : value);
 

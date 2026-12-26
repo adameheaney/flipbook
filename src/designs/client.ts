@@ -206,6 +206,10 @@ function setAside(one: Live, sure: boolean) {
   one.opts.onFail?.({ headline: `${one.opts.name} can't be drawn: ${why}`, where: '', details: '', check: sure ? 'The design never stops working' : 'The designs stopped answering', ...(sure ? {} : { lost: true }) });
 }
 
+function sayHeld() {
+  for (const one of live.values()) if (!one.aside) one.opts.onFail?.({ headline: `${one.opts.name} didn't load: a design that never stops working holds up every preview`, where: '', details: '', check: 'The previews did not start again', lost: true, held: true });
+}
+
 function lose(now: number) {
   const stuck = live.get(drawing);
   lostAt = triedAt = now;
@@ -226,6 +230,7 @@ function checkStuck() {
   const slept = now - lookedAt > PING_MS * 2;
   lookedAt = now;
   if (!ready) {
+    if (mends && lostAt && now - lostAt >= AGAIN_MS * 2) sayHeld();
     if (!mends || now - triedAt < (lostAt ? AGAIN_MS : FIRST_MS)) return;
     triedAt = now;
     retried = true;

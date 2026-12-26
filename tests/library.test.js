@@ -296,6 +296,15 @@ test('renaming, moving, deleting and leaving out a linked component keep the pag
   const first = await say('flipbook_library', { action: 'add', ids: ['Tag'] });
   assert.deepEqual(first.json().names, ['Tag']);
   assert.deepEqual((await linkAll()).added, [], 'what was not picked stays out');
+  const chipSpec = path.join(S.artifactDir('component', 'Chip'), 'spec.json');
+  fs.mkdirSync(path.dirname(chipSpec), { recursive: true });
+  fs.writeFileSync(chipSpec, '{ "name": ');
+  const spoiled = await addToLibrary({ ids: ['Chip'] });
+  assert.deepEqual(spoiled.added, []);
+  assert.match(spoiled.kept.join(), /Chip: .*components\/Chip\/spec\.json/);
+  assert.equal(fs.readFileSync(chipSpec, 'utf8'), '{ "name": ', 'a file that cannot be read is not written over');
+  fs.rmSync(path.dirname(chipSpec), { recursive: true });
+  S.forget();
   assert.deepEqual((await addToLibrary({ ids: ['Chip'] })).added, ['Chip'], 'unless it is asked for by name');
 
   const demo = path.join(S.artifactDir('component', 'Tag'), 'Tag.demo.tsx');

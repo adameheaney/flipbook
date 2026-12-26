@@ -1,7 +1,7 @@
 import path from 'node:path';
 import * as S from '../store.js';
 import { withDerived } from '../rounds/tokenRound.js';
-import { canDraw } from './agentState.js';
+import { canDraw, hungDesigns } from './agentState.js';
 import { isItemKind, isWide } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
 import { appReady } from '../app/guide.js';
@@ -84,8 +84,10 @@ export async function checks(args) {
     const hash = S.checkBasis();
     const window = S.checkWindow(S.listAllRuns(), hash);
     const wanted = run.variants.filter((v) => (!only || v.id === only) && S.variantWantsCheck(run, v, hash));
+    const stopped = hungDesigns();
+    const hung = (v) => stopped.includes(`${run.id}/${v.id}`);
     const soon = (v) => Boolean(run.import) || window.has(`${run.id}/${v.id}`);
-    return { soon: wanted.filter(soon), later: wanted.filter((v) => !soon(v)) };
+    return { hung: wanted.filter(hung), soon: wanted.filter((v) => !hung(v) && soon(v)), later: wanted.filter((v) => !hung(v) && !soon(v)) };
   };
   let run = S.getRun(runId);
   while (canDraw() && due(run).soon.length && Date.now() - started < limit) {
@@ -108,10 +110,11 @@ export async function checks(args) {
         ...(v.error ? { error: v.error } : {}),
       };
     });
-  const { soon, later } = due(run);
+  const { hung, soon, later } = due(run);
   const ids = (list) => list.map((v) => v.id).join(', ');
   const older = out.filter((v) => v.checked && !v.current).map((v) => v.variant);
   const notes = [];
+  if (hung.length) notes.push(`Not checked: the page that draws the designs stopped answering or closed while it drew ${ids(hung)}. Look in the code of ${ids(hung)} for a loop that never ends or a render that sets state every time, fix it, and write it again with flipbook_write_variant. In a browser such a design holds up every other preview too.`);
   if (older.length) notes.push(`What rendering found in ${older.join(', ')} predates the last change to the tokens or to the workspace's app folder.${canDraw() ? ' Call again in a moment.' : ''}`);
   if (!canDraw() && (soon.length || later.length)) notes.push(`Not rendered yet: ${ids([...soon, ...later])}. ${notDrawing()}`);
   else {

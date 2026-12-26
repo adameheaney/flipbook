@@ -112,6 +112,9 @@ test('a design that hangs the page is set aside, and the others are still checke
   await after(1);
   assert.equal(world.opened.length, 2);
   assert.deepEqual(say(true).skip, ['r1/a']);
+  assert.deepEqual(checker.hung(), ['r1/a'], 'the agent can be told which one');
+  world.keys = ['r1/a/1@x', 'r1/b/0@x'];
+  assert.deepEqual(checker.hung(), [], 'until it is written again');
 });
 
 test('a browser that does not start, or a page that never loads, is tried again later', async () => {

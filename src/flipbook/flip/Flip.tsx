@@ -324,7 +324,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   press.current = (key) => {
     if (key === 'ArrowRight') return flipTo(stepCard(strip, at, 1));
     if (key === 'ArrowLeft') return flipTo(stepCard(strip, at, -1));
-    if (key === 'M') return commenting ? talk.notes.setOn(!talk.notes.on) : undefined;
+    if (key === 'M') return commenting ? talk.notes.setOn(!talk.notes.on, true) : undefined;
     if (key === '[') return earlier?.();
     if (key === ']') return later?.();
     if (key === 'X') return strip.some((c) => c.id === NOW) && run ? flipTo(at === NOW ? before.current : NOW) : undefined;

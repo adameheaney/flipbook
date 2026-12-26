@@ -89,8 +89,8 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     add('overlap', [...new Set([...covered, ...overlapIn(doc, win)])], 3);
     add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
-    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind]);
     add('overflow', squeezedIn(doc, win, inWide).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
+    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind]);
   } finally {
     grid.remove();
   }

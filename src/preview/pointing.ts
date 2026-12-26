@@ -1,10 +1,11 @@
-import { SPOT_MOST, type Pointed, type Spot, type Tracked, type TrackedSpot } from '../designs/wire';
-import { rectOf } from './reachDom';
-import { boxIn, classesOf, findSpot, inShell, isWrapper, pathOf, tagOf, textOf, type Elem, type Fiber } from './spots';
+import { SPOT_MOST, type Pointed, type Spot, type Tracked, type TrackedSpot } from '../designs/wire.ts';
+import { rectOf } from './reachDom.ts';
+import { STEP_KEYS, boxIn, classesOf, findSpot, inShell, isWrapper, pathOf, spokenSpot, stepFrom, tagOf, textOf, type Elem, type Fiber } from './spots.ts';
 
 const SHOW_MS = 120;
 const MOVING_MS = 1000;
 const TAG_HIGH = 18;
+const HOW = 'Pick what you want changed. Arrow keys move through the design, Enter picks.';
 const HELD = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick'] as const;
 const CROSSHAIR = 'html, html *, html *::before, html *::after { cursor: crosshair !important; }';
 const LOOK = `
@@ -145,9 +146,25 @@ function outlineIn(win: Window, doc: Document) {
   };
 }
 
-export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: Pointed) => void; tracked: (now: Tracked) => void }) {
+function speakerIn(doc: Document) {
+  const host = doc.createElement('flipbook-keys');
+  host.dataset.spotlight = '';
+  host.tabIndex = 0;
+  host.setAttribute('role', 'application');
+  host.setAttribute('aria-label', HOW);
+  host.style.cssText = 'all: initial !important; position: fixed !important; inset: 0 auto auto 0 !important; inline-size: 1px !important; block-size: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important;';
+  const words = doc.createElement('span');
+  words.setAttribute('aria-live', 'assertive');
+  host.append(words);
+  doc.body.prepend(host);
+  return { host, say: (text: string) => void (words.textContent !== text && (words.textContent = text)) };
+}
+
+export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: Pointed) => void; tracked: (now: Tracked) => void; left: () => void }) {
   let on = false;
   let at: { x: number; y: number } | null = null;
+  let chosen: Element | null = null;
+  let speaker: ReturnType<typeof speakerIn> | null = null;
   let told = false;
   let sheet: CSSStyleSheet | null = null;
   let spots: TrackedSpot[] = [];
@@ -178,7 +195,7 @@ export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: P
     tell.tracked(now);
   };
   const run = (redrawn: boolean) => {
-    if (on && doc.body) outline.show(at ? usefulOf(doc.elementFromPoint(at.x, at.y), win) : null);
+    if (on && doc.body) outline.show(chosen?.isConnected ? chosen : at ? usefulOf(doc.elementFromPoint(at.x, at.y), win) : null);
     report(redrawn);
   };
   const follow = () => {
@@ -210,6 +227,7 @@ export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: P
   const move = (e: Event) => {
     if (!e.isTrusted) return;
     const { clientX: x, clientY: y } = e as PointerEvent;
+    chosen = null;
     at = { x, y };
     changes?.soon();
   };
@@ -218,22 +236,55 @@ export function pointingIn(win: Window, doc: Document, tell: { pointed: (what: P
     at = null;
     changes?.soon();
   };
+  const choices = () => Array.from(doc.body.querySelectorAll('*')).filter((el) => usefulOf(el, win) === el && el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0);
+  const press = (e: Event) => {
+    const { key, ctrlKey, metaKey, altKey } = e as KeyboardEvent;
+    if (!e.isTrusted || ctrlKey || metaKey || altKey) return;
+    const picks = key === 'Enter' || key === ' ';
+    const leaves = key === 'Escape' && !(e as KeyboardEvent).isComposing;
+    if (!picks && !leaves && !STEP_KEYS.includes(key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (leaves) return void ((e as KeyboardEvent).repeat || tell.left());
+    if (picks) return void ((e as KeyboardEvent).repeat || point(chosen?.isConnected ? chosen : doc.activeElement));
+    settle();
+    chosen = stepFrom(choices(), chosen, key);
+    if (!chosen) return;
+    chosen.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    speaker?.say(spokenSpot(chosen, labelOf(chosen)));
+    changes?.soon();
+  };
+  const focused = (e: Event) => {
+    const el = usefulOf(e.target, win);
+    if (!e.isTrusted || !el || !(e.target as Element).matches(':focus-visible')) return;
+    chosen = el;
+    changes?.soon();
+  };
+  const settle = () => {
+    if (doc.hasFocus() && (!doc.activeElement || doc.activeElement === doc.body)) speaker?.host.focus({ preventScroll: true });
+  };
   const listen = (how: 'addEventListener' | 'removeEventListener') => {
     for (const name of HELD) win[how](name, hold, { capture: true });
     win[how]('pointermove', move, { capture: true });
     win[how]('pointerout', leave, { capture: true });
+    win[how]('keydown', press, { capture: true });
+    win[how]('focusin', focused, { capture: true });
   };
   const setOn = (next: boolean) => {
     if (next === on) return;
     on = next;
     at = null;
+    chosen = null;
     told = false;
     listen(on ? 'addEventListener' : 'removeEventListener');
     if (on) {
       sheet = new (win as unknown as typeof globalThis).CSSStyleSheet();
       sheet.replaceSync(CROSSHAIR);
       doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+      speaker = speakerIn(doc);
     } else {
+      speaker?.host.remove();
+      speaker = null;
       doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((one) => one !== sheet);
       sheet = null;
       outline.drop();

@@ -51,6 +51,13 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | - and =, 0 | Zoom, and fit everything, with designs side by side |
 | Ctrl+Enter, Esc | Save or cancel what you are writing in Direction. Ctrl+Enter also asks for the change you wrote on a round |
 
+### With the keyboard, a screen reader or high contrast
+
+- When a button goes away with what it did, such as **Approve** or **Dismiss**, or a search result opens another page, the keyboard moves on to the page you are on.
+- Flipping to another design by key says which one shows. The room's list and the page are named regions.
+- In a high contrast (forced colors) theme, controls get outlines and what is selected gets the theme's highlight color. Color swatches keep their own colors.
+- In a very low window, such as at 400% zoom, a round scrolls as one page.
+
 ## Setup
 
 Setup fills the window the first time Flipbook starts, and when you choose **Start something new**. It also shows in Activity while a workspace has no tokens and no designs. You can leave it and come back.
@@ -131,7 +138,7 @@ Both lists work like Scenes, with **Waiting for you** in place of **In play**. C
 
 ### Comments on an element
 
-**Comment on an element**, the speech bubble at the top (or M), lets you ask for a small change to one thing in a design. Point at the design to see each element outlined, click one, write what should change and press Enter. Shift and Enter starts a new line. It is there for a component, a scene or an app shell, on an option of an open round and on the approved design's own page: not on **Now** in a round, not side by side, and not in a tokens round.
+**Comment on an element**, the speech bubble at the top (or M), lets you ask for a small change to one thing in a design. Point at the design to see each element outlined, click one, write what should change and press Enter. With the keyboard, Right and Left move through the design, Down and Up go into an element and back out, and Enter picks it. Esc, or M, stops choosing and leaves the design as it is, also when it has a menu or dialog open. Shift and Enter starts a new line. It is there for a component, a scene or an app shell, on an option of an open round and on the approved design's own page: not on **Now** in a round, not side by side, and not in a tokens round.
 
 - **On an approved design**, it starts a round with one option, a copy of the design, and makes the change there. The approved design stays as it is until you approve the option. The round stays until you approve or dismiss it, even when you stop the change. While your agent is still drawing a round of that design, or one waits for you, it asks you to settle that one first. A round that arrives while you are writing waits until you close the comment.
 - **It runs your agent once**, in the background: Claude Code or Codex, on your own sign-in and counting toward its usage. A pin on the element shows that it is working. You can keep looking around, and **Stop** ends it.

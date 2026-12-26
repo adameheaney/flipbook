@@ -1,0 +1,27 @@
+@media (forced-colors: active) {
+  :where(.fb-btn, .fb-chip, .fb-menu-btn, .fb-found, .fb-seg, .fb-switch, .fb-find, .fb-field input, .fb-field textarea, .fb-change-box, .fb-ways button, .fb-swatch label, .fb-ready button, .fb-face, .fb-shown > div) { outline: 1px solid ButtonBorder; outline-offset: -1px; }
+  :where(.fb-menu, .fb-dialog, .fb-toast, .fb-bubble, .fb-tip, .fb-pin, .fb-sheet, .fb-thumb, .fb-media, .fb-setup-card) { outline: 1px solid CanvasText; outline-offset: -1px; }
+
+  :is(.fb-seg button[aria-checked='true'], .fb-chip[aria-pressed='true'], .fb-icon[aria-pressed='true'], .fb-btn[aria-pressed='true'], .fb-rail > [aria-current], .fb-row[aria-current], .fb-menu:not([data-ticks]) > button[aria-checked='true'], .fb-pop > button[aria-pressed='true'], .fb-asks button[aria-pressed='true'], .fb-topics button[aria-pressed='true'], .fb-lines button[aria-pressed='true'], .fb-search [aria-selected='true'], .fb-token-option[aria-pressed='true']) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+
+    & :is(b, small, span, i, svg) { color: HighlightText !important; }
+    & .fb-row-face:not(:has(.fb-thumb)) { background: none; }
+  }
+
+  :is(.fb-card[aria-pressed='true'] .fb-thumb, .fb-tile:is([aria-current], [aria-pressed='true']) .fb-thumb, .fb-frame[data-on] .fb-thumb, .fb-cell[data-on] .fb-thumb, .fb-feelings > button[aria-pressed='true'] .fb-media) { outline: 4px solid Highlight; outline-offset: 0; }
+  :is(.fb-token, .fb-ramp button, .fb-job, .fb-busy, .fb-use):is([aria-pressed='true'], [aria-current], [data-on]) { outline: 3px solid Highlight; outline-offset: -3px; }
+  :is(.fb-token, .fb-ramp button, .fb-job, .fb-busy):focus-visible { outline: 3px dashed CanvasText; }
+
+  .fb-switch i { background: ButtonText; }
+  .fb-switch[aria-checked='true'] { forced-color-adjust: none; background: Highlight; & i { background: HighlightText; } }
+
+  :is(.fb-face, .fb-swatch label, .fb-ready button, .fb-shown, .fb-dot) { forced-color-adjust: none; }
+  .fb-dot { background: Highlight; }
+  .fb-slider input {
+    &::-webkit-slider-runnable-track { background: ButtonText; }
+    &::-webkit-slider-thumb { background: Highlight; outline: 2px solid ButtonText; }
+  }
+}

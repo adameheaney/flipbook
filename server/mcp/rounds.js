@@ -93,7 +93,7 @@ function startTokensRound(args) {
     variants: ids,
     ...(picks.length ? { refines: picks.map((p) => `variant ${p.variant.toUpperCase()} of ${p.runId}`) } : {}),
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
-    next: `Choose the tokens the request means and, unless the brief says Flipbook draws its specimen sheet, a showcase, then write tokens.json (and showcase.txt) in ${ids.length === 1 ? 'the variant\'s folder' : `each of the ${ids.length} variants' folders`} (folders) and call flipbook_write_variant (runId ${run.id}, variant ${ids.join(', ')})${ids.length > 1 ? ', with the plan on the first' : ''}. Then flipbook_checks.`,
+    next: `Choose the tokens the request means and, unless the brief says Flipbook draws its specimen sheet, a showcase, then write tokens.json (and showcase.txt) in ${ids.length === 1 ? 'the variant\'s folder' : `each of the ${ids.length} variants' folders`} (folders) and call flipbook_write_variant (runId ${run.id}, variant ${ids.join(', ')})${ids.length > 1 ? ', with the plan on the first' : ''}. Then flipbook_checks, and look at each one (view) before you show the person.`,
     folders: Object.fromEntries(ids.map((id) => [id, folderWord(S.variantDir(run.id, id))])),
     brief: 'The next text is the brief: the product description and design brief when written, every token with its values and what it reaches, the approved items with their examples and states, and the request. How a tokens round works follows it.',
     ...(fitted.cut.length ? { leftOut: `${LEFT_OUT} ${fitted.cut.join('; ')}. Each place in the brief says how to read it.` } : {}),
@@ -271,6 +271,7 @@ function writeTokensVariant(runId, variant, args) {
     changes: v?.changes || [],
     showcase: (derived.showcase || []).map(entryLine),
     ...(v?.error ? { error: v.error } : {}),
+    ...(v?.status === 'ready' ? { view: viewUrl({ kind: 'tokens', runId, variant }) } : {}),
     ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : {}),
     next: S.getRun(runId).specimen ? SPECIMEN_NEXT : canDraw() ? 'The app draws the showcase with it and checks it now. Call flipbook_checks for what it found.' : notDrawing(),
   });

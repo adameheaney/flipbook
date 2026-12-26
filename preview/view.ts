@@ -1,12 +1,11 @@
-import { mountDesign, nextFrameName, warmDesigns, type Design } from '../src/designs/client';
-import { FRAME_ALLOW, FRAME_SANDBOX, frameUrl } from '../src/designs/address';
-import type { Settled } from '../src/designs/wire';
+import { mountDesign, warmDesigns, type Design } from '../src/designs/client';
 import { cropFrame, frameOn, rebase, startFraming, viewOf } from '../src/preview/frameFit';
 import { announceCompiled } from '../src/preview/compiledDesign';
 import { subscribeEvents } from '../src/sharedEvents';
-import { parsePicture, parseViewAddress, viewDir, VIEW_PREFIX, type ViewAddress } from '../src/viewAddress';
+import { parsePicture, parseTokenSet, parseViewAddress, viewDir, VIEW_PREFIX, type ViewAddress } from '../src/viewAddress';
 import { isItemKind, isWide, kindOfSection } from '../src/kinds';
 import { spoken } from '../src/flipbook/shell/places';
+import { frames, loaded, newFrame, NOT_DRAWN, settle as settled } from './frames';
 import { showPicture } from './picture';
 import { makeRoom } from './windowBar';
 import { changesLook, dsImports, filesUrl, fittedHeight, keptDir, printOf, screenHeight, screensOf, type FilesBody, type ViewScreen } from '../src/viewScreens';
@@ -16,20 +15,10 @@ const LIVE_TOPICS = ['tokens', 'standards', 'artifacts', 'runs'];
 const COALESCE_MS = 150;
 const REFIT_MS = 200;
 const DEPTH = 3;
-const SETTLE_MOST_MS = 90_000;
 
 const root = document.documentElement;
 const room = makeRoom();
 const { page, host, high, say } = room;
-
-function newFrame(title: string): HTMLIFrameElement {
-  const el = document.createElement('iframe');
-  el.name = nextFrameName();
-  el.title = title;
-  el.setAttribute('sandbox', FRAME_SANDBOX);
-  el.allow = FRAME_ALLOW;
-  return el;
-}
 
 const frame = newFrame('Design');
 frame.id = 'frame';
@@ -37,22 +26,11 @@ const sheet = document.createElement('div');
 sheet.className = 'view-sheet';
 sheet.append(frame);
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const frames = (n: number) =>
-  new Promise<void>((r) => {
-    const step = () => (n-- <= 0 ? r() : requestAnimationFrame(step));
-    step();
-  });
-const loaded = (el: HTMLIFrameElement) =>
-  new Promise<void>((r) => {
-    el.addEventListener('load', () => r(), { once: true });
-    el.src = frameUrl();
-  });
-
 function problemOf(pathname: string): string {
   if (!pathname.startsWith(VIEW_PREFIX)) return 'This is not a view address.';
   const [section, name, sub, runId] = pathname.slice(VIEW_PREFIX.length).split('/');
   if (!section) return 'The address does not say what kind of design to show.';
+  if (section === 'tokens') return 'A tokens round is shown one variant at a time, as /view/tokens/round/<runId>/<variant>.';
   if (!kindOfSection(section)) return `"${section}" is not a kind of design. Use components, scenes or shells.`;
   if (!name) return 'The address does not name a design.';
   if (sub && sub !== 'round') return `After the name, only /round/<runId>/<variant> may follow, not "/${sub}".`;
@@ -159,16 +137,7 @@ function start(addr: ViewAddress) {
 
   let mounted: Design | null = null;
 
-  const nothing: Settled = { drawn: false, failure: '', height: 0 };
-  const settle = async (design: Design | null, id: number): Promise<Settled> => {
-    const until = Date.now() + SETTLE_MOST_MS;
-    while (design && id === draws && Date.now() < until) {
-      const now = await design.settled().catch(() => null);
-      if (now) return now;
-      await sleep(1000);
-    }
-    return nothing;
-  };
+  const settle = (design: Design | null, id: number) => settled(design, () => id === draws);
 
   const matchPaper = async (id: number) => {
     const seen = await mounted?.measure().catch(() => null);
@@ -180,7 +149,7 @@ function start(addr: ViewAddress) {
     await frames(2);
     if (id !== draws) return;
     if (drawn && !addr.width) await matchPaper(id);
-    finish(id, drawn ? failure : 'The design did not draw within 25 seconds.');
+    finish(id, drawn ? failure : NOT_DRAWN);
   };
 
   const drawGrid = () => {
@@ -277,7 +246,7 @@ function start(addr: ViewAddress) {
     await frames(2);
     if (id !== draws) return;
     stack.style.minBlockSize = '';
-    finish(id, all.every((one) => one.drawn) ? (all.find((one) => one.failure)?.failure ?? '') : 'The design did not draw within 25 seconds.');
+    finish(id, all.every((one) => one.drawn) ? (all.find((one) => one.failure)?.failure ?? '') : NOT_DRAWN);
   };
 
   const drawWide = async () => {
@@ -422,6 +391,8 @@ function start(addr: ViewAddress) {
 
 const addr = parseViewAddress(location.pathname, location.search);
 const picture = parsePicture(location.pathname, location.search);
+const tokenSet = parseTokenSet(location.pathname, location.search);
 if (addr) start(addr);
 else if (picture) showPicture(picture, room, () => showProblem('The picture is not in the mood board’s folder any more.', false));
+else if (tokenSet) void import('./tokenSet').then((m) => m.showTokenSet(tokenSet, room));
 else showProblem(problemOf(location.pathname));

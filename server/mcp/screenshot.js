@@ -5,14 +5,28 @@ import { shoot } from '../host.js';
 import { isWide } from '../kinds.js';
 import { clampWidth, viewOrigin, viewPath } from '../viewAddress.js';
 import { designBehind, exampleIds } from '../versions.js';
-import { KIND, NAME, RUN, VARIANT, fail, kindOf, str } from './kit.js';
+import { NAME, ROUND_KIND, RUN, VARIANT, fail, kindOf, str } from './kit.js';
 
 export const PIECE = 1400;
 export const PIECES = 3;
 
+async function tokenSet(args) {
+  const variant = args.variant ? String(args.variant).toLowerCase() : '';
+  if (args.compare) return fail('compare is for a design built into the app, not for tokens.');
+  if (!args.runId || !variant) return fail('For a variant of a tokens round, pass kind "tokens" with runId and variant.');
+  const run = S.getRun(S.checkRunId(String(args.runId)));
+  if (run.kind !== 'tokens') return fail(`That round is about the ${run.kind === 'page' ? 'scene' : run.kind} ${run.name}, not tokens.`);
+  const has = run.variants.find((v) => v.id === variant);
+  if (!has) return fail(`That round has no variant ${variant}. It has ${run.variants.map((v) => v.id).join(', ')}.`);
+  if (has.status !== 'ready') return fail(`Variant ${variant} cannot be drawn: ${has.error || 'it is not finished yet. Write its tokens.json, then call flipbook_write_variant.'}`);
+  const width = clampWidth(args.width) ?? ((run.showcase || []).some((e) => isWide(e.kind)) ? 1440 : 1180);
+  return pictures({ kind: 'tokens', runId: run.id, variant, theme: args.theme, width, state: args.state ? String(args.state) : undefined, live: false }, `Tokens, variant ${variant}`, args);
+}
+
 export async function screenshot(args) {
+  if (String(args.kind || '').trim().toLowerCase() === 'tokens') return tokenSet(args);
   const kind = kindOf(args.kind);
-  if (!kind) return fail('kind is component, scene or shell.');
+  if (!kind) return fail('kind is component, scene, shell or tokens.');
   const name = S.checkName(String(args.name || ''));
   const variant = args.variant ? String(args.variant).toLowerCase() : '';
   if (args.compare && (args.runId || variant)) return fail('compare is for what the app draws now against the design it was built from. Leave runId and variant out.');
@@ -25,14 +39,21 @@ export async function screenshot(args) {
     if (has.status !== 'ready') return fail(`Variant ${variant} is not finished yet: write its files, then call flipbook_write_variant.`);
   } else if (!fs.existsSync(path.join(S.artifactDir(kind, name), `${name}.tsx`))) return fail(`${name} has no approved design yet. Pass runId and variant to see a variant of a round.`);
   const width = clampWidth(args.width) ?? (isWide(kind) ? 1440 : 1180);
-  const from = Math.max(0, Math.round(Number(args.from) || 0));
   const address = { kind, name, runId: args.runId, variant, theme: args.theme, width, state: args.state ? String(args.state) : undefined, shell: args.shell, live: false };
-  if (args.compare) return compared({ kind, name, theme: args.theme, width, state: address.state, shell: args.shell, live: false }, from);
+  if (args.compare) return compared({ kind, name, theme: args.theme, width, state: address.state, shell: args.shell, live: false }, startOf(args));
+  return pictures(address, `${name}${variant ? `, variant ${variant}` : ''}`, args);
+}
+
+const startOf = (args) => Math.max(0, Math.round(Number(args.from) || 0));
+
+async function pictures(address, what, args) {
+  const { width } = address;
+  const from = startOf(args);
   const { images, height, error } = await shoot({ path: viewPath(address), width, from, piece: PIECE, pieces: PIECES });
   if (error) return fail(`It did not draw: ${error}`);
   if (!images.length) return fail(`The page is ${height}px tall, so there is nothing at ${from}px.`);
   const end = Math.min(height, from + images.length * PIECE);
-  const said = [`${name}${variant ? `, variant ${variant}` : ''}, ${args.theme === 'dark' ? 'dark' : 'light'}, ${width}px wide. The page is ${height}px tall; ${images.length === 1 ? 'this picture shows' : `these ${images.length} pictures show, top to bottom,`} ${from} to ${end}px.`, ...(end < height ? [`Call again with from: ${end} for the rest.`] : [])].join(' ');
+  const said = [`${what}, ${args.theme === 'dark' ? 'dark' : 'light'}, ${width}px wide. The page is ${height}px tall; ${images.length === 1 ? 'this picture shows' : `these ${images.length} pictures show, top to bottom,`} ${from} to ${end}px.`, ...(end < height ? [`Call again with from: ${end} for the rest.`] : [])].join(' ');
   return { content: [{ type: 'text', text: said }, ...images.map((data) => ({ type: 'image', data, mimeType: 'image/png' }))] };
 }
 
@@ -77,18 +98,18 @@ async function compared(address, from) {
 export const SCREENSHOT_TOOL = {
   name: 'flipbook_screenshot',
   title: 'See a design',
-  description: 'Pictures of a design as Flipbook draws it, with every example and state: the approved one (kind, name) or a variant of a round (with runId and variant), or with compare, the design beside what the app draws now. Look at it before you show it to the person.',
+  description: 'Pictures of a design as Flipbook draws it, with every example and state: the approved one (kind, name) or a variant of a round (with runId and variant), or with compare, the design beside what the app draws now. With kind tokens, a variant of a tokens round on its showcase and a sample sheet. Look at it before you show it to the person.',
   inputSchema: {
     type: 'object',
-    required: ['kind', 'name'],
+    required: ['kind'],
     properties: {
-      kind: KIND,
-      name: NAME,
+      kind: ROUND_KIND,
+      name: { ...NAME, description: `${NAME.description} Not for tokens.` },
       runId: RUN,
       variant: VARIANT,
       theme: str('light (default) or dark', { enum: ['light', 'dark'] }),
       width: { type: 'integer', minimum: 200, maximum: 3000, description: 'The width it is drawn in. Default 1440 for a scene or shell and 1180 for a component. 390 is a phone.' },
-      state: str('Only this example or state, by its id in spec.json.'),
+      state: str('Only this example or state, by its id in spec.json. For tokens, one part: the number of a showcase entry, or sample.'),
       shell: { type: 'boolean', description: 'false draws a scene without its app shell.' },
       compare: { type: 'boolean', description: 'true, for a design built into the app: the design it was built from, what the app draws now, and where they differ. Without runId.' },
       from: { type: 'integer', minimum: 0, description: 'Where to start on a tall page, in px from its top.' },

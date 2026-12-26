@@ -49,7 +49,7 @@ src/lucideCore.ts       createLucideIcon on its own, so a design's icons are dra
 src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe document (isolated CSS and forced states), all sharing the designs page's one copy of React, Motion and the icons.
                         preview/view.html is each design's own page, at its view address (see View addresses below), and in the
                         desktop app the window of a mood board picture (preview/picture.ts, at /view/picture/<file>);
-                        preview/windowBar.ts draws the bar of such a window.
+                        preview/windowBar.ts draws the bar of such a window. preview/tokenSet.tsx draws a variant of a tokens round there.
                         preview/checks.html (src/checks/checksPage.tsx) is the page the background checker opens.
                         A preview never imports a design file itself: it asks /api/compiled for the design's .demo.tsx
                         (src/preview/compiledDesign.ts) and imports the module address the answer gives, or shows the answer's
@@ -461,6 +461,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 ```
 /view/<components|scenes|shells>/<Name>                          the approved design
 /view/<components|scenes|shells>/<Name>/round/<runId>/<variant>  a variant of a round
+/view/tokens/round/<runId>/<variant>                             a variant of a tokens round
 ```
 
 | Query | Effect |
@@ -472,6 +473,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `shell=0` | A scene without its app shell. |
 | `tune=<knob>:<value>;...` | Draw with those knobs tuned, by knob id (as **Tune** sets them). |
 | `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. |
+| `state=<n>` or `state=sample` | A variant of a tokens round: only that entry of the showcase, by its number, or only the sample sheet. By default the whole showcase, then the sheet. Of the other options, a tokens round takes `theme`, `width` and `live=0`. |
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 
 When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. Over MCP, `flipbook_write_variant`, `flipbook_start_round` and `flipbook_open` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.

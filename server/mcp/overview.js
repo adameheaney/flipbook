@@ -16,7 +16,7 @@ import { flipbookOrigin, viewUrl } from './kit.js';
 import { inApp } from '../host.js';
 import { picksWithContext, withTuning, tunedWithContext } from './selection.js';
 
-const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round.';
+const VIEW_IN_APP = 'flipbook_screenshot shows you a design: kind and name for the approved one, with runId and variant for one of a round (kind tokens for a tokens round).';
 const VIEW_ABOUT = 'Its own page: every example and state. Add theme=dark, width=<px>, state=<id> or shell=0; flipbook_guide topic "screenshots" says how.';
 
 export function roundSummary(run) {

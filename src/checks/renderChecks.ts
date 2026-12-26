@@ -219,6 +219,9 @@ const pool = makeChecks<CheckJob>(CHECK_POOL, check);
 const shown = new Set<string>();
 const showTries = new Map<string, number>();
 let showQueue: TokenJob[] = [];
+let showWanted = new Set<string>();
+const tokenKeysOf = (jobs: TokenJob[]) => new Set(jobs.flatMap((j) => j.variants.map((v) => v.key)));
+const wantedStill = (job: TokenJob) => job.variants.some((v) => showWanted.has(v.key));
 let showCtx = { tokens: '', dark: false };
 let showWorking = false;
 
@@ -228,6 +231,7 @@ function showAgain(job: TokenJob): boolean {
   if (n >= CHECK_TRIES) return false;
   setTimeout(() => {
     job.variants.forEach((v) => shown.delete(v.key));
+    if (!wantedStill(job)) return;
     showQueue.push(job);
     showWork();
   }, retryDelay(n));
@@ -324,7 +328,7 @@ async function showWork() {
       }
     }
   } finally {
-    showQueue.push(...aside.filter((job) => !showQueue.some((j) => j.key === job.key)));
+    showQueue.push(...aside.filter((job) => wantedStill(job) && !showQueue.some((j) => j.key === job.key)));
     showWorking = false;
   }
 }
@@ -336,6 +340,7 @@ export function queueTokenChecks(runs: Parameters<typeof pendingTokenChecks>[0],
     setAside.delete(key);
     drop();
   }
+  showWanted = tokenKeysOf(pendingTokenChecks(runs, new Set(), keys));
   showQueue = pendingTokenChecks(runs, shown, keys);
   if (!showQueue.length) return;
   showWork();

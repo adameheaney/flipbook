@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canvasWaker, oncePerRefresh } from '../src/designs/clock.ts';
+import { canvasWaker, oncePerRefresh, wakeOnChange } from '../src/designs/clock.ts';
 
 function fakeWindow() {
   let asked = [];
@@ -73,4 +73,34 @@ test('after its steps the clock wakes the frames that hold a canvas, with one wa
     if (now === 3) drawing.waiting.clear();
   }
   assert.deepEqual([drawing.woken(), drawing.waiting.size, plain.woken()], [3, 1, 0]);
+});
+
+test('a change in a design wakes its frame, with one wake waiting, until the design goes', () => {
+  const waiting = new Set();
+  let count = 0;
+  let changed;
+  let watched;
+  class MutationObserver {
+    constructor(tell) {
+      changed = tell;
+    }
+    observe(doc, what) {
+      watched = [doc, what];
+    }
+    disconnect() {
+      changed = () => {};
+    }
+  }
+  const win = { MutationObserver, requestAnimationFrame: () => (waiting.add(++count), count), cancelAnimationFrame: (id) => waiting.delete(id) };
+  const doc = {};
+  const stop = wakeOnChange(win, doc);
+  assert.equal(watched[0], doc);
+  assert.deepEqual(watched[1], { subtree: true, childList: true, attributes: true, characterData: true });
+  assert.equal(count, 0);
+  changed();
+  changed();
+  assert.deepEqual([count, waiting.size], [2, 1]);
+  stop();
+  changed();
+  assert.equal(count, 2);
 });

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { TMP, put, resetRoot } from './setup.js';
 import * as S from '../server/store.js';
-import { STUCK_MS, FIRST_WORD_MS, HELP_AGAIN_MS, HELP_FROM, IDLE_MS, LEFT_MS, RETRY_MS, SILENT_MS, UNUSED_MS, checkKeys, makeChecker } from '../server/checks/checker.js';
+import { STUCK_MS, FIRST_WORD_MS, HELP_AGAIN_MS, HELP_FROM, IDLE_MS, JUST_DRAWN_MS, LEFT_MS, RETRY_MS, SILENT_MS, UNUSED_MS, checkKeys, makeChecker } from '../server/checks/checker.js';
 import { CORES, HELPERS, START, STAY, makeRoom } from '../server/checks/room.js';
 import { browserEnv, browserPaths, findBrowser, ownerOf, sweepProfiles } from '../server/checks/browser.js';
 import { canDraw, setChecker } from '../server/mcp/agentState.js';
@@ -284,6 +284,23 @@ test('more browsers help with a long queue, and each design is drawn by one of t
   assert.equal(world.opened.length, 1 + HELPERS);
 });
 
+test('a design one browser just finished is not drawn by another from an older list, unless it changed', async () => {
+  const { world, checker, after, from } = await helped();
+  from(1, ['r1/v1']);
+  from(1);
+  assert.deepEqual(from(0, ['r1/v1']).elsewhere, ['r1/v1']);
+  assert.deepEqual(from(1, ['r1/v1']).elsewhere, [], 'its own second try');
+  from(1);
+  world.keys = world.keys.map((key) => (key.startsWith('r1/v1/') ? `${key}-new` : key));
+  checker.changed();
+  await after(1);
+  assert.deepEqual(from(0, ['r1/v1']).elsewhere, []);
+  from(0);
+  assert.deepEqual(from(1, ['r1/v1']).elsewhere, ['r1/v1']);
+  await after(JUST_DRAWN_MS);
+  assert.deepEqual(from(1, ['r1/v1']).elsewhere, []);
+});
+
 test('a short queue, or a busy computer, gets one browser', async () => {
   assert.equal((await helped(HELP_FROM - 1)).world.opened.length, 1);
   const full = setup({ keys: many(HELP_FROM), room: { look: () => {}, toStart: () => false, toStay: () => true } });
@@ -370,7 +387,7 @@ test('there is room only on a computer with cores and memory to spare', () => {
   seen.cores = CORES - 1;
   assert.equal(room.toStart(), false);
   seen.cores = CORES;
-  pass(30, 70);
+  pass(40, 60);
   assert.equal(room.toStart(), false);
   assert.equal(room.toStay(), true);
   pass(5, 95);

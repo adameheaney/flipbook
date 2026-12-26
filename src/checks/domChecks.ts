@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under, withoutAddress } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -583,7 +583,8 @@ export function drawnLines(doc: Document, win: Window): string[] {
   const stages = Array.from(doc.querySelectorAll('.pv-stage'));
   const inside = (root: Element) => Array.from(root.querySelectorAll('*'));
   const outside = outsideStages(doc).filter((c) => !stages.some((s) => c.contains(s))).flatMap((c) => [c, ...inside(c)]);
-  return [...stages.map((s) => [inside(s), s] as const), [outside, doc.documentElement] as const].flatMap(([els, from]) => [...lookOf(els, from, win), ...saidBy(els, from, win)]);
+  const [address = ''] = /^[a-z][\w+.-]*:\/\/[^/]*/i.exec(doc.baseURI) ?? [];
+  return [...stages.map((s) => [inside(s), s] as const), [outside, doc.documentElement] as const].flatMap(([els, from]) => [...lookOf(els, from, win), ...saidBy(els, from, win)]).map((line) => withoutAddress(line, address));
 }
 
 function saidBy(els: Element[], from: Element, win: Window): string[] {

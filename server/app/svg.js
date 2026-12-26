@@ -8,11 +8,12 @@ import { bundlerConfigs, packageRoot } from './styles.js';
 const named = (p) => p.key?.name ?? p.key?.value;
 const literal = (v) => (v?.type === 'Literal' && ['string', 'number', 'boolean'].includes(typeof v.value) ? v.value : undefined);
 
-const MOST = { repeats: 2, quantifiers: 3, choices: 3, deep: 3, steps: 100_000 };
+const MOST = { repeats: 2, quantifiers: 3, groups: 3, choices: 20, mixed: 6, deep: 3, steps: 100_000 };
+const tooMany = (groups, choices) => groups > MOST.groups || choices > (groups > 1 ? MOST.mixed : MOST.choices);
 function byPattern({ pattern, flags }) {
   const plain = pattern.replace(/\\./g, '').replace(/\[[^\]]*\]/g, '');
   const count = (re) => (plain.match(re) ?? []).length;
-  if (/\)[*+?{]|\(\?/.test(plain) || count(/[*+{]/g) > MOST.repeats || count(/[*+{?]/g) > MOST.quantifiers || count(/\([^()]*\|/g) > MOST.choices) return null;
+  if (/\)[*+?{]|\(\?/.test(plain) || count(/[*+{]/g) > MOST.repeats || count(/[*+{?]/g) > MOST.quantifiers || tooMany(count(/\(/g), count(/\|/g))) return null;
   try {
     const re = new RegExp(pattern, flags.replace(/[gy]/g, ''));
     return (file) => re.test(slash(file)) || re.test(slash(file).replaceAll('/', '\\'));
@@ -26,7 +27,7 @@ function byGlob(glob, dir) {
   const own = slash(glob).replace(slash(dir), '');
   const plain = own.replace(/\{[^{}*]*\}/g, '');
   if (/[?[\](){}]|^!/.test(plain) || /\{[^{}]*\.\./.test(own)) return null;
-  if ((own.match(/\{/g) ?? []).length > MOST.choices || (own.match(/\*\*/g) ?? []).length > MOST.deep || own.split('/').some((part) => part !== '**' && (part.match(/\*/g) ?? []).length > MOST.repeats)) return null;
+  if (tooMany(own.split('{').length - 1, own.split(',').length - 1) || (own.match(/\*\*/g) ?? []).length > MOST.deep || own.split('/').some((part) => part !== '**' && (part.match(/\*/g) ?? []).length > MOST.repeats)) return null;
   const absolute = slash(glob.startsWith('**') ? glob : path.resolve(dir, glob));
   const source = absolute
     .split(/(\*\*\/|\*\*|\*|\{[^{}]*\})/)
@@ -100,11 +101,18 @@ export function svgSettings(name, text, major = 4) {
   const step = () => {
     if (++steps > MOST.steps) throw new Error('too much to read');
   };
+  const parts = (node) => Object.entries(node).filter(([key]) => !(key === 'type' || (!node.computed && ((node.type === 'Property' && key === 'key') || (node.type === 'MemberExpression' && key === 'property'))) || (node.type === 'VariableDeclarator' && key === 'id'))).map(([, value]) => value);
+  const used = new Set();
+  const twice = new Set();
   const collect = (node) => {
     if (!node || typeof node !== 'object') return;
     step();
-    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) vars.set(node.id.name, node.init);
-    for (const value of Object.values(node)) collect(value);
+    if (node.type === 'Identifier') used.add(node.name);
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init) {
+      if (vars.has(node.id.name)) twice.add(node.id.name);
+      vars.set(node.id.name, node.init);
+    }
+    for (const value of parts(node)) collect(value);
   };
   const real = (node) => {
     for (let i = 0; i < 5 && node?.type === 'Identifier' && vars.has(node.name); i++) node = vars.get(node.name);
@@ -129,9 +137,9 @@ export function svgSettings(name, text, major = 4) {
     for (const each of list.map(real)) {
       walk(each, [...scope, ...taken], onlyAsked);
       if (each?.type !== 'ObjectExpression') taken = [...taken, null];
-      else if (!given(each, 'resourceQuery')?.regex) {
+      else if (!given(each, 'resourceQuery')?.regex && !fromStyles(given(each, 'issuer'))) {
         const own = scopeOf(each, { dir, text });
-        taken = [...taken, own.length && !own.includes(null) ? (file) => !own.every((fits) => fits(file)) : null];
+        taken = [...taken, (file) => !own.every((fits) => !fits || fits(file))];
       }
     }
   };
@@ -141,11 +149,18 @@ export function svgSettings(name, text, major = 4) {
       walk(p.value, [...scope, key === undefined ? null : byGlob(key.includes('/') ? key : `**/${key}`, dir)], onlyAsked);
     }
   };
+  const inside = new Set();
   const walk = (node, scope = [], onlyAsked = false) => {
     if (!node || typeof node !== 'object') return;
     step();
     if (Array.isArray(node)) return node.forEach((n) => walk(n, scope, onlyAsked || keepsAddress(node)));
-    if (node.type === 'Identifier' && vars.has(node.name) && scope.length && scope.length < 20) return walk(real(node), scope, onlyAsked);
+    if (node.type === 'Identifier') {
+      if (!vars.has(node.name) || inside.has(node.name)) return;
+      inside.add(node.name);
+      walk(vars.get(node.name), scope, onlyAsked);
+      return void inside.delete(node.name);
+    }
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && vars.has(node.id.name) && used.has(node.id.name)) return;
     if (node.type === 'Literal' && node.value === '@svgr/webpack' && !onlyAsked && scope.length) rules.push(scope);
     if (node.type === 'Property' && !node.computed) {
       const value = real(node.value);
@@ -162,10 +177,11 @@ export function svgSettings(name, text, major = 4) {
       if (node.properties.some((p) => ['use', 'loader', 'loaders', 'rules', 'oneOf'].includes(named(p)))) scope = [...scope, ...scopeOf(node, { dir, text }), ...(fromStyles(given(node, 'issuer')) || !everywhere(given(node, 'condition')) ? [null] : [])];
     }
     if (node.type === 'CallExpression' && /svgr/i.test(node.callee?.name ?? '')) plugin(real(node.arguments[0]), /^plugin/i.test(node.callee.name));
-    for (const [key, value] of Object.entries(node)) if (key !== 'type') walk(value, scope, onlyAsked);
+    for (const value of parts(node)) walk(value, scope, onlyAsked);
   };
   try {
     collect(program.body);
+    for (const name of twice) vars.delete(name);
     walk(program.body);
   } catch {
     rules.length = 0;

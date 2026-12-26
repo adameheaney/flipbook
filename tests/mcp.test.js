@@ -1050,7 +1050,7 @@ describe('health, size and what reaches the agent', () => {
 
   test('a round a later one replaced is not told as open, as in the app', async () => {
     resetRoot();
-    const { openRound, openTokenRounds, runsByItem } = await import('../src/status.ts');
+    const { drawingRounds, waitingRounds } = await import('../src/flipbook/shell/places.ts');
     const made = (n, name, more = {}) => S.saveStoredRun({ id: `202001010000${String(n).padStart(2, '0')}-open`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:${String(n).padStart(2, '0')}.000Z`, variants: [{ id: 'a', status: 'ready' }], ...more });
     const idOf = (n) => `202001010000${String(n).padStart(2, '0')}-open`;
     const pick = (n) => ({ picks: [{ runId: idOf(n), variant: 'a', note: '' }] });
@@ -1066,12 +1066,30 @@ describe('health, size and what reaches the agent', () => {
     const all = S.listAllRuns();
     const open = S.openRounds().map((r) => r.id);
     assert.deepEqual(open, [9, 8, 5, 4].map(idOf));
-    const inApp = [...openTokenRounds(all), ...[...runsByItem(all).values()].filter((list) => list[0].kind !== 'tokens').map(openRound).filter(Boolean)];
+    const inApp = [...waitingRounds(all), ...drawingRounds(all)];
     assert.deepEqual(inApp.map((r) => r.id).sort(), [...open].sort());
     for (let i = 10; i < 16; i++) made(i, `Later${i}`);
     const out = jsonOf(await call('flipbook_overview'));
     assert.deepEqual(out.olderOpenRounds, [`${idOf(5)} component Stopped (1 ready)`, `${idOf(4)} component Refined (1 ready)`]);
     assert.deepEqual(out.openTokenRounds.map((r) => r.id), [9, 8].map(idOf));
+  });
+
+  test('a round Flipbook stopped halfway is still open, as in the app', async () => {
+    const { waitingRounds } = await import('../src/flipbook/shell/places.ts');
+    const made = (n, name, more = {}) => S.saveStoredRun({ id: `2020010100000${n}-half`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:0${n}.000Z`, variants: [{ id: 'a', status: 'stopped' }], ...more });
+    const agree = (ids) => {
+      assert.deepEqual(S.openRounds().map((r) => r.id), ids.map((n) => `2020010100000${n}-half`));
+      assert.deepEqual(waitingRounds(S.listAllRuns()).map((r) => r.id), ids.map((n) => `2020010100000${n}-half`));
+    };
+    resetRoot();
+    made(1, 'Halfway');
+    agree([1]);
+    assert.doesNotMatch(textOf(await call('flipbook_checks', { waitSeconds: 1 })), /No round is open/);
+    made(2, 'Tokens', { kind: 'tokens' });
+    agree([2, 1]);
+    made(3, 'Settled', { variants: [{ id: 'a', status: 'ready' }], approved: 'a', approvedAt: Date.parse('2020-01-02') });
+    made(4, 'Settled');
+    agree([2, 1]);
   });
 });
 

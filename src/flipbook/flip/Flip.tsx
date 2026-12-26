@@ -37,7 +37,7 @@ import { Coming, useComing } from './Coming';
 import { NotesOn, useNotes, type Followed } from './Comments';
 import { useFailure } from './Cover';
 import { Earlier } from './Earlier';
-import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
+import { fixAsk, foundInShell, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
 import { goingSaid } from './going';
@@ -189,7 +189,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const done = isDone(run);
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
   const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
-  const { on: rules, rest, all: found } = withRules(card, foundOn(card, checks), ruled?.rules ?? null);
+  const { on: rules, rest, all: found } = withRules(card, [...foundOn(card, checks), ...(card ? foundInShell(kind, card, specOf(card), artifacts) : [])], ruled?.rules ?? null);
   const failed = useFailure(card?.dir ?? '');
   const design = approvedDesign(run, artifact);
   const talk = useNotes({ round: run?.id ?? '', can: open || Boolean(design), design, follow: wants ? landing?.comment : undefined, begun });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardsOf, NOW } from '../src/flipbook/flip/cards.ts';
-import { fixAsk, foundOn, oldLine } from '../src/flipbook/flip/found.ts';
+import { fixAsk, foundInShell, foundOn, oldLine } from '../src/flipbook/flip/found.ts';
 import { notesRequest, picksIn, picksNow } from '../src/flipbook/flip/picks.ts';
 import { askHit, askText, atRest, entriesOf, find } from '../src/flipbook/search/find.ts';
 import { buildPrompt } from '../src/askAgent.ts';
@@ -128,6 +128,14 @@ test('the agent hears a new pick without anything else changing', () => {
   t.picking([{ runId: 'r3', variant: 'b', note: 'x' }]);
   due();
   assert.deepEqual(sent, [[], [{ runId: 'r3', variant: 'b', note: 'x' }]]);
+});
+
+test('a scene says when its app shell leaves it too little of a phone', () => {
+  const card = { id: NOW, state: 'ready' };
+  const shells = (left) => [item('AppFrame', 'shell', { contentWidths: { 390: left } })];
+  const said = (spec, left, kind = 'page') => foundInShell(kind, card, spec, shells(left)).map((f) => f.text);
+  assert.match(said({}, 142)[0], /only 142px.*Fix it in the app shell AppFrame, not in this scene$/);
+  assert.deepEqual([said({}, 358), said({ shell: 'none' }, 142), said({}, 142, 'component'), said(null, 142)], [[], [], [], []]);
 });
 
 test('what the checks found belongs to the design on show, with a way to ask for a fix', () => {

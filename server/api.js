@@ -23,7 +23,7 @@ import { overview, liveRawLeft } from './overview.js';
 import { ruleEffects, rulesOn } from './checks/ruleEffect.js';
 import { ruleCatalog } from './checks/ruleCatalog.js';
 import { activityList, activityCall } from './mcp/agentLog.js';
-import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds } from './rounds/generate.js';
+import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds, keepMarkdown } from './rounds/generate.js';
 import { designGuide, setDesignGuideOn, copyDesignGuideToWorkspace } from './rounds/designGuide.js';
 import { createEvents, syncCompiledTokens } from './watch.js';
 import { nounOf } from './kinds.js';
@@ -443,6 +443,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser, itemsRead }
   stops.push(() => stopAllComments());
   stops.push(() => stopAllCombines());
   settleLostCombines();
+  keepMarkdown();
   setAgentEvents(events);
   return {
     events,

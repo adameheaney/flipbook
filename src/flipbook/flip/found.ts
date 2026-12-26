@@ -42,3 +42,9 @@ export function fixAsk(run: Run | undefined, card: Card, name: string, found: Fo
   if (!run || run.approved) return null;
   return { label: `Ask it to fix ${card.tag}`, text: `Use Flipbook: fix what the checks found in variant ${card.tag} of ${name}, round ${run.id}:\n${list}` };
 }
+
+export function inScenesSaid({ tag, scene, whole, tuned }: { tag: string; scene: string; whole: boolean; tuned: boolean }): string {
+  const look = whole ? `Only a look. ${scene} changes when you approve ${tag}.` : 'Only a look. Nothing changes.';
+  if (!tuned) return look;
+  return `${look} This shows ${tag} without your tuning${whole ? ', but approving keeps your tuning, so it will look different from this' : ''}.`;
+}

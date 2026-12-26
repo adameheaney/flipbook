@@ -413,3 +413,11 @@
 .fb-bubble-also { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-gap); }
 .fb-bubble-bad { color: var(--color-danger-text); font-size: var(--text-caption-size); }
 .fb-card > .fb-card-count { inset: 6px 6px auto auto; min-width: 20px; height: 20px; padding-inline: 6px; }
+.fb-tried { inline-size: min(1500px, 100vw - 2 * var(--inset-lg)); }
+.fb-tried-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--inset-md); }
+.fb-tried-pair figure { margin: 0; }
+.fb-tried-pair figcaption { margin-block-start: var(--gap-tight); font-weight: 600; text-align: center; }
+.fb-tried .fb-thumb { block-size: auto; aspect-ratio: 1440 / 900; box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-card); }
+.fb-beside { display: flex; align-items: start; gap: var(--inset-md); }
+.fb-beside > .fb-situations { flex: 0 1 auto; }
+.fb-beside > .fb-situations + .fb-situations { margin-inline-start: 0; }

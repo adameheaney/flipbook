@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as H from './history/history.js';
+import { triedFilesAt, triedScenes } from './versions/tried.js';
 import * as V from './versions.js';
 import { refuseForeign } from './origin.js';
 import { readBody } from './http.js';
@@ -34,7 +35,11 @@ async function handle(route, q, body, onStep) {
   switch (route) {
     case 'GET /api/versions':
       return V.list(q.kind, q.name || q.kind);
+    case 'GET /api/versions/tried':
+      return triedScenes(q.run, q.variant);
     case 'GET /api/versions/files': {
+      const tried = triedFilesAt(q.dir);
+      if (tried) return tried;
       const out = V.filesAt(q.dir);
       return { ...out, shell: S.previewShell(out.spec) };
     }

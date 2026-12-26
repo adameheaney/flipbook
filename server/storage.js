@@ -72,6 +72,8 @@ function leftovers(sizes, skip, skipRounds) {
   return { files, bytes };
 }
 
+const openRound = (id) => S.listAllRuns().some((r) => r.id === id && !r.approved && !r.dismissed);
+
 function staleViews() {
   const base = path.join(S.getRoot(), 'versions', '.view');
   const out = [];
@@ -111,6 +113,8 @@ function staleViews() {
       else check(path.join(base, kind, e.name), indexFile);
     }
   }
+  const tried = path.join(base, 'tried');
+  if (staysIn(S.getRoot(), tried)) for (const e of list(tried)) if (e.isDirectory() && !openRound(e.name)) out.push({ dir: path.join(tried, e.name), bytes: folderBytes(path.join(tried, e.name)) });
   for (const kind of ['tokens', 'rules', 'product']) check(path.join(base, kind), path.join(vbase, kind, 'index.json'));
   return out;
 }

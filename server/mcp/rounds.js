@@ -21,6 +21,7 @@ import { cleanDecisions, decisionsSummary, isDecisionRound, approveRefusal } fro
 import { ANSWER_LIMIT, sizeOf, fitParts, joinParts } from './answerSize.js';
 import { entryLine, tokenManual, manual } from './guide.js';
 import { inApp } from '../host.js';
+import { scenesWith } from '../versions/tried.js';
 import { notDrawing, notOpen, openFlipbook, reloadIt, viewUrl, kindOf, ok, fail, folderWord } from './kit.js';
 import { tunedFor, withNote, withTuning } from './selection.js';
 
@@ -179,6 +180,7 @@ export async function startRound(args) {
     ...(replaces ? { replaces: `${replaces.file}, export ${replaces.export}. Once approved, ${kind === 'page' ? 'the scene shows it in place of the app\'s own' : 'it takes that component\'s place everywhere in Flipbook'}; the app is not changed` } : {}),
     revises: base ? 'a design: each folder starts with its files, so edit only what the request changes' : null,
     ...(base && revisedView(now) ? { revisesView: revisedView(now) } : {}),
+    ...(kind === 'component' ? inScenes(name) : {}),
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
     ...(isDecisionRound(now) ? { decisions: decisionsSummary(now).decisions } : {}),
     next: isDecisionRound(now)
@@ -188,6 +190,13 @@ export async function startRound(args) {
     brief: 'The next text is the brief' + (sendManual ? ', then how to write a variant.' : '. Call flipbook_guide for how to write a variant before you write.'),
     ...(leftOut.length ? { leftOut: `${LEFT_OUT} ${leftOut.join('; ')}. Each place in the brief says how to read it.` } : {}),
   }, [{ type: 'text', text: prompt }, ...(sendManual ? [{ type: 'text', text: manualText }] : [])]);
+}
+
+function inScenes(name) {
+  const scenes = scenesWith(name);
+  if (!scenes.length) return {};
+  const said = scenes.length > 6 ? `${scenes.slice(0, 6).join(', ')} and ${scenes.length - 6} more` : scenes.join(', ');
+  return { inScenes: `This round's page shows the person each ready option inside these approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.` };
 }
 
 const roundViews = (run) => (!isItemKind(run.kind) ? [] : run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id })));

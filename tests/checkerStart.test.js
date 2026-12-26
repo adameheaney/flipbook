@@ -1,3 +1,4 @@
+import './setup.js';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK_MS, runChecker } from '../server/checks/checker.js';

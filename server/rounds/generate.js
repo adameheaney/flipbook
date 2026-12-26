@@ -214,7 +214,7 @@ export function compareRound(runId) {
   return found;
 }
 
-const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, ...spec }) => spec;
+const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, contentWidths, ...spec }) => spec;
 
 function filesOfLinked(run) {
   const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir(run.kind, run.name));
@@ -573,7 +573,7 @@ function storeVariant(run, v, result, { again, keepWords }) {
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }

@@ -10,6 +10,7 @@ function shell(contentWidths) {
   S.createArtifact('shell', 'Frame');
   S.saveSpec('shell', 'Frame', { ...S.getArtifact('shell', 'Frame').spec, status: 'approved', default: true, contentWidths });
   put('shells/Frame/Frame.tsx', 'export const Frame = ({ children }) => children;\n');
+  S.saveChecks('shell', 'Frame', [], true);
 }
 const scene = (spec = {}) => {
   put('runs/r1/a/spec.json', JSON.stringify({ name: 'Home', kind: 'page', states: [], ...spec }));
@@ -29,9 +30,18 @@ test('a scene drawn in a shell that crowds a phone says so, with the shell to ch
   assert.ok(ROOT);
   shell({ 390: 126, 1440: 1176 });
   const said = crampedOnPhone(scene(), A);
-  assert.match(said, /^a: on a phone the app shell Frame leaves a page 126 of the 390 pixels across\. /);
+  assert.match(said, /^a: on a phone the app shell Frame, as its own example draws it, leaves a page 126 of the 390 pixels across\. /);
   assert.match(said, /kind "shell"/);
-  assert.equal(crampedOnPhone(scene({ shell: 'none' }), A), '');
+  assert.equal(crampedOnPhone({ ...scene(), approved: 'a' }, A), '', 'a decided round is not told what to do before approval');
+  S.createArtifact('page', 'Home');
+  S.saveSpec('page', 'Home', { ...S.getArtifact('page', 'Home').spec, shell: 'none' });
+  assert.equal(crampedOnPhone(scene(), A), '', 'the person drew it on its own');
+});
+
+test('a shell that changed since it was measured says nothing until it is measured again', () => {
+  shell({ 390: 126 });
+  put('shells/Frame/Frame.tsx', 'export const Frame = ({ children }) => <main>{children}</main>;\n');
+  assert.equal(crampedOnPhone(scene(), A), '');
 });
 
 test('nothing is said once the shell leaves room, or before it was measured', () => {

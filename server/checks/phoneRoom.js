@@ -9,17 +9,20 @@ export function phoneRoom(widths) {
   return typeof left === 'number' && left > 0 && left < PHONE * ENOUGH ? left : null;
 }
 
+const measured = (name) => (S.checksState('shell', name).current ? S.readJson(path.join(S.artifactDir('shell', name), 'spec.json'), null)?.contentWidths : null);
+
 export function crampedOnPhone(run, variants) {
+  if (run.approved) return '';
   const found = new Map();
   for (const v of variants) {
     const spec = run.kind === 'page' ? S.readJson(path.join(S.variantDir(run.id, v.id), 'spec.json'), null) : null;
     const shell = spec && S.previewShell({ ...spec, kind: 'page', name: run.name });
     const name = run.kind === 'shell' ? run.name : shell?.name;
-    const left = phoneRoom(run.kind === 'shell' ? v.contentWidths : shell && S.readJson(path.join(S.artifactDir('shell', name), 'spec.json'), null)?.contentWidths);
+    const left = phoneRoom(run.kind === 'shell' ? v.contentWidths : shell && measured(name));
     if (left) found.set(`${name}/${left}`, { name, left, ids: [...(found.get(`${name}/${left}`)?.ids ?? []), v.id] });
   }
   if (!found.size) return '';
-  const said = [...found.values()].map(({ name, left, ids }) => `${ids.join(', ')}: on a phone the app shell ${name} leaves a page ${left} of the ${PHONE} pixels across.`).join(' ');
+  const said = [...found.values()].map(({ name, left, ids }) => `${ids.join(', ')}: on a phone the app shell ${name}, as its own example draws it, leaves a page ${left} of the ${PHONE} pixels across.`).join(' ');
   return `${said} ${run.kind === 'shell'
     ? 'Change it so that a page gets nearly the full width there, such as by moving the navigation above or below the page, unless the product is not for phones.'
     : 'A scene is checked without its shell, so no finding above says it. Look at the page at width=390. Unless the product is not for phones, tell the person before they approve, and offer a round of the shell (flipbook_start_round with kind "shell") that moves its navigation out of the way there.'}`;

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { getRoot } from './root.js';
 import { KIND_DIR, NAME_RE, artifactDir } from './names.js';
-import { codeHash, hash, readCode, readJson, readJsonShared, writeJson } from './files.js';
+import { codeHash, hash, readCode, readJsonShared } from './files.js';
 
 const DS_IMPORT = /from\s*["']@ds\/(\w+)\/\w+["']/g;
 
@@ -78,16 +78,14 @@ export function changedParts(built, drawn, hashOf, willRedraw) {
   return !upToDate && stillFine && willRedraw() ? [] : names;
 }
 
-export function drawnRecord(name) {
+const isRecord = (drawn) => Boolean(drawn?.base && drawn.last?.parts && typeof drawn.of === 'string');
+
+export function drawnRecord(name, built) {
   const drawn = readJsonShared(path.join(artifactDir('page', name), 'checks.json'), null)?.drawn;
-  return drawn?.base && drawn.last?.parts && typeof drawn.of === 'string' ? drawn : null;
+  const known = [drawn, built?.drawn].filter(isRecord);
+  return known.find((d) => d.of === stampOf(built?.components)) ?? known.find((d) => d === drawn) ?? null;
 }
 
-export function renameDrawn(name, move, components) {
-  const file = path.join(artifactDir('page', name), 'checks.json');
-  const drawn = drawnRecord(name);
-  if (!drawn) return;
-  writeJson(file, { ...readJson(file, {}), drawn: { ...drawn, of: stampOf(components), base: components, last: { ...drawn.last, parts: move(drawn.last.parts) } } });
-}
+export const movedDrawn = (drawn, move, components) => ({ ...drawn, of: stampOf(components), base: components, last: { ...drawn.last, parts: move(drawn.last.parts) } });
 
-export const partsChangedUnder = (name, built, hashOf) => changedParts(built.components, drawnRecord(name), hashOf, () => redraws(`page/${name}`));
+export const partsChangedUnder = (name, built, hashOf) => changedParts(built.components, drawnRecord(name, built), hashOf, () => redraws(`page/${name}`));

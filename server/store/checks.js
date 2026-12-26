@@ -113,11 +113,12 @@ export function checksRecord(kind, name) {
 
 function drawnNow(kind, name, against, look) {
   if (kind !== 'page' || look === undefined) return null;
-  if (!against.uses) return drawnRecord(name);
+  const built = readJson(path.join(artifactDir(kind, name), 'spec.json'), null)?.builtAgainst;
+  const known = drawnRecord(name, built);
+  if (!against.uses) return known;
   const parts = partsOf(dependenciesOf(readCode(artifactDir(kind, name))));
-  if (partsHash(parts) !== against.uses) return drawnRecord(name);
-  const built = readJson(path.join(artifactDir(kind, name), 'spec.json'), null)?.builtAgainst?.components;
-  return nextDrawn(drawnRecord(name), { parts, look, built });
+  if (partsHash(parts) !== against.uses) return known;
+  return nextDrawn(known, { parts, look, built: built?.components });
 }
 
 export function saveChecks(kind, name, findings, checked = false, against = checkInputs(kind, name), look = undefined) {

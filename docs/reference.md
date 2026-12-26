@@ -435,6 +435,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         when more than 200 did). forgetOldScan() drops the remembered scan of the app when a file
                         changed since.
     guide.js            What the agent is told about using the connected app's components.
+    next.js             Flipbook's own stand-ins for links, images, navigation and fonts of Next.js.
     files.js            The connected app's files: @app/... addresses, stand-ins, its setup in app/config.json.
     redesigns.js        Putting an approved redesign in the place of the app's own component.
     styles.js, appStyles.mjs  The app's styles, made by its own Tailwind, PostCSS or Sass in a process of their own.

@@ -11,7 +11,7 @@ export const dataUrlOf = (file) => `data:${MIME[path.extname(file).slice(1).toLo
 export const ASSET = /\.(?:svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm)$/i;
 
 const CSS_IMPORT = /\/\*[\s\S]*?\*\/|@import\s+(?:url\(\s*(["']?)([^"')]+)\1\s*\)|(["'])([^"']+)\3)\s*([^;]*);/g;
-const CSS_URL = /url\(\s*(["']?)([^"')]+)\1\s*\)/g;
+const CSS_URL = /url\(\s*(?:(["'])((?:(?!\1)[^\n])+)\1|([^"')]+))\s*\)/g;
 const KEEP_URL = /^(?:[a-z][\w+.-]*:|\/|#)/i;
 
 const BARE_CSS = /^(?:@[\w.-]+\/)?[\w][\w.-]*\/[^?#]+\.css$/i;
@@ -69,8 +69,8 @@ export function designCss(file, { root, base, inputs = new Map(), seen = new Set
     imports.push(...inner.imports);
     return underConditions(inner.body, conditions.trim());
   });
-  const body = text.replace(CSS_URL, (whole, q, raw) => {
-    const value = raw.trim();
+  const body = text.replace(CSS_URL, (whole, q, quoted, bare) => {
+    const value = (quoted ?? bare).trim();
     if (KEEP_URL.test(value)) return whole;
     const tail = value.match(/[?#].*$/)?.[0] ?? '';
     const target = path.resolve(path.dirname(file), value.slice(0, value.length - tail.length));

@@ -15,7 +15,7 @@ export function holdAtEnd(doc: Pick<Document, 'getAnimations' | 'timeline'>): An
   for (const one of doc.getAnimations()) {
     if (targetOf(one)?.closest('[data-spotlight]')) continue;
     const end = one.effect?.getComputedTiming().endTime;
-    if ((one.playState !== 'running' && !one.pending) || one.timeline !== doc.timeline || typeof end !== 'number' || !Number.isFinite(end)) continue;
+    if ((one.playState !== 'running' && !one.pending) || one.timeline !== doc.timeline || typeof end !== 'number' || !Number.isFinite(end) || end <= HOLD_MS) continue;
     one.pause();
     one.currentTime = Math.max(0, end - JUST_BEFORE_MS);
     held.push(one);

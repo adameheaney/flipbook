@@ -12,6 +12,7 @@ test('a hidden design is held as its entrance leaves it, and what never ends is 
   assert.deepEqual([entrance.currentTime, waiting.currentTime, loop.currentTime, scrolled.currentTime], [599.9, 899.9, 0, 0]);
   assert.deepEqual([loop.playState, scrolled.playState], ['running', 'running']);
   assert.deepEqual(holdAtEnd(page(animation(Infinity))), []);
+  assert.deepEqual(holdAtEnd(page(animation(0.01))), [], 'one that reduced motion cut short is over by itself');
 });
 
 test('styles set once are not an entrance, and styles set again on the same element are', () => {

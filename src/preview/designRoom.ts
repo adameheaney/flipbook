@@ -18,6 +18,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   const reports = !opts.fill || Boolean(opts.thumb);
   let draw = 0;
   let used = false;
+  let pressed = false;
   let settled = false;
   let settling = 0;
   let changedAt = 0;
@@ -45,7 +46,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
 
   const look = () => {
     if (dead() || !settled || !reports || !doc.body || !win.innerWidth || !win.innerHeight) return;
-    if (!used && entrance.playing()) return lookLater();
+    if (!pressed && entrance.playing()) return lookLater();
     const el = doc.documentElement;
     const [stage] = stages();
     if (page() && single) {
@@ -103,7 +104,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
         return;
       }
       settled = true;
-      used = false;
+      used = pressed = false;
       sizes.disconnect();
       if (!single && !page() && !opts.probe) padCells();
       look();
@@ -115,8 +116,14 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   let unwatch = () => {};
   const watch = () => {
     unwatch();
-    if (!reports || !doc.body) return;
+    if (!doc.body || (!reports && !opts.plays)) return;
     const Mutations = (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver;
+    if (!reports) {
+      const plays = new Mutations(entrance.changed);
+      plays.observe(doc.body, { childList: true, subtree: true, attributes: true });
+      unwatch = () => plays.disconnect();
+      return;
+    }
     const seen = new Mutations((records) => {
       entrance.changed();
       if (records.some((r) => r.type === 'childList' || r.attributeName !== 'style')) {
@@ -129,7 +136,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       used = true;
       lookLater();
     };
-    const events: [string, () => void][] = opts.thumb || opts.probe ? [] : [['pointerdown', using], ['keydown', using], ['pointerover', using], ['pointerout', lookLater], ['toggle', lookSoon], ['transitionend', lookLater], ['animationend', lookLater]];
+    const pressing = () => {
+      pressed = true;
+      using();
+    };
+    const events: [string, () => void][] = opts.thumb || opts.probe ? [] : [['pointerdown', pressing], ['keydown', pressing], ['pointerover', using], ['pointerout', lookLater], ['toggle', lookSoon], ['transitionend', lookLater], ['animationend', lookLater]];
     for (const [name, fn] of events) doc.addEventListener(name, fn, true);
     win.addEventListener('resize', lookSoon);
     unwatch = () => {
@@ -146,9 +157,8 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     watch,
     settle,
     replayed: () => {
-      if (!reports) return;
       entrance.start();
-      if (settled) follow();
+      if (reports && settled) follow();
     },
     playing: entrance.playing,
     remeasure: () => {

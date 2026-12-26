@@ -73,8 +73,9 @@ function watch(one: Here) {
     clearTimeout(playing);
     const plays = one.mounted.playing();
     if (plays) playing = window.setTimeout(tell, PLAYING_LOOK_MS);
-    const seen = plays && one.rest ? one.rest : measure(one, reacts);
-    if (seen.count) reacts = seen.reacts;
+    const rest = plays && one.rest;
+    const seen = rest || measure(one, reacts);
+    if (!rest && seen.count) reacts = seen.reacts;
     post({ t: 'measured', id: one.id, seen });
   };
   const sizes = new (one.win as unknown as typeof globalThis).ResizeObserver(tell);
@@ -222,6 +223,7 @@ function look(id: number, next: Look) {
   const one = here.get(id);
   if (!one) return later(id, () => look(id, next));
   const { mounted } = one;
+  if (['state', 'props', 'override', 'force', 'vars'].some((key) => key in next)) one.rest = undefined;
   if ('state' in next && next.state) mounted.setState(next.state);
   if ('props' in next) mounted.setProps(next.props ?? {});
   if ('override' in next) mounted.setOverride(unpackOverride(next.override, reportsOf(id)) ?? {});

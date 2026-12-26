@@ -51,6 +51,8 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 | - and =, 0 | Zoom, and fit everything, with designs side by side |
 | Ctrl+Enter, Esc | Save or cancel what you are writing in Direction. Ctrl+Enter also asks for the change you wrote on a round |
 
+Turn off **Single-key shortcuts** in **Settings**, **App**, and every key that works on its own rests: letters, digits and signs such as / and =. Arrow keys, Esc, and keys with Ctrl or Alt stay. It is meant for people who speak to type, or who press keys by accident.
+
 ### With the keyboard, a screen reader or high contrast
 
 - When a button goes away with what it did, such as **Approve** or **Dismiss**, or a search result opens another page, the keyboard moves on to the page you are on.
@@ -292,7 +294,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
 - **What your agent is told**: links to everything it reads, and Flipbook's own words to it, word for word: the first instructions, the tools, the brief for any of your designs, the design guide, and how to write a design or tokens.
 - **When something's wrong**: common problems and what to do. **Report a problem** opens a form on GitHub in your browser, with your Flipbook version and kind of computer filled in. Nothing is sent until you send it there.
 - **Words**: what Flipbook means by round, option, scene and the rest.
-- **Keys**: every shortcut.
+- **Keys**: every shortcut that works now.
 
 ## Settings
 
@@ -303,6 +305,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
   - **Theme** for Flipbook itself: **Like my computer**, **Light** or **Dark**.
   - **Open on**: **Activity**, or **Where I left off**. A round you already approved in Activity does not open again by itself.
   - **Check designs in the background**: draws new designs in a hidden browser window and tells your agent what overflows or gets cut off. It uses Edge or Chrome on this computer, or the desktop app's own window, never the tab you have open. The line under it says what it is doing. See [Background checks](briefs-and-checks.md#background-checks).
+  - **Single-key shortcuts**: on unless you turn it off ([Keys](#keys)). The choice stays on this computer.
   - **News from Flipbook**, in the desktop app: turned off, Flipbook does not look for any.
 - **Workspace.**
   - **Open folder** shows the workspace in your file manager.

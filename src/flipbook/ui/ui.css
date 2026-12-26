@@ -88,6 +88,7 @@
   box-shadow: 0 1px 0 color-mix(in srgb, currentColor 24%, transparent);
   font: var(--text-caption-weight) var(--text-caption-size) / 20px var(--font-family-sans);
 }
+[data-single-keys-off] :is(.fb-tip, .fb-find, .fb-lines, .fb-situations) .fb-kbd[data-single] { display: none; }
 
 .fb-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: var(--radius-round); background: color-mix(in srgb, var(--color-magenta-500) 80%, var(--color-text)); }
 

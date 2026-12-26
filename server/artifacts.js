@@ -58,9 +58,9 @@ function removeFolder(dir) {
   S.forgetTree(dir);
 }
 
-function notGenerating(kind, name) {
+function notGenerating(kind, name, rounds) {
   if (S.listRuns(kind, name).some((r) => (r.variants || []).some((v) => v.status === 'generating'))) throw new S.HttpError(409, `${name} is being written by your agent. Wait for it to finish, or stop it.`);
-  if (renameRunIds(kind, name).some((id) => S.isChanging(id))) throw new S.HttpError(409, `A design with ${name} in it is being changed by an agent Flipbook started. Wait until that is done, or stop it there.`);
+  if (renameRunIds(kind, name, rounds).some((id) => S.isChanging(id))) throw new S.HttpError(409, `A design with ${name} in it is being changed by an agent Flipbook started. Wait until that is done, or stop it there.`);
 }
 
 function usersOf(kind, name) {
@@ -289,24 +289,35 @@ function withFreshHashes(run, change) {
 
 const codeFile = (dir, file) => /\.(tsx?|jsx?|css)$/.test(file) && fs.statSync(path.join(dir, file)).isFile();
 
-function roundsUsing(kind, name) {
+const DS_IMPORTS = /@ds\/(?=([A-Za-z0-9]+)\/)/g;
+
+function importsOfRounds() {
+  return S.listStoredRuns()
+    .filter((run) => run && run.kind !== 'tokens')
+    .map((run) => {
+      const names = new Set();
+      for (const dir of variantDirsOf(run)) {
+        for (const f of fs.readdirSync(dir)) {
+          if (!codeFile(dir, f)) continue;
+          for (const [, name] of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(DS_IMPORTS)) names.add(name);
+        }
+      }
+      return { run, names };
+    });
+}
+
+function roundsUsing(kind, name, rounds) {
   if (kind !== 'component') return [];
-  return S.listStoredRuns().filter(
-    (run) =>
-      run &&
-      run.kind !== 'tokens' &&
-      !(run.kind === kind && run.name === name) &&
-      variantDirsOf(run).some((dir) => fs.readdirSync(dir).some((f) => codeFile(dir, f) && fs.readFileSync(path.join(dir, f), 'utf8').includes(`@ds/${name}/`))),
-  );
+  return (rounds ?? importsOfRounds()).filter(({ run, names }) => names.has(name) && !(run.kind === kind && run.name === name)).map(({ run }) => run);
 }
 
-export function renameRunIds(kind, name) {
-  return [...S.listStoredRuns().filter((r) => isRoundOf(r, kind, name)), ...roundsUsing(kind, name)].map((r) => r.id);
+export function renameRunIds(kind, name, rounds) {
+  return [...S.listStoredRuns().filter((r) => isRoundOf(r, kind, name)), ...roundsUsing(kind, name, rounds)].map((r) => r.id);
 }
 
-function renameInRounds(kind, name, to, others) {
+function renameInRounds(kind, name, to, others, rounds) {
   const touched = [];
-  for (const { id } of roundsUsing(kind, name)) {
+  for (const { id } of roundsUsing(kind, name, rounds)) {
     const run = S.getStoredRun(id);
     withFreshHashes(run, () => {
       for (const dir of variantDirsOf(run)) {
@@ -330,12 +341,13 @@ export function renameArtifact(kind, name, to) {
   if (to === name) throw new S.HttpError(400, `It is already called ${name}.`);
   if (to.toLowerCase() === name.toLowerCase()) throw new S.HttpError(400, 'A new name has to differ in more than capital letters.');
   if (S.listArtifacts().some((a) => a.name.toLowerCase() === to.toLowerCase()) || fs.existsSync(S.artifactDir(kind, to))) throw new S.HttpError(409, `Something named ${to} already exists.`);
-  notGenerating(kind, name);
+  const rounds = kind === 'component' ? importsOfRounds() : [];
+  notGenerating(kind, name, rounds);
   readsAll(kind, name, 'rename');
   const users = usersOf(kind, name);
   for (const u of users) {
     ownFolder(u.kind, u.name);
-    notGenerating(u.kind, u.name);
+    notGenerating(u.kind, u.name, rounds);
   }
   const artifacts = S.listArtifacts();
   const others = artifacts.map((a) => a.name);
@@ -357,7 +369,7 @@ export function renameArtifact(kind, name, to) {
   renameUses(kind, name, to, users, wasHash, inStep);
   keepStampsInStep(inStep, name, to);
   renameInRules(name, to);
-  const usingRounds = renameInRounds(kind, name, to, others);
+  const usingRounds = renameInRounds(kind, name, to, others, rounds);
   renameRounds(kind, name, to, others);
   V.renameItem(kind, name, to, (text, a, b) => renameInCode(text, a, b, others));
   S.logDecision({ action: 'renamed', kind, name, to, ...(users.length ? { updated: users.map((u) => u.name) } : {}) });

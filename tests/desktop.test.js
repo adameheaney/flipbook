@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIRST, windowPlace } from '../desktop/windowPlace.js';
 import { allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '../desktop/appMenu.js';
+import { designProcesses } from '../desktop/stuck.js';
 import { ACTUAL, ACTUAL_FACTOR, zoomAfter, zoomBy } from '../desktop/zoom.js';
 import { differ } from '../desktop/differ.js';
 import { hexOf, openApart } from '../src/flipbook/shell/desktop.ts';
@@ -287,6 +288,17 @@ describe('the screenshot tool', () => {
     const short = differ(white().subarray(0, 64 * 32 * 4), white(), size);
     assert.deepEqual([short.share, short.areas], [0.5, [{ x: 0, y: 32, width: 64, height: 32, count: 2048 }]]);
   });
+});
+
+test('a design process is found beside frames whose process has ended', () => {
+  const frame = (url, osProcessId) => ({ url, osProcessId });
+  const gone = Object.defineProperty({}, 'url', { get: () => { throw new Error('Render frame was disposed before WebFrameMain could be accessed'); } });
+  const page = (pid, frames) => ({ webContents: { mainFrame: { osProcessId: pid, framesInSubtree: frames } } });
+  const ended = { get webContents() { throw new Error('Object has been destroyed'); } };
+  const first = frame('flipbook://designs/designs', 20);
+  const windows = [ended, page(10, [frame('flipbook://localhost/', 10), gone, first, frame('https://example.com/', 40)]), page(11, [gone, frame('flipbook://designs/frame', 30), frame('flipbook://designs/frame', 11), frame('flipbook://designs/frame', 0)])];
+  assert.deepEqual([...designProcesses(windows, 'flipbook://designs').keys()], [20, 30]);
+  assert.equal(designProcesses(windows, 'flipbook://designs').get(20), first);
 });
 
 test('zoom keys work with and without Shift, and leave every other key alone', () => {

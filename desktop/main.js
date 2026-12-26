@@ -13,6 +13,7 @@ import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
 import { SAVED, createSaved } from './saved.js';
 import { createSource, createTrust } from './signed.js';
+import { designProcesses } from './stuck.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
 import { ACTUAL_FACTOR, zoomAfter, zoomBy } from './zoom.js';
@@ -351,9 +352,7 @@ async function begin({ again = '' } = {}) {
 const stuck = new Map();
 async function endStuckDesigns() {
   const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed());
-  const own = new Set(windows.map((win) => win.webContents.mainFrame.osProcessId));
-  const designs = new Map();
-  for (const win of windows) for (const frame of win.webContents.mainFrame.framesInSubtree) if (frame.url.startsWith(`${DESIGNS}/`) && frame.osProcessId > 0 && !own.has(frame.osProcessId)) designs.set(frame.osProcessId, frame);
+  const designs = designProcesses(windows, DESIGNS);
   for (const pid of stuck.keys()) if (!designs.has(pid)) stuck.delete(pid);
   await Promise.all([...designs].map(async ([pid, frame]) => {
     const answered = await Promise.race([frame.executeJavaScript('1').then(() => true, () => true), new Promise((resolve) => setTimeout(resolve, LOOK_MS, false))]);

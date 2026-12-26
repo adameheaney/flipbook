@@ -11,6 +11,7 @@ import * as S from '../server/store.js';
 import { openWorkspace } from '../server/workspace.js';
 import { callTool } from '../server/mcp/tools.js';
 import { createCompiler } from '../server/compile/compiler.js';
+import { designCss } from '../server/compile/css.js';
 import { appGuide } from '../server/app/guide.js';
 import { nextInUse } from '../server/app/next.js';
 import { clearScanCache, scanRepo } from '../server/scan/scan.js';
@@ -151,6 +152,20 @@ test('fonts in a .js file with JSX, one file in a list and a family the app name
   assert.match(css, /@font-face \{ font-family: 'Acme';/);
 });
 
+test('a font in a route group is drawn, and one outside the app is not read', async () => {
+  put("src/(marketing)/it's.woff2", 'grouped');
+  fs.mkdirSync(path.join(TMP, '(outside)'), { recursive: true });
+  fs.writeFileSync(path.join(TMP, '(outside)', 'secret.woff2'), 'not for a design');
+  const parts = fs.readFileSync(path.join(APP, 'src/parts.tsx'), 'utf8');
+  put('src/grouped.ts', "import localFont from 'next/font/local';\nexport const grouped = localFont({ src: \"./(marketing)/it's.woff2\" });\nexport const outside = localFont({ src: '../../(outside)/secret.woff2' });\n");
+  put('src/parts.tsx', `import { grouped, outside } from './grouped';\n${parts}export const Grouped = () => <p className={grouped.className}><b className={outside.className}>B</b></p>;\n`);
+  const { css } = await drawn('Grouped');
+  put('src/parts.tsx', parts);
+  assert.ok(css.includes(`base64,${Buffer.from('grouped').toString('base64')}`));
+  assert.ok(!css.includes(Buffer.from('not for a design').toString('base64')));
+  assert.match(css, /url\("\.\.\/\.\.\/\(outside\)\/secret\.woff2"\)/);
+});
+
 test('an imported SVG with only a viewBox gets its size from it', async () => {
   put('src/mark.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><path stroke-width="2" d="M0 0h24"/></svg>');
   put('src/parts.tsx', `import mark from './mark.svg';\n${fs.readFileSync(path.join(APP, 'src/parts.tsx'), 'utf8')}export const Mark = () => <><Image src={mark} alt="" /><Image src={mark} alt="" width={48} /></>;\n`);
@@ -190,4 +205,15 @@ test('the guide speaks of the ready stand-ins only in an app that has them', () 
   assert.doesNotMatch(appGuide(), /NextPath/);
   assert.match(appGuide(), /next\/link \(default: a component that draws an <a>/);
   put('node_modules/next/package.json', JSON.stringify({ name: 'next', ...NEXT }));
+});
+
+test('a quoted address in a stylesheet may hold brackets and the other quote', () => {
+  const root = path.join(TMP, 'css-addresses');
+  fs.mkdirSync(root, { recursive: true });
+  const file = path.join(root, 'a.css');
+  const body = (text) => designCss(file, { root, base: '/ws', text }).body;
+  fs.writeFileSync(file, '');
+  assert.equal(body(`a { src: url("./(x)/it's.png"), url('b (1).png'), url( c.png ) }`), `a { src: url("/ws/(x)/it's.png"), url('/ws/b%20(1).png'), url("/ws/c.png") }`);
+  const drawing = `a { background: url("data:image/svg+xml,<svg fill='url(#g)'/>") }`;
+  assert.equal(body(drawing), drawing);
 });

@@ -249,6 +249,7 @@ describe('watchWorkspace follows a workspace switch', () => {
       assert.deepEqual(await rec.next(), [...TOPICS].sort());
       await settled();
       const heard = rec.events.length;
+      if (process.platform !== 'darwin') assert.equal(heard, 1, 'one event for the switch; a Mac may report the new folder late');
       put('standards.json', []);
       await wait(500);
       assert.equal(rec.events.length, heard, 'the old root is no longer watched');

@@ -64,15 +64,15 @@ export function previewShell(spec) {
   if (spec?.kind !== 'page') return null;
   if (spec.name) {
     const current = readJson(path.join(artifactDir('page', spec.name), 'spec.json'), null);
-    if (current) spec = { ...spec, shell: keptShell(current, spec.shell) };
+    if (current) spec = { ...spec, shell: keptShell(current.shell, spec.shell) };
   }
   const index = shellIndex();
   const sh = shellFor(spec, index);
   return sh && index.byName.get(sh.name)?.hasCode ? { name: sh.name, props: sh.props } : null;
 }
 
-export function keptShell({ shell: own, status } = {}, designed) {
-  if (own === 'none' || (own === undefined && status !== 'approved' && designed === 'none')) return 'none';
+export function keptShell(own, designed) {
+  if (own === 'none') return 'none';
   const name = own && typeof own === 'object' && typeof own.name === 'string' ? own.name : undefined;
   const props = designed && typeof designed === 'object' && designed.props && typeof designed.props === 'object' ? designed.props : own && typeof own === 'object' ? own.props : undefined;
   return name || (props && Object.keys(props).length) ? { ...(name ? { name } : {}), props: props || {} } : undefined;

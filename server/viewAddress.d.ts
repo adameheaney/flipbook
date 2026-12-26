@@ -28,4 +28,4 @@ export const MAX_VIEW_VARS: number;
 export const KNOB_ID: RegExp;
 export const KNOB_VALUE: RegExp;
 export function packVars(vars: Record<string, string> | undefined | null): string;
-export function viewPath(address: ViewAddress): string;
+export function viewPath(address: ViewAddress | (Omit<ViewAddress, 'kind' | 'name'> & { kind: 'tokens'; name?: undefined; runId: string })): string;

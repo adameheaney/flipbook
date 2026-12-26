@@ -175,22 +175,26 @@ function renameUses(kind, name, to, users, wasHash = null) {
 
 function stampsInStep(artifacts, name) {
   const hashOf = S.componentHashes();
-  const inStep = (components) => Object.entries(components || {}).filter(([n, was]) => hashOf(n) === was).map(([n]) => n);
   return artifacts
     .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
     .map((a) => ({ name: a.name, base: S.approvedWith(a.spec.builtAgainst.components, S.drawnRecord(a.name)).base, before: a.spec.builtAgainst.before?.components }))
     .filter((s) => s.base?.[name] || s.before?.[name])
-    .map((s) => ({ ...s, now: inStep(s.base), then: inStep(s.before) }));
+    .map((s) => ({ ...s, hashes: Object.fromEntries(Object.keys(s.base || {}).concat(Object.keys(s.before || {})).map((n) => [n, hashOf(n)])) }));
 }
 
 function keepStampsInStep(scenes, name, to) {
   const hashOf = S.componentHashes();
-  const moved = (components, inStep) => (components ? { components: Object.fromEntries(Object.entries(components).map(([n, was]) => [n === name ? to : n, inStep.includes(n) ? hashOf(n === name ? to : n) : was])) } : {});
   for (const scene of scenes) {
     const spec = S.readJson(path.join(S.artifactDir('page', scene.name), 'spec.json'), null);
     if (!spec?.builtAgainst) continue;
+    const move = (components) => Object.fromEntries(Object.entries(components).map(([n, was]) => {
+      const now = n === name ? to : n;
+      return [now, scene.hashes[n] === was ? hashOf(now) : was];
+    }));
     const { before } = spec.builtAgainst;
-    S.saveSpec('page', scene.name, { ...spec, builtAgainst: { ...spec.builtAgainst, ...moved(scene.base, scene.now), ...(before ? { before: { ...before, ...moved(scene.before, scene.then) } } : {}) } });
+    const base = scene.base ? { components: move(scene.base) } : {};
+    S.saveSpec('page', scene.name, { ...spec, builtAgainst: { ...spec.builtAgainst, ...base, ...(before && scene.before ? { before: { ...before, components: move(scene.before) } } : {}) } });
+    if (scene.base) S.renameDrawn(scene.name, move, base.components);
   }
 }
 

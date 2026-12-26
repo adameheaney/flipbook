@@ -7,7 +7,7 @@ import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from 
 import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
 import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash } from './files.js';
 import { standardsFor, standardHash } from './rules.js';
-import { componentHashes, dependenciesOf, partsChangedUnder, partsOf } from './drawn.js';
+import { approvedWith, componentHashes, dependenciesOf, drawnRecord, partsChangedUnder, partsOf } from './drawn.js';
 import { logDecision } from './log.js';
 import { personSpec, withoutMarks } from '../rounds/personExamples.js';
 
@@ -226,7 +226,8 @@ export function markReviewed(kind, name, { by } = {}) {
   const art = getArtifact(kind, name);
   const stamp = stampFor(kind, readCode(artifactDir(kind, name)), art.spec, name);
   const was = art.spec.builtAgainst;
-  const before = was && art.stale.length ? withoutBefore(was) : was?.before;
+  const { base } = kind === 'page' && was ? approvedWith(was.components, drawnRecord(name)) : {};
+  const before = was && art.stale.length ? { ...withoutBefore(was), ...(base ? { components: base } : {}) } : was?.before;
   saveSpec(kind, name, { ...art.spec, builtAgainst: { ...stamp, ...(before ? { before } : {}) } });
   logDecision({ action: 'reviewed', kind, name, cleared: art.stale.map((r) => r.text), ...(by ? { by } : {}) });
 }

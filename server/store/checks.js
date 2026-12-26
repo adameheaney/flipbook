@@ -103,7 +103,7 @@ function checksStateWith(kind, name) {
   if ((was.packages ?? null) !== (now.packages ?? null)) changed.push('packages');
   if ((was.app ?? null) !== (now.app ?? null)) changed.push('app');
   if ((was.source ?? null) !== (now.source ?? null)) changed.push('source');
-  return { files, now, seen: Boolean(kept.drawn) && was.sees === now.sees, state: { checked: true, current: !changed.length, findings, at, changed } };
+  return { files, now, seen: Boolean(kept.drawn) && (getTokens().broken || was.sees === now.sees), state: { checked: true, current: !changed.length, findings, at, changed } };
 }
 
 export function checksRecord(kind, name) {
@@ -112,7 +112,8 @@ export function checksRecord(kind, name) {
 }
 
 function drawnNow(kind, name, against, look) {
-  if (kind !== 'page' || look === undefined || !against.uses) return null;
+  if (kind !== 'page' || look === undefined) return null;
+  if (!against.uses) return drawnRecord(name);
   const parts = partsOf(dependenciesOf(readCode(artifactDir(kind, name))));
   if (partsHash(parts) !== against.uses) return drawnRecord(name);
   const built = readJson(path.join(artifactDir(kind, name), 'spec.json'), null)?.builtAgainst?.components;

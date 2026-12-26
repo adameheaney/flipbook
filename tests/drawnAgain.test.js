@@ -114,11 +114,53 @@ describe('a component changed under an approved scene', () => {
     assert.deepEqual(marks('Home'), []);
   });
 
+  test('a new name in the middle of it keeps what is known', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    A.renameArtifact('component', 'Badge', 'Pill');
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [], 'a change that made no difference');
+    component('Card', 'three', ['Pill']);
+    draw('Home', 'b');
+    A.renameArtifact('component', 'Card', 'Tile');
+    component('Tile', 'four', ['Pill']);
+    draw('Home', 'a');
+    assert.deepEqual(marks('Home'), [], 'a fix after the new name');
+  });
+
+  test('going back to the exact approved code is never a change', () => {
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'a');
+    component('Card', 'one', ['Badge']);
+    S.setRedraws(null);
+    assert.deepEqual(marks('Home'), []);
+    draw('Home', 'c');
+    assert.deepEqual(marks('Home'), []);
+  });
+
+  test('a mark put back after a review names what it named before', () => {
+    const { components: _none, ...older } = S.getArtifact('page', 'Home').spec.builtAgainst;
+    S.saveSpec('page', 'Home', { ...S.getArtifact('page', 'Home').spec, builtAgainst: older });
+    draw('Home', 'a');
+    component('Card', 'two', ['Badge']);
+    draw('Home', 'b');
+    S.markReviewed('page', 'Home');
+    draw('Home', 'b');
+    assert.deepEqual(marks('Home'), []);
+    S.reopenReview('page', 'Home');
+    assert.deepEqual(marks('Home'), [CARD]);
+  });
+
   test('a component that is gone is said at once', () => {
     draw('Home', 'a');
     fs.rmSync(S.artifactDir('component', 'Badge'), { recursive: true });
     S.forget(S.artifactDir('component', 'Badge'));
     assert.deepEqual(marks('Home'), ['Component Badge is gone, and this scene uses it']);
+    fs.rmSync(S.artifactDir('component', 'Card'), { recursive: true });
+    S.forget(S.artifactDir('component', 'Card'));
+    draw('Home', undefined);
+    assert.equal(marks('Home').length, 2, 'also once it was drawn without them');
   });
 
   test('is said at once when nothing can draw the scene again', () => {

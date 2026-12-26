@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, scrollCut, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, widthOfDesign, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -398,6 +398,11 @@ export function clippedIn(doc: Document, win: Window): string[] {
   return out;
 }
 
+function designWidth(stage: Element, win: Window): number {
+  const roots = Array.from(stage.children).filter((c) => visible(c as HTMLElement, win));
+  return widthOfDesign(roots.map((c) => c.getBoundingClientRect().width), stage.getBoundingClientRect().width);
+}
+
 export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
   const out: string[] = [];
   for (const stage of Array.from(doc.querySelectorAll('.pv-stage'))) {
@@ -408,7 +413,7 @@ export function squeezedIn(doc: Document, win: Window, wide = false): string[] {
       const size = parseFloat(cs.fontSize) || 14;
       const line = parseFloat(cs.lineHeight) || size * 1.4;
       const box = el.getBoundingClientRect();
-      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length)) continue;
+      if (!isSqueezed(box.width, Math.round(box.height / line), size, own.split(/\s+/).length, designWidth(stage, win))) continue;
       out.push(`In ${cellQ(stage)}${wide ? '' : ' in a narrow frame'}, ${quoted(own)} is squeezed into a column ${Math.round(box.width)}px wide, about a word to a line: let what sits beside it (an action, a button, a meta column) move below the text when the width runs out`);
       break;
     }

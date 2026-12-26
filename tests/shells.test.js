@@ -193,6 +193,14 @@ describe('what the designer is told about shells', () => {
     assert.doesNotMatch(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /What the shell shows/);
   });
 
+  test('a slot written as a bare prop name is read with what the shell says about that prop', () => {
+    shell('MainShell', { slots: ['page', null, { type: 'string' }, { prop: 'title', options: 'any' }] });
+    S.saveSpec('shell', 'MainShell', { ...S.getArtifact('shell', 'MainShell').spec, props: [{ name: 'page', type: "'shifts' | 'people'", description: 'The current page.' }] });
+    const text = shellSection({});
+    assert.match(text, /- page \('shifts' \| 'people'\): The current page\.\n- title\n/);
+    assert.doesNotMatch(text, /undefined/);
+  });
+
   test('a scene is told its Demo is a clickable prototype; a shell and a component are not', () => {
     assert.match(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /## A clickable Demo\nSettings\.demo\.tsx is a clickable prototype[^]*No fetching, routing/);
     assert.doesNotMatch(buildPrompt({ kind: 'shell', name: 'Frame', brief: 'x', index: 0, count: 1 }), /A clickable Demo/);
@@ -204,10 +212,10 @@ describe('the shell a scene is in is the person\'s choice', () => {
   beforeEach(resetRoot);
 
   test('approval keeps the scene\'s own choice and takes the design\'s props', () => {
-    assert.equal(S.keptShell('none', { name: 'Other', props: { title: 'X' } }), 'none');
-    assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, { name: 'Other', props: { title: 'New' } }), { name: 'Main', props: { title: 'New' } });
+    assert.equal(S.keptShell({ shell: 'none' }, { name: 'Other', props: { title: 'X' } }), 'none');
+    assert.deepEqual(S.keptShell({ shell: { name: 'Main', props: { title: 'Old' } } }, { name: 'Other', props: { title: 'New' } }), { name: 'Main', props: { title: 'New' } });
     assert.deepEqual(S.keptShell(undefined, { props: { title: 'New' } }), { props: { title: 'New' } });
-    assert.deepEqual(S.keptShell({ name: 'Main', props: { title: 'Old' } }, undefined), { name: 'Main', props: { title: 'Old' } });
+    assert.deepEqual(S.keptShell({ shell: { name: 'Main', props: { title: 'Old' } } }, undefined), { name: 'Main', props: { title: 'Old' } });
     assert.deepEqual(S.keptShell(undefined, { name: 'Main', props: {} }), undefined);
     assert.equal(S.keptShell(undefined, 'none', true), 'none');
     assert.equal(S.keptShell(undefined, 'none'), undefined, 'the person moved it to the default shell');
@@ -221,6 +229,23 @@ describe('the shell a scene is in is the person\'s choice', () => {
     assert.equal(S.previewShell({ kind: 'page', name: 'SignIn', states: [] }), null);
     S.createArtifact('page', 'Home');
     assert.equal(S.previewShell({ kind: 'page', name: 'Home', states: [], shell: { name: 'MainShell' } }).name, 'MainShell');
+  });
+
+  test('a new scene the agent draws on its own stays without the shell, before and after approval', () => {
+    shell('MainShell');
+    S.createArtifact('page', 'SignIn');
+    const drawn = { kind: 'page', name: 'SignIn', states: [], shell: 'none' };
+    assert.equal(S.previewShell(drawn), null);
+    assert.equal(S.keptShell({ status: 'empty' }, 'none'), 'none');
+    assert.equal(S.keptShell({}, 'none'), 'none');
+  });
+
+  test('a later round cannot take an approved scene out of its shell', () => {
+    shell('MainShell');
+    scene('Settings');
+    assert.equal(S.previewShell({ kind: 'page', name: 'Settings', states: [], shell: 'none' }).name, 'MainShell');
+    assert.equal(S.keptShell({ status: 'approved' }, 'none'), undefined);
+    assert.deepEqual(S.keptShell({ status: 'draft', shell: { name: 'MainShell' } }, 'none'), { name: 'MainShell', props: {} });
   });
 
   test('a renamed shell leaves its scenes up to date', () => {

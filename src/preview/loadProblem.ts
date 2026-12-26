@@ -13,7 +13,11 @@ export type LoadFailure = {
   details: string;
   check: string;
   lost?: boolean;
+  crashedOn?: string;
+  options?: string;
 };
+
+export type Crash = { example: string; said: string };
 
 const FETCH_FAILED = [/Failed to fetch dynamically imported module/i, /error loading dynamically imported module/i, /Importing a module script failed/i, /Failed to load module script/i];
 

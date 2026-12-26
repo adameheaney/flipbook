@@ -58,7 +58,11 @@ export function Main({ shown, onList }: { shown: Shown; onList?: () => void }) {
   useBackToPicks(shown, runs);
   const needs = needsLook(project!, runs);
   const linking = inSetup(begin, project!, runs);
-  if (lost) return <Trouble quiet title={`${lost} isn’t here`} line={`It may have been renamed or deleted. What’s there now is in the ${ROOM_NAMES[place.room]} list.`} />;
+  if (lost) return (
+    <Trouble quiet title={`${lost} isn’t here`} line={`It may have been ${place.room === 'activity' ? 'dismissed' : 'dismissed, renamed'} or deleted. What’s there now is in the ${ROOM_NAMES[place.room]} list.`}>
+      <Button onClick={() => go(placeOf(place.room, { tab: place.tab }))}>Open {ROOM_NAMES[place.room]}</Button>
+    </Trouble>
+  );
   if (place.room === 'activity' && (empty ? needs || linking : needs && begin.path !== 'app' && run?.kind === 'tokens')) return <Setup full={false} run={run} />;
   if (needs && place.room === 'scenes') return <LookFirst kind="scenes" />;
   if (needs && place.room === 'system' && !place.round) return <LookFirst kind={place.tab as 'components' | 'shells' | 'tokens'} />;

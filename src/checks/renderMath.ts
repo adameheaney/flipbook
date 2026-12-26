@@ -134,9 +134,15 @@ export function hiddenShare(clip: Rect, box: Rect): number {
   return 1 - seen / width;
 }
 
-export function isSqueezed(width: number, lines: number, fontSize: number, words: number): boolean {
+const FILLS_FRAME = 0.7;
+const HEADLINE = 24;
+
+export function isSqueezed(width: number, lines: number, fontSize: number, words: number, frame = Infinity): boolean {
+  if (fontSize >= HEADLINE && width >= frame * FILLS_FRAME) return false;
   return words >= 5 && lines >= 4 && width < fontSize * 7 && words / lines < 2.2;
 }
+
+export const widthOfDesign = (roots: number[], stage: number): number => (roots.length === 1 && roots[0] > 0 ? roots[0] : stage);
 
 export type Target = { tag: string; display: string; textBeside: boolean; inTrail: boolean; spaced?: boolean };
 

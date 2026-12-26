@@ -17,6 +17,9 @@ import { spoken, waitingRounds } from '../shell/places';
 import { Trouble } from '../shell/States';
 import { go } from '../shell/useAddress';
 import { Button } from '../ui';
+import { useCrashes, useFailure } from './Cover';
+import { versionTrouble } from './failures';
+import { UseAnyway } from './UseAnyway';
 import { NOW, examplesOf, stepCard } from './cards';
 import type { StageProps } from './Flip';
 import { RoundMenu } from './RoundMenu';
@@ -53,6 +56,9 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
   const example = part ? playing.play.example : examples.some((x) => x.id === tried) ? tried : (examples[0]?.id ?? '');
   const [epoch, setEpoch] = useState(0);
   const [then, setThen] = useState(false);
+  const [asking, setAsking] = useState<'' | 'all' | 'look'>('');
+  const unloaded = useFailure(card?.dir ?? '');
+  const crashes = useCrashes(card?.dir ?? '');
   const before = useRef('');
   if (at && at !== NOW) before.current = at;
 
@@ -92,6 +98,9 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
       if (window.location.hash === from) go({ ...place, version: `v${out.n}` }, { replace: true });
       back(part === 'look' ? `You have the look of version ${version.n} again, with today’s examples` : `Version ${version.n} is what you have now`, undoStep(out.step), () => go({ ...place, version: version.id }, { replace: true }));
     });
+  const trouble = versionTrouble(name, unloaded, crashes, examples);
+  const { broken } = trouble;
+  const settle = (part: 'all' | 'look') => (broken ? setAsking(part) : void use(part));
   const waiting = waitingRounds(runs).some((r) => r.kind === kind && r.name === name);
   const single = look.paper === 'dark' ? 'dark' : 'light';
   const tokensOf = (id: string) => {
@@ -103,7 +112,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
   return (
     <>
       {details && createPortal(
-        <VersionDetails key={version.id} kind={kind} name={name} version={version} versions={list} runs={runs} then={then} setThen={setThen} again={story.again} useLook={version.lookOnly ? () => use('look') : undefined} busy={busy === 'look'}>
+        <VersionDetails key={version.id} kind={kind} name={name} version={version} versions={list} runs={runs} then={then} setThen={setThen} again={story.again} useLook={version.lookOnly ? () => settle('look') : undefined} busy={busy === 'look'}>
           {part ? <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} /> : <TryIt examples={examples} example={example} tryWith={setTried} />}
         </VersionDetails>,
         details,
@@ -119,8 +128,9 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
       </div>
       <Strip {...shown} cards={cards} at={at} example={example} paper={single} questions={[]} picked={none} chosen={() => false} best={() => false} label="Versions of this design" where={<span>Earlier versions</span>} ask={() => {}} choose={show}>
         <Button onClick={close}>{waiting ? 'Back to what’s new' : 'Close'}</Button>
-        {!version.live && <Button look="main" icon={RotateCcw} busy={busy === 'all'} onClick={() => use('all')}>Use this again</Button>}
+        {!version.live && <Button look={broken ? 'plain' : 'main'} icon={RotateCcw} busy={busy === 'all'} onClick={() => settle('all')}>{broken ? 'Use it anyway' : 'Use this again'}</Button>}
       </Strip>
+      <UseAnyway version={version} kind={kind} name={name} trouble={trouble} asking={asking} close={() => setAsking('')} use={(part) => void use(part)} />
     </>
   );
 }

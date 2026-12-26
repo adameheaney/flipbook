@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, widthOfDesign, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -265,10 +265,18 @@ describe('truncated and clipped content', () => {
     assert.equal(hiddenShare(clip, { left: 240, top: 0, right: 300, bottom: 40 }), 1);
   });
   test('text stacked about a word to a line in a narrow column is squeezed; a short label or a normal paragraph is not', () => {
+    assert.equal(isSqueezed(120, 6, 32, 7, widthOfDesign([120], 300)), false);
+    assert.equal(isSqueezed(120, 6, 32, 7, widthOfDesign([120, 160], 300)), true);
+    assert.deepEqual([widthOfDesign([0], 300), widthOfDesign([], 300)], [300, 300]);
     assert.equal(isSqueezed(62, 9, 13, 11), true);
     assert.equal(isSqueezed(62, 2, 13, 3), false);
     assert.equal(isSqueezed(220, 4, 13, 30), false);
     assert.equal(isSqueezed(80, 4, 13, 12), false, 'three words to a line still reads');
+    assert.equal(isSqueezed(312, 4, 60, 5, 390), false, 'a big headline that has the whole frame has nothing beside it');
+    assert.equal(isSqueezed(180, 5, 40, 6, 390), true, 'a headline in half the frame is squeezed');
+    assert.equal(isSqueezed(62, 9, 13, 11, 300), true);
+    assert.equal(isSqueezed(260, 5, 40, 6, 292), false, 'nor has one alone in a narrow component');
+    assert.equal(isSqueezed(62, 9, 13, 11, 62), true, 'running text is never a headline');
   });
 });
 

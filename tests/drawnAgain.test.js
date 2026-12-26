@@ -128,6 +128,18 @@ describe('a component changed under an approved scene', () => {
     assert.deepEqual(marks('Home'), [], 'a fix after the new name');
   });
 
+  test('a new name also reaches the list of what the scene uses', () => {
+    S.saveSpec('page', 'Home', { ...S.getArtifact('page', 'Home').spec, uses: { components: ['Card', 'Badge'] } });
+    draw('Home', 'a');
+    A.renameArtifact('component', 'Card', 'Tile');
+    const { spec } = S.getArtifact('page', 'Home');
+    assert.deepEqual(spec.uses.components, ['Tile', 'Badge']);
+    assert.deepEqual(Object.keys(spec.builtAgainst.components).sort(), ['Badge', 'Tile']);
+    assert.equal(spec.builtAgainst.drawn.look, 'a');
+    S.markReviewed('page', 'Home');
+    assert.equal(S.getArtifact('page', 'Home').spec.builtAgainst.drawn, undefined, 'a new stamp drops the copy');
+  });
+
   test('going back to the exact approved code is never a change', () => {
     draw('Home', 'a');
     component('Card', 'two', ['Badge']);

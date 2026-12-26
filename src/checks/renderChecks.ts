@@ -335,7 +335,7 @@ async function redraw(job: ApprovedJob) {
   rechecksOn++;
   rechecking = true;
   try {
-    found = await withinLimit((signal) => probes.all({ dir: `${KINDS[job.kind as Kind].dir}/${job.name}`, name: job.name, version: `${ctx.tokens}-recheck-${job.key}`, ...(checksQuickly(job, recheckTries.get(job.key) || 0) ? { quick: true } : {}) }, signal));
+    found = await withinLimit((signal) => probes.all({ dir: `${KINDS[job.kind as Kind].dir}/${job.name}`, name: job.name, version: `${ctx.tokens}-recheck-${job.key}`, ...(checksQuickly(job, recheckTries.get(job.key) || 0) ? { quick: true } : {}), ...(job.kind === 'page' ? { look: true } : {}) }, signal));
   } catch {
     await designsAnswer();
   } finally {
@@ -356,7 +356,7 @@ async function redraw(job: ApprovedJob) {
   }
   if (checkWasBroken(found.findings) && recheckAgain(job)) return;
   try {
-    await withinLimit(() => api('POST', 'checks', { kind: job.kind, name: job.name, findings: found.findings, contentWidths: found.contentWidths, against: job.against }));
+    await withinLimit(() => api('POST', 'checks', { kind: job.kind, name: job.name, findings: found.findings, contentWidths: found.contentWidths, look: found.look, against: job.against }));
     rechecked.release(job.key);
     recheckTries.delete(job.key);
     window.dispatchEvent(new Event(CHECKS_CHANGED));

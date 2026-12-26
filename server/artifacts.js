@@ -180,6 +180,31 @@ function renameUses(kind, name, to, users, wasHash = null) {
   }
 }
 
+function stampsInStep(artifacts, name) {
+  const hashOf = S.componentHashes();
+  return artifacts
+    .filter((a) => a.kind === 'page' && a.spec.builtAgainst)
+    .map((a) => ({ name: a.name, base: S.approvedWith(a.spec.builtAgainst.components, S.drawnRecord(a.name)).base, before: a.spec.builtAgainst.before?.components }))
+    .filter((s) => s.base?.[name] || s.before?.[name])
+    .map((s) => ({ ...s, hashes: Object.fromEntries(Object.keys(s.base || {}).concat(Object.keys(s.before || {})).map((n) => [n, hashOf(n)])) }));
+}
+
+function keepStampsInStep(scenes, name, to) {
+  const hashOf = S.componentHashes();
+  for (const scene of scenes) {
+    const spec = S.readJson(path.join(S.artifactDir('page', scene.name), 'spec.json'), null);
+    if (!spec?.builtAgainst) continue;
+    const move = (components) => Object.fromEntries(Object.entries(components).map(([n, was]) => {
+      const now = n === name ? to : n;
+      return [now, scene.hashes[n] === was ? hashOf(now) : was];
+    }));
+    const { before } = spec.builtAgainst;
+    const base = scene.base ? { components: move(scene.base) } : {};
+    S.saveSpec('page', scene.name, { ...spec, builtAgainst: { ...spec.builtAgainst, ...base, ...(before && scene.before ? { before: { ...before, components: move(scene.before) } } : {}) } });
+    if (scene.base) S.renameDrawn(scene.name, move, base.components);
+  }
+}
+
 function renameInRules(name, to) {
   const rules = S.getStandards();
   if (!Array.isArray(rules)) return;
@@ -320,9 +345,11 @@ export function renameArtifact(kind, name, to) {
     ownFolder(u.kind, u.name);
     notGenerating(u.kind, u.name, rounds);
   }
-  const others = S.listArtifacts().map((a) => a.name);
+  const artifacts = S.listArtifacts();
+  const others = artifacts.map((a) => a.name);
   const { link } = S.getArtifact(kind, name).spec;
   const wasHash = kind === 'shell' ? S.shellIndex().hashOf(name) : null;
+  const inStep = kind === 'component' ? stampsInStep(artifacts, name) : [];
   const dest = S.artifactDir(kind, to);
   fs.mkdirSync(dest);
   for (const file of files) {
@@ -336,6 +363,7 @@ export function renameArtifact(kind, name, to) {
   S.saveSpec(kind, to, spec);
   removeFolder(dir);
   renameUses(kind, name, to, users, wasHash);
+  keepStampsInStep(inStep, name, to);
   renameInRules(name, to);
   const usingRounds = renameInRounds(kind, name, to, others, rounds);
   renameRounds(kind, name, to, others);

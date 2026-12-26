@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { offScreen, pinnedPart, placesFixed, roomFor, slippedOff, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, widthOfDesign, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { offScreen, pinnedPart, placesFixed, roomFor, slippedOff, parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, scrollCut, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, widthOfDesign, MIN_SHOWN, lookKey } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -333,4 +333,11 @@ test('what sits in a part pinned to the screen is measured against the screen', 
 test('what places a fixed part', () => {
   for (const cs of [{ transform: 'matrix(1, 0, 0, 1, 0, 0)' }, { filter: 'blur(1px)' }, { willChange: 'opacity, transform' }, { contain: 'layout style' }, { backdropFilter: 'blur(2px)' }, { transformStyle: 'preserve-3d' }, { contentVisibility: 'auto' }]) assert.equal(placesFixed(cs), true);
   assert.equal(placesFixed({ transform: 'none', filter: 'none', willChange: 'scroll-position', contain: 'size' }), false);
+});
+
+test('a drawing with nothing in it is not a look, so two of them never count as the same', () => {
+  assert.equal(lookKey([[], [], []]), '');
+  assert.equal(lookKey([['a'], ['b'], []]), '');
+  assert.equal(lookKey([['a'], ['b'], ['c']]), lookKey([['a'], ['b'], ['c']]));
+  assert.notEqual(lookKey([['a'], ['b'], ['c']]), lookKey([['a'], ['b'], ['d']]));
 });

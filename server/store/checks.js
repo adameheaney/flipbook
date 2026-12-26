@@ -9,7 +9,7 @@ import { artifactDir } from './names.js';
 import { dependenciesOf, drawnRecord, nextDrawn, partsHash, partsLines, partsOf, sceneNow } from './drawn.js';
 import { lookOf, saveLook, sawIt } from './looks.js';
 import { shellIndex, shellStamp, listArtifacts } from './items.js';
-import { hash, forget, readJson, readText, writeText, readCode, drawnCodeHash } from './files.js';
+import { hash, forget, readJson, writeText, readCode, drawnCodeHash } from './files.js';
 import { listAllRuns } from './runs.js';
 
 export function readChecks(kind, name) {
@@ -123,6 +123,8 @@ function drawnNow(kind, name, against, look) {
   return drawn;
 }
 
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 export function saveChecks(kind, name, findings, checked = false, against = checkInputs(kind, name), look = undefined) {
   const dir = artifactDir(kind, name);
   const file = path.join(dir, 'checks.json');
@@ -137,10 +139,12 @@ export function saveChecks(kind, name, findings, checked = false, against = chec
   const { code: drawn, sees, ...inputs } = against && typeof against === 'object' && !Array.isArray(against) ? against : checkInputs(kind, name);
   const code = drawnCodeHash(readCode(dir));
   if (typeof drawn === 'string' && drawn !== code) return { stale: true };
+  const kept = readJson(file, null);
+  const known = typeof kept?.at === 'string' && kept.code === code && same(kept.against, inputs);
   const seen = drawnNow(kind, name, sees === undefined ? inputs : { ...inputs, sees }, look);
-  const record = (at) => JSON.stringify({ code, against: inputs, at, findings, ...(seen ? { drawn: seen } : {}) }, null, 2) + '\n';
-  if (seen && readText(file) === record(readJson(file, null)?.at)) return { stale: false };
-  writeText(file, record(new Date().toISOString()));
+  const at = known ? kept.at : new Date().toISOString();
+  const next = { code, against: inputs, at, findings, ...(seen ? { drawn: seen } : {}) };
+  if (!same(kept, next)) writeText(file, JSON.stringify(next, null, 2) + '\n');
   return { stale: false };
 }
 

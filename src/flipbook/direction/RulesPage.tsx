@@ -17,6 +17,7 @@ import { RuleForm } from './RuleForm';
 import { reachLine, ruleChanged, savedRules, type RuleEdit } from './rules';
 import { useDraft } from './useDraft';
 import { writeOver } from './writeOver';
+import { Exact } from '../shell/PlainLines';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const explore = () => go(placeOf('direction', { tab: 'rules', item: 'explore' }));
@@ -123,10 +124,11 @@ export function RulesPage({ at, onList }: { at: string; onList?: () => void }) {
                 {broken.map((n) => (
                   <p key={`${n.kind}/${n.name}`} className="fb-rule-broken">
                     <TriangleAlert aria-hidden />
-                    <span><a className="fb-link" href={addressOf(itemPlace(n.kind, n.name)!)}>{spoken(n.name)}</a> breaks this{n.text ? `: ${n.text}` : ''}</span>
+                    <span><a className="fb-link" href={addressOf(itemPlace(n.kind, n.name)!)}>{spoken(n.name)}</a> goes against this.</span>
                   </p>
                 ))}
                 {broken.length > 0 && <ForAgent onClick={() => void toAgent(ruleAsk(r, broken))} />}
+                <Exact lines={broken.filter((n) => n.text).map((n) => `${n.name}: ${n.text}`)} />
               </div>
               <IconButton label={`Edit ${r.title}`} icon={Pencil} data-part={r.id} disabled={Boolean(edit)} onClick={() => setEdit({ rule: r, base: r })} />
             </div>

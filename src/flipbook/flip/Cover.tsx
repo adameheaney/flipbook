@@ -3,7 +3,7 @@ import type { LoadFailure } from '../../preview/loadProblem';
 import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Sheets, Trouble, TryAgain, useSlow } from '../shell/States';
-import { mendAsk, whyFailed } from './failures';
+import { mendAsk, plainWhy, whyFailed } from './failures';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export function useFailure(dir: string) {
@@ -59,7 +59,7 @@ export function Cover({ name, dir, drawing }: { name: string; dir: string; drawi
   const ask = mendAsk(name, dir, failed);
   return (
     <div className="fb-cover" data-failed>
-      <Trouble title={`${spoken(name)} ${failed.lost ? 'didn’t load' : 'can’t be drawn'}`} line={whyFailed(failed)} where={failed.where} said={failed.details}>
+      <Trouble title={`${spoken(name)} ${failed.lost ? 'didn’t load' : 'can’t be drawn'}`} line={plainWhy(failed)} where={failed.where} said={[whyFailed(failed), failed.details].filter(Boolean).join('\n\n')}>
         {ask && <ForAgent look="main" onClick={() => void toAgent(ask)} />}
         <TryAgain then={again} main={!ask} />
       </Trouble>

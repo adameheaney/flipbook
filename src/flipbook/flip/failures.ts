@@ -1,4 +1,7 @@
 import type { LoadFailure } from '../../preview/loadProblem.ts';
+import { plainFailure } from '../../plainWords.ts';
+
+export const plainWhy = (failure: LoadFailure) => (failure.lost ? whyFailed(failure) : plainFailure(whyFailed(failure)));
 
 export type Failed = ReadonlyMap<string, LoadFailure>;
 

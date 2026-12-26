@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Check, ListChecks, MessageSquareText, Minus, TriangleAlert } from '../icons';
 import { Popover, TextLink } from '../ui';
 import type { Found } from './cards';
+import { plainProblem } from '../../plainWords';
+import { Exact } from '../shell/PlainLines';
 import { problems, type RuleOn } from './found';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
@@ -17,7 +19,7 @@ function Line({ f, labelOf, see }: { f: Found } & SeeProps) {
   const cell = f.cells?.find(labelOf);
   return (
     <>
-      <p>{f.text}</p>
+      <p>{plainProblem({ rule: f.rule ?? '', text: f.text })}</p>
       {cell && <TextLink onClick={() => see(cell)}>See {labelOf(cell)}</TextLink>}
     </>
   );
@@ -35,7 +37,7 @@ function RuleList({ rules, ...to }: { rules: RuleOn[] } & SeeProps) {
               <TriangleAlert aria-hidden />
               <div>
                 <b>{r.title}</b>
-                {r.found.map((f) => <Line key={f.text} f={{ ...f, text: f.text.replace(`Breaks the rule "${r.title}": `, 'Found: ') }} {...to} />)}
+                {r.found.map((f) => <Line key={f.text} f={f} {...to} />)}
                 {r.said && <p>Your agent says: {r.said}</p>}
               </div>
             </li>
@@ -101,6 +103,7 @@ export function FoundList({ found, rules = [], old, ask, labelOf, see }: FoundPr
           <ForAgent onClick={() => void toAgent(ask.text)}>{ask.label}</ForAgent>
         </div>
       )}
+      <Exact lines={[...found, ...rules.filter((r) => r.state === 'broken').flatMap((r) => r.found)].map((f) => f.text)} />
     </>
   );
 }

@@ -1,0 +1,118 @@
+import './setup.js';
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { colorWord, plainFailure, plainProblem, PLAIN_RULES } from '../src/plainWords.ts';
+import { plainToken, sharedChanges, whatChanged, whyLook } from '../src/flipbook/whatChanged.ts';
+import { whyFailed } from '../src/flipbook/flip/failures.ts';
+import { describeLoadFailure } from '../src/preview/loadProblem.ts';
+import { FLIPBOOK_DIR } from './setup.js';
+import { RENDER_RULES } from '../server/checks/lint.js';
+
+const CODE = /[<>{}`$]|--|@|\bpx\b|\.tsx|\.css|import |Flipbook wrote/;
+
+const PROBLEMS = [
+  ['render-error', '"Full" could not render: items is not defined', '“Full” can’t be shown: something in its code goes wrong.'],
+  ['render-error', 'It could not render in any example or state. "Full" could not render: x is not a function', 'This design can’t be shown: something in its code goes wrong.'],
+  ['render-error', 'Flipbook could not draw it to check it, 3 times in a row. Open it in Flipbook to see what fails, or write it again.', 'Flipbook tried to check this design, but could not draw it.'],
+  ['blank', 'Nothing is drawn in any example or state: the demo most likely leaves out the data', 'This design comes out empty: nothing shows.'],
+  ['blank', '"No songs" draws nothing: give this example the data it needs', '“No songs” comes out empty: nothing shows.'],
+  ['overflow', '"Full" runs 24px past its frame (it starts at div.ds-row)', '“Full” is too wide for its space, so part of it sticks out.'],
+  ['overflow', 'Default runs 24px past its frame (it starts at div.ds-row)', 'This design is too wide for its space, so part of it sticks out.'],
+  ['overflow', '"Full" runs 24px past a frame 390px wide (it starts at div.ds-row): it does not wrap, truncate or shrink', '“Full” is too wide for a phone, so part of it sticks out.'],
+  ['overflow', 'With long text, "Full" runs 24px past a frame 300px wide (it starts at p): the text does not wrap or truncate', 'With longer text, “Full” is too wide for a narrow space, so part of it sticks out.'],
+  ['overflow', 'In "Full" in a narrow frame, "Tuesday evening" is squeezed into a column 40px wide, about a word to a line: let what sits beside it', '“Tuesday evening” is squeezed so tight in “Full” in a narrow space that only about one word fits on a line.'],
+  ['overlap', 'In "Default", the "Save" button is covered by the "Close" button', 'The “Close” button covers the “Save” button, so it is hard to press.'],
+  ['overlap', 'In "Full", a link is covered by something that reaches out of "Empty"', 'Something else covers a link in “Full”, so it is hard to press.'],
+  ['clipped', 'In "Full", the selected item "Week 9" is out of view inside a container that scrolls or clips: bring it into view', 'You chose “Week 9” in “Full”, but it is out of sight.'],
+  ['clipped', 'In "Full", content is cut off at the edge of its container with nothing to show there is more ("Bach Magnificat" is cut or hidden): let it wrap', '“Bach Magnificat” is cut off at the edge in “Full”, and nothing shows that there is more.'],
+  ['truncation', 'In "Full" in a frame 390px wide, "Community choir" is cut to "Co": fewer than three characters can be read. Give it room', '“Community choir” is cut so short in “Full” on a phone that you can’t read it.'],
+  ['truncation', 'In "Full", "Monday" is cut by an ellipsis although there is room to show it whole: let it take', '“Monday” is cut short with “…” in “Full”, though there is room for all of it.'],
+  ['contrast', 'Text "Week 9" is 2.1:1 on its background, needs 4.5:1', '“Week 9” is hard to see: its color is too close to the color behind it.'],
+  ['does-not-compile', 'it does not compile: Expected ">" but found "}" (line 12)', 'This design can’t be shown: there is a mistake in its code.'],
+  ['missing-package', 'the package "recharts" is not installed, so this cannot render: add it', 'This design can’t be shown: it needs “recharts”, which is not installed.'],
+  ['missing-package', '"fs" is a Node.js module, which a browser does not have, so this cannot render.', 'This design can’t be shown: it uses something that does not work in a browser.'],
+  ['missing-app-file', '"@app/src/x" is not a file of the connected app, so this cannot render.', 'This design can’t be shown: it uses a file that is not in your app.'],
+  ['missing-app-file', '"@app/src/x" needs a connected app, and this workspace has none', 'This design can’t be shown: it uses a part of an app, and no app is connected.'],
+  ['unknown-icon', 'lucide-react has no icon named MusicSheet, so this cannot render', 'This design can’t be shown: it uses an icon that does not exist, “Music Sheet”.'],
+  ['unknown-part', '@ds/ChoirCard/ChoirCard does not export Stub, so this cannot render. It exports ChoirCard', 'This design can’t be shown: it uses a piece that your Choir card does not have.'],
+  ['unknown-component', 'There is no approved component ChoirCard to import from "@ds/ChoirCard", so this cannot render', 'This design can’t be shown: it uses “Choir card”, which you have not approved.'],
+  ['unknown-token', '--color-brand is not a defined token: did you mean --color-accent?', 'A color used here, “brand”, is not one of yours, so part of this may look wrong.'],
+  ['hand-built-control', 'This draws its own <button> while the workspace has an approved Button. Import it with import { Button } from "@ds/Button/Button" and use it', 'A button here is drawn by hand instead of using your Button.'],
+  ['hand-built-control', 'This draws its own <input> (3 times) while the workspace has an approved TextField. Import it with import', '3 fields here are drawn by hand instead of using your Text field.'],
+  ['rule-pattern-slow', 'The check pattern of the rule "Nothing pale" took too long to run, so the rule was not checked.', 'Your rule “Nothing pale” could not be checked.'],
+  ['rule:pale', 'Breaks the rule "Nothing pale": color: #ccc', 'This goes against your rule “Nothing pale”.'],
+];
+
+describe('one plain sentence for every problem', () => {
+  for (const [rule, text, plain] of PROBLEMS) test(plain, () => assert.equal(plainProblem({ rule, text }), plain));
+
+  test('every kind of problem in the code has one, without code in it', () => {
+    const files = ['server', 'src'].flatMap((d) => fs.readdirSync(path.join(FLIPBOOK_DIR, d), { recursive: true }).map((f) => path.join(FLIPBOOK_DIR, d, String(f)))).filter((f) => /\.(js|ts|tsx)$/.test(f) && !/directions|plainWords/.test(f));
+    const ids = new Set(files.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/\brule: '([a-z]+(?:-[a-z]+)+|contrast)'/g)].map((m) => m[1])));
+    for (const id of RENDER_RULES) ids.add(id);
+    assert.ok(ids.size > 20, `only ${ids.size}`);
+    assert.deepEqual([...ids].filter((id) => !PLAIN_RULES.includes(id)), []);
+    for (const rule of PLAIN_RULES) assert.doesNotMatch(plainProblem({ rule, text: 'something nobody has seen <b> --x' }), CODE, rule);
+  });
+
+  test('a problem of a kind it does not know keeps its own words', () => assert.equal(plainProblem({ rule: 'new', text: 'As it is' }), 'As it is'));
+
+  test('why a design cannot be drawn', () => {
+    const say = (message, more = {}) => plainFailure(whyFailed(describeLoadFailure('Home', message, { message, ...more })));
+    assert.equal(say('x', { missing: ['ChoirCard'] }), 'It uses Choir Card, which you have not approved yet.');
+    assert.equal(say('The package "recharts" of x is not installed.'), 'It needs “recharts”, which is not installed.');
+    assert.equal(say('Failed to resolve import "./x" from "y"'), 'It uses a file that is not there.');
+    assert.equal(say('Unexpected }'), 'There is a mistake in its code.');
+    assert.equal(plainFailure(whyFailed(describeLoadFailure('Home', 'items is not defined', null))), 'Something in its code goes wrong.');
+  });
+
+  test('tokens that do not work', () => {
+    assert.equal(plainToken({ code: 'alias-missing', severity: 'warn', path: 'color.bg', mode: 'dark', text: '' }), '“Page” follows a token that is not there in dark mode, so it has no value.');
+    assert.equal(plainToken({ code: 'shape', severity: 'error', text: '' }), 'Flipbook can’t read your tokens file.');
+  });
+});
+
+describe('what changed under an approved design', () => {
+  const token = (id, was, now, more = {}) => ({ type: 'token', id, was, now, text: `Token --${id} changed`, ...more });
+  const green = [token('color-accent', '#b3160c', '#14551b'), token('color-accent-hover', '#8f1009', '#0e4013'), token('button-bg', '#b3160c', '#14551b')];
+  const lines = (stale) => whatChanged(stale).map((c) => c.line);
+
+  test('a color, by its job and in words, once for what follows it', () => {
+    assert.deepEqual(lines(green), ['The main color changed from red to dark green.']);
+    const [one] = whatChanged(green);
+    assert.deepEqual([one.was, one.now, one.exact.length], ['#b3160c', '#14551b', 3]);
+    assert.deepEqual(lines([token('color-text', '#111111', '#222222')]), ['The text color changed from black to dark gray.']);
+    assert.deepEqual(lines([token('color-accent', '#b3160c', '#c01a10')]), ['The main color changed to another red.']);
+    assert.deepEqual(lines([token('color-accent', 'oklch(0.5 0.1 20)', '#c01a10')]), ['The main color changed.']);
+    assert.deepEqual(lines([token('color-accent', '#ffffff', '#b3160c', { dark: true })]), ['The main color changed in dark mode from white to red.']);
+    assert.deepEqual(lines([token('color-accent', undefined, '#b3160c', { dark: true })]), ['The main color is different in dark mode now.']);
+    assert.deepEqual(lines([{ type: 'token', id: 'color-brand', text: 'Token --color-brand was removed' }]), ['The brand color is gone, and this still uses it.']);
+  });
+
+  test('a size, a component, a frame and the app', () => {
+    assert.deepEqual(lines([token('control-radius', '4px', '12px')]), ['“Corner of controls” changed from 4px to 12px.']);
+    assert.deepEqual(lines([token('font-family-sans', "'Inter', sans-serif", "'Anton', sans-serif")]), ['The main typeface changed.']);
+    const part = (text) => ({ type: 'component', id: 'ChoirCard', text });
+    assert.deepEqual(lines([part('Component ChoirCard changed, and this scene uses it')]), ['Your Choir card changed, and this looks different now.']);
+    assert.deepEqual(lines([part('Component ChoirCard changed, and this scene may look different')]), ['Your Choir card changed, so this may look different.']);
+    assert.deepEqual(lines([part('Component ChoirCard is gone, and this scene uses it')]), ['Your Choir card is gone, and this still uses it.']);
+    assert.deepEqual(lines([{ type: 'shell', id: 'SiteShell', text: 'App shell SiteShell changed' }]), ['The frame around this, Site shell, changed.']);
+    assert.deepEqual(lines([{ type: 'app', id: 'src/x.tsx', text: "The app's own src/x.tsx changed since" }]), ['This part changed in your app since you approved this design.']);
+  });
+
+  test('is said once for all the designs it touches', () => {
+    const items = [{ stale: green }, { stale: green.slice(0, 1) }, { stale: [...green, token('control-radius', '4px', '12px')] }];
+    const shared = sharedChanges(items);
+    assert.deepEqual(shared.map((c) => [c.line, c.count]), [['The main color changed from red to dark green.', 3]]);
+    assert.deepEqual(items.map((i) => whyLook(i.stale, shared)), ['', '', '“Corner of controls” changed from 4px to 12px']);
+    assert.equal(whyLook(items[2].stale), 'The main color changed from red to dark green, and 1 more change');
+    assert.deepEqual(sharedChanges(items.slice(0, 1)), []);
+  });
+
+  test('colors in words', () => {
+    const words = { '#fff': 'white', '#000000': 'black', '#808080': 'gray', '#ffd84a': 'yellow', '#2563eb': 'blue', '#7c3aed': 'purple', '#7a4a1e': 'brown', '#14551b': 'dark green', '#fde2e2': 'light red', 'rgb(20, 160, 60)': 'green', '#0d9488': 'teal', 'var(--x)': '' };
+    for (const [value, word] of Object.entries(words)) assert.equal(colorWord(value), word, value);
+  });
+});

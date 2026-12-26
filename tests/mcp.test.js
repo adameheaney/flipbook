@@ -1036,6 +1036,21 @@ describe('health, size and what reaches the agent', () => {
     setSelection({});
   });
 
+  test('a round a newer one replaced says so among the recent rounds', async () => {
+    resetRoot();
+    const first = await tunableRound('Twice');
+    S.saveStoredRun({ ...S.getStoredRun(first), createdAt: '2020-01-01T00:00:00.000Z' });
+    const second = await tunableRound('Twice');
+    const said = async () => jsonOf(await call('flipbook_overview')).recentRounds.map((r) => [r.id, r.replaced]);
+    assert.deepEqual(await said(), [[second, undefined], [first, true]]);
+    const half = S.getStoredRun(second);
+    S.saveStoredRun({ ...half, variants: half.variants.map((v) => ({ ...v, status: 'stopped' })) });
+    assert.deepEqual(await said(), [[second, undefined], [first, undefined]], 'the one stopped halfway replaced nothing, and nothing replaced it');
+    S.saveStoredRun(half);
+    await call('flipbook_approve', { runId: second, variant: 'a', knobs: {} });
+    assert.deepEqual(await said(), [[second, undefined], [first, true]]);
+  });
+
   test('an undecided round older than the recent ones keeps its id in the overview', async () => {
     resetRoot();
     const ids = [];
@@ -1046,6 +1061,50 @@ describe('health, size and what reaches the agent', () => {
     assert.ok(!out.recentRounds.some((r) => r.id === ids[0]));
     assert.deepEqual(out.olderOpenRounds, [`${ids[0]} component Open0 (1 ready)`]);
     assert.match(TOOLS.find((t) => t.name === 'flipbook_overview').description, /not on the current design/);
+  });
+
+  test('a round a later one replaced is not told as open, as in the app', async () => {
+    resetRoot();
+    const { drawingRounds, waitingRounds } = await import('../src/flipbook/shell/places.ts');
+    const made = (n, name, more = {}) => S.saveStoredRun({ id: `202001010000${String(n).padStart(2, '0')}-open`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:${String(n).padStart(2, '0')}.000Z`, variants: [{ id: 'a', status: 'ready' }], ...more });
+    const idOf = (n) => `202001010000${String(n).padStart(2, '0')}-open`;
+    const pick = (n) => ({ picks: [{ runId: idOf(n), variant: 'a', note: '' }] });
+    made(1, 'Replaced');
+    made(2, 'Replaced', { ...pick(1), approved: 'a' });
+    made(3, 'Refined');
+    made(4, 'Refined', pick(3));
+    made(5, 'Stopped');
+    made(6, 'Stopped', { variants: [{ id: 'a', status: 'stopped' }] });
+    made(7, 'Tokens', { kind: 'tokens' });
+    made(8, 'Tokens', { kind: 'tokens', ...pick(7) });
+    made(9, 'Tokens', { kind: 'tokens' });
+    const all = S.listAllRuns();
+    const open = S.openRounds().map((r) => r.id);
+    assert.deepEqual(open, [9, 8, 5, 4].map(idOf));
+    const inApp = [...waitingRounds(all), ...drawingRounds(all)];
+    assert.deepEqual(inApp.map((r) => r.id).sort(), [...open].sort());
+    for (let i = 10; i < 16; i++) made(i, `Later${i}`);
+    const out = jsonOf(await call('flipbook_overview'));
+    assert.deepEqual(out.olderOpenRounds, [`${idOf(5)} component Stopped (1 ready)`, `${idOf(4)} component Refined (1 ready)`]);
+    assert.deepEqual(out.openTokenRounds.map((r) => r.id), [9, 8].map(idOf));
+  });
+
+  test('a round Flipbook stopped halfway is still open, as in the app', async () => {
+    const { waitingRounds } = await import('../src/flipbook/shell/places.ts');
+    const made = (n, name, more = {}) => S.saveStoredRun({ id: `2020010100000${n}-half`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:0${n}.000Z`, variants: [{ id: 'a', status: 'stopped' }], ...more });
+    const agree = (ids) => {
+      assert.deepEqual(S.openRounds().map((r) => r.id), ids.map((n) => `2020010100000${n}-half`));
+      assert.deepEqual(waitingRounds(S.listAllRuns()).map((r) => r.id), ids.map((n) => `2020010100000${n}-half`));
+    };
+    resetRoot();
+    made(1, 'Halfway');
+    agree([1]);
+    assert.doesNotMatch(textOf(await call('flipbook_checks', { waitSeconds: 1 })), /No round is open/);
+    made(2, 'Tokens', { kind: 'tokens' });
+    agree([2, 1]);
+    made(3, 'Settled', { variants: [{ id: 'a', status: 'ready' }], approved: 'a', approvedAt: Date.parse('2020-01-02') });
+    made(4, 'Settled');
+    agree([2, 1]);
   });
 });
 

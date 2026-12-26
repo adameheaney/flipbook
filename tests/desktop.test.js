@@ -215,6 +215,56 @@ describe('several pictures on one sheet', () => {
     assert.equal(await inTime(Promise.resolve('done'), what, Date.now() + 1_000), 'done');
   });
 
+  test('draw three at a time across calls, in the order they were asked for', async () => {
+    const { inTurn } = await import('../desktop/shoot.js');
+    const began = [];
+    const ends = [];
+    const asked = [0, 1, 2, 3, 4].map((n) => inTurn(() => new Promise((resolve, reject) => {
+      began.push(n);
+      ends[n] = { resolve, reject };
+    })).catch((e) => e.message));
+    const soon = () => new Promise((resolve) => setImmediate(resolve));
+    await soon();
+    assert.deepEqual(began, [0, 1, 2]);
+    ends[1].reject(new Error('broke'));
+    await soon();
+    assert.deepEqual(began, [0, 1, 2, 3], 'one that fails gives its turn to the next');
+    ends[0].resolve('done');
+    await soon();
+    assert.deepEqual(began, [0, 1, 2, 3, 4]);
+    for (const n of [2, 3, 4]) ends[n].resolve(n);
+    assert.deepEqual(await Promise.all(asked), ['done', 'broke', 2, 3, 4]);
+    let free = 0;
+    await Promise.all([0, 1, 2].map(() => inTurn(async () => (free += 1))));
+    assert.equal(free, 3);
+  });
+
+  test('keep the window awake until the picture is taken, then close it', async () => {
+    const { shootPage } = await import('../desktop/shoot.js');
+    const calls = [];
+    let closed = false;
+    const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p') }) };
+    const webContents = {
+      isDestroyed: () => closed,
+      debugger: { attach() {}, sendCommand: async () => {} },
+      capturePage: async (area) => (calls.push(area ? 'beat' : 'look'), image),
+      executeJavaScript: async (code) => {
+        if (/dataset\.ready/.test(code)) await new Promise((resolve) => setTimeout(resolve, 80));
+        else await new Promise((resolve) => setTimeout(resolve, 1));
+        return /scrollTo/.test(code) ? 0 : /dataset\.error/.test(code) ? '' : 5;
+      },
+    };
+    const out = await shootPage(() => ({ webContents, loadURL: async () => {}, isDestroyed: () => closed, destroy: () => (closed = true) }), 'http://x', { path: '/x', width: 10, from: 0, piece: 10, pieces: 1 });
+    assert.equal(out.images.length, 1);
+    assert.ok(closed);
+    const first = calls.indexOf('look');
+    assert.ok(first > 1, 'it beats while the design gets ready');
+    assert.ok(calls.slice(first).includes('beat'), 'and while it waits for the design to stand still');
+    const taken = calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.ok(calls.length <= taken + 1, 'and stops once the window is closed');
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });

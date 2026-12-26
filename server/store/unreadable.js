@@ -94,7 +94,7 @@ export function unreadableFiles() {
     for (const name of listDir(path.join(getRoot(), 'versions', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(versionsRel(kind, name), `the list of versions of the ${nounOf(kind)} ${name}`, isVersions);
     for (const name of listDir(path.join(getRoot(), 'versions', '.trash', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(trashedRel(kind, name), `the list of versions of the deleted ${nounOf(kind)} ${name}`, isVersions);
   }
-  for (const kind of ['tokens', 'rules', 'product']) look(versionsRel(kind), `the list of versions of the ${kind}`, isVersions);
+  for (const kind of ['tokens', 'rules', 'product', 'design-brief']) look(versionsRel(kind), `the list of versions of the ${kind.replace('-', ' ')}`, isVersions);
   look(UNDO_REL, 'the Undo history', isUndo);
   for (const id of listDir(path.join(getRoot(), 'runs'))) if (RUN_RE.test(id)) look(runRel(id), 'a round', isRound);
   return out;

@@ -137,7 +137,7 @@ export function renameClassesIn(text, from, to, others = []) {
   return text.replace(new RegExp(`ds-${escapeRe(kf)}(?![a-z0-9])`, 'g'), (match, offset, all) => (theirs.some((t) => all.startsWith(t, offset) && !/[a-z0-9]/.test(all[offset + t.length] || '')) ? match : `ds-${kebab(to)}`));
 }
 
-function renameUses(kind, name, to, users, wasHash = null) {
+function renameUses(kind, name, to, users, wasHashes = []) {
   const nowHash = kind === 'shell' ? S.shellIndex().hashOf(to) : null;
   const others = S.listArtifacts().map((a) => a.name);
   for (const user of users) {
@@ -152,9 +152,9 @@ function renameUses(kind, name, to, users, wasHash = null) {
         const next = { ...spec };
         if (spec.shell && typeof spec.shell === 'object' && spec.shell.name === name) next.shell = { ...spec.shell, name: to };
         const stamp = spec.builtAgainst?.shell;
-        if (stamp?.name === name && stamp.hash === wasHash) next.builtAgainst = { ...spec.builtAgainst, shell: { name: to, hash: nowHash } };
+        if (stamp?.name === name && wasHashes.includes(stamp.hash)) next.builtAgainst = { ...spec.builtAgainst, shell: { name: to, hash: nowHash } };
         const was = next.builtAgainst?.before?.shell;
-        if (was?.name === name) next.builtAgainst = { ...next.builtAgainst, before: { ...next.builtAgainst.before, shell: { name: to, hash: was.hash === wasHash ? nowHash : was.hash } } };
+        if (was?.name === name) next.builtAgainst = { ...next.builtAgainst, before: { ...next.builtAgainst.before, shell: { name: to, hash: wasHashes.includes(was.hash) ? nowHash : was.hash } } };
         if (JSON.stringify(next) !== JSON.stringify(spec)) S.saveSpec(user.kind, user.name, next);
         continue;
       }
@@ -302,7 +302,7 @@ export function renameArtifact(kind, name, to) {
   }
   const others = S.listArtifacts().map((a) => a.name);
   const { link } = S.getArtifact(kind, name).spec;
-  const wasHash = kind === 'shell' ? S.shellIndex().hashOf(name) : null;
+  const wasHashes = kind === 'shell' ? S.shellIndex().hashesOf(name) : [];
   const dest = S.artifactDir(kind, to);
   fs.mkdirSync(dest);
   for (const file of files) {
@@ -315,7 +315,7 @@ export function renameArtifact(kind, name, to) {
   if (link) S.writeText(path.join(dest, `${to}.tsx`), linkCodeFor(link, to));
   S.saveSpec(kind, to, spec);
   removeFolder(dir);
-  renameUses(kind, name, to, users, wasHash);
+  renameUses(kind, name, to, users, wasHashes);
   renameInRules(name, to);
   const usingRounds = renameInRounds(kind, name, to, others);
   renameRounds(kind, name, to, others);

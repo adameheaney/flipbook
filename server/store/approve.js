@@ -59,7 +59,7 @@ function approveFrom(run, variant, knobs, { again = false } = {}) {
   const files = readCode(src);
   if (!files[`${run.name}.tsx`]) throw new HttpError(400, 'That variant has no code to approve.');
   const finished = run.variants.find((x) => x.id === variant)?.codeHash;
-  if (finished && !isCodeOf(src, finished)) throw new HttpError(409, `Variant ${String(variant).toUpperCase()} changed in its folder after Flipbook last checked it, so it is not approved. The agent finishes it with flipbook_write_variant first.`);
+  if (finished && !isCodeOf(src, finished, files)) throw new HttpError(409, `Variant ${String(variant).toUpperCase()} changed in its folder after Flipbook last checked it, so it is not approved. The agent finishes it with flipbook_write_variant first.`);
   const dest = artifactDir(run.kind, run.name);
   const generated = readJson(path.join(src, 'spec.json'), {});
   const tuned = [];

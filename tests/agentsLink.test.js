@@ -277,10 +277,10 @@ test('a real program hears the request, talks back and gets its arguments', asyn
   fs.writeFileSync(script, "let t = '';\nfor await (const c of process.stdin) t += c;\nconsole.log(JSON.stringify({ t, args: process.argv.slice(2) }));\n");
   const args = linkArgs('/a b/link.json');
   const win = process.platform === 'win32';
-  const shim = path.join(dir, 'fake.cmd');
-  if (win) fs.writeFileSync(shim, `@echo off\r\n"${process.execPath}" "%~dp0fake.mjs" %*\r\n`);
+  const shim = path.join(dir, win ? 'fake.cmd' : 'fake');
+  fs.writeFileSync(shim, win ? `@echo off\r\n"${process.execPath}" "%~dp0fake.mjs" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/fake.mjs" "$@"\n`, { mode: 0o755 });
   let heard = '';
-  const { done } = startAgent(win ? shim : process.execPath, win ? args : [script, ...args], { input: 'line "one"\n& two', onText: (t) => (heard += t) });
+  const { done } = startAgent(shim, args, { input: 'line "one"\n& two', onText: (t) => (heard += t) });
   assert.deepEqual(await done, { ok: true, timedOut: false });
   assert.deepEqual(JSON.parse(heard), { t: 'line "one"\n& two', args });
 });

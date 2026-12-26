@@ -1,6 +1,7 @@
 import * as S from '../store.js';
 import { fontsNotFound } from '../fonts.js';
 import { atomically } from '../history/history.js';
+import { saidOf } from '../diskErrors.js';
 import { WHY_LIMIT } from '../rounds/recommend.js';
 import { applyTokensPatch } from '../rounds/context.js';
 import { spelledOut } from '../rounds/tokenRound.js';
@@ -281,6 +282,6 @@ export async function callTool(name, given, { session = null, job = null } = {})
     if (name === 'flipbook_library') return await keepingVersions(run);
     return await inTurn(() => keepingVersions(run));
   } catch (e) {
-    return fail(String(e?.message || e));
+    return fail(saidOf(e));
   }
 }

@@ -1,6 +1,7 @@
 import * as S from '../store.js';
 import * as V from '../versions.js';
 import { atomically } from '../history/history.js';
+import { saidOf } from '../diskErrors.js';
 import { dismissRun, dismissVariant, optionRunIds } from '../rounds/generate.js';
 import { renameArtifact, renameRunIds } from '../artifacts.js';
 import { nounOf } from '../kinds.js';
@@ -11,7 +12,7 @@ const guarded = (fn) => async (args) => {
   try {
     return await fn(args && typeof args === 'object' ? args : {});
   } catch (e) {
-    return fail(String(e?.message || e));
+    return fail(saidOf(e));
   }
 };
 

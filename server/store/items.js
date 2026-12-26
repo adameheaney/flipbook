@@ -6,6 +6,7 @@ import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from './tokens.js';
 import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
 import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash } from './files.js';
+import { isObject, refuseUnreadable, specRel } from './unreadable.js';
 import { standardsFor, standardHash } from './rules.js';
 import { logDecision } from './log.js';
 import { personSpec, withoutMarks } from '../rounds/personExamples.js';
@@ -36,7 +37,7 @@ export function shellIndex() {
   for (const name of listDir(base)) {
     if (!NAME_RE.test(name)) continue;
     const spec = readJson(path.join(base, name, 'spec.json'), null);
-    if (!spec) continue;
+    if (!isObject(spec)) continue;
     byName.set(name, { spec, hasCode: Boolean(readText(path.join(base, name, `${name}.tsx`))) });
   }
   const names = [...byName.keys()];
@@ -153,7 +154,10 @@ function staleReasons(kind, spec, shells = null) {
 export function getArtifact(kind, name, shells, { shared = false } = {}) {
   const dir = artifactDir(kind, name);
   const spec = (shared ? readJsonShared : readJson)(path.join(dir, 'spec.json'), null);
-  if (!spec) throw new HttpError(404, `${name} not found.`);
+  if (!isObject(spec)) {
+    refuseUnreadable(specRel(kind, name));
+    throw new HttpError(404, `${name} not found.`);
+  }
   const hasCode = Boolean(readText(path.join(dir, `${name}.tsx`)));
   return { kind, name, dir: `${KIND_DIR[kind]}/${name}`, spec, hasCode, imported: spec.imported || undefined, stale: hasCode ? staleReasons(kind, spec, shells) : [] };
 }
@@ -164,7 +168,8 @@ export function listArtifacts() {
   for (const kind of Object.keys(KIND_DIR)) {
     const base = path.join(getRoot(), KIND_DIR[kind]);
     for (const name of listDir(base)) {
-      if (!NAME_RE.test(name) || !jsonEntry(path.join(base, name, 'spec.json'))) continue;
+      const entry = NAME_RE.test(name) ? jsonEntry(path.join(base, name, 'spec.json')) : null;
+      if (!entry?.ok || !isObject(entry.value)) continue;
       out.push(getArtifact(kind, name, shells, { shared: true }));
     }
   }
@@ -183,6 +188,7 @@ export function itemHomes(name) {
 }
 
 export function saveSpec(kind, name, spec) {
+  refuseUnreadable(specRel(kind, name));
   writeJson(path.join(artifactDir(kind, name), 'spec.json'), { ...spec, name, kind });
 }
 

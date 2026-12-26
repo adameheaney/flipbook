@@ -15,6 +15,7 @@ export type LoadFailure = {
   lost?: boolean;
   crashedOn?: string;
   options?: string;
+  held?: boolean;
 };
 
 export type Crash = { example: string; said: string };

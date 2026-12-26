@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 import { Copy, RefreshCw } from '../icons';
 import { Button, Field, Note } from '../ui';
 import { useCopy, useLive, useTools } from './context';
+import { ForAgent, useToAgent } from './ForAgent';
+import { useAnswer } from './useAnswer';
+import { fixAsk, unreadSays, type Unread } from './unread';
 
 const START = 'npm start';
 
@@ -92,6 +95,26 @@ export function StopBar() {
       </p>
       {stopped && <StartIt />}
       <TryAgain then={live.retry} />
+    </div>
+  );
+}
+
+export function UnreadBar({ off }: { off: string[] }) {
+  const { phase, workspace } = useLive();
+  const toAgent = useToAgent();
+  const { data, load } = useAnswer<{ files: Unread[] }>('unreadable', 'tokens', 'standards', 'artifacts', 'runs', 'board');
+  const root = workspace?.current.root;
+  useEffect(() => void (phase === 'ready' && load()), [load, phase, root]);
+  const told = (data?.files ?? []).filter((f) => !off.includes(f.file));
+  if (phase !== 'ready' || !told.length) return null;
+  const { title, line } = unreadSays(told);
+  return (
+    <div className="fb-stop-bar" role="alert" data-ground="panel">
+      <i />
+      <p>
+        <b>{title}</b> {line}
+      </p>
+      <ForAgent onClick={() => void toAgent(fixAsk(told))} />
     </div>
   );
 }

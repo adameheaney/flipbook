@@ -79,7 +79,8 @@ export function troubleSays(title: string, dir: string, failure: LoadFailure): {
   };
 }
 
-export function whyFailed({ headline, lost }: LoadFailure): string {
+export function whyFailed({ headline, lost, held }: LoadFailure): string {
+  if (held) return 'A design that never stops working is holding up every preview. Close every Flipbook tab, then open Flipbook again.';
   if (lost) return 'Flipbook didn’t answer when asked for it.';
   const at = headline.indexOf(MARK);
   const why = at < 0 ? headline : headline.slice(at + MARK.length);

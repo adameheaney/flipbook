@@ -10,7 +10,7 @@ import { createTrail, kindOfPlace, shownAt, spoken, titleOf, type Data } from '.
 import { Rail } from './Rail';
 import type { Feature } from '../search/features';
 import { Search } from '../search/Search';
-import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar } from './States';
+import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar, UnreadBar } from './States';
 import { SyncDialog, useSyncNews } from '../sync/Sync';
 import { comesUpItself } from './started';
 import { TitleBar } from './TitleBar';
@@ -173,6 +173,7 @@ function Frame() {
   return (
     <>
       <StopBar />
+      <UnreadBar off={place.tab === 'tokens' ? ['tokens.json'] : place.tab === 'mood' ? ['board.json'] : []} />
       <SyncDialog key={workspace?.current.root} />
       {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
       <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined}>

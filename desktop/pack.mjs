@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FuseV1Options, FuseVersion, flipFuses } from '@electron/fuses';
 import { packager } from '@electron/packager';
+import { bundleServer } from './bundleServer.mjs';
 import { makeInstaller } from './installer.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,7 @@ const { devDependencies } = JSON.parse(fs.readFileSync(path.join(HERE, 'package.
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'flipbook-pack-'));
 try {
   for (const file of FILES) fs.cpSync(path.join(ROOT, file), path.join(stage, file), { recursive: true, filter: (from) => !DEV_ONLY.test(from) });
+  await bundleServer(stage);
   const { scripts: _scripts, ...manifest } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   fs.writeFileSync(path.join(stage, 'package.json'), `${JSON.stringify({ ...manifest, productName: 'Flipbook', main: 'desktop/main.js' }, null, 2)}\n`);
   execFileSync('npm ci --omit=dev --ignore-scripts --no-audit --no-fund', { cwd: stage, stdio: 'inherit', shell: true });

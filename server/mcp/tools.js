@@ -210,7 +210,7 @@ export const TOOLS = [
   {
     name: 'flipbook_approve',
     title: 'Approve a variant',
-    description: "Make a variant the item's design in Flipbook, or write its tokens. Only when the person approves it, in their words (said): asking for a design is not approving it. Of a decision round, only an option of its one decision at design fidelity. Changing the product's own code to match is a separate request the person makes.",
+    description: "Make a variant the item's design, or write its tokens. Only when the person approves it, in their words (said): asking for a design is not approving it. Of a decision round, only an option of its one decision at design fidelity. Changing the product's own code to match is a separate request the person makes.",
     inputSchema: { type: 'object', required: ['runId', 'variant', 'said'], properties: { runId: RUN, variant: VARIANT, said: str("The person's own words that approve this design, quoted, never made up. The person sees them beside the approval."), knobs: { type: 'object', description: 'Tuned knob values to bake in, by knob id. Left out: the values the person tuned on the canvas for this variant. {} approves it untuned.' } } },
     annotations: { destructiveHint: false },
     run: approve,

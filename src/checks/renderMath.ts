@@ -92,6 +92,10 @@ export function spills(frame: Rect, box: Rect, clips: Rect[]): number {
   return clips.some((c) => pastFrame(frame, c) === 0) ? 0 : past;
 }
 
+const LAYER_GAP = 32;
+export const layerNear = (layer: Rect, stage: Rect): boolean =>
+  layer.left <= stage.right + LAYER_GAP && layer.right >= stage.left - LAYER_GAP && layer.top <= stage.bottom + LAYER_GAP && layer.bottom >= stage.top - LAYER_GAP;
+
 export function layerSpill(layer: Rect, box: Rect, viewportWidth: number): number {
   const reach = Math.max(box.right - layer.left, layer.right - box.left);
   return pastFrame({ ...layer, left: 0, right: viewportWidth }, { ...box, left: 0, right: reach });

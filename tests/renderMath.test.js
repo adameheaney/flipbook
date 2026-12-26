@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerSpill, samplePoints, isCovered, isCutOff, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
+import { parseColor, over, backdropOf, contrastRatio, neededRatio, textContrast, pastFrame, frameOf, spills, layerNear, layerSpill, samplePoints, isCovered, isCutOff, textProps, longTextMapper, LONG_TEXT, dedupeFindings, capped, ratioText, pendingChecks, wantsCheck, MAX_BACKLOG, shownChars, cutText, hiddenShare, isSqueezed, MIN_SHOWN } from '../src/checks/renderMath.ts';
 import * as S from '../server/store.js';
 
 const near = (a, b, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -81,6 +81,12 @@ describe('frames', () => {
     assert.equal(spills(frame, box, [{ left: 20, top: 0, right: 280, bottom: 20 }]), 0);
     assert.equal(spills(frame, box, [{ left: 20, top: 0, right: 500, bottom: 20 }]), 214);
     assert.equal(spills(frame, { left: 20, top: 0, right: 100, bottom: 20 }, []), 0);
+  });
+
+  test('an open layer belongs to its example only when it opens beside it', () => {
+    const stage = { left: 400, top: 600, right: 700, bottom: 660 };
+    assert.equal(layerNear({ left: 400, top: 668, right: 640, bottom: 900 }, stage), true);
+    assert.equal(layerNear({ left: 0, top: 0, right: 240, bottom: 200 }, stage), false, 'it landed at the top left of the page');
   });
 
   test('an open layer is past the frame only when it is wider than the page, wherever its trigger sits', () => {

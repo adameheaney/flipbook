@@ -1,5 +1,5 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
-import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
+import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, parseColor, ratioText, samplePoints, SHORT_TEXT, shownChars, sourceLabel, spacedEnough, spills, textContrast, withNote, type Backing, type RGBA, type Under } from './renderMath';
 import type { Rect } from '../preview/rects';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
@@ -88,7 +88,7 @@ function openLayer(el: Element, stage: Element, win: Window): Element | null {
   const layer = near && stage.contains(near) ? near : null;
   for (let n: Element | null = el; n && n !== stage; n = n.parentElement) {
     if (!OUT_OF_FLOW.test(win.getComputedStyle(n).position)) continue;
-    if (layer ? n.contains(layer) : Array.from(n.querySelectorAll(LAYER)).some((l) => visible(l, win))) return layer || n;
+    if (layer ? n.contains(layer) : Array.from(n.querySelectorAll(LAYER)).some((l) => visible(l, win))) return layerNear(rectOf(layer || n), rectOf(stage)) ? layer || n : null;
   }
   return null;
 }
@@ -122,7 +122,7 @@ export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<
   return out;
 }
 
-export function overlapIn(doc: Document, win: Window): string[] {
+export function overlapIn(doc: Document, win: Window, sideBySide = false): string[] {
   const out: string[] = [];
   const width = doc.documentElement.clientWidth;
   const height = doc.documentElement.clientHeight;
@@ -131,12 +131,12 @@ export function overlapIn(doc: Document, win: Window): string[] {
       if (el.closest(DISABLED) || !visible(el, win) || win.getComputedStyle(el).pointerEvents === 'none') continue;
       let cover: Element | null = null;
       const cuts = cutsOf(el, stage, win);
-      const open = openLayer(el, stage, win);
+      const open = sideBySide && openLayer(el, stage, win);
       const hits = samplePoints(rectOf(el)).map(([x, y]) => {
         if (x < 0 || y < 0 || x >= width || y >= height || isCutOff(x, y, cuts)) return 'none' as const;
         const hit = doc.elementsFromPoint(x, y).find((n) => {
           const other = n.closest('.pv-stage');
-          return !other || other === stage || !(open || n.closest(LAYER) || openLayer(n, other, win));
+          return !sideBySide || !other || other === stage || !(open || openLayer(n, other, win));
         });
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) return 'self' as const;
         const label = hit.closest('label');

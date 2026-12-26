@@ -475,10 +475,10 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser, itemsRead }
         send(res, e.status || 500, { error: String(e.message || e) });
       }
     },
-    listening(address) {
+    listening(address, settled) {
       const origin = typeof address === 'string' ? address : viewOriginOf(address);
       if (origin) setViewOrigin(origin);
-      checker.listen(origin);
+      checker.listen(origin, settled);
     },
     close() {
       for (const stop of stops.splice(0)) stop();

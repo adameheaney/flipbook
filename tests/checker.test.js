@@ -1,12 +1,12 @@
 import './setup.js';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { TMP, put, resetRoot } from './setup.js';
 import * as S from '../server/store.js';
-import { STUCK_MS, FIRST_WORD_MS, IDLE_MS, LEFT_MS, RETRY_MS, SILENT_MS, checkKeys, makeChecker } from '../server/checks/checker.js';
+import { STUCK_MS, FIRST_WORD_MS, IDLE_MS, LEFT_MS, RETRY_MS, SILENT_MS, TICK_MS, checkKeys, makeChecker, runChecker } from '../server/checks/checker.js';
 import { browserEnv, browserPaths, findBrowser, ownerOf, sweepProfiles } from '../server/checks/browser.js';
 import { canDraw, setChecker } from '../server/mcp/agentState.js';
 
@@ -252,4 +252,24 @@ test('what waits follows the tokens and the app folder, and a checked variant do
   assert.notEqual(S.checkBasis(), S.getTokens().hash);
   S.saveRun({ ...run, variants: [{ ...run.variants[0], checked: true, checkedTokens: S.checkBasis() }] });
   assert.deepEqual(checkKeys(), []);
+});
+
+test('its first look waits until the files have been read ahead', async () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  let looked = 0;
+  let read;
+  const checker = runChecker({ own: true, on: () => true, find: () => 'own', open: () => new Promise(() => {}), keys: () => (looked++, []) });
+  try {
+    checker.listen('http://127.0.0.1:5199', new Promise((done) => (read = done)));
+    assert.equal(checker.ready(), true, 'checks are still promised');
+    mock.timers.tick(3 * TICK_MS);
+    assert.equal(looked, 0);
+    read();
+    await new Promise((done) => setImmediate(done));
+    mock.timers.tick(TICK_MS);
+    assert.equal(looked, 1);
+  } finally {
+    checker.close();
+    mock.timers.reset();
+  }
 });

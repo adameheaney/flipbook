@@ -25,7 +25,7 @@ const SAFE = { sandbox: true, contextIsolation: true, nodeIntegration: false, we
 const SEEN = { ...SAFE, zoomFactor: ACTUAL_FACTOR };
 const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
-const COMPARED = { design: 'compared-design', app: 'compared-app' };
+const COMPARED = ['compared-1', 'compared-2', 'compared-3'];
 const STOP_MS = 3000;
 const PRESS_MS = 5000;
 const LOOK_MS = 4000;
@@ -171,8 +171,8 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('context-menu', (_e, params) => editMenu(contents, params));
 });
 
-function hiddenWindow({ url, width = 1920, height = 1080, side } = {}) {
-  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: COMPARED[side] ?? HIDDEN, backgroundThrottling: false, disableDialogs: true } });
+function hiddenWindow({ url, width = 1920, height = 1080, apart } = {}) {
+  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: COMPARED[apart] ?? HIDDEN, backgroundThrottling: false, disableDialogs: true } });
   if (url) void win.loadURL(url).catch(() => {});
   return win;
 }
@@ -403,7 +403,7 @@ async function run() {
     item.setSaveDialogOptions({ title: 'Save' });
     saved.follow(item);
   });
-  for (const name of [HIDDEN, ...Object.values(COMPARED)]) {
+  for (const name of [HIDDEN, ...COMPARED]) {
     serveIn(session.fromPartition(name));
     session.fromPartition(name).on('will-download', (event) => event.preventDefault());
   }

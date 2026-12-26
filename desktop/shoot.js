@@ -60,8 +60,8 @@ export async function inTurn(run) {
   }
 }
 
-async function draw(hiddenWindow, origin, { path, width, from, piece, pieces, side }, limit = LIMIT_MS, signal = undefined) {
-  const win = hiddenWindow({ width, height: piece, side });
+async function draw(hiddenWindow, origin, { path, width, from, piece, pieces, apart }, limit = LIMIT_MS, signal = undefined) {
+  const win = hiddenWindow({ width, height: piece, apart });
   const page = win.webContents;
   let over = false;
   let timer;
@@ -138,28 +138,36 @@ export async function sheetPages(hiddenWindow, origin, { shots, piece, until = s
   };
 }
 
+const alone = new Set();
+
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
   const at = { width, from, piece, pieces: 1 };
   let until = 0;
   const stop = new AbortController();
-  const side = (name, path) => {
+  const side = async (path) => {
     stop.signal.throwIfAborted();
     until ||= Date.now() + BOTH_MS;
-    return draw(hiddenWindow, origin, { ...at, path, side: name }, Math.min(LIMIT_MS, until - Date.now()), stop.signal).catch((e) => {
+    const apart = [...Array(AT_ONCE).keys()].find((n) => !alone.has(n));
+    alone.add(apart);
+    try {
+      return await draw(hiddenWindow, origin, { ...at, path, apart }, Math.min(LIMIT_MS, until - Date.now()), stop.signal);
+    } catch (e) {
       if (e.late) return { error: 'It took too long to draw. Its code may never stop.' };
       throw e;
-    });
+    } finally {
+      alone.delete(apart);
+    }
   };
   const first = inTurn(async () => {
     let seen;
     try {
-      seen = await side('design', design);
+      seen = await side(design);
       return seen;
     } finally {
       if (!seen || seen.error) stop.abort();
     }
   });
-  const second = inTurn(async () => side('app', app));
+  const second = inTurn(async () => side(app));
   second.catch(() => {});
   const one = await first;
   if (one.error) return { error: one.error, of: 'design' };

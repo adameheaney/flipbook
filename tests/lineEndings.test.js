@@ -1,0 +1,116 @@
+import { ROOT, put, read, resetRoot } from './setup.js';
+import { beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as S from '../server/store.js';
+import * as V from '../server/versions.js';
+import { finishAgentVariant } from '../server/rounds/generate.js';
+
+const texts = (dir = ROOT) => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).filter((f) => !path.relative(ROOT, f).startsWith('runs'));
+const everything = () => Object.fromEntries(texts().map((f) => [path.relative(ROOT, f), fs.readFileSync(f, 'utf8')]));
+const checkedOutOnWindows = () => {
+  for (const f of texts()) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replaceAll('\n', '\r\n'));
+  S.forget();
+  V.forgetSyncs();
+};
+
+function design(name, kind, code) {
+  const dir = kind === 'page' ? 'pages' : 'components';
+  put(`${dir}/${name}/${name}.tsx`, code);
+  put(`${dir}/${name}/${name}.css`, `.ds-${name.toLowerCase()} {\n  color: var(--color-accent);\n}\n`);
+  put(`${dir}/${name}/spec.json`, { name, kind, status: 'approved', examples: [], states: [] });
+  S.forget();
+  S.saveSpec(kind, name, { ...S.getArtifact(kind, name).spec, builtAgainst: S.stampFor(kind, S.readCode(S.artifactDir(kind, name)), {}, name) });
+}
+
+describe('a workspace Git checked out with Windows line endings', () => {
+  beforeEach(() => {
+    resetRoot();
+    fs.rmSync(path.join(ROOT, 'versions'), { recursive: true, force: true });
+    S.forget();
+    V.forgetSyncs();
+    design('Card', 'component', `import './Card.css';\nexport const Card = () => <i className="ds-card" />;\n`);
+    design('Home', 'page', `import './Home.css';\nimport { Card } from '@ds/Card/Card';\nexport const Home = () => <Card />;\n`);
+    put('product.md', '# Shop\n\nSells things.\n');
+    S.compileTokens();
+    V.syncAll();
+    for (const [kind, name] of [['component', 'Card'], ['page', 'Home']]) S.saveChecks(kind, name, [], true);
+  });
+
+  const due = () => S.checksDue().map((d) => d.name).sort();
+
+  test('opens without a new version, a new check or a changed file', () => {
+    const wasDue = due();
+    checkedOutOnWindows();
+    const before = everything();
+    V.syncAll();
+    S.compileTokens();
+    assert.deepEqual(due(), wasDue);
+    assert.deepEqual(S.listArtifacts().flatMap((a) => a.stale), []);
+    assert.deepEqual(everything(), before);
+    assert.equal(V.list('component', 'Card').versions.length, 1);
+  });
+
+  test('a real edit there is still a new version', () => {
+    checkedOutOnWindows();
+    put('components/Card/Card.css', read('components/Card/Card.css').replace('accent', 'bg'));
+    S.forget();
+    V.syncAll();
+    assert.equal(V.list('component', 'Card').versions.length, 2);
+    assert.equal(V.list('page', 'Home').versions.length, 1);
+  });
+
+  test('a variant written with them is the same design as one without', () => {
+    put('runs/20260101000000-aaaa/run.json', { id: '20260101000000-aaaa', kind: 'component', name: 'Card', brief: 'x', picks: [], createdAt: new Date().toISOString(), variants: [{ id: 'a', status: 'generating' }] });
+    const dir = 'runs/20260101000000-aaaa/a';
+    put(`${dir}/Card.tsx`, `import './Card.css';\r\nexport const Card = () => <i className="ds-card" />;\r\n`);
+    put(`${dir}/Card.css`, '.ds-card {\r\n  color: red;\r\n}\r\n');
+    put(`${dir}/Card.demo.tsx`, `import { Card } from './Card';\r\nexport default Card;\r\n`);
+    put(`${dir}/spec.json`, JSON.stringify({ description: 'A card', props: [], examples: [{ id: 'usual', label: 'Usual', props: {} }], states: [], transitions: [], knobs: [] }, null, 2).replaceAll('\n', '\r\n'));
+    S.forget();
+    finishAgentVariant('20260101000000-aaaa', 'a', { notes: 'Red' });
+    const [variant] = S.getStoredRun('20260101000000-aaaa').variants;
+    assert.equal(variant.status, 'ready');
+    assert.ok(S.isCodeOf(S.variantDir('20260101000000-aaaa', 'a'), variant.codeHash));
+    S.approveVariant('20260101000000-aaaa', 'a');
+    assert.doesNotMatch(read('components/Card/Card.css'), /\r/);
+  });
+
+  const raw = (dir, spec = '') => S.hash(`${S.codeHash(Object.fromEntries(fs.readdirSync(dir).filter((f) => /\.(tsx|css)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')])))}${spec}`);
+
+  test('a variant an earlier Flipbook finished with them can still be approved, and an edited one not', () => {
+    const id = '20260101000000-bbbb';
+    const code = { 'Card.tsx': `import './Card.css';\r\nexport const Card = () => <b />;\r\n`, 'Card.css': '.ds-card { color: red; }\n', 'Card.demo.tsx': `import { Card } from './Card';\r\nexport default Card;\r\n` };
+    for (const [f, text] of Object.entries(code)) put(`runs/${id}/a/${f}`, text);
+    put(`runs/${id}/a/spec.json`, { name: 'Card', kind: 'component', examples: [], states: [] });
+    put(`runs/${id}/run.json`, { id, kind: 'component', name: 'Card', brief: 'x', picks: [], createdAt: new Date().toISOString(), variants: [{ id: 'a', status: 'ready', codeHash: S.codeHash(code) }] });
+    put(`runs/${id}/a/Card.css`, '.ds-card { color: blue; }\n');
+    S.forget();
+    assert.throws(() => S.approveVariant(id, 'a'), /changed in its folder/);
+    put(`runs/${id}/a/Card.css`, code['Card.css']);
+    S.forget();
+    S.approveVariant(id, 'a');
+    assert.match(read('components/Card/Card.tsx'), /<b \/>/);
+  });
+
+  test('a scene stamped by an earlier Flipbook with a Windows app shell is not marked', () => {
+    put('shells/Frame/Frame.tsx', 'export const Frame = ({ children }: any) => <div>{children}</div>;\n');
+    put('shells/Frame/spec.json', { name: 'Frame', kind: 'shell', status: 'approved', default: true });
+    S.forget();
+    const spec = S.getArtifact('page', 'Home').spec;
+    checkedOutOnWindows();
+    const hash = raw(S.artifactDir('shell', 'Frame'), '\n[]');
+    S.saveSpec('page', 'Home', { ...spec, builtAgainst: { ...spec.builtAgainst, shell: { name: 'Frame', hash } } });
+    assert.deepEqual(S.getArtifact('page', 'Home').stale, []);
+    put('shells/Frame/Frame.tsx', 'export const Frame = ({ children }: any) => <main>{children}</main>;\r\n');
+    S.forget();
+    assert.deepEqual(S.getArtifact('page', 'Home').stale.map((r) => r.text), ['App shell Frame changed']);
+  });
+
+  test('a doubled return is one line ending', () => {
+    put('components/Card/Card.css', '.ds-card {\r\r\n  color: red;\r\r\n}\r\n');
+    S.forget();
+    assert.equal(S.readCode(S.artifactDir('component', 'Card'))['Card.css'], '.ds-card {\n  color: red;\n}\n');
+  });
+});

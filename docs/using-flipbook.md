@@ -55,6 +55,7 @@ Turn off **Single-key shortcuts** in **Settings**, **App**, and every key that w
 
 ### With the keyboard, a screen reader or high contrast
 
+- Tab from the top shows **Skip to the page** before it reaches the bar on the left. Enter goes past the bar and the list, straight to the page. The desktop app's title bar, and a message across the top of the window, come before it. It is not there while **Show them all** is open.
 - When a button goes away with what it did, such as **Approve** or **Dismiss**, or a search result opens another page, the keyboard moves on to the page you are on.
 - Flipping to another design by key says which one shows. The room's list and the page are named regions.
 - In a high contrast (forced colors) theme, controls get outlines and what is selected gets the theme's highlight color. Color swatches keep their own colors.

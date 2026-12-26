@@ -3,6 +3,21 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
 .fb-shell :is(h1, h2, h3, p, dl, dd) { margin: 0; }
 .fb-shell :is(h1, h2) { font-family: var(--font-family-heading); letter-spacing: -0.02em; }
 
+.fb-skip {
+  position: absolute;
+  z-index: 10;
+  inset: var(--gap-related) auto auto var(--gap-related);
+  padding: var(--gap-tight) var(--inset-md);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+  font: var(--text-caption-weight) var(--text-caption-size) / var(--control-height-sm) var(--font-family-sans);
+
+  &:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
+  &:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
+}
+
 .fb-bar {
   flex: none;
   display: flex;

@@ -26,7 +26,7 @@ type BenchProps = Shown & { example: string; paper: 'light' | 'dark'; width: num
 
 function Bench({ card, name, tokens, vars, example, paper, width, epoch, played, small, onDrawn }: BenchProps) {
   const box = useRef<HTMLDivElement>(null);
-  const drawing = useDrawing(card.dir, name, example, !played.override);
+  const drawing = useDrawing(card.dir, name, example, played.override);
   const { waiting, failed } = drawing;
   const drawn = useRef(onDrawn);
   drawn.current = onDrawn;

@@ -16,11 +16,11 @@ import { PageHead } from '../shell/Page';
 import { spoken, waitingRounds } from '../shell/places';
 import { Trouble } from '../shell/States';
 import { go } from '../shell/useAddress';
-import { Button, Dialog } from '../ui';
-import { ForAgent, useToAgent } from '../shell/ForAgent';
+import { Button } from '../ui';
 import { useCrashes, useFailure } from './Cover';
-import { crashFailure, isBroken, mendAsk } from './failures';
-import { NOW, examplesOf, listed, stepCard } from './cards';
+import { versionTrouble } from './failures';
+import { UseAnyway } from './UseAnyway';
+import { NOW, examplesOf, stepCard } from './cards';
 import type { StageProps } from './Flip';
 import { RoundMenu } from './RoundMenu';
 import { TryIt } from './Side';
@@ -56,7 +56,6 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
   const example = part ? playing.play.example : examples.some((x) => x.id === tried) ? tried : (examples[0]?.id ?? '');
   const [epoch, setEpoch] = useState(0);
   const [then, setThen] = useState(false);
-  const toAgent = useToAgent();
   const [asking, setAsking] = useState<'' | 'all' | 'look'>('');
   const unloaded = useFailure(card?.dir ?? '');
   const crashes = useCrashes(card?.dir ?? '');
@@ -99,10 +98,8 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
       if (window.location.hash === from) go({ ...place, version: `v${out.n}` }, { replace: true });
       back(part === 'look' ? `You have the look of version ${version.n} again, with today’s examples` : `Version ${version.n} is what you have now`, undoStep(out.step), () => go({ ...place, version: version.id }, { replace: true }));
     });
-  const lost = isBroken(unloaded) ? unloaded : undefined;
-  const [crashed] = crashes;
-  const broken = lost ?? (crashed && crashFailure(name, { example: crashed[0], said: crashed[1] }));
-  const failing = examples.filter((x) => crashes.has(x.id)).map((x) => x.label);
+  const trouble = versionTrouble(name, unloaded, crashes, examples);
+  const { broken } = trouble;
   const settle = (part: 'all' | 'look') => (broken ? setAsking(part) : void use(part));
   const waiting = waitingRounds(runs).some((r) => r.kind === kind && r.name === name);
   const single = look.paper === 'dark' ? 'dark' : 'light';
@@ -133,23 +130,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
         <Button onClick={close}>{waiting ? 'Back to what’s new' : 'Close'}</Button>
         {!version.live && <Button look={broken ? 'plain' : 'main'} icon={RotateCcw} busy={busy === 'all'} onClick={() => settle('all')}>{broken ? 'Use it anyway' : 'Use this again'}</Button>}
       </Strip>
-      <Dialog open={Boolean(asking && broken)} title={lost || !failing.length ? `Version ${version.n} can’t be drawn anymore` : `Part of version ${version.n} can’t be drawn anymore`} onClose={() => setAsking('')} actions={
-        <>
-          <Button onClick={() => setAsking('')}>Cancel</Button>
-          <Button onClick={() => {
-            const part = asking || 'all';
-            setAsking('');
-            void use(part);
-          }}>Use it anyway</Button>
-          {broken && <ForAgent look="main" onClick={() => {
-            setAsking('');
-            void toAgent(mendAsk(name, card.dir, broken));
-          }} />}
-        </>
-      }>
-        <p>{lost || !failing.length ? '' : `It stops with an error in ${listed(failing)}. `}The parts it uses have most likely changed since. If you use it anyway, {spoken(name)} {asking === 'look' ? 'may break' : 'breaks'} the same way until it is fixed or you undo it.</p>
-        <p>Your agent can bring this version back so it works with today’s parts.</p>
-      </Dialog>
+      <UseAnyway version={version} kind={kind} name={name} trouble={trouble} asking={asking} close={() => setAsking('')} use={(part) => void use(part)} />
     </>
   );
 }

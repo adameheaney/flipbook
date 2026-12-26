@@ -34,9 +34,8 @@ export function createFailures() {
     crash(dir: string, { example, said }: Crash) {
       const was = crashes.get(dir) ?? NONE;
       if ((was.get(example) ?? '') === said) return;
-      const next = new Map(was);
+      const next = new Map(said ? was : NONE);
       if (said) next.set(example, said);
-      else next.delete(example);
       if (next.size) crashes.set(dir, next);
       else crashes.delete(dir);
       listeners.forEach((fn) => fn());
@@ -55,11 +54,21 @@ export const isBroken = (failure: LoadFailure | undefined): boolean => Boolean(f
 
 const MARK = "can't be drawn: ";
 
-export const crashFailure = (name: string, { example, said }: Crash): LoadFailure => ({ headline: `${name} ${MARK}its code stops with an error on this example.`, where: '', details: said, check: said, crashedOn: example });
+export const crashFailure = (name: string, { example, said, options }: Crash & { options?: string }): LoadFailure => ({ headline: `${name} ${MARK}its code stops with an error on this example.`, where: '', details: said, check: said, crashedOn: example, ...(options ? { options } : {}) });
+
+export type VersionTrouble = { broken?: LoadFailure; failing: string[]; whole: boolean };
+
+export function versionTrouble(name: string, unloaded: LoadFailure | undefined, crashes: Crashes, examples: { id: string; label: string }[]): VersionTrouble {
+  if (unloaded && isBroken(unloaded)) return { broken: unloaded, failing: [], whole: true };
+  const known = examples.length ? examples.filter((x) => crashes.has(x.id)) : [...crashes.keys()].slice(0, 1).map((id) => ({ id, label: '' }));
+  if (!known.length) return { failing: [], whole: false };
+  return { broken: crashFailure(name, { example: examples.length ? known[0].id : '', said: crashes.get(known[0].id) ?? '' }), failing: known.map((x) => x.label).filter(Boolean), whole: !examples.length };
+}
 
 const EARLIER = /^versions\/\.view\/([^/]+\/)[^/]+\/v(\d+)$/;
 
 export function troubleSays(title: string, dir: string, failure: LoadFailure): { title: string; line: string; where: string; said: string } {
+  if (failure.options) return { title: `${title} can’t be drawn with these options`, line: 'It stops with an error with the options you chose. Other options may still work.', where: '', said: failure.details };
   if (failure.lost || !EARLIER.test(dir)) return { title: `${title} ${failure.lost ? 'didn’t load' : 'can’t be drawn'}`, line: whyFailed(failure), where: failure.where, said: failure.details };
   const crashed = failure.crashedOn !== undefined;
   return {
@@ -78,11 +87,11 @@ export function whyFailed({ headline, lost }: LoadFailure): string {
 }
 
 export function mendAsk(name: string, dir: string, failure: LoadFailure): string {
-  if (failure.lost) return '';
+  if (failure.lost || (failure.options && EARLIER.test(dir))) return '';
   const [, run, variant] = /^runs\/([^/]+)\/([^/]+)/.exec(dir) ?? [];
   const what = run ? `variant ${variant.toUpperCase()} of ${name}, round ${run},` : name;
   const seen = failure.details.split('\n').find((l) => l.trim())?.trim() ?? '';
-  const why = failure.crashedOn ? `Its code stops with an error on the example "${failure.crashedOn}".` : failure.crashedOn === '' ? 'Its code stops with an error.' : whyFailed(failure);
+  const why = failure.options ? `Its code stops with an error${failure.crashedOn ? ` on the example "${failure.crashedOn}"` : ''} with these options: ${failure.options}.` : failure.crashedOn ? `Its code stops with an error on the example "${failure.crashedOn}".` : failure.crashedOn === '' ? 'Its code stops with an error.' : whyFailed(failure);
   const [, folder = '', n] = EARLIER.exec(dir) ?? [];
   if (n) {
     const kind = kindOfDirPath(folder);

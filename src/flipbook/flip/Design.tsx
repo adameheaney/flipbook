@@ -129,7 +129,7 @@ type SheetProps = Drawn & { width: number; epoch: number; spot?: string; part?: 
 export function Sheet({ width, epoch, spot, part, grow, onGrow, ...p }: SheetProps) {
   const { card, name, kind, example, paper, vars, played } = p;
   const box = useRef<HTMLDivElement>(null);
-  const drawing = useDrawing(card.dir, name, example, !played?.override);
+  const drawing = useDrawing(card.dir, name, example, played?.override);
   const { waiting, failed } = drawing;
   const small = kind === 'component' && !width;
   const room = useRoom(box);

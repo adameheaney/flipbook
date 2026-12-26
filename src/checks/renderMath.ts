@@ -132,6 +132,8 @@ export function isSqueezed(width: number, lines: number, fontSize: number, words
   return words >= 5 && lines >= 4 && width < fontSize * 7 && words / lines < 2.2;
 }
 
+export const widthOfDesign = (roots: number[], stage: number): number => (roots.length === 1 && roots[0] > 0 ? roots[0] : stage);
+
 export type Target = { tag: string; display: string; textBeside: boolean; inTrail: boolean; spaced?: boolean };
 
 export function inlineTarget(t: Target): boolean {

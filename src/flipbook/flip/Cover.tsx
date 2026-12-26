@@ -21,10 +21,11 @@ export function useCrashes(dir: string) {
   return useSyncExternalStore(failures.subscribe, () => failures.crashes(dir));
 }
 
-export function useDrawing(dir: string, name: string, example: string, plain = true) {
+export function useDrawing(dir: string, name: string, example: string, override?: Record<string, unknown>) {
+  const options = override ? JSON.stringify(override).slice(0, 300) : '';
   const { failures, toasts } = useTools();
   const unloaded = useFailure(dir);
-  const [crash, setCrash] = useState<Crash | null>(null);
+  const [crash, setCrash] = useState<(Crash & { options: string }) | null>(null);
   const failed = unloaded ?? (crash?.said && crash.example === example ? crashFailure(name, crash) : undefined);
   const [waiting, setWaiting] = useState(true);
   const turn = useTurn(dir);
@@ -42,13 +43,13 @@ export function useDrawing(dir: string, name: string, example: string, plain = t
   );
   const onCrash = useCallback(
     (now: Crash) => {
-      setCrash(now);
-      if (plain) failures.crash(dir, now);
+      setCrash({ ...now, options });
+      if (!options) failures.crash(dir, now);
       if (asked.current && now.said) toasts.show({ text: 'It still can’t be drawn' });
       asked.current?.();
       asked.current = null;
     },
-    [failures, toasts, dir, plain],
+    [failures, toasts, dir, options],
   );
   const again = () =>
     new Promise<void>((done) => {

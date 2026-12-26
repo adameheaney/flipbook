@@ -399,6 +399,8 @@ test('there is room only on a computer with cores and memory to spare', () => {
   assert.equal(room.toStart(), true);
   seen.free = STAY.free - 1;
   assert.equal(room.toStay(), false);
+});
+
 test('its first look waits until the files have been read ahead', async () => {
   mock.timers.enable({ apis: ['setInterval'] });
   let looked = 0;

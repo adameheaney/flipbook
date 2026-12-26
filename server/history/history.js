@@ -13,9 +13,13 @@ export const TEXT = /\.(tsx?|jsx?|css|json|md)$/;
 
 const dir = () => path.join(S.getRoot(), 'runs', '.history');
 const indexFile = () => path.join(dir(), 'index.json');
-function readIndex() {
-  const index = S.readJson(indexFile(), null);
-  return S.isUndo(index) ? index : { entries: [], at: -1 };
+const isHeld = (entry) => Boolean(entry) && !entry.ok && entry.load === undefined;
+function readIndex(onHeld = () => {}) {
+  let entry = S.jsonEntry(indexFile());
+  if (isHeld(entry) && !S.heldShut(indexFile())) entry = S.jsonEntry(indexFile());
+  if (isHeld(entry)) onHeld('the Undo history');
+  if (entry?.ok && S.isUndo(entry.value)) return structuredClone(entry.value);
+  return { entries: [], at: -1, ...(entry ? { broken: true } : {}) };
 }
 function tidy(file) {
   try {
@@ -25,10 +29,10 @@ function tidy(file) {
   }
 }
 
-function writeIndex(index) {
+function writeIndex({ broken, ...index }) {
   const next = path.join(dir(), 'index.tmp');
   try {
-    if (S.problemIn(S.UNDO_REL, S.isUndo)) fs.copyFileSync(indexFile(), `${indexFile()}.broken`);
+    if (broken) fs.copyFileSync(indexFile(), `${indexFile()}.broken`);
     S.writeJson(next, index, { compact: true });
     try {
       fs.renameSync(next, indexFile());
@@ -213,16 +217,25 @@ function homeOf(id) {
 }
 
 const runFile = (id) => `runs/${id}/run.json`;
-const runTexts = (ids, onHeld = notRead) => Object.fromEntries(ids.map((id) => [runFile(id), textOf(S.getRoot(), runFile(id), onHeld)]));
+const besides = (id) => [runFile(id), `runs/.comments/${id}.json`];
+const runTexts = (ids, onHeld = notRead) => Object.fromEntries(ids.flatMap(besides).map((rel) => [rel, textOf(S.getRoot(), rel, onHeld)]));
+const untouchedSince = (file, at) => {
+  try {
+    const st = fs.statSync(file);
+    return Math.max(st.mtimeMs, st.ctimeMs) < at;
+  } catch {
+    return false;
+  }
+};
 
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
-function rollBack(before, dirs, texts) {
+function rollBack({ dirs, ids, before, texts, at }) {
   const left = [];
   let unknown = false;
   try {
     const onHeld = (rel) => left.push(rel);
-    const now = { ...capture(dirs, onHeld), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1]), onHeld) };
+    const now = { ...capture(dirs, onHeld), ...runTexts(ids, onHeld) };
     const was = { ...before, ...texts };
     const undo = {};
     for (const rel of new Set([...Object.keys(was), ...Object.keys(now)])) {
@@ -242,7 +255,9 @@ function rollBack(before, dirs, texts) {
   }
   const missed = left.filter((rel) => {
     const was = before[rel] ?? texts[rel] ?? null;
-    return was === null ? fs.existsSync(path.join(S.getRoot(), rel)) : readTracked(S.getRoot(), rel) !== was;
+    const file = path.join(S.getRoot(), rel);
+    if (was === null) return fs.existsSync(file);
+    return readTracked(S.getRoot(), rel) !== was && !untouchedSince(file, at);
   });
   if (unknown) missed.push('the files of the change');
   try {
@@ -258,33 +273,36 @@ function failed(e, left) {
   return e;
 }
 
-export async function atomically(action, { runDirs = [], runIds = [] } = {}) {
+function start(runIds, runDirs) {
+  const ids = safeIds(runIds);
   const dirs = safeIds(runDirs).map((id) => `runs/${id}`);
-  const before = capture(dirs);
-  const texts = runTexts(safeIds(runIds));
+  return { ids, dirs, before: capture(dirs), texts: runTexts(ids), at: Date.now() };
+}
+
+async function whole(was, action) {
+  const logged = [];
   try {
-    return await action();
+    return await S.collectingDecisions(logged, action);
   } catch (e) {
-    throw failed(e, rollBack(before, dirs, texts));
+    const left = rollBack(was);
+    S.takeBackDecisions(logged);
+    throw failed(e, left);
   }
 }
 
+export const atomically = async (action, { runDirs = [], runIds = [] } = {}) => whole(start(runIds, runDirs), action);
+
 export async function track(label, action, runIds = [], { runDirs = [], onStep = () => {} } = {}) {
-  const ids = safeIds(runIds);
-  const dirs = safeIds(runDirs).map((id) => `runs/${id}`);
-  if (S.heldShut(indexFile())) notRead('the Undo history');
-  const before = capture(dirs);
-  const texts = runTexts(ids);
-  const marksBefore = Object.fromEntries(ids.map((id) => [id, marksOf(id)]));
+  readIndex(notRead);
+  const was = start(runIds, runDirs);
+  const marksBefore = Object.fromEntries(was.ids.map((id) => [id, marksOf(id)]));
   const homesBefore = Object.fromEntries(safeIds(runDirs).map((id) => [id, homeOf(id)]));
-  let out;
   let step;
-  try {
-    out = await action();
-    step = keepStep(label, { ids, dirs, before, marksBefore, homesBefore });
-  } catch (e) {
-    throw failed(e, rollBack(before, dirs, texts));
-  }
+  const out = await whole(was, async () => {
+    const done = await action();
+    step = keepStep(label, { ...was, marksBefore, homesBefore });
+    return done;
+  });
   if (step) onStep(step);
   return out;
 }
@@ -305,7 +323,7 @@ function keepStep(label, { ids, dirs, before, marksBefore, homesBefore }) {
   }
   if (!Object.keys(changes).length && !Object.keys(runs).length) return null;
   const homes = Object.fromEntries(Object.entries(homesBefore).filter(([id, home]) => home && changes[runFile(id)]?.after === null));
-  const index = readIndex();
+  const index = readIndex(notKept);
   const old = index.entries.splice(index.at + 1).map((e) => e.id);
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   index.entries.push({ id, label, at: new Date().toISOString() });
@@ -560,19 +578,23 @@ const state = (index) => ({
   redoLabel: index.at < index.entries.length - 1 ? index.entries[index.at + 1].label : '',
 });
 
+const notMoved = () => {
+  throw new S.HttpError(409, 'Flipbook could not open the Undo history. Another program may hold it. Try again in a moment.');
+};
+const nothing = (index, what) => new S.HttpError(index.broken ? 409 : 400, index.broken ? `${S.UNDO_REL} has a mistake in it, so there is nothing to ${what}. Fix it by hand, or carry on: Undo starts again with your next change.` : `Nothing to ${what}.`);
+
 export const history = () => state(readIndex());
 
 function move(index, at, snap, side) {
-  const dirs = [...new Set(Object.keys(snap.changes).map((rel) => /^runs\/[a-z0-9-]+/.exec(rel)?.[0]).filter(Boolean))];
-  const before = capture(dirs);
-  const texts = runTexts(safeIds(Object.keys(snap.runs || {})));
+  const rounds = [...new Set(Object.keys(snap.changes).map((rel) => /^runs\/([a-z0-9-]+)/.exec(rel)?.[1]).filter(Boolean))];
+  const was = start(Object.keys(snap.runs || {}), rounds);
   try {
     write(snap.changes, side);
     writeRuns(snap.runs, side);
     index.at = at;
     writeIndex(index);
   } catch (e) {
-    throw failed(e, rollBack(before, dirs, texts));
+    throw failed(e, rollBack(was));
   }
 }
 
@@ -585,10 +607,10 @@ function noteMove(action, what, snap) {
 }
 
 export function undo(only = '') {
-  const index = readIndex();
+  const index = readIndex(notMoved);
   const step = index.entries[index.at];
   if (only && step?.id !== only) throw new S.HttpError(409, 'Something else changed since. Use Undo at the top to go back one step at a time.');
-  if (!step) throw new S.HttpError(400, 'Nothing to undo.');
+  if (!step) throw nothing(index, 'undo');
   const snap = readStep(step.id);
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'after'), ...roundsChanged(snap, 'before', step.at)];
@@ -599,9 +621,9 @@ export function undo(only = '') {
 }
 
 export function redo() {
-  const index = readIndex();
+  const index = readIndex(notMoved);
   const step = index.entries[index.at + 1];
-  if (!step) throw new S.HttpError(400, 'Nothing to redo.');
+  if (!step) throw nothing(index, 'redo');
   const snap = readStep(step.id);
   if (!snap?.changes) throw new S.HttpError(500, 'That step of the history is missing on disk.');
   const moved = [...changedSince(snap.changes, 'before'), ...roundsChanged(snap, 'after', step.at)];

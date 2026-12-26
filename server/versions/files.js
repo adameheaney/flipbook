@@ -8,8 +8,6 @@ import { isPlainName, staysIn } from '../paths.js';
 export const DIRS = { ...Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)])), tokens: 'tokens', rules: 'rules', product: 'product' };
 
 export const SINGLE_FILE = { tokens: 'tokens.json', rules: 'standards.json', product: 'product.md' };
-const ID_RE = /^v[1-9][0-9]{0,5}$/;
-const HASH_RE = /^[0-9a-f]{64}$/;
 export const VERSION_PICK = 'version';
 
 export const { designOf, designFields, NAME_RE, recentDecisions } = S;
@@ -20,7 +18,7 @@ export const checkKind = (kind) => {
   return kind;
 };
 export const checkId = (id) => {
-  if (!ID_RE.test(id || '')) throw new S.HttpError(400, 'Bad version id.');
+  if (!S.VERSION_ID.test(id || '')) throw new S.HttpError(400, 'Bad version id.');
   return id;
 };
 export const base = () => path.join(S.getRoot(), 'versions');
@@ -129,11 +127,20 @@ export function materialize(kind, name, version) {
   return dir;
 }
 
-const itemNames = (kind) => {
+const gone = (e) => e.code === 'ENOENT' || e.code === 'ENOTDIR';
+const namesIn = (dir) => {
   try {
-    return fs.readdirSync(kindDir(kind)).filter((n) => NAME_RE.test(n));
-  } catch {
-    return [];
+    return fs.readdirSync(dir).filter((n) => NAME_RE.test(n));
+  } catch (e) {
+    return gone(e) ? [] : null;
+  }
+};
+const isGone = (file) => {
+  try {
+    fs.statSync(file);
+    return false;
+  } catch (e) {
+    return gone(e);
   }
 };
 
@@ -146,19 +153,19 @@ function allIndexes() {
   const take = (file) => {
     const entry = S.jsonEntry(file);
     if (entry?.ok && S.isVersions(entry.value)) out.push(entry.value);
-    else if (entry) whole = false;
+    else if (entry || !isGone(file)) whole = false;
+  };
+  const takeAll = (dir) => {
+    const names = namesIn(dir);
+    if (!names) whole = false;
+    for (const name of names ?? []) take(path.join(dir, name, 'index.json'));
   };
   take(path.join(kindDir('tokens'), 'index.json'));
   take(path.join(kindDir('rules'), 'index.json'));
   take(path.join(kindDir('product'), 'index.json'));
   for (const kind of ITEM_KINDS) {
-    for (const name of itemNames(kind)) take(path.join(kindDir(kind), name, 'index.json'));
-    let trashed = [];
-    try {
-      trashed = fs.readdirSync(path.join(base(), '.trash', DIRS[kind]));
-    } catch {
-    }
-    for (const name of trashed) take(path.join(base(), '.trash', DIRS[kind], name, 'index.json'));
+    takeAll(kindDir(kind));
+    takeAll(path.join(base(), '.trash', DIRS[kind]));
   }
   return whole ? out : null;
 }
@@ -204,12 +211,9 @@ export const parse = (text, fallback) => {
   }
 };
 
-const isVersion = (v) => ID_RE.test(v?.id || '') && (!v.files || (typeof v.files === 'object' && Object.entries(v.files).every(([f, hash]) => isPlainName(f) && HASH_RE.test(hash))));
-
 export function readIndex(kind, name) {
   const index = S.readJson(indexFile(kind, name), null);
-  if (!index || !Array.isArray(index.versions)) return null;
-  index.versions = index.versions.filter(isVersion);
+  if (!S.isVersions(index)) return null;
   let moved = false;
   for (const v of index.versions) {
     if (v.files) continue;

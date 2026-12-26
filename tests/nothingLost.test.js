@@ -194,3 +194,156 @@ test('a restore that fails tells the person in plain words which files were left
   await handler(req, res, () => {});
   assert.match(JSON.parse(body).error, /The disk is full.*components\/Good\/Good\.tsx/);
 });
+
+const history = 'runs/.history/index.json';
+const holdOnce = (match, times) => {
+  let left = times;
+  S.forget();
+  fs.readFileSync = (file, ...rest) => {
+    if (left > 0 && matches(match, file)) {
+      left -= 1;
+      throw broken('EBUSY', file);
+    }
+    return real.readFileSync(file, ...rest);
+  };
+};
+const steps = async (...names) => {
+  for (const name of names) await H.track(name, async () => S.writeText(at('product.md'), name));
+};
+
+test('a hold on the Undo history during a change never empties it', async () => {
+  put('product.md', 'Zero');
+  await steps('One', 'Two');
+  const sound = JSON.parse(text(history)).entries.length;
+  for (const times of [1, 2, 3, 4, 5, 6]) {
+    const was = JSON.parse(text(history)).entries.length;
+    const out = await H.track(`Held ${times}`, async () => {
+      S.writeText(at('product.md'), `Held ${times}`);
+      holdOnce(/\.history\/index\.json$/, times);
+    }).then(() => 1, () => 0);
+    letGo();
+    assert.equal(JSON.parse(text(history)).entries.length, was + out);
+  }
+  assert.ok(JSON.parse(text(history)).entries.length >= sound);
+  holdRead(/\.history\/index\.json$/);
+  assert.throws(() => H.undo(), { status: 409, message: /could not open the Undo history/ });
+  assert.throws(() => H.redo(), { status: 409, message: /could not open the Undo history/ });
+});
+
+test('a held file nobody changed is not named as left behind', async () => {
+  put('product.md', 'Before');
+  put('components/Good/Good.tsx', 'export const Good = 1;');
+  await new Promise((r) => setTimeout(r, 40));
+  const e = await H.track('Changed it', async () => {
+    S.writeText(at('product.md'), 'After');
+    holdRead(/Good\.tsx$/);
+  }).catch((x) => x);
+  assert.match(saidOf(e), /took the change back/);
+  assert.doesNotMatch(saidOf(e), /left behind/);
+});
+
+test('taking a change back brings the comments of its round and the log back', async () => {
+  const run = '20260101000000-abcd';
+  put('product.md', 'Before');
+  put(`runs/${run}/run.json`, JSON.stringify({ id: run, kind: 'component', name: 'Good', createdAt: '2026-01-01', variants: [] }));
+  S.saveComments(run, [{ id: 'c1', messages: [{ text: 'Bigger' }] }]);
+  S.logDecision({ action: 'earlier' });
+  const log = text('decisions.jsonl');
+  await assert.rejects(
+    H.track('Approved', async () => {
+      S.saveComments(run, []);
+      S.logDecision({ action: 'approved', run });
+      holdRead(/product\.md$/);
+    }, [run]),
+  );
+  letGo();
+  assert.equal(S.readComments(run).length, 1);
+  assert.equal(text('decisions.jsonl'), log);
+});
+
+test('no version file is removed while a folder of versions cannot be listed', () => {
+  twoVersions();
+  const kept = blobs();
+  const list = fs.readdirSync;
+  for (const match of [/versions\/components$/, /versions\/\.trash\/components$/]) {
+    fs.readdirSync = (dir, ...rest) => {
+      if (matches(match, dir)) throw broken('EPERM', dir, 'scandir');
+      return list(dir, ...rest);
+    };
+    try {
+      assert.equal(V.sweep().removed, 0);
+    } finally {
+      fs.readdirSync = list;
+    }
+    assert.deepEqual(blobs(), kept);
+  }
+});
+
+test('an item whose earlier list cannot be read gets no new one until it can', () => {
+  twoVersions();
+  V.removeItem('component', 'Good');
+  holdRead(/\.trash\/components\/Good\/index\.json$/);
+  V.forgetSyncs();
+  V.syncAll();
+  letGo();
+  assert.equal(fs.existsSync(at(rel)), false);
+  V.syncAll();
+  assert.equal(V.list('component', 'Good').versions.length, 2);
+
+  V.renameItem('component', 'Good', 'Best');
+  const best = 'versions/components/Best/index.json';
+  const sound = text(best);
+  put(best, `<<<<<<< HEAD\n${sound}`);
+  V.syncAll();
+  assert.equal(fs.existsSync(at(rel)), false);
+  component('Fresh');
+  V.syncAll();
+  assert.equal(V.list('component', 'Fresh').versions.length, 1);
+  put(best, sound);
+  V.syncAll();
+  assert.equal(V.list('component', 'Good').versions.length, 2);
+});
+
+test('a list that was read half written is read again before anything is written', () => {
+  twoVersions();
+  const sound = text(rel);
+  S.watching(S.getRoot(), true);
+  try {
+    fs.writeFileSync(at(rel), sound.slice(0, 40));
+    S.forget();
+    V.sweep();
+    fs.writeFileSync(at(rel), sound);
+    V.forgetSyncs();
+    V.syncAll();
+    assert.equal(JSON.parse(text(rel)).versions.length, 2);
+  } finally {
+    S.watching(S.getRoot(), false);
+  }
+});
+
+test('a list with one broken entry is broken, also for a deleted item', () => {
+  twoVersions();
+  const sound = JSON.parse(text(rel));
+  for (const entry of [null, { ...sound.versions[0], id: 'one' }, { ...sound.versions[0], files: { 'Good.tsx': 'x' } }]) {
+    put(rel, JSON.stringify({ ...sound, versions: [...sound.versions, entry] }));
+    assert.equal(V.sweep().removed, 0);
+    assert.ok(S.unreadableFiles().some((f) => f.file === rel));
+  }
+  put(rel, JSON.stringify(sound));
+  V.removeItem('component', 'Good');
+  put('versions/.trash/components/Good/index.json', '{');
+  assert.match(S.unreadableFiles()[0].what, /deleted component Good/);
+});
+
+test('a change made while the list was broken keeps its own name', () => {
+  twoVersions();
+  const sound = text(rel);
+  put(rel, '{');
+  V.syncAll();
+  put('components/Good/Good.tsx', 'export function Good() { return <u />; }');
+  S.logDecision({ action: 'tuned', kind: 'component', name: 'Good', tuned: ['Size: Large'] });
+  V.syncAll();
+  put(rel, sound);
+  V.syncAll();
+  assert.equal(V.list('component', 'Good').versions[0].label, 'Tuned Size: Large');
+});

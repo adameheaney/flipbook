@@ -255,6 +255,16 @@ export function removeItem(kind, name, { forever = false } = {}) {
   return true;
 }
 
+function maybeKept(kind, name) {
+  if (!isItem(kind) || exists(indexFile(kind, name))) return false;
+  const mayName = (rel) => {
+    if (!S.problemIn(rel, S.isVersions)) return false;
+    return S.readText(path.join(S.getRoot(), rel))?.includes(JSON.stringify(name)) ?? true;
+  };
+  if (S.problemIn(S.trashedRel(kind, name), S.isVersions)) return true;
+  return S.listDir(kindDir(kind)).some((other) => other !== name && NAME_RE.test(other) && !exists(path.join(S.artifactDir(kind, other), 'spec.json')) && mayName(S.versionsRel(kind, other)));
+}
+
 function adopt(kind, name, files) {
   if (!isItem(kind) || exists(itemDir(kind, name))) return;
   let siblings = [];
@@ -299,6 +309,10 @@ function syncOne(kind, name, mark, wanted = true) {
   if (unchangedSince(kind, name, inputs)) index = wanted ? readIndex(kind, name) : null;
   else {
     index = syncNow(kind, name);
+    if (!index) {
+      synced.delete(key);
+      return null;
+    }
     synced.set(key, { inputs, index: S.readText(indexFile(kind, name)) });
   }
   settled.set(key, mark);
@@ -334,8 +348,10 @@ function syncNow(kind, name) {
   if (damaged(kind, name)) return null;
   const files = current(kind, name);
   if (!files) return readIndex(kind, name);
+  if (maybeKept(kind, name)) return null;
   adopt(kind, name, files);
   let index = readIndex(kind, name);
+  if (!index && exists(indexFile(kind, name))) return null;
   if (!index) {
     index = seed(kind, name, files);
     index.seen = new Date().toISOString();

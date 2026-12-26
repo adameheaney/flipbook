@@ -1,12 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getRoot } from './root.js';
 
+const collecting = new AsyncLocalStorage();
 export const decisionsFile = () => path.join(getRoot(), 'decisions.jsonl');
 
 export function logDecision(entry) {
   fs.mkdirSync(getRoot(), { recursive: true });
-  fs.appendFileSync(decisionsFile(), JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n');
+  const line = JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n';
+  fs.appendFileSync(decisionsFile(), line);
+  collecting.getStore()?.push(line);
+}
+
+export const collectingDecisions = (lines, action) => collecting.run(lines, action);
+
+export function takeBackDecisions(lines) {
+  if (!lines.length) return;
+  try {
+    const file = decisionsFile();
+    const text = fs.readFileSync(file, 'utf8');
+    const taken = lines.join('');
+    if (text.endsWith(taken)) fs.truncateSync(file, fs.statSync(file).size - Buffer.byteLength(taken));
+  } catch {
+    return;
+  }
 }
 
 const MAX_DECISIONS = 200;

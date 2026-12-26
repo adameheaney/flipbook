@@ -73,6 +73,20 @@ test('it opens on the first option that is ready, and never on a dismissed one',
   assert.equal(firstCard([], undefined), '');
 });
 
+test('it opens on the option your agent would pick, once that one is ready', () => {
+  const would = { recommend: { variant: 'b', why: 'It reads best.' } };
+  const opens = (more) => firstCard(cardsOf(run({ ...would, ...more }), item()), run({ ...would, ...more }));
+  assert.equal(opens({}), 'b');
+  assert.equal(opens({ approved: 'c' }), 'c');
+  assert.equal(opens({ variants: [{ id: 'a', status: 'ready' }, { id: 'b', status: 'generating' }, { id: 'c', status: 'ready' }] }), 'a');
+  const asks = run({ variants: ['1a', '1b', '2a', '2b'].map((id) => ({ id, status: 'ready' })), decisions: [{ n: 1, name: 'Top', fidelity: 'design', options: ['1a', '1b'] }, { n: 2, name: 'List', fidelity: 'design', options: ['2a', '2b'] }], recommends: { 2: { variant: '2b', why: 'It is calmer.' } } });
+  const [one, two] = questionsOf(asks).map((q) => firstCard(inQuestion(cardsOf(asks, undefined), q), asks));
+  assert.deepEqual([one, two], ['1a', '2b']);
+  const second = inQuestion(cardsOf(asks, undefined), questionsOf(asks)[1]);
+  assert.equal(firstCard(second, asks, '2a'), '2a', 'what the person picked comes before it');
+  assert.equal(firstCard(second, asks, '1b'), '2b', 'a pick of another question does not');
+});
+
 test('after a dismissal the next option still standing is shown', () => {
   const cards = cardsOf(run({ variants: ['a', 'c'].map((id) => ({ id, status: 'ready' })) }), item(), [{ id: 'b', status: 'ready', left: 'dismissed' }]);
   assert.equal(nextLeft(cards, 'a'), 'c');

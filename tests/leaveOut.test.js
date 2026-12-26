@@ -87,6 +87,8 @@ describe('an agent cannot lose the person\'s work by leaving it out', () => {
     const out = await call('flipbook_set_tokens', { tokens: plain });
     assert.match(out.text, /has: color\.bg \(dark\), color\.bg \(from\), Inter\./);
     assert.equal(S.getTokens().flat[0].dark, '#000000');
+    const blank = { color: { bg: S.withFrom({ $type: 'color', $value: '' }, ['--page']) }, $extensions: { fonts: [INTER, bold] } };
+    assert.match((await call('flipbook_set_tokens', { tokens: blank })).text, /has: color\.bg \(dark\), color\.bg\./);
     assert.ok(!(await call('flipbook_set_tokens', { tokens: plain, leaveOut: ['color.bg', 'Inter'] })).refused);
   });
 
@@ -99,7 +101,12 @@ describe('an agent cannot lose the person\'s work by leaving it out', () => {
     assert.deepEqual(S.getStandards(), [full]);
     await call('flipbook_rules', { action: 'replace', rules: [{ id: 'focus', title: 'Visible focus', rule: 'Always.', check: null }] });
     const [now] = S.getStandards();
-    assert.deepEqual([now.level, now.check, now.source.by], ['must', undefined, 'agent']);
+    assert.deepEqual([now.level, now.check, now.source], ['must', undefined, undefined]);
+    for (const id of [{}, { id: 'a' }]) {
+      const odd = [{ ...id, title: 'A', rule: 'a' }, { ...id, title: 'B', rule: 'b', level: 'prefer', check: { pattern: 'x' } }];
+      put('standards.json', odd);
+      assert.ok(!(await call('flipbook_rules', { action: 'replace', rules: S.getStandards() })).refused, 'the same list back');
+    }
   });
 
   test('a file that does not parse is said, not read as empty, and not replaced by nothing', async () => {

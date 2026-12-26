@@ -76,9 +76,12 @@ async function removeRule(args) {
 
 const ruleName = (r) => String(r?.id ?? '').trim() || String(r?.title ?? '').trim() || 'a rule with no id';
 
+const sole = (rules, id) => (id && rules.filter((r) => r?.id === id).length === 1 ? rules.find((r) => r?.id === id) : undefined);
+
 function filledIn(rule, old) {
   if (!old) return rule.level ? rule : { ...rule, level: 'prefer' };
-  const missing = ['scope', 'level', 'items', 'check', 'source'].filter((k) => !Object.hasOwn(rule, k) && old[k] !== undefined);
+  const same = rule.title === old.title && rule.rule === old.rule;
+  const missing = ['scope', 'level', 'items', 'check', ...(same ? ['source'] : [])].filter((k) => !Object.hasOwn(rule, k) && old[k] !== undefined);
   return { ...rule, ...Object.fromEntries(missing.map((k) => [k, old[k]])) };
 }
 
@@ -87,7 +90,7 @@ async function setRules(args) {
   const before = S.getStandards();
   const was = new Map(before.map((s) => [s?.id, s]));
   const known = new Set(before.map(S.ruleKey));
-  const given = S.normalizeStandards(args.rules.map((r) => (r && typeof r === 'object' ? filledIn(r, was.get(r.id)) : r)), before);
+  const given = S.normalizeStandards(args.rules.map((r) => (r && typeof r === 'object' && !known.has(S.ruleKey(r)) ? filledIn(r, sole(before, r.id)) : r)), before);
   const list = [];
   for (const r of given) {
     if (known.has(S.ruleKey(r))) {

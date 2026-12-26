@@ -45,6 +45,8 @@ const theirsStay = (differs) => (differs.length ? { keptTheirs: `${differs.lengt
 
 const underPath = (name, given) => name === given || name === `${given} (dark)` || name === `${given} (from)` || name.startsWith(`${given}.`);
 
+const blankValue = (v) => v === null || v === undefined || (typeof v === 'string' && !v.trim());
+
 const tokenParts = (flat, only) =>
   flat.filter((t) => !only || only.has(t.path)).flatMap((t) => [...(only ? [] : [t.path]), ...(t.dark !== undefined ? [`${t.path} (dark)`] : []), ...(t.from?.length ? [`${t.path} (from)`] : [])]);
 
@@ -52,6 +54,8 @@ function lostTokens(before, raw, args, whole) {
   const now = S.flattenTokens(raw);
   const stay = new Set(now.map((t) => t.path));
   const gone = whole ? [...before.flat.map((t) => t.path).filter((p) => !stay.has(p)), ...leftOut(tokenParts(before.flat, stay), tokenParts(now))] : [];
+  const had = new Set(before.flat.filter((t) => !blankValue(t.value)).map((t) => t.path));
+  if (whole) gone.push(...now.filter((t) => had.has(t.path) && blankValue(t.value)).map((t) => t.path));
   return [...notNamed(gone, args, underPath), ...notNamed(leftOut(before.fonts.map((f) => f.family), fontsOf(raw).map((f) => f.family)), args)];
 }
 

@@ -57,13 +57,32 @@ const mineOf = (runId, id) => working.get(id) ?? queue.find((j) => j.id === id &
 function settleLost(runId) {
   for (const c of S.readComments(runId)) {
     if (!S.isGoing(c) || mineOf(runId, c.id) || (c.pid !== process.pid && isAlive(c.pid) && Date.now() - lastAsk(c).at < LOST_MS)) continue;
-    if (c.state === 'working') settle(runId, c.id, 'stopped', '', c.before);
+    if (c.state === 'working') settle(runId, c.id, 'stopped', '', c.before && { files: c.before, drawnWith: c.drawnWith });
     else change(runId, c.id, (x) => Object.assign(x, { state: 'stopped' }));
   }
 }
 
-function putFiles(runId, variant, files) {
-  if (!files) return true;
+const drawnWithOf = (runId, variant) => S.getStoredRun(runId).variants.find((x) => x.id === variant)?.drawnWith;
+
+function putDrawnWith(runId, variant, drawnWith) {
+  const run = S.getStoredRun(runId);
+  const v = run.variants.find((x) => x.id === variant);
+  if (!v || JSON.stringify(v.drawnWith) === JSON.stringify(drawnWith)) return;
+  v.drawnWith = drawnWith;
+  S.saveStoredRun(run);
+}
+
+function putFiles(runId, variant, had) {
+  if (!had) return true;
+  const back = writeBack(runId, variant, had.files);
+  try {
+    if (back) putDrawnWith(runId, variant, had.drawnWith);
+  } catch {
+  }
+  return back;
+}
+
+function writeBack(runId, variant, files) {
   const dir = S.variantDir(runId, variant);
   try {
     if (S.printOf(S.readFolderWhole(dir)) === S.printOf(files)) return true;
@@ -86,13 +105,13 @@ const printNow = (runId, variant) => {
   }
 };
 
-function settle(runId, id, state, text, files, more = {}) {
+function settle(runId, id, state, text, had, more = {}) {
   const comment = S.readComments(runId).find((c) => c.id === id);
-  if (!comment) return void putFiles(runId, more.variant, files);
+  if (!comment) return void putFiles(runId, more.variant, had);
   const { variant: _variant, ...kept } = more;
-  const back = putFiles(runId, comment.variant, files);
+  const back = putFiles(runId, comment.variant, had);
   change(runId, id, (c) => {
-    const pair = back ? { before: c.prior?.before, after: c.prior?.after } : { before: files, after: printNow(runId, c.variant) };
+    const pair = back ? { before: c.prior?.before, after: c.prior?.after, drawnWith: c.prior?.drawnWith } : { before: had.files, after: printNow(runId, c.variant), drawnWith: had.drawnWith };
     Object.assign(c, { state: back ? state : 'failed', prior: undefined, ...pair, ...kept });
     if (text) c.messages.push(said(state === 'done' ? 'agent' : 'flipbook', oneLine(text)));
     if (!back) c.messages.push(said('flipbook', 'Flipbook could not put the files back: one of them is in use. Close what has it open, then choose Put it back.'));
@@ -104,7 +123,7 @@ const canPutBack = (c) => {
 };
 
 function shown(c) {
-  const { prior: _prior, before: _before, after: _after, session: _session, pid: _pid, undone: _undone, ...rest } = c;
+  const { prior: _prior, before: _before, after: _after, drawnWith: _drawnWith, session: _session, pid: _pid, undone: _undone, ...rest } = c;
   return { ...rest, ...(canPutBack(c) ? { canPutBack: true } : {}) };
 }
 
@@ -220,9 +239,9 @@ export function putBack({ runId, id }) {
   openVariant(c.run, c.variant);
   S.refuseWhileChanging(c.run, c.variant);
   if (!canPutBack(c)) throw new S.HttpError(409, 'The design changed since, so this change cannot be put back on its own. Reply to say what you want instead.');
-  if (!putFiles(c.run, c.variant, c.before)) throw new S.HttpError(409, 'Flipbook could not put the files back: one of them is in use. Close what has it open, then try again.');
+  if (!putFiles(c.run, c.variant, { files: c.before, drawnWith: c.drawnWith })) throw new S.HttpError(409, 'Flipbook could not put the files back: one of them is in use. Close what has it open, then try again.');
   return { comment: shown(change(c.run, c.id, (x) => {
-    Object.assign(x, { before: undefined, after: undefined, undone: true });
+    Object.assign(x, { before: undefined, after: undefined, drawnWith: undefined, undone: true });
     x.messages.push(said('flipbook', 'Put back to how it was.'));
   })) };
 }
@@ -324,10 +343,11 @@ Fix that and keep the change. ${RULES}`;
 
 async function work(job) {
   let before = null;
+  let drawnWith;
   const here = () => job.root === S.getRoot();
   const end = (state, text, more = {}) => {
     if (!here()) return;
-    settle(job.runId, job.id, state, text, state === 'done' ? null : before, { ...more, variant: job.variant });
+    settle(job.runId, job.id, state, text, state === 'done' || !before ? null : { files: before, drawnWith }, { ...more, variant: job.variant });
   };
   try {
     if (job.copied) await compileWritten(job.runId, job.variant).catch(() => null);
@@ -335,6 +355,7 @@ async function work(job) {
     if (job.stopped) return end('stopped');
     const { run } = openVariant(job.runId, job.variant);
     job.dir = S.variantDir(run.id, job.variant);
+    drawnWith = drawnWithOf(run.id, job.variant);
     before = S.readFolderWhole(job.dir);
     const was = S.printOf(before);
     const had = breaksOf(run.id, job.variant);
@@ -342,7 +363,7 @@ async function work(job) {
     if (!now) return end('failed', 'No connected agent can take comments. Connect Claude Code or Codex in Settings.');
     const id = now.id;
     const model = modelFor('comments', id);
-    const comment = change(run.id, job.id, (c) => Object.assign(c, { state: 'working', prior: c.before && c.after ? { before: c.before, after: c.after } : undefined, before, after: undefined, model, name: now.name, ...(c.agent === id ? {} : { agent: id, session: '' }) }));
+    const comment = change(run.id, job.id, (c) => Object.assign(c, { state: 'working', prior: c.before && c.after ? { before: c.before, after: c.after, drawnWith: c.drawnWith } : undefined, before, after: undefined, drawnWith, model, name: now.name, ...(c.agent === id ? {} : { agent: id, session: '' }) }));
     if (!comment) return;
     const fresh = commentRequest(run, comment, { dir: job.dir, root: job.root });
     let answer = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: comment.session, input: comment.session ? againRequest(comment) : fresh });
@@ -365,7 +386,7 @@ async function work(job) {
     if (!here()) return S.writeFolderWhole(job.dir, before);
     if (job.stopped) return end('stopped');
     if (problem) return end('failed', 'The change broke the design, so it is back to how it was. Try saying it another way.', kept);
-    end('done', answer.said || 'Done.', { ...kept, before, after: S.printOf(S.readFolderWhole(job.dir)) });
+    end('done', answer.said || 'Done.', { ...kept, before, drawnWith, after: S.printOf(S.readFolderWhole(job.dir)) });
   } catch (e) {
     try {
       end('failed', e.message);

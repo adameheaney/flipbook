@@ -307,8 +307,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     drawn.js, looks.js  Whether a scene looks different since a component it uses changed; how each scene last looked,
                         kept in cache/looks of the settings folder.
     runs.js, approve.js  Rounds, and the options put aside; approving a variant.
-    comments.js         runs/.comments/<round>.json, a variant's files before a comment changed them, and which
-                        variants are being changed.
+    comments.js         runs/.comments/<round>.json, a variant's files, and the token values it was drawn with, before a comment
+                        changed them, and which variants are being changed.
     log.js              decisions.jsonl.
   versions/             Versions of components, scenes, the product description, the design brief, tokens and rules: made
                         by comparing the files, stored as blobs.

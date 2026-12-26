@@ -362,7 +362,7 @@
 
 .fb-sheet > .fb-pins { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
 .fb-sheet[data-waiting] > div.fb-pins:not(.fb-cover), .fb-sheet[data-placing] > div.fb-pins:not(.fb-cover) { opacity: 1; }
-.fb-pins-say { position: absolute; inset: auto auto var(--inset-md) 50%; translate: -50% 0; padding: var(--gap-tight) var(--gap-related); border-radius: var(--radius-round); background: var(--color-surface-inverse); color: var(--color-text-inverse); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); white-space: nowrap; }
+.fb-pins-say { position: absolute; inset: auto auto var(--inset-md) 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--inset-sm)); padding: var(--gap-tight) var(--gap-related); border-radius: calc(0.5lh + var(--gap-tight)); background: var(--color-surface-inverse); color: var(--color-text-inverse); font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line) var(--font-family-sans); text-align: center; text-wrap: balance; }
 .fb-pins-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fb-pin {
   appearance: none;

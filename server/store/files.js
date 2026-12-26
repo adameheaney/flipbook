@@ -115,7 +115,8 @@ export function forgetTree(dir) {
   forget(dir);
 }
 
-export const readPlain = (file) => fs.readFileSync(file, 'utf8').replace(/\r+\n/g, '\n');
+const plainLines = (text) => text.replace(/\r+\n/g, '\n');
+export const readPlain = (file) => plainLines(fs.readFileSync(file, 'utf8'));
 
 export function readText(file) {
   const found = cachedEntry(textCache, file);
@@ -171,7 +172,7 @@ async function readSoon(file) {
   const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
   if (!wants.text && !wants.json) return;
   const began = edits;
-  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
+  const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: plainLines(read) }), (e) => ({ code: e.code }));
   if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
   if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, { ...asText, text });
   if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, text);

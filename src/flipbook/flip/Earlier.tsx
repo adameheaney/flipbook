@@ -147,7 +147,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
           }} />}
         </>
       }>
-        <p>{lost || !failing.length ? '' : `These examples stop with an error: ${listed(failing)}. `}The parts it uses have most likely changed since. If you use it anyway, {spoken(name)} {asking === 'look' ? 'may break' : 'breaks'} the same way until it is fixed or you undo it.</p>
+        <p>{lost || !failing.length ? '' : `It stops with an error in ${listed(failing)}. `}The parts it uses have most likely changed since. If you use it anyway, {spoken(name)} {asking === 'look' ? 'may break' : 'breaks'} the same way until it is fixed or you undo it.</p>
         <p>Your agent can bring this version back so it works with today’s parts.</p>
       </Dialog>
     </>

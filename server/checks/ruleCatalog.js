@@ -14,7 +14,7 @@ export const RULE_GROUPS = [
 const rule = (group, id, title, level, scope, text) => ({ id, group, title, level, scope, rule: text });
 
 export const RULE_CATALOG = [
-  rule('mobile', 'works-at-320', 'Works at 320 px', 'must', 'all', 'Every example and state fits a container 320 CSS pixels wide with nothing clipped, overlapping or scrolling sideways. Parts wrap or stack, long text wraps or truncates on purpose, and fixed parts do not shrink. Flipbook renders each one in a frame 300 pixels wide (a scene or app shell at 390) and flags overflow.'),
+  rule('mobile', 'works-at-320', 'Works at 320 px', 'must', 'all', 'Every example and state fits a container 320 CSS pixels wide with nothing clipped, overlapping or scrolling sideways. Parts wrap or stack, long text wraps or truncates on purpose, and fixed parts do not shrink. Flipbook renders each one in a frame 300 pixels wide with 242 of room for it (a scene or app shell: 390 with 360 of room) and flags overflow.'),
   rule('mobile', 'touch-targets', 'Touch targets', 'must', 'all', 'Every interactive target is at least 44 by 44 CSS pixels (a smaller visual may sit inside a larger hit area), and targets do not touch each other.'),
   rule('mobile', 'no-hover-only', 'Nothing depends on hover', 'must', 'all', 'Whatever hover reveals is also visible or reachable by tap and by keyboard.'),
   rule('mobile', 'thumb-reach', 'Primary action in reach', 'prefer', 'page', 'On a phone, the primary action of a page sits in the lower half of the screen, within reach of a thumb.'),

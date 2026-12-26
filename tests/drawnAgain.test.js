@@ -282,6 +282,43 @@ describe('a component changed under an approved scene', () => {
     assert.equal(checksOf('Home'), marked);
   });
 
+  test('the first drawing after an update writes the same on two machines that find the same', () => {
+    const found = [{ rule: 'overflow', text: 'The total runs out of its frame' }];
+    S.saveChecks('page', 'Home', found, true);
+    const before = JSON.parse(checksOf('Home'));
+    assert.equal(before.drawn, undefined);
+    const learned = ['here', 'there'].map((machine) => {
+      put('pages/Home/checks.json', JSON.stringify({ ...before, at: '2026-01-01T00:00:00.000Z' }, null, 2) + '\n');
+      onMachine(machine);
+      assert.ok(due().includes('Home'));
+      recordChecks({ kind: 'page', name: 'Home', findings: found, look: machine, against: S.checkInputs('page', 'Home') });
+      assert.ok(!due().includes('Home'));
+      return checksOf('Home');
+    });
+    assert.equal(learned[0], learned[1], 'two machines that update on their own write the same');
+    const { drawn, ...rest } = JSON.parse(learned[0]);
+    assert.ok(drawn);
+    assert.deepEqual(rest, { ...before, at: '2026-01-01T00:00:00.000Z' });
+  });
+
+  test('the first drawing on a machine writes what it finds, and clears what is no longer so', () => {
+    S.saveChecks('page', 'Home', [{ rule: 'render-error', text: 'It took too long' }], true);
+    recordChecks({ kind: 'page', name: 'Home', findings: [{ rule: 'overflow', text: 'Too wide' }], look: 'a', against: S.checkInputs('page', 'Home') });
+    assert.deepEqual(JSON.parse(checksOf('Home')).findings, [{ rule: 'overflow', text: 'Too wide' }]);
+    onMachine('there');
+    draw('Home', 'c');
+    assert.deepEqual(JSON.parse(checksOf('Home')).findings, []);
+  });
+
+  test('a file with Windows line endings is not written again for nothing', () => {
+    draw('Home', 'a');
+    const committed = checksOf('Home').replaceAll('\n', '\r\n');
+    put('pages/Home/checks.json', committed);
+    onMachine('there');
+    draw('Home', 'c');
+    assert.equal(checksOf('Home'), committed);
+  });
+
   test('other line endings are not a change', () => {
     draw('Home', 'a');
     const committed = checksOf('Home');

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getRoot } from './root.js';
-import { forget, readText, writeText } from './files.js';
+import { forget, readPlain, readText, writeText } from './files.js';
 
 const productFile = () => path.join(getRoot(), 'product.md');
 export const getProduct = () => readText(productFile()) ?? '';
@@ -11,7 +11,7 @@ const markdownKnown = new Map();
 
 const markdownOnDisk = (file) => {
   try {
-    return fs.readFileSync(file, 'utf8');
+    return readPlain(file);
   } catch {
     return '';
   }

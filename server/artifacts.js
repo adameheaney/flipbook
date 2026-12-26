@@ -278,7 +278,7 @@ function variantDirsOf(run) {
 }
 
 function withFreshHashes(run, change) {
-  const asWritten = run.variants.filter((v) => v?.codeHash && S.VARIANT_ID_RE.test(v.id) && S.codeHash(S.readCode(S.variantDir(run.id, v.id))) === v.codeHash);
+  const asWritten = run.variants.filter((v) => v?.codeHash && S.VARIANT_ID_RE.test(v.id) && S.isCodeOf(S.variantDir(run.id, v.id), v.codeHash));
   change();
   for (const v of asWritten) v.codeHash = S.codeHash(S.readCode(S.variantDir(run.id, v.id)));
   S.saveStoredRun(run);

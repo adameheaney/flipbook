@@ -235,7 +235,7 @@ const stampIn = (rel) => {
 
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
-function rollBack({ dirs, ids, before, texts, stamps }) {
+function rollBack({ dirs, ids, before, texts, stamps, writes }) {
   const left = [];
   let unknown = false;
   try {
@@ -261,7 +261,7 @@ function rollBack({ dirs, ids, before, texts, stamps }) {
   const missed = left.filter((rel) => {
     const was = before[rel] ?? texts[rel] ?? null;
     if (was === null) return fs.existsSync(path.join(S.getRoot(), rel));
-    return readTracked(S.getRoot(), rel) !== was && (!stamps[rel] || stampIn(rel) !== stamps[rel]);
+    return readTracked(S.getRoot(), rel) !== was && (!stamps[rel] || stampIn(rel) !== stamps[rel] || S.wroteSince(path.join(S.getRoot(), rel), writes));
   });
   if (unknown) missed.push('the files of the change');
   try {
@@ -280,9 +280,10 @@ function failed(e, left) {
 function start(runIds, runDirs) {
   const ids = safeIds(runIds);
   const dirs = safeIds(runDirs).map((id) => `runs/${id}`);
+  const writes = S.writesNow();
   const before = capture(dirs);
   const texts = runTexts(ids);
-  return { ids, dirs, before, texts, stamps: Object.fromEntries(Object.keys({ ...before, ...texts }).map((rel) => [rel, stampIn(rel)])) };
+  return { writes, ids, dirs, before, texts, stamps: Object.fromEntries(Object.keys({ ...before, ...texts }).map((rel) => [rel, stampIn(rel)])) };
 }
 
 async function whole(was, action) {

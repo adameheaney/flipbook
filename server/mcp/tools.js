@@ -90,8 +90,8 @@ async function setTokens(args, { job } = {}) {
     raw = applyTokensPatch(before.raw, merged?.patch ?? patch);
   } else return fail('Give a patch ({ set, remove, dark, from, fonts }) or the whole tokens file as tokens.');
   if (before.broken && !S.flattenTokens(raw).length) return fail('Nothing was changed. This file has no tokens. tokens.json does not parse, so read its text, and send the whole file with what it holds.');
-  const lost = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
-  if (lost.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(lost)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
+  const wiped = before.broken || merged ? [] : lostTokens(before, raw, args, whole);
+  if (wiped.length) return fail(`Nothing was changed. This leaves out what the workspace has: ${some(wiped)}. ${whole ? 'To change some tokens, send a patch, which keeps the rest. ' : 'fonts is the whole list, so send the ones that are there too, or leave fonts out. '}${onPurpose}`);
   await atomically(() => {
     S.saveTokens(raw, { replaceBroken: whole });
     S.logDecision({ action: 'tokens-changed', note: String(args.note || '').slice(0, 300) });
@@ -235,7 +235,7 @@ export const TOOLS = [
         level: str('With add or change: prefer (default) or must.', { enum: ['prefer', 'must'] }),
         items: { type: ['array', 'null'], items: { type: 'string' }, description: 'With add or change: PascalCase names it applies to; [] or null for every item in scope.' },
         check: { type: ['object', 'null'], properties: { pattern: { type: 'string' }, message: { type: 'string' } }, description: 'With add or change: a JavaScript regular expression the linter flags in CSS or TSX; null removes it.' },
-        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name.' },
+        rules: { type: 'array', items: { type: 'object' }, description: 'With replace: the whole list of rules. Refused when it leaves out a rule that leaveOut does not name. A scope, level, items or check left out of a rule that is there stays as it is; null removes check or items.' },
         leaveOut: { type: 'array', items: { type: 'string' }, description: 'With replace: the ids of the rules that are meant to go.' },
       },
     },

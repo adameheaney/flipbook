@@ -72,6 +72,8 @@ function leftovers(sizes, skip, skipRounds) {
   return { files, bytes };
 }
 
+const openRound = (id) => S.listAllRuns().some((r) => r.id === id && !r.approved && !r.dismissed);
+
 function staleViews() {
   const base = path.join(S.getRoot(), 'versions', '.view');
   const out = [];
@@ -112,6 +114,8 @@ function staleViews() {
       else check(path.join(base, kind, e.name), indexFile);
     }
   }
+  const tried = path.join(base, 'tried');
+  if (staysIn(S.getRoot(), tried)) for (const e of list(tried)) if (e.isDirectory() && !openRound(e.name)) out.push({ dir: path.join(tried, e.name), bytes: folderBytes(path.join(tried, e.name)) });
   for (const kind of V.FOUNDATIONS) check(path.join(base, kind), path.join(vbase, kind, 'index.json'));
   return out;
 }
@@ -176,7 +180,7 @@ export async function usage() {
       { id: 'versions', label: 'Versions', detail: 'Every earlier look, each file kept once', bytes: cats.versions, files: files.versions },
       { id: 'rounds', label: 'Rounds', detail: 'The variants your agent wrote, with the ones you did not pick or dismissed', bytes: cats.rounds, files: files.rounds },
       { id: 'history', label: 'Undo history', detail: 'The last 40 changes you made in Flipbook', bytes: cats.history, files: files.history },
-      { id: 'scratch', label: 'Scratch', detail: 'Version previews, rebuilt when needed, and files older versions of Flipbook left behind', bytes: cats.scratch, files: files.scratch },
+      { id: 'scratch', label: 'Scratch', detail: 'Version previews and options laid out in your scenes, rebuilt when needed, and files older versions of Flipbook left behind', bytes: cats.scratch, files: files.scratch },
     ],
     cleanup: { bytes: plan.bytes, items: plan.items.filter((i) => i.bytes > 0 || i.count > 0) },
   };
@@ -206,7 +210,7 @@ export function cleanupPlan(sizes = null) {
     { id: 'dismissedRounds', label: `${rounds.length} dismissed ${rounds.length === 1 ? 'round' : 'rounds'}`, count: rounds.length, bytes: rounds.reduce((n, id) => n + folderSize(roundDir(id), sizes), 0) },
     { id: 'blobs', label: 'Stored pieces nothing uses any more', count: blobs.length, bytes: blobs.reduce((n, b) => n + b.bytes, 0) },
     { id: 'versionBlobs', label: 'Version files no version uses', count: versionBlobs.removed, bytes: versionBlobs.bytes },
-    { id: 'views', label: 'Outdated version previews', count: views.length, bytes: views.reduce((n, v) => n + v.bytes, 0) },
+    { id: 'views', label: 'Outdated previews of versions and of options in scenes', count: views.length, bytes: views.reduce((n, v) => n + v.bytes, 0) },
     { id: 'history', label: 'Leftover undo steps', count: stray.length, bytes: stray.reduce((n, f) => n + sizeOf(f), 0) },
     { id: 'boardImages', label: 'Mood board images no pin uses', count: boardImages.length, bytes: boardImages.reduce((n, f) => n + sizeOf(f), 0) },
   ];

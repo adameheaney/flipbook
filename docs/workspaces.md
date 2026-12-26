@@ -68,6 +68,14 @@ To answer quickly, Flipbook remembers the files and folder listings it read, and
 
 Flipbook watches the folder with the system's file watcher and, while it does, checks every second that the folder is still the one it started watching. If the watcher cannot start or fails, Flipbook looks at the files every second instead, from then until it next starts. If the workspace folder is deleted or replaced while Flipbook runs (for example `.flipbook` deleted by hand), Flipbook stops that watcher (at once, or within about a second when the folder was moved away rather than deleted), tells the open tabs that everything changed, and while the folder is missing it reads files from disk, not from what it remembered. Once a folder is there again, within about a second it watches that folder and tells the open tabs again, so they reload what is there and check what landed meanwhile. A folder made again this way holds only what was written to it since: Flipbook does not put the starter rules file back until it next starts.
 
+### When a file cannot be read
+
+When `tokens.json`, `standards.json`, `board.json`, an item's `spec.json` or a round's `run.json` has a mistake in it or is empty, Flipbook leaves out only what is in that file and keeps everything else open. A bar at the top names the file and the line, with a button that gives your agent the words to fix it (`GET /api/unreadable`), and `flipbook_overview` lists the same files under `health.unreadable`. Flipbook changes nothing in such a file: opening its item or round, and approving a design onto it, is refused with the file's name and the mistake.
+
+### When the disk refuses a write
+
+A change that cannot be saved whole is taken back, and the answer says why in words: the disk is full, or another program holds the file. Flipbook puts each file back on its own, files that were added first, so one that cannot be put back does not stop the others; the answer then names those that could not (`rollBack` in `server/history/history.js`).
+
 ### When the app's own files change
 
 Flipbook also watches the connected app's folder (`server/app/watch.js`), so an open tab stays current while you or your agent edit the app. It follows code, styles, JSON, images and fonts. It leaves out `node_modules`, folders that hold build output or test reports (`dist`, `build`, `out`, `target`, `coverage` and the like), files and folders whose name starts with a dot (so `.env` too), what the app's `.gitignore` files leave out, test files, npm's lock files and the workspace itself. A change to one of those shows the next time a design that reads it is opened or drawn again.

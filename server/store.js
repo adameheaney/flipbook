@@ -3,6 +3,7 @@ export * from './store/tokens.js';
 export * from './store/names.js';
 export * from './store/items.js';
 export * from './store/files.js';
+export * from './store/unreadable.js';
 export * from './store/rules.js';
 export * from './store/documents.js';
 export * from './store/checks.js';

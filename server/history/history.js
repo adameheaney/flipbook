@@ -182,6 +182,7 @@ const runTexts = (ids) => Object.fromEntries(ids.map((id) => [runFile(id), S.rea
 const safeIds = (ids) => ids.filter((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id));
 
 function rollBack(before, dirs, texts) {
+  const left = [];
   try {
     const now = { ...capture(dirs), ...runTexts(Object.keys(texts).map((rel) => rel.split('/')[1])) };
     const was = { ...before, ...texts };
@@ -189,9 +190,24 @@ function rollBack(before, dirs, texts) {
     for (const rel of new Set([...Object.keys(was), ...Object.keys(now)])) {
       if ((was[rel] ?? null) !== (now[rel] ?? null)) undo[rel] = { before: was[rel] ?? null, after: now[rel] ?? null };
     }
-    if (Object.keys(undo).length) write(undo, 'before');
+    for (const side of [(c) => c.before === null, (c) => c.before !== null]) {
+      for (const [rel, change] of Object.entries(undo).filter(([, c]) => side(c))) {
+        try {
+          write({ [rel]: change }, 'before');
+        } catch {
+          left.push(rel);
+        }
+      }
+    }
   } catch {
+    left.push('the files of the change');
   }
+  return left.filter((rel) => !rel.includes('.') || readTracked(S.getRoot(), rel) !== (before[rel] ?? texts[rel] ?? null));
+}
+
+function failed(e, left) {
+  if (left.length && e && typeof e === 'object') e.notPutBack = left;
+  return e;
 }
 
 export async function atomically(action, { runDirs = [], runIds = [] } = {}) {
@@ -201,8 +217,7 @@ export async function atomically(action, { runDirs = [], runIds = [] } = {}) {
   try {
     return await action();
   } catch (e) {
-    rollBack(before, dirs, texts);
-    throw e;
+    throw failed(e, rollBack(before, dirs, texts));
   }
 }
 
@@ -217,8 +232,7 @@ export async function track(label, action, runIds = [], { runDirs = [], onStep =
   try {
     out = await action();
   } catch (e) {
-    rollBack(before, dirs, texts);
-    throw e;
+    throw failed(e, rollBack(before, dirs, texts));
   }
   const after = capture(dirs);
   const changes = {};

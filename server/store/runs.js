@@ -4,6 +4,7 @@ import { approveRefusal, choiceProblem, cleanChosen, withChoice } from '../round
 import { getRoot, repoRoot, prepareRoot, HttpError } from './root.js';
 import { getTokens, compileTokens } from './tokens.js';
 import { RUN_RE, checkRunId } from './names.js';
+import { isObject, refuseUnreadable, runRel } from './unreadable.js';
 import { hash, jsonEntry, readJsonShared, readJson, writeJson, listDir } from './files.js';
 
 export function chooseOption(runId, decision, variant) {
@@ -97,7 +98,10 @@ function liveRun(stored) {
 
 export function getStoredRun(id) {
   const run = readJson(runFile(id), null);
-  if (!run) throw new HttpError(404, 'Run not found.');
+  if (!isObject(run)) {
+    refuseUnreadable(runRel(id));
+    throw new HttpError(404, 'Run not found.');
+  }
   return { ...run, id };
 }
 

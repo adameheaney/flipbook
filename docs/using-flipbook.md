@@ -305,4 +305,5 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
 - **Flipbook stopped.** A bar at the top says so. You can look around, but nothing you change is saved. Start Flipbook again and the page finds it, or use **Try again**.
 - **The folder is gone.** If the workspace was moved, renamed or deleted, type where it is now, or open the sample.
 - **A design can't be drawn.** The message says why and where. **Copy for your agent** asks for a fix.
+- **A file can't be read.** A design, a round, the rules or the mood board has a mistake in its file. A bar at the top names the file and the line; everything else stays open. **Copy for your agent** asks for a fix ([When a file cannot be read](workspaces.md#when-a-file-cannot-be-read)).
 - **Your tokens can't be read.** `tokens.json` has a mistake in it. The Tokens page says where, and Flipbook leaves the file alone until it is fixed. **Copy for your agent** asks for a fix, and **Use the last version** goes back to the last one Flipbook kept.

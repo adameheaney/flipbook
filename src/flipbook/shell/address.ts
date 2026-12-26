@@ -13,6 +13,7 @@ export const ROOM_NAMES: Record<Room, string> = { activity: 'Activity', scenes: 
 const isRoom = (x: string): x is Room => Object.hasOwn(TABS, x);
 const designs = (room: Room, tab: string) => room === 'scenes' || (room === 'system' && tab !== 'tokens');
 
+export const COMPARE = 'design';
 export const placeOf = (room: Room, more: Partial<Place> = {}): Place => ({ room, tab: TABS[room][0] ?? '', item: '', round: '', version: '', ...more });
 
 const decode = (s: string) => {

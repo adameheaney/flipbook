@@ -78,7 +78,7 @@ function reachText(list) {
   return parts.length ? parts.join('; ') : 'used by nothing approved';
 }
 
-const BUILDING_BRIEF = `The workspace has no tokens yet, so this round builds the whole set, and approving a variant replaces tokens.json with it. Each variant is a complete system. Read flipbook_guide topic "roles" first: it lists the ${ROLES.length} standard roles with their exact names, types and jobs, and every variant defines all of them. "set" gives each token its "$value"; a role's "$type" is known, and any other token needs one (color, dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow). "dark" gives the color and shadow roles their dark values. A role holds a raw value, or an alias such as "{color.blue.600}" to a palette step or a spacing scale the variant also defines, when several roles should move together. Variants differ in character: palette, type, density, motion.`;
+const BUILDING_BRIEF = `The workspace has no tokens yet, so this round builds the whole set, and approving a variant replaces tokens.json with it. Each variant is a complete system. Read flipbook_guide topic "roles" first: it lists the ${ROLES.length} standard roles with their exact names, types and jobs, and every variant defines all of them. "set" gives each token its "$value"; a role's "$type" is known, and any other token needs one (color, dimension, fontFamily, fontWeight, number, duration, cubicBezier, shadow). "dark" gives the color and shadow roles their dark values. A role holds a raw value, or an alias such as "{color.blue.600}" to a palette step or a spacing scale the variant also defines, when several roles should move together. Variants differ in character: palette, type, density, motion. A typeface the person's computer lacks draws only once flipbook_set_tokens lists it in "fonts" (topic "formats"); that list stays when a variant is approved.`;
 
 export function tokenBrief() {
   return `${tokenBriefParts().map((p) => p.text).join('\n')}`.trim() + '\n';
@@ -271,10 +271,13 @@ function aliasProblem(patch, flat) {
   return null;
 }
 
-const NOTHING = { raw: {}, flat: [] };
+const onlyFonts = (raw) => {
+  const fonts = raw?.$extensions?.fonts;
+  return { raw: fonts ? { $extensions: { fonts } } : {}, flat: [] };
+};
 
 function patched(patch, base = S.getTokens(), building = false) {
-  const from = building ? NOTHING : base;
+  const from = building ? onlyFonts(base.raw) : base;
   const problem = patchProblem(patch, from.flat, building);
   if (problem) throw bad(problem);
   let raw;

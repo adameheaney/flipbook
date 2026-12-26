@@ -192,6 +192,14 @@ describe('what the designer is told about shells', () => {
     assert.doesNotMatch(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /What the shell shows/);
   });
 
+  test('a slot written as a bare prop name is read with what the shell says about that prop', () => {
+    shell('MainShell', { slots: ['page', null, { type: 'string' }, { prop: 'title', options: 'any' }] });
+    S.saveSpec('shell', 'MainShell', { ...S.getArtifact('shell', 'MainShell').spec, props: [{ name: 'page', type: "'shifts' | 'people'", description: 'The current page.' }] });
+    const text = shellSection({});
+    assert.match(text, /- page \('shifts' \| 'people'\): The current page\.\n- title\n/);
+    assert.doesNotMatch(text, /undefined/);
+  });
+
   test('a scene is told its Demo is a clickable prototype; a shell and a component are not', () => {
     assert.match(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /## A clickable Demo\nSettings\.demo\.tsx is a clickable prototype[^]*No fetching, routing/);
     assert.doesNotMatch(buildPrompt({ kind: 'shell', name: 'Frame', brief: 'x', index: 0, count: 1 }), /A clickable Demo/);

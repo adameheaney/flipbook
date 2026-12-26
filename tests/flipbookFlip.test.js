@@ -56,6 +56,8 @@ test('an option that just left the round stays, put aside, until the server list
   assert.deepEqual(left(run({ variants: last.slice(1) })), [['a', 'dismissed']]);
   assert.deepEqual(left(run({ approved: 'b', variants: [last[1]] })), [['a', 'unpicked'], ['c', 'unpicked']]);
   assert.deepEqual(left(run({ variants: last.slice(1) }), []), []);
+  const twice = [...last, ...last.map((v) => ({ ...v, left: 'dismissed' }))];
+  assert.deepEqual(putAside(run({ variants: [] }), twice, null).map((v) => v.id), last.map((v) => v.id), 'an option seen both live and put aside is one card');
 });
 
 test('a card takes its name from the notes, then the plan', () => {

@@ -165,7 +165,7 @@ function Frame() {
       <SyncDialog key={workspace?.current.root} />
       {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
       <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined}>
-        <Rail room={place.room} hrefOf={hrefOf} onSame={() => setDrawer(narrow && !drawer)} onSearch={() => setSeeking(true)} />
+        <Rail room={place.room} hrefOf={hrefOf} onSame={() => (shown?.lost ? go(placeOf(place.room, { tab: place.tab })) : setDrawer(narrow && !drawer))} onSearch={() => setSeeking(true)} />
         <div ref={list} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>
           <Safe name="The list" at={address}>
             {ready ? <List shown={shown} data={data} wall={wall} /> : phase === 'opening' ? <ListWait title={ROOM_NAMES[place.room]} rows={listsPages(place.room)} small={place.room === 'system'} /> : <NoList room={place.room} line={phase === 'gone' ? 'Your designs show up again once the folder is found.' : 'Your designs show up here once they can be read.'} />}

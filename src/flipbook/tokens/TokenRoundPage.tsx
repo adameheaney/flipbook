@@ -247,7 +247,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
                     }} options={[{ id: 'one', label: 'One at a time' }, { id: 'board', label: 'All' }]} />
                   </div>
                 )}
-                <ThemeRow value={paper} set={(to) => looks.set({ paper: to })} />
+                <ThemeRow value={paper} set={(to) => looks.set({ paper: to })} ownDark={run.variants.some((v) => Object.keys(v.tokens?.dark ?? {}).length > 0)} />
               </>
             )}
           </Popover>

@@ -1,11 +1,11 @@
 import type { Extent } from '../preview/frameFit';
-import type { LoadFailure } from '../preview/loadProblem';
+import type { Crash, LoadFailure } from '../preview/loadProblem';
 import { distanceToView } from '../preview/drawQueue';
 import type { Force } from '../preview/previewLayers';
 import { COMPILED_EVENT, filesOfEvent } from '../preview/compiledDesign';
 import { comboOf } from '../flipbook/shell/shortcuts';
 import { designsOrigin, FRAME_ALLOW, FRAME_SANDBOX, frameUrl, runtimeUrl } from './address';
-import { packOverride, readAmount, readExtent, readFailure, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
+import { packOverride, readAmount, readCrash, readExtent, readFailure, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
 
 type Look0 = Omit<Look, 'override'> & { override?: Values };
 export type DesignOptions = Omit<Mounting, 'override'> & {
@@ -13,6 +13,7 @@ export type DesignOptions = Omit<Mounting, 'override'> & {
   onSize: (seen: Extent) => void;
   onWait?: (waiting: boolean) => void;
   onFail?: (failure: LoadFailure | null) => void;
+  onCrash?: (crash: Crash) => void;
 };
 export type Design = {
   set: (look: Look0) => void;
@@ -76,7 +77,7 @@ const packed = ({ override, ...look }: Look0): Look => ({ ...look, ...(override 
 const awayOf = (frame: HTMLIFrameElement) => (frame.isConnected ? distanceToView(frame.getBoundingClientRect(), window.innerWidth, window.innerHeight) : Infinity);
 
 function mounting({ opts, look }: Live, reset: boolean): Mounting {
-  const { onSize: _size, onWait: _wait, onFail: _fail, override: _override, ...plain } = opts;
+  const { onSize: _size, onWait: _wait, onFail: _fail, onCrash: _crash, override: _override, ...plain } = opts;
   return { ...plain, ...packed(look), reset: reset || opts.reset };
 }
 
@@ -175,7 +176,10 @@ function hear(message: FromDesigns) {
     if (one.back) send({ t: 'scroll', id: one.id, top: one.back });
     one.back = 0;
   } else if (message.t === 'fail') one.opts.onFail?.(readFailure(message.failure));
-  else if (message.t === 'drawing') drawing = message.on ? one.id : 0;
+  else if (message.t === 'crash') {
+    const crash = readCrash(message.crash);
+    if (crash) one.opts.onCrash?.(crash);
+  } else if (message.t === 'drawing') drawing = message.on ? one.id : 0;
   else if (message.t === 'scrolled') {
     one.top = readAmount(message.top, 1_000_000);
     for (const seen of one.scrollers) seen(one.top);

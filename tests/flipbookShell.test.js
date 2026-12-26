@@ -123,7 +123,7 @@ describe('what a place shows', () => {
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('ready')])), '2 directions to choose from');
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('stopped')])), '1 ready, 1 never finished');
     assert.equal(roundLine(run('x', 'A', [v('ready')], { decisions: [{ n: 1, options: ['a'] }, { n: 2, options: ['b'] }] })), '2 questions to settle');
-    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'You approved Front page');
+    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'Approved Front page');
   });
 
   test('a room goes back to where you were, unless that is gone', () => {
@@ -143,6 +143,20 @@ describe('what a place shows', () => {
     trail.note(placeOf('activity', { round: 'done' }));
     assert.equal(trail.hrefOf('activity', settled), '#/activity');
     assert.equal(trail.hrefOf('activity', dataOf([], [{ ...runs[0], id: 'done' }])), '#/activity/done');
+  });
+
+  test('a room comes back to the item, not to a round or version that is over', () => {
+    const open = { ...runs[0], id: 'open' };
+    const item = placeOf('system', { item: 'Button' });
+    const trail = createTrail();
+    trail.note({ ...item, round: 'open' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [open])), addressOf({ ...item, round: 'open' }));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, approved: 'a', approvedAt: 5 }])), addressOf(item));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, id: 'newer' }, open])), addressOf(item));
+    trail.note({ ...item, version: '2' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf(item));
+    trail.note({ ...item, version: 'design' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf({ ...item, version: 'design' }), 'a comparison with the design is not over');
   });
 
   test('a workspace has initials', () => {

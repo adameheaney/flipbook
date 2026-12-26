@@ -4,6 +4,7 @@ import { said } from '../item/useDoing';
 import { useLive, useTools } from '../shell/context';
 import type { Workspace } from '../shell/live';
 import { firstStart, isMaking, stepOf, type Begin } from './begin';
+import { lookSettled, needsLook } from './look';
 
 export const useBegin = () => {
   const { setup } = useTools();
@@ -13,8 +14,10 @@ export const useBegin = () => {
 export function useFull(workspace: Workspace | null) {
   const { setup } = useTools();
   const seen = useSyncExternalStore(setup.subscribe, setup.seen);
-  const { full } = useBegin();
-  return Boolean(workspace && (full || firstStart(workspace, seen)));
+  const begin = useBegin();
+  const { project, runs } = useLive();
+  const over = Boolean(workspace && project && lookSettled(begin, isMaking(begin, workspace), needsLook(project, runs)));
+  return Boolean(workspace && ((begin.full && !over) || firstStart(workspace, seen)));
 }
 
 export function useStep(given = false) {

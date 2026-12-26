@@ -8,7 +8,7 @@ import { hardToRead as said, health } from '../server/overview.js';
 import { specimenContrast } from '../server/checks/tokenContrast.js';
 import { worstOf } from '../server/contrastPairs.js';
 import { fixFor, matchAccent } from '../src/flipbook/tokens/colors.ts';
-import { hardIn, hardRows, hardTokens, worseThan } from '../src/flipbook/tokens/contrast.ts';
+import { darkNote, hardIn, hardRows, hardTokens, worseThan } from '../src/flipbook/tokens/contrast.ts';
 import { setValue } from '../src/flipbook/tokens/edits.ts';
 import { nearestOn } from '../src/contrastFix.ts';
 
@@ -185,4 +185,10 @@ describe('where it says so', () => {
     put('tokens.json', {});
     assert.equal(said(), null);
   });
+});
+
+test('choosing a theme says so when nothing has a dark value', () => {
+  assert.match(darkNote(flatOf(leafs({ bg: '#fff', text: '#111' }))), /no dark colors yet/);
+  assert.equal(darkNote(flatOf(leafs({ bg: ['#fff', '#111'], text: '#111' }))), '');
+  assert.match(darkNote([]), /no tokens/);
 });

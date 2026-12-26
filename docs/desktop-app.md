@@ -115,6 +115,8 @@ The app itself goes online only to ask GitHub whether a newer version is out ([U
 
 `npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs Flipbook's program as plain Node.
 
+Packing also joins the server's modules into a few files (`desktop/bundleServer.mjs`), so the packaged app starts sooner. The modules stay in the app as they are too: the connector, the workers and the compiler's cache read them. `npm start` in `desktop/` runs the modules themselves.
+
 ## The files
 
 ```
@@ -137,6 +139,7 @@ desktop/zoom.js                 The zoom keys.
 desktop/stuck.js                Finds the processes designs run in, for ending one that never stops.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
+desktop/bundleServer.mjs        Joins the server's modules into a few files while packing.
 desktop/installer.mjs           Wraps the packaged app in an installer for the system it runs on, with electron-builder.
 desktop/installer.nsh           What the Windows installer does its own way: closing Flipbook before it changes any files.
 desktop/closeFlipbook.ps1       How it closes Flipbook. installer.mjs puts it in the installer as one line, so each line must

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canvasWaker, oncePerRefresh } from '../src/designs/clock.ts';
+import { canvasWaker, oncePerRefresh, wakeOnChange, watchShadows } from '../src/designs/clock.ts';
 
 function fakeWindow() {
   let asked = [];
@@ -73,4 +73,87 @@ test('after its steps the clock wakes the frames that hold a canvas, with one wa
     if (now === 3) drawing.waiting.clear();
   }
   assert.deepEqual([drawing.woken(), drawing.waiting.size, plain.woken()], [3, 1, 0]);
+});
+
+const page = () => {
+  const waiting = new Set();
+  const observers = [];
+  let count = 0;
+  class MutationObserver {
+    constructor(tell) {
+      this.tell = tell;
+      observers.push(this);
+    }
+    observe(node, what) {
+      this.node = node;
+      assert.deepEqual(what, { subtree: true, childList: true, attributes: true, characterData: true });
+    }
+    disconnect() {
+      this.tell = () => {};
+    }
+  }
+  const attachShadow = function () {
+    const root = { host: this, canvas: null, querySelector: () => root.canvas };
+    return root;
+  };
+  class Element {
+    isConnected = true;
+    ownerDocument = doc;
+  }
+  Element.prototype.attachShadow = attachShadow;
+  const win = { MutationObserver, Element, requestAnimationFrame: () => (waiting.add(++count), count), cancelAnimationFrame: (id) => waiting.delete(id) };
+  const doc = { defaultView: win, getElementsByTagName: () => [] };
+  const change = (node, type = 'attributes') => observers.filter((one) => one.node === node).forEach((one) => one.tell([{ type }]));
+  return { win, doc, waiting, change, attachShadow, woken: () => count };
+};
+
+test('a change in a design wakes its frame, with one wake waiting, until the design goes', () => {
+  const { win, doc, waiting, change, woken } = page();
+  const stop = wakeOnChange(win, doc);
+  assert.equal(woken(), 0);
+  change(doc);
+  change(doc);
+  assert.deepEqual([woken(), waiting.size], [2, 1]);
+  stop();
+  change(doc);
+  assert.equal(woken(), 2);
+});
+
+test('a change in a shadow root wakes the design it is in, also when the page that runs the designs made it', () => {
+  const [hidden, frame] = [page(), page()];
+  const unwatch = watchShadows(hidden.win);
+  const stop = wakeOnChange(frame.win, frame.doc);
+  const step = canvasWaker(() => [frame]);
+  const own = new frame.win.Element().attachShadow({ mode: 'closed' });
+  frame.change(own);
+  assert.equal(frame.woken(), 1);
+  const host = new hidden.win.Element();
+  const root = host.attachShadow({ mode: 'open' });
+  root.canvas = {};
+  hidden.change(root, 'childList');
+  step();
+  assert.deepEqual([hidden.woken(), frame.woken()], [0, 1], 'the page that runs the designs never wakes itself');
+  host.ownerDocument = frame.doc;
+  hidden.change(root);
+  assert.equal(frame.woken(), 2);
+  step();
+  assert.equal(frame.woken(), 3, 'a canvas is drawn on without any change to see');
+  host.isConnected = false;
+  step();
+  assert.equal(frame.woken(), 3);
+  host.isConnected = true;
+  root.canvas = null;
+  hidden.change(root, 'childList');
+  assert.equal(frame.woken(), 4);
+  step();
+  assert.equal(frame.woken(), 4, 'a canvas that is gone wakes nothing');
+  root.canvas = {};
+  hidden.change(root, 'childList');
+  assert.equal(frame.woken(), 5);
+  stop();
+  unwatch();
+  step();
+  hidden.change(root);
+  assert.equal(frame.woken(), 5);
+  assert.deepEqual([hidden, frame].map((one) => one.win.Element.prototype.attachShadow === one.attachShadow), [true, true]);
 });

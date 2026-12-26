@@ -29,13 +29,16 @@ src/hash.ts, src/colorMath.ts, src/anyColor.ts  One copy of the short hash, the 
 src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx mounts a design in it (designLoader.ts loads it,
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
                         reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
-                        and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part).
+                        and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
+                        entrance.ts plays a design's entrance once it can be seen).
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and
                         in each design's frame, though every frame asks for its own. The page keeps one pixel in sight, because Chromium slows a hidden page.
-                        After each step it wakes every design's frame that has a canvas: what is drawn on a canvas from
-                        another page is otherwise not put on screen.
+                        It wakes a design's frame whenever an element, attribute or text changes in its document or in a shadow root made
+                        with attachShadow, and after each step when one of those has a canvas: what this page changes or draws there, as
+                        Motion does, is otherwise put on screen late or not at all. Without a canvas, a step that changes only a stylesheet's rules or a
+                        scroll position wakes nothing.
                         preview/designs.html is the page runtime.ts runs on.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
 src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which
@@ -62,6 +65,9 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         anew if its module address changed, and the CSS each preview needs is asked again.
                         Thumbnails draw nearest to the view first (src/preview/drawQueue.ts), one after another for up to 8 ms of
                         an animation frame and then on in the next, all at once while the tab is hidden; rendered-check frames and a preview you work in draw at once.
+                        A thumbnail in view starts at once. One up to 320 px outside its list (nearOptions in
+                        src/nearView.ts) starts as soon as none in view is waiting (src/ahead.ts), so it is ready when
+                        it is scrolled to.
                         A thumbnail tells its design the person asked for less motion (src/preview/stillMotion.ts), so an
                         animation that honors that draws its finished frame and leaves the thread to the design being looked at.
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page
@@ -136,6 +142,9 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         agent refines (picked ones, or ones you wrote about, kept in run.json as `yourNotes`), Change is the box for that, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
+                        The list beside the rail has `contain: strict` (shell/shell.css), so a thumbnail that is drawn or replaced in it
+                        never lays out the open screen again. Around a design being drawn, avoid a `:has()` that a new child can match:
+                        the browser then works out the styles of everything it covers for each frame that comes and goes.
 src/ideas/              The pictures of flavors and patterns.
 vite.build.config.js    `npm run build`: the app (index.html) and each design's page (preview/view.html)
                         and the background checker's page (preview/checks.html) built into dist/
@@ -275,8 +284,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         workspace/ first and to server/sample/ when workspace/ does not have them (a checkout without
                         workspace/, CI). The comment ratchet skips it: it is design content, not Flipbook code.
   store.js              The workspace files, in store/ (below). versions.js does the same for versions/.
-  readAhead.js          Reads the items' files into the store's cache a few seconds after start, in short slices, so the
-                        first change in a large workspace does not wait for them.
+  readAhead.js          Reads the items' files into the store's cache, several at a time and off the main thread: each item's
+                        spec.json and .tsx as Flipbook starts (`GET /api/project` waits for them), the rest a second later,
+                        so nothing else in a large workspace waits for them. A file that changes while it is read is not kept.
   text.js, paths.js, mediaTypes.js, fileStamp.js, resolveFile.js  Small helpers several folders share. They import
                         nothing of Flipbook but each other.
   useCases.js, viewAddress.js, tokenRoles.js, contrastPairs.js  Plain modules the app imports too, each with a .d.ts

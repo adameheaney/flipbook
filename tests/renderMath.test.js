@@ -308,4 +308,5 @@ test('what sits in a part pinned to the screen is measured against the screen', 
   assert.equal(spills(roomFor(frame, box(0, 300), 300), box(0, 300), []), 0, 'a sidebar may reach the edge of the screen');
   assert.equal(spills(roomFor(frame, box(0, 300), 300), box(0, 480), []), 180, 'a dialog wider than the screen is still found');
   assert.equal(roomFor(frame, box(-260, 0), 300), null, 'a drawer waiting off the screen is not');
+  assert.equal(spills(roomFor(frame, box(0, 0), 300), box(0, 480), []), 180, 'a holder with no width of its own hides nothing');
 });

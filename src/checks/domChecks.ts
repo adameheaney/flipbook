@@ -110,7 +110,7 @@ export function overflowIn(doc: Document, win: Window, sideBySide = false): Map<
       const room = roomFor(frame, pinned && rectOf(pinned), width);
       if (!room) continue;
       const clips: Rect[] = [];
-      for (let n = el.parentElement; n && n !== stage; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
+      for (let n = el.parentElement; n && n !== stage && n !== pinned?.parentElement; n = n.parentElement) if (win.getComputedStyle(n).overflowX !== 'visible') clips.push(rectOf(n));
       const past = spills(room, box, clips);
       const layer = past && sideBySide ? openLayer(el, stage, win) : null;
       const px = layer ? layerSpill(rectOf(layer), box, win.innerWidth) : past;

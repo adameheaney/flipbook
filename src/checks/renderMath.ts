@@ -109,7 +109,7 @@ export function pinnedPart<T extends Nested<T>>(el: T, stage: T, positionOf: (el
 
 export function roomFor(frame: Rect, pinned: Rect | null, viewportWidth: number): Rect | null {
   if (!pinned) return frame;
-  if (pinned.right <= 0 || pinned.left >= viewportWidth) return null;
+  if (pinned.right > pinned.left && (pinned.right <= 0 || pinned.left >= viewportWidth)) return null;
   return { ...frame, left: 0, right: viewportWidth };
 }
 

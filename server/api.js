@@ -468,9 +468,9 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
       }
       try {
         const url = new URL(req.url, 'http://localhost');
+        if (req.method !== 'GET' && !BY_ITSELF.test(`${req.method} ${url.pathname}`)) checker.used();
         const body = req.method === 'GET' ? {} : await readBody(req);
         const route = `${req.method} ${url.pathname}`;
-        if (req.method !== 'GET' && !BY_ITSELF.test(route)) checker.used();
         const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
         send(res, 200, HISTORY_LABELS[route] ? await tracked(route, body, run, res) : await run(), req);
       } catch (e) {

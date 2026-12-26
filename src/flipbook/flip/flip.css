@@ -1,5 +1,5 @@
 .fb-room { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; container: fb-room / inline-size; }
-.fb-stage { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+.fb-stage { container-type: inline-size; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
 .fb-tools { flex: none; margin-inline-start: auto; display: flex; align-items: center; gap: var(--control-gap); }
 .fb-tools > .fb-tip-host > .fb-icon[aria-pressed='true'] { --fb-ink: var(--color-on-accent); background-color: var(--color-accent); color: var(--color-on-accent); }
 .fb-stage .fb-page-head { container: fb-head / inline-size; }
@@ -22,6 +22,7 @@
 .fb-pair[data-over]:not(:has(> .fb-half > .fb-sheet[data-waiting])) { filter: brightness(8); }
 .fb-pair[data-over][data-paper='light']:not(:has(> .fb-half > .fb-sheet[data-waiting])) { filter: brightness(8) invert(1); }
 .fb-pair[data-over]:not(:has(> .fb-half > .fb-sheet[data-waiting])) > .fb-half:last-child { mix-blend-mode: difference; }
+:is(.fb-deck, .fb-pair)[data-device] { width: auto; height: calc(100% - 4px - var(--inset-lg)); justify-self: center; margin-inline: 0; }
 .fb-layer { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--inset-md); visibility: hidden; }
 .fb-layer[data-on] { visibility: visible; z-index: 2; }
 .fb-layer[data-moving] { visibility: visible; will-change: transform, clip-path; }

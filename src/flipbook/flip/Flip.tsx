@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { createPortal } from 'react-dom';
 import { shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
-import type { Artifact, Kind, Run, Spec } from '../../types';
+import type { Artifact, Kind, Run, Spec, StaleReason } from '../../types';
 import { viewPath } from '../../viewAddress';
+import { whatChanged } from '../whatChanged';
 import { ArrowRight, Blend, Check, Focus, MessageSquarePlus, RotateCcw, Trash2, X } from '../icons';
 import { ExampleTools, SaveExample } from '../item/ExampleTools';
 import { ItemDetails } from '../item/ItemDetails';
@@ -24,6 +25,7 @@ import { directionsAsk } from '../shell/asks';
 import { useDoor, useLive, useShortcuts, useTools } from '../shell/context';
 import { PageHead } from '../shell/Page';
 import { roundName, spoken, waitingRounds } from '../shell/places';
+import { ChangeLines } from '../shell/PlainLines';
 import { MainWait, Trouble, Sheets } from '../shell/States';
 import { go } from '../shell/useAddress';
 import { useAnswer } from '../shell/useAnswer';
@@ -193,6 +195,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const checks = useAnswer<ItemChecks>(`checks?kind=${kind}&name=${encodeURIComponent(name)}`, 'checks', 'artifacts', 'tokens').data;
   const ruled = useAnswer<{ rules: RulesOn }>(`standards/on?kind=${kind}&name=${encodeURIComponent(name)}&run=${encodeURIComponent(run?.id ?? '')}`, 'checks', 'artifacts', 'tokens', 'standards', 'runs').data;
   const { on: rules, rest, all: found } = withRules(card, foundOn(card, checks), ruled?.rules ?? null);
+  const changedSince = useAnswer<{ since: Record<string, StaleReason[]> }>(`runs/tokens-since?run=${encodeURIComponent(run?.id ?? '')}`, 'tokens', 'runs').data?.since;
   const failed = useFailure(card?.dir ?? '');
   const crashes = useCrashes(card?.dir ?? '');
   const crashed = crashes.has(example);
@@ -222,6 +225,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const tuning = (c: Card) => tuningOf(c, specOf(c), artifact, run?.id, done ? NO_TUNES : tuned);
   const combining = run?.combine?.state === 'working' ? run.combine : null;
   const source = run && combinedInto(runs, run.id);
+  const since = open && !combining && !source && card?.state === 'ready' && at !== NOW && !card.away ? (changedSince?.[at] ?? []) : [];
   const awaited = useRef('');
   useEffect(() => {
     if (combining) {
@@ -240,6 +244,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const ending = Boolean(question) && card?.state === 'ready' && act.picked(question.n) === at && !nextUnpicked(questions, act.picked);
   const combines = run && talk.notes.agent && canCombine(run);
   const strips = combining ? `${combining.agent} is putting your picks together in a new round. It opens here when it is ready.` : source ? 'Your picks are being put together here.' : run?.combine?.state === 'failed' ? `Your picks weren’t combined. ${run.combine.said}` : (why || combines) && !ending ? '\u00a0' : why === 'layout' ? 'One of your picks is a layout, so your agent designs it in full from its own chat.' : why === 'agent' ? <>Flipbook can combine these for you with Claude Code or Codex. <TextLink onClick={() => go(placeOf('settings', { tab: 'agent' }))}>Connect one</TextLink></> : combines ? `${talk.notes.agent!.name} makes one design of your picks, in a new round.` : '';
+  const say = since.length && (!strips || strips === '\u00a0') ? `Your tokens changed after ${card!.tag} was drawn, so it may look different now.` : open ? strips : '';
   const chosen = (c: Card) => c.id !== NOW && (questions.length ? questions.some((q) => act.picked(q.n) === c.id) : run?.approved === c.id);
   const best = agentsPick(run, question);
 
@@ -363,6 +368,12 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
     <>
       {details && createPortal(
         <About title={spoken(name)} card={card} run={run} question={question} best={best}>
+          {since.length > 0 && (
+            <section>
+              <h3>Changed since this was drawn</h3>
+              <ChangeLines changes={whatChanged(since)} />
+            </section>
+          )}
           {drawn && !part && <TryIt examples={examples} example={example} keys={!questions.length} tryWith={setTried} />}
           {drawn && !done && part && !board && <PlayPanel spec={specOf(card)} dir={card.dir} playing={playing} save={now && canSave(spec, playing.play) && <SaveExample artifact={artifact!} props={() => savedProps(spec, playing.play)} tryWith={playing.tryWith} again={story.again} />} />}
           {drawn && !done && <Tune tuning={tuning(card)} kind={kind} name={name} note={note} again={story.again} />}
@@ -443,7 +454,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         </div>
       )}
       {run && card && (!done || cards.length > 1) && (
-        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={open ? strips : ''}>
+        <Strip {...shown} cards={strip} at={at} example={example} spot={spotOn ? question?.part : undefined} paper={single} questions={questions} question={question} picked={act.picked} chosen={chosen} best={(id) => isAgentsPick(run, id)} label="Designs in this round" title={recordTitle(run, cards)} ask={openTopic} choose={flipTo} comments={talk.count} say={say}>
           {gone ? goneActions() : open ? openActions() : doneActions()}
         </Strip>
       )}

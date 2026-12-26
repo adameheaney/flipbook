@@ -55,7 +55,7 @@ To work on Flipbook itself, run `npm run dev` instead: the same app and API in a
 | `npm run dev` | Flipbook for working on it: a Vite development server with the API inside it |
 | `npm run typecheck` | `tsc --noEmit` over the app, the preview harness and the sample workspace's components |
 | `npm test` | The unit tests in `tests/`, with Node's built-in test runner |
-| `npm run check` | Both of the above. GitHub Actions runs it on every pull request and every push to `main`, and a new push to a pull request cancels its earlier run (`.github/workflows/check.yml`) |
+| `npm run check` | Both of the above. GitHub Actions runs it on Windows, Mac and Linux, on every pull request and every push to `main`, and a new push to a pull request cancels its earlier run (`.github/workflows/check.yml`) |
 | `npm run sites:check` | Opens the pages of the sites on the Sites tab and names the dead ones. Needs the web |
 | `npm run comments:check`, `comments:baseline`, `comments:strip` | The comment ratchet: check every file against `scripts/comment-baseline.json`, lower the baseline after deleting comments, or strip the comments under a path (see [CLAUDE.md](../CLAUDE.md)) |
 

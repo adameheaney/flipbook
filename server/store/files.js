@@ -118,19 +118,31 @@ export function forgetTree(dir) {
 const plainLines = (text) => text.replace(/\r+\n/g, '\n');
 export const readPlain = (file) => plainLines(fs.readFileSync(file, 'utf8'));
 
-export function readText(file) {
+function textEntry(found, exact) {
+  const text = plainLines(exact);
+  return { ...found, text, ...(text === exact ? {} : { exact }) };
+}
+
+export const readText = (file) => readBoth(file)?.text ?? null;
+
+export function readExact(file) {
+  const entry = readBoth(file);
+  return entry?.exact ?? entry?.text ?? null;
+}
+
+function readBoth(file) {
   const found = cachedEntry(textCache, file);
   if (found.missing) return null;
-  if ('text' in found) return found.text;
-  let text;
+  if ('text' in found) return found;
+  let exact;
   try {
-    text = readPlain(file);
+    exact = fs.readFileSync(file, 'utf8');
   } catch (e) {
     if (e.code === 'ENOENT') missing(textCache, file);
     else textCache.delete(file);
     return null;
   }
-  return remember(textCache, file, { ...found, text }).text;
+  return remember(textCache, file, textEntry(found, exact));
 }
 
 export function jsonEntry(file) {
@@ -333,13 +345,13 @@ export function assertParses(file) {
 export const drawnCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')])));
 export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));
 const withWindowsEndings = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')]));
-const codeAsStored = (dir, files) => Object.fromEntries(Object.keys(files).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
-const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replace(/\r+\n/g, '\n')]));
+const codeAsStored = (dir, files) => Object.fromEntries(Object.keys(files).map((f) => [f, readExact(path.join(dir, f))]).filter(([, text]) => text !== null));
+const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, plainLines(text)]));
 
 export const earlierCodeHashes = (dir, files = readCode(dir)) => [codeHash(withWindowsEndings(files)), codeHash(codeAsStored(dir, files))];
 
 export function isCodeOf(dir, stored, files = readCode(dir)) {
-  if (codeHash(files) === stored) return true;
+  if ([files, withWindowsEndings(files)].some((code) => codeHash(code) === stored)) return true;
   const raw = codeAsStored(dir, files);
   return codeHash(raw) === stored && codeHash(plainCode(raw)) === codeHash(files);
 }

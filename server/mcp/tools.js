@@ -70,7 +70,7 @@ async function setTokens(args, { job } = {}) {
   if (JSON.stringify(fonts) !== JSON.stringify(before.fonts)) lines.push(`Fonts the preview loads: ${fonts.map((f) => f.family).join(', ') || 'none'}`);
   const repo = S.repoRoot();
   const lost = 'fonts' in (args.patch ?? {}) || whole ? fontsNotFound(fonts, repo) : [];
-  const fontsMissing = lost.length ? `${lost.join('; ')}. Until that is fixed, designs draw in the next typeface of the stack.${repo ? ` A package belongs in the app's own node_modules (install it in ${repo}, not in ${S.DS_DIR}).` : ''}` : '';
+  const fontsMissing = lost.length ? `${lost.join('; ')}. Until that is fixed, designs draw in the next typeface of the stack.${repo && fontsNotFound(fonts.filter((f) => f.package), repo).length ? ` A package belongs in the app's own node_modules (install it in ${repo}, not in ${S.DS_DIR}).` : ''}` : '';
   return ok({ changed: lines, ...(fontsMissing ? { fontsMissing } : {}), ...theirsStay(merged?.differs ?? []), ...reviewAnswer('token'), ...(before.broken ? { kept: `tokens.json did not parse, so its text was copied to ${S.BROKEN_TOKENS} in the workspace folder before it was replaced. Tell the person, in case they want something from it.` } : {}) });
 }
 

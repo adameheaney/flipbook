@@ -107,7 +107,8 @@ export function fontsNotFound(fonts, repo) {
       if (!dir) return `${font.family}: the package ${font.package} is not installed`;
       return realInside(dir, path.resolve(dir, font.file)) ? '' : `${font.family}: ${font.package} has no ${font.file}`;
     }
-    const gone = font.src.filter((file) => !repo || !realInside(repo, path.resolve(repo, file)));
+    if (!repo) return `${font.family}: no app is linked to find ${font.src.join(' or ')} in`;
+    const gone = font.src.filter((file) => !realInside(repo, path.resolve(repo, file)));
     return gone.length ? `${font.family}: there is no ${gone.join(' or ')}` : '';
   };
   return fonts.map(lost).filter(Boolean);

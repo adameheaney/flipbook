@@ -129,4 +129,5 @@ test('the fonts that cannot be found are named, with what is missing', () => {
     'Fraunces Variable: @fontsource-variable/fraunces has no 900.css',
     'Brand Sans: there is no src/fonts/gone.woff2',
   ]);
+  assert.deepEqual(fontsNotFound([BRAND], null), ['Brand Sans: no app is linked to find src/fonts/brand.woff2 in']);
 });

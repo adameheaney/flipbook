@@ -16,6 +16,7 @@ export const STUCK_MS = 15 * 60_000;
 export const HELP_FROM = 8;
 export const UNUSED_MS = 15_000;
 export const HELP_AGAIN_MS = 30_000;
+export const JUST_DRAWN_MS = 5_000;
 const SLEPT_MS = 20_000;
 const TRIES = 3;
 const designOf = (key) => key.split('/').slice(0, 2).join('/');
@@ -57,6 +58,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
   let retryAt = 0;
   let session = null;
   let helpers = [];
+  let drawn = new Map();
   let usedAt = 0;
   let helpAt = 0;
   let bin;
@@ -87,8 +89,14 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
     left = new Map([...left].filter(([k]) => still.has(k)));
   }
 
-  const opened = () => ({ id: randomBytes(6).toString('hex'), startedAt: now(), heardAt: 0, busy: true, quietSince: 0, movedAt: now(), progress: '', doing: [], browser: null, stopping: false });
+  const opened = () => ({ id: randomBytes(6).toString('hex'), startedAt: now(), heardAt: 0, busy: true, quietSince: 0, movedAt: now(), progress: '', doing: [], claimed: new Map(), browser: null, stopping: false });
   const drawnBeside = (mine) => new Set([session, ...helpers].filter((s) => s && s !== mine && !s.stopping).flatMap((s) => s.doing));
+
+  const keysOf = (design) => wanted.filter((key) => designOf(key) === design);
+  const justDrawn = (mine, design) => {
+    const last = drawn.get(design);
+    return Boolean(last) && last.by !== mine.id && keysOf(design).every((key) => last.keys.includes(key));
+  };
 
   async function help() {
     const mine = opened();
@@ -234,9 +242,13 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
       else mine.quietSince ||= now();
       mine.busy = Boolean(busy);
       const beside = drawnBeside(mine);
+      drawn = new Map([...drawn].filter(([, last]) => now() - last.at < JUST_DRAWN_MS));
       const asked = Array.isArray(doing) ? doing.map(String).slice(0, 20) : [];
-      const elsewhere = asked.filter((at) => beside.has(at) || (mine.leaving && !mine.doing.includes(at)));
-      mine.doing = asked.filter((at) => !elsewhere.includes(at));
+      const elsewhere = asked.filter((at) => beside.has(at) || justDrawn(mine, at) || (mine.leaving && !mine.doing.includes(at)));
+      const doingNow = asked.filter((at) => !elsewhere.includes(at));
+      for (const at of mine.doing) if (!doingNow.includes(at)) drawn.set(at, { by: mine.id, at: now(), keys: mine.claimed.get(at) });
+      mine.claimed = new Map(doingNow.map((at) => [at, mine.claimed.get(at) ?? keysOf(at)]));
+      mine.doing = doingNow;
       return { othersInView: Boolean(mine.leaving), elsewhere, skip: [...new Set([...left.keys()].filter(held).map(designOf))] };
     },
     used() {

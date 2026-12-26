@@ -197,10 +197,21 @@ export function readJson(file, fallback) {
   return shared === undefined ? fallback : structuredClone(shared);
 }
 
+const wrote = new Map();
+let writes = 0;
+let writesFrom = 0;
+export const writesNow = () => writes;
+export const wroteSince = (file, mark) => mark < writesFrom || (wrote.get(file) ?? 0) > mark;
+
 export function writeText(file, text) {
   try {
     fs.writeFileSync(file, text);
   } finally {
+    if (wrote.size >= MAX_CACHED) {
+      wrote.clear();
+      writesFrom = writes;
+    }
+    wrote.set(file, (writes += 1));
     forget(file);
   }
 }

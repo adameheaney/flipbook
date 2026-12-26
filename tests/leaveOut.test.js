@@ -93,15 +93,15 @@ describe('an agent cannot lose the person\'s work by leaving it out', () => {
   });
 
   test('a rule keeps the fields a list leaves out, and rules without an id count too', async () => {
-    const full = { ...RULES[0], level: 'must', check: { pattern: 'outline' }, source: { by: 'person', said: 'show focus' } };
+    const full = { ...RULES[0], level: 'must', items: ['Chip'], check: { pattern: 'outline' }, source: { by: 'person', said: 'show focus' } };
     put('standards.json', [full, { title: 'No id', rule: 'x', scope: 'all' }, { title: 'No id', rule: 'y', scope: 'all' }]);
     const none = await call('flipbook_rules', { action: 'replace', rules: [full] });
     assert.match(none.text, /has: No id, No id\./);
     assert.ok(!(await call('flipbook_rules', { action: 'replace', rules: [{ id: 'focus', title: 'Visible focus', rule: 'Show a focus ring.' }], leaveOut: ['No id'] })).refused);
     assert.deepEqual(S.getStandards(), [full]);
-    await call('flipbook_rules', { action: 'replace', rules: [{ id: 'focus', title: 'Visible focus', rule: 'Always.', check: null }] });
+    await call('flipbook_rules', { action: 'replace', rules: [{ id: 'focus', title: 'Visible focus', rule: 'Always.', check: null, items: null }] });
     const [now] = S.getStandards();
-    assert.deepEqual([now.level, now.check, now.source], ['must', undefined, undefined]);
+    assert.deepEqual([now.level, now.check, now.items, now.source], ['must', undefined, undefined, undefined]);
     for (const id of [{}, { id: 'a' }]) {
       const odd = [{ ...id, title: 'A', rule: 'a' }, { ...id, title: 'B', rule: 'b', level: 'prefer', check: { pattern: 'x' } }];
       put('standards.json', odd);

@@ -76,7 +76,7 @@ export function scanSoon(repo, begin = inWorker) {
   const { done, stop } = begin(key);
   const mine = { stop };
   mine.kept = done.then((made) => {
-    if (scanning.get(key) !== mine) return;
+    if (scanning.get(key) !== mine) return true;
     scanning.delete(key);
     if (!made || cache.has(key)) return;
     statCache.clear();
@@ -84,6 +84,14 @@ export function scanSoon(repo, begin = inWorker) {
   });
   scanning.set(key, mine);
   return mine.kept;
+}
+
+const MOST_STOPPED = 3;
+export async function scanReady(repo, begin) {
+  for (let tries = 0; tries < MOST_STOPPED; tries += 1) {
+    const stopped = await scanSoon(repo, begin);
+    if (!stopped) return;
+  }
 }
 
 export function scanRepo(repo) {

@@ -8,7 +8,7 @@ import { scanForImports } from '../scan/scan.js';
 import { same, APP_ENV, appSetup } from './files.js';
 import { checkOwnSheet, tailwindRuleIn } from './ownFiles.js';
 import { frontendFolders, frontendHome, reactFolders } from '../compile/packages.js';
-import { jsonIn, realPath, slash, within } from '../paths.js';
+import { jsonIn, realPath as realPathOf, slash, within } from '../paths.js';
 
 export const STYLE = /\.(?:css|s[ac]ss)$/i;
 export const MODULE_STYLE = /\.module\.(?:css|s[ac]ss)$/i;
@@ -44,6 +44,15 @@ function dirStamp(dir) {
   return `${count}:${latest}`;
 }
 
+let realsNow = null;
+const realPath = (file) => {
+  if (!realsNow) {
+    realsNow = new Map();
+    setImmediate(() => (realsNow = null));
+  }
+  if (!realsNow.has(file)) realsNow.set(file, realPathOf(file));
+  return realsNow.get(file);
+};
 const isOwn = (file, root) => Boolean(root) && (within(root, file) || within(realPath(root) ?? root, realPath(file) ?? file));
 function throughOwn(dir, app, root) {
   for (let at = dir; !same(at, app) && path.dirname(at) !== at; at = path.dirname(at)) if (isOwn(at, root)) return true;

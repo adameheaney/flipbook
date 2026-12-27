@@ -1,6 +1,7 @@
 {
   "name": "WebsitePricing",
   "kind": "page",
+  "shell": "none",
   "status": "approved",
   "description": "The pricing page of Flipbook's website: flip through the plans, and every one is $0.",
   "props": [

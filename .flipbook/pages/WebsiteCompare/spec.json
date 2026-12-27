@@ -1,6 +1,7 @@
 {
   "name": "WebsiteCompare",
   "kind": "page",
+  "shell": "none",
   "status": "approved",
   "description": "The page of Flipbook's website that says what makes it different from Figma, Subframe, Onlook, Lovable, v0, 21st, Storybook and Claude Code.",
   "props": [

@@ -6,9 +6,23 @@ import { getRoot } from './root.js';
 const collecting = new AsyncLocalStorage();
 export const decisionsFile = () => path.join(getRoot(), 'decisions.jsonl');
 
+function endsMidLine(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const { size } = fs.fstatSync(fd);
+    const last = Buffer.alloc(1);
+    return size > 0 && fs.readSync(fd, last, 0, 1, size - 1) === 1 && last[0] !== 10;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 export function logDecision(entry) {
   fs.mkdirSync(getRoot(), { recursive: true });
-  const line = JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n';
+  const line = (endsMidLine(decisionsFile()) ? '\n' : '') + JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n';
   fs.appendFileSync(decisionsFile(), line);
   collecting.getStore()?.push(line);
 }
@@ -47,6 +61,21 @@ export function takeBackDecisions(lines) {
 const MAX_DECISIONS = 200;
 let decisionsMemo = null;
 
+const ENTRY_STARTS = /(?=\{"at":")/;
+function entriesIn(line) {
+  try {
+    return [JSON.parse(line)];
+  } catch {
+  }
+  return line.split(ENTRY_STARTS).flatMap((piece) => {
+    try {
+      return [JSON.parse(piece)];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function allDecisions() {
   const file = decisionsFile();
   let stamp;
@@ -62,11 +91,7 @@ function allDecisions() {
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     const line = lines[i].trim();
     if (!line) continue;
-    try {
-      const entry = JSON.parse(line);
-      if (entry && typeof entry === 'object' && typeof entry.action === 'string' && typeof entry.at === 'string') list.push(entry);
-    } catch {
-    }
+    for (const entry of entriesIn(line).reverse()) if (entry && typeof entry === 'object' && typeof entry.action === 'string' && typeof entry.at === 'string') list.push(entry);
   }
   decisionsMemo = { file, stamp, list };
   return list;

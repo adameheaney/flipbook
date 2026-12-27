@@ -93,7 +93,7 @@ describe('a step of the person, then a change of the agent', () => {
     await api('PUT', '/api/tokens', { raw: tokensWith('#eeeeee') });
     await tool('flipbook_set_tokens', { patch: { set: { 'color.accent': { $value: '#ff0000', $type: 'color' } } } });
     const agents = read('tokens.json');
-    assert.throws(() => H.undo(), (e) => e.status === 409 && /tokens\.json changed since, outside the undo history \(your agent/.test(e.message) && /nothing was changed/.test(e.message));
+    assert.throws(() => H.undo(), (e) => e.status === 409 && /tokens\.json was changed after it/.test(e.message) && /nothing was changed/.test(e.message));
     assert.equal(read('tokens.json'), agents);
     assert.equal(H.history().canUndo, true, 'the step stays, for after the agent puts the file back');
   });
@@ -173,9 +173,9 @@ describe('undoing a rename after the round moved on', () => {
     const id = await round();
     assert.equal((await api('POST', '/api/dismiss', { runId: id })).status, 200);
     await wait(5);
-    const next = await round();
+    await round();
     assert.equal(await step('undo'), 'ok');
-    assert.match(await step('redo'), new RegExp(`^409 .*${next}`));
+    assert.match(await step('redo'), /^409 .*The round was changed since/);
     assert.ok(fs.existsSync(path.join(ROOT, 'components', 'Ticket', 'spec.json')));
   });
 

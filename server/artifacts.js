@@ -82,6 +82,7 @@ function usersOf(kind, name) {
 
 function readsAll(kind, name, doing) {
   V.refuseDamaged(kind, name);
+  if (doing === 'rename') V.refuseHeld(kind, name);
   const [shut] = S.unreadableFiles().filter(({ file }) => (kind !== 'page' && file.endsWith('/spec.json')) || (doing === 'rename' && file.endsWith('/run.json')));
   if (shut) throw new S.HttpError(409, `${shut.file} cannot be read, so Flipbook cannot tell whether it uses ${name}. Fix that file by hand first, then ${doing} ${name}. What is wrong with it: ${shut.error}.`);
 }
@@ -228,7 +229,7 @@ function renameVariants(run, name, to, others) {
     } catch {
       continue;
     }
-    if (!fs.existsSync(dir)) continue;
+    if (!fs.existsSync(dir) || S.linkOutside(dir)) continue;
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!e.isFile()) continue;
       const full = path.join(dir, e.name);
@@ -270,7 +271,7 @@ function variantDirsOf(run) {
     if (!v) continue;
     try {
       const dir = S.variantDir(run.id, v.id);
-      if (fs.existsSync(dir)) out.push(dir);
+      if (fs.existsSync(dir) && !S.linkOutside(dir)) out.push(dir);
     } catch {
     }
   }
@@ -334,7 +335,7 @@ function renameInRounds(kind, name, to, others, rounds) {
 
 export function renameArtifact(kind, name, to) {
   const { dir, files } = ownFolder(kind, name);
-  S.checkName(to);
+  S.checkNewName(to);
   if (to === name) throw new S.HttpError(400, `It is already called ${name}.`);
   if (to.toLowerCase() === name.toLowerCase()) throw new S.HttpError(400, 'A new name has to differ in more than capital letters.');
   if (S.listArtifacts().some((a) => a.name.toLowerCase() === to.toLowerCase()) || fs.existsSync(S.artifactDir(kind, to))) throw new S.HttpError(409, `Something named ${to} already exists.`);

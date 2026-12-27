@@ -217,7 +217,7 @@ A round keeps each variant in `runs/<round>/<variant>/`, which Flipbook creates 
 
 ### app/, the connected app's setup
 
-With a folder connected, a design can import any of the app's own files as `"@app/<path from the app's folder>"`. `app/` in the workspace says how to draw them. `flipbook_guide` topic `"app"` explains each file with an example.
+With a folder connected, a design can import the app's own files as `"@app/<path from the app's folder>"`, except files that usually hold secrets (`.env`, keys, anything in `.git`), which nothing in a design can import, its packages included. In a design's own CSS modules `@plugin` and `@config` are refused, and so are `@import`, `@reference` and `@source` that lead outside the app or to such a file (a package goes by its name, without `..`). A `@source` or `source()` names a folder, or a pattern that ends with the kind of file, such as `src/**/*.tsx`; one that could match such a file, such as `src/*`, is refused. So is a `sourceMappingURL` comment that is not a `data:` one. When the app's own style tools make them, write `@import "path"` or `@import url(path)`, and after it only `layer`, `supports`, `source`, `theme`, `prefix` or a media query: other forms, `data:` addresses and a sheet with an unclosed quote, comment or bracket are refused. A design imports only code, `.css`, `.json`, `.txt`, pictures, fonts and videos, and `import.meta.glob` in a design lists only files of the workspace. `app/` in the workspace says how to draw them. `flipbook_guide` topic `"app"` explains each file with an example.
 
 | File | Meaning |
 | --- | --- |
@@ -231,7 +231,7 @@ These calls from a design are stopped before they leave the page: `fetch`, `XMLH
 
 A component's `spec.json` can have `replaces`: `{ "file": "src/ui/Button.tsx", "export": "Button" }`, the app's component it redesigns. Flipbook writes it when a round started with `replaces` is approved. While the component is approved, every design that uses the app's one gets this one instead. A redesigned scene that was linked has `replaces` too, for the view it was drawn from; nothing else is drawn with it. When the app's file changes after that, the item needs review.
 
-`standIns` in `config.json` maps a package, or one of the app's own files (`"@app/src/ui/Card.vue"`, with its extension), to a file in `app/` that is used in its place, in designs and inside the app's other files. A stand-in for an app file is a React mockup of a part that cannot run here. Approving a design keeps which of the app's files its stand-ins copy (`builtAgainst.standIns` in its `spec.json`); when one of them changes, the design needs review.
+`standIns` in `config.json` maps a package, or one of the app's own files (`"@app/src/ui/Card.vue"`, with its extension), to a file in `app/` that is used in its place, in designs and inside the app's other files. A stand-in for an app file is a React mockup of a part that cannot run here. Approving a design keeps which of the app's files its stand-ins copy (`builtAgainst.standIns` in its `spec.json`); when one of them changes, the design needs review. In an app on Next.js 13 or newer, `next/link`, `next/image`, `next/navigation`, `next/font/google` and `next/font/local` need no entry: Flipbook draws its own stand-ins for them, unless `standIns` names another file. In the app's own files, one that the app's shortcuts (tsconfig paths, bundler aliases) name also goes first; a design that imports such a part itself does not follow them.
 
 ### Packages in a design
 

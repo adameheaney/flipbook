@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { realPath } from '../paths.js';
 
-export const SECRET_FILE = /^(\.env(\..*)?|\.npmrc|\.netrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|.*\.(pem|key|p12|pfx|crt|cer|keystore|jks))$/i;
+export const SECRET_FOLDERS = ['.git', '.svn', '.hg', '.ssh', '.aws', '.azure', '.gnupg', '.kube', '.docker'];
+export const SECRET_NAMES = ['.env', '.env.*', '.envrc', '.git-credentials', '.htpasswd', '.dockercfg', '*.tfvars', '*.tfstate', '.npmrc', '.netrc', '.pypirc', ...['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519'].flatMap((name) => [name, `${name}.pub`]), '*.pem', '*.key', '*.p12', '*.pfx', '*.crt', '*.cer', '*.keystore', '*.jks'];
+const anyOf = (names) => names.map((name) => name.replaceAll('.', '\\.').replaceAll('*', '.*')).join('|');
+export const SECRET_FOLDER = new RegExp(`[\\\\/](?:${anyOf(SECRET_FOLDERS)})(?:[\\\\/]|$)`, 'i');
+export const SECRET_FILE = new RegExp(`^(?:${anyOf(SECRET_NAMES)})$`, 'i');
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|avif|ico|bmp|tiff?|psd|ai|sketch|fig|pdf|zip|gz|tgz|rar|7z|exe|dll|so|dylib|wasm|woff2?|ttf|otf|eot|mp3|mp4|mov|webm|wav|ogg|lock|bin|map)$/i;
 
 const MAX_FILE_BYTES = 60 * 1024;

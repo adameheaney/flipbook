@@ -95,11 +95,12 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         preview/parts.html shows every basic component, in the dev server only.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it
-                        follows the files, shortcuts.ts the keys, theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
+                        follows the files, shortcuts.ts the keys, singleKeys.ts the switch for keys that work on their own,
+                        theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
                         and tuned, undoing.ts what Ctrl+Z and Ctrl+Shift+Z do (a message still on screen is undone by its own button);
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the
-                        flip's motion, view.ts the canvas's fit and zoom, look.ts the size and theme kept in the browser,
+                        flip's motion, view.ts the canvas's fit and zoom, fitting.ts how large a design is drawn on the stage and the shape of a phone, look.ts the size and theme kept in the browser,
                         useRound.ts what approving, dismissing and picking send. Deck shows one design at a time, Board all of
                         them on a Canvas, and Design draws each through src/preview/. A scene or an app shell starts over
                         each time you try it with another state; a component keeps its instance, so the change animates. Stage is the frame Flip (a round, or
@@ -289,6 +290,13 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         spec.json and .tsx as Flipbook starts (`GET /api/project` waits for them), the rest a second later,
                         so nothing else in a large workspace waits for them. The background checker first looks for work once they are
                         read, or after 15 seconds. A file that changes while it is read is not kept.
+  writeWhole.js         Replaces a file in one step, so a crash leaves the old one or the new one, not half of it:
+                        every workspace file saved with S.writeText or S.writeJson, and the settings. The new text is
+                        written in runs/.writing/ and flushed to the disk first. A file another program holds
+                        open is tried for about 0.2 seconds and then written in place, as is one with a second name (a hard link) or on another disk: a
+                        crash during such a write can leave half a file.
+                        tokens.css and tokens.ts are always written in place: opening the workspace makes them again, and
+                        a replaced file would make every design beside them compile again.
   text.js, paths.js, mediaTypes.js, fileStamp.js, resolveFile.js  Small helpers several folders share. They import
                         nothing of Flipbook but each other.
   useCases.js, viewAddress.js, tokenRoles.js, contrastPairs.js  Plain modules the app imports too, each with a .d.ts
@@ -306,14 +314,16 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     drawn.js, looks.js  Whether a scene looks different since a component it uses changed; how each scene last looked,
                         kept in cache/looks of the settings folder.
     runs.js, approve.js  Rounds, and the options put aside; approving a variant.
-    comments.js         runs/.comments/<round>.json, a variant's files before a comment changed them, and which
-                        variants are being changed.
+    comments.js         runs/.comments/<round>.json, a variant's files, and the token values it was drawn with, before a comment
+                        changed them, and which variants are being changed.
     log.js              decisions.jsonl.
   versions/             Versions of components, scenes, the product description, the design brief, tokens and rules: made
                         by comparing the files, stored as blobs.
     files.js            The index and blobs of each item's versions.
+    tried.js            An option of a component laid out inside the approved scenes that use it.
     changes.js          What changed between two versions, in words.
-    sync.js             Comparing the files with the last version and adding one; renaming and removing.
+    sync.js             Comparing the files with the last version and adding one; renaming and removing,
+                        with the history of every deleted item set aside in versions/.trash/.
     list.js             Listing, naming, comparing and restoring versions.
   history/              Undo and Redo.
     history.js          The undo history: one labeled step per change you make in Flipbook (never your agent's), the
@@ -321,6 +331,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     blobs.js            The texts the undo history keeps, stored once by content in runs/.blobs/.
   rounds/               Design rounds, from the brief to approval.
     tokenRound.js       Tokens rounds: the showcase, the token patches and their checks.
+    drawnWith.js        The token values an option was drawn with, its components and app shell included, and which
+                        changed since (GET /api/runs/tokens-since?run=).
     dropped.js          Options put aside: what Clean up may remove, removing them, and refusing while a later round was
                         made from one.
     personExamples.js   The person's examples: marking them, and carrying them over when a variant is approved.
@@ -434,9 +446,12 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         when more than 200 did). forgetOldScan() drops the remembered scan of the app when a file
                         changed since.
     guide.js            What the agent is told about using the connected app's components.
+    next.js             Flipbook's own stand-ins for links, images, navigation and fonts of Next.js.
     files.js            The connected app's files: @app/... addresses, stand-ins, its setup in app/config.json.
     redesigns.js        Putting an approved redesign in the place of the app's own component.
     styles.js, appStyles.mjs  The app's styles, made by its own Tailwind, PostCSS or Sass in a process of their own.
+    ownFiles.js         What a design's own stylesheets and import.meta.glob may ask for in a linked app.
+    readSheet.js        Reads those stylesheets strictly: text that style tools could read in different ways is refused.
     load.js             The modules the compiler makes for the app's files: the preview around a demo, CSS modules,
                         svg components, older React.
     candidates.js       Ranks the app's components for the agent to pick from, and the Left out list
@@ -487,7 +502,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `state=<id>` | Only that example or state, by its id in `spec.json`. By default every one. |
 | `shell=0` | A scene without its app shell. |
 | `tune=<knob>:<value>;...` | Draw with those knobs tuned, by knob id (as **Tune** sets them). |
-| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. |
+| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. For a scene it can also be `versions/.view/tried/<round>/<variant>/pages/<Name>`: the scene with that variant of a component in it, which `flipbook_screenshot` draws with `in`. |
 | `state=<n>` or `state=sample` | A variant of a tokens round: only that entry of the showcase, by its number, or only the sample sheet. By default the whole showcase, then the sheet. Of the other options, a tokens round takes `theme`, `width` and `live=0`. |
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 

@@ -184,7 +184,7 @@ export function saveImage(name, bytes) {
   const target = path.join(dir(), image);
   if (!fs.existsSync(target)) {
     fs.mkdirSync(dir(), { recursive: true });
-    fs.writeFileSync(target, bytes);
+    S.writeText(target, bytes);
   }
   return { image };
 }

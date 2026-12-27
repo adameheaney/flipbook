@@ -23,6 +23,7 @@ async function brokenIn(dir, name, files) {
 export async function acceptShell(name) {
   const root = S.getRoot();
   const dir = S.artifactDir('shell', name);
+  S.refuseOutside(dir);
   const folder = `shells/${name}`;
   S.forgetTree(dir);
   const had = S.readJson(path.join(dir, 'spec.json'), {});

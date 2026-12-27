@@ -15,6 +15,16 @@ export function checkName(name) {
   return name;
 }
 
+const MOST_NAME = 60;
+const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i;
+
+export function checkNewName(name) {
+  checkName(name);
+  if (name.length > MOST_NAME) throw new HttpError(400, `Keep the name to ${MOST_NAME} letters or fewer.`);
+  if (DEVICE.test(name)) throw new HttpError(400, `Windows keeps the name ${name} for itself, so it cannot be a folder. Choose another one.`);
+  return name;
+}
+
 export function checkKind(kind) {
   if (!KIND_DIR[kind]) throw new HttpError(400, 'Unknown kind.');
   return kind;

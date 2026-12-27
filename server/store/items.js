@@ -4,8 +4,8 @@ import { appHash, standInsUsed } from '../app/files.js';
 import { redesigns } from '../app/redesigns.js';
 import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from './tokens.js';
-import { KIND_DIR, NAME_RE, checkName, checkKind, artifactDir } from './names.js';
-import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, earlierCodeHashes } from './files.js';
+import { KIND_DIR, NAME_RE, checkName, checkNewName, checkKind, artifactDir } from './names.js';
+import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, earlierCodeHashes, refuseOutside, checkFoldersIn } from './files.js';
 import { isObject, refuseUnreadable, specRel } from './unreadable.js';
 import { standardsFor, standardHash } from './rules.js';
 import { approvedWith, componentHashes, dependenciesOf, drawnRecord, partsChangedUnder, partsOf } from './drawn.js';
@@ -105,18 +105,45 @@ export function shellStamp(kind, spec, index) {
   return { name: sh.name, hash: index.hashOf(sh.name) };
 }
 
-export function stampFor(kind, files, spec = {}, name = '') {
+export function tokenValues(names) {
   const resolved = resolvedTokens();
   const tokens = {};
-  for (const n of usedTokenNames(files)) if (n in resolved) tokens[n] = resolved[n];
+  for (const n of names) if (n in resolved) tokens[n] = resolved[n];
   const inDark = resolvedTokens('dark');
   const dark = {};
   for (const n of Object.keys(tokens)) if (inDark[n] !== tokens[n]) dark[n] = inDark[n];
+  return { tokens, ...(Object.keys(dark).length ? { dark } : {}) };
+}
+
+const sameValue = (a, b) => a === b || (typeof a === 'string' && typeof b === 'string' && a.startsWith('#') && a.toLowerCase() === b.toLowerCase());
+
+export function tokenChanges(had) {
+  const reasons = [];
+  const resolved = resolvedTokens();
+  const tokens = getTokens().broken ? {} : had.tokens || {};
+  for (const [name, was] of Object.entries(tokens)) {
+    if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
+    else if (!sameValue(resolved[name], was)) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}`, was, now: resolved[name] });
+  }
+  const inDark = resolvedTokens('dark');
+  for (const [name, light] of Object.entries(tokens)) {
+    if (!(name in resolved)) continue;
+    const own = Boolean(had.dark && name in had.dark);
+    const was = own ? had.dark[name] : light;
+    const now = inDark[name];
+    if (sameValue(now, was) || (!own && now === resolved[name])) continue;
+    reasons.push({ type: 'token', id: name, text: own ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}`, dark: true, ...(own ? { was } : {}), now });
+  }
+  return reasons;
+}
+
+export function stampFor(kind, files, spec = {}, name = '') {
+  const values = tokenValues(usedTokenNames(files));
   const standards = Object.fromEntries(standardsFor(kind, name).map((s) => [s.id, standardHash(s)]));
   const shell = shellStamp(kind, spec, shellIndex());
   const components = kind === 'page' ? partsOf(dependenciesOf(files)) : {};
   const standIns = repoRoot() ? standInsUsed(files, { app: repoRoot(), root: getRoot() }) : {};
-  return { ...(Object.keys(standIns).length ? { standIns } : {}), tokens, ...(Object.keys(dark).length ? { dark } : {}), standards, ...(shell ? { shell } : {}), ...(Object.keys(components).length ? { components } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
+  return { ...(Object.keys(standIns).length ? { standIns } : {}), ...values, standards, ...(shell ? { shell } : {}), ...(Object.keys(components).length ? { components } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
 }
 
 function staleReasons(kind, name, spec, shells = null) {
@@ -134,21 +161,7 @@ function staleReasons(kind, name, spec, shells = null) {
       if (now !== was && !redesigns(getRoot()).byFile.has(file.toLowerCase())) reasons.push({ type: 'app', id: file, text: now === null ? `The app no longer has ${file}, which a stand-in here copies` : `The app's own ${file} changed, so the stand-in used here may look out of date` });
     }
   }
-  const resolved = resolvedTokens();
-  const tokens = getTokens().broken ? {} : built.tokens || {};
-  for (const [name, was] of Object.entries(tokens)) {
-    if (!(name in resolved)) reasons.push({ type: 'token', id: name, text: `Token --${name} was removed` });
-    else if (resolved[name] !== was) reasons.push({ type: 'token', id: name, text: `Token --${name} changed from ${was} to ${resolved[name]}`, was, now: resolved[name] });
-  }
-  const inDark = resolvedTokens('dark');
-  for (const [name, light] of Object.entries(tokens)) {
-    if (!(name in resolved)) continue;
-    const had = Boolean(built.dark && name in built.dark);
-    const was = had ? built.dark[name] : light;
-    const now = inDark[name];
-    if (now === was || (!had && now === resolved[name])) continue;
-    reasons.push({ type: 'token', id: name, text: had ? `Token --${name} changed in dark from ${was} to ${now}` : `Token --${name} has a dark value now: ${now}`, dark: true, ...(had ? { was } : {}), now });
-  }
+  reasons.push(...tokenChanges(built));
   if (kind === 'page') {
     const index = shells || shellIndex();
     const was = built.shell || null;
@@ -179,6 +192,7 @@ export function getArtifact(kind, name, shells, { shared = false } = {}) {
 
 export function listArtifacts() {
   const out = [];
+  for (const kind of Object.keys(KIND_DIR)) checkFoldersIn(path.join(getRoot(), KIND_DIR[kind]));
   const shells = shellIndex();
   for (const kind of Object.keys(KIND_DIR)) {
     const base = path.join(getRoot(), KIND_DIR[kind]);
@@ -223,7 +237,9 @@ export function setGroup(kind, name, value) {
 }
 
 export function createArtifact(kind, name, description) {
+  checkNewName(name);
   const dir = artifactDir(kind, name);
+  refuseOutside(dir);
   if (fs.existsSync(path.join(dir, 'spec.json'))) throw new HttpError(409, `${name} already exists.`);
   saveSpec(kind, name, {
     status: 'draft',

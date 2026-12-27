@@ -560,6 +560,7 @@ export function finishTokenVariant(runId, variantId, { notes, plan } = {}) {
   const run = tokensRun(runId);
   const v = variantOf(run, variantId);
   const dir = S.variantDir(run.id, v.id);
+  S.refuseOutside(dir);
   const folder = dir.split(path.sep).join('/');
   S.forgetTree(dir);
   const read = (file) => {

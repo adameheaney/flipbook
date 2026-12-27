@@ -219,8 +219,7 @@ describe('storage', () => {
     S.approveVariant('r2', 'a');
     V.sync('component', 'Pill');
     V.removeItem('component', 'Pill');
-    assert.equal(blobs().length - tokensBlob(), 4, 'the older set-aside history was replaced, and its files swept');
-    V.removeItem('component', 'Pill', { forever: true });
+    assert.equal(blobs().length - tokensBlob(), 6, 'the older set-aside history keeps its files');
     assert.equal(V.sweep().removed, 0);
   });
 

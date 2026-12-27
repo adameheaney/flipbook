@@ -20,7 +20,8 @@ import { cleanFlavors, findDirection, variantCount, allDirections, MAX_FLAVORS }
 import { cleanDecisions, decisionsSummary, isDecisionRound, approveRefusal } from '../rounds/decisions.js';
 import { ANSWER_LIMIT, sizeOf, fitParts, joinParts } from './answerSize.js';
 import { entryLine, tokenManual, manual } from './guide.js';
-import { inApp } from '../host.js';
+import { canShoot, inApp } from '../host.js';
+import { scenesWith } from '../versions/tried.js';
 import { notDrawing, notOpen, openFlipbook, reloadIt, viewUrl, kindOf, ok, fail, folderWord } from './kit.js';
 import { tunedFor, withNote, withTuning } from './selection.js';
 
@@ -103,8 +104,8 @@ function startTokensRound(args) {
 const LEFT_OUT = `To keep this answer under ${ANSWER_LIMIT.toLocaleString('en-US')} characters, the brief leaves out`;
 export const LEAD_ROOM = 2500;
 
-function fitBrief(parts) {
-  return fitParts(parts, (texts) => sizeOf(texts), ANSWER_LIMIT - LEAD_ROOM);
+function fitBrief(parts, beside) {
+  return fitParts(parts, (texts) => sizeOf(texts), ANSWER_LIMIT - LEAD_ROOM - sizeOf(beside));
 }
 
 const STARTED_NOTE = 'Flipbook shows the person a notice that the round started, with an Open button; it does not leave the page they are on. Open it for them with flipbook_open only when they ask.';
@@ -164,7 +165,8 @@ export async function startRound(args) {
   const parts = promptParts({ ...now, count });
   const at = parts.findIndex((p) => p.order === 4);
   if (manualText) parts.splice(at < 0 ? parts.length : at, 0, { text: manualText, short: '', order: 3.5, label: MANUAL });
-  const fitted = fitBrief(parts);
+  const shownIn = kind === 'component' ? inScenes(name) : {};
+  const fitted = fitBrief(parts, shownIn);
   const sendManual = Boolean(manualText) && !fitted.cut.includes(MANUAL);
   const prompt = joinParts(fitted.kept.filter((p) => p.label !== MANUAL));
   const leftOut = fitted.cut.filter((c) => c !== MANUAL);
@@ -179,6 +181,7 @@ export async function startRound(args) {
     ...(replaces ? { replaces: `${replaces.file}, export ${replaces.export}. Once approved, ${kind === 'page' ? 'the scene shows it in place of the app\'s own' : 'it takes that component\'s place everywhere in Flipbook'}; the app is not changed` } : {}),
     revises: base ? 'a design: each folder starts with its files, so edit only what the request changes' : null,
     ...(base && revisedView(now) ? { revisesView: revisedView(now) } : {}),
+    ...shownIn,
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
     ...(isDecisionRound(now) ? { decisions: decisionsSummary(now).decisions } : {}),
     next: isDecisionRound(now)
@@ -188,6 +191,13 @@ export async function startRound(args) {
     brief: 'The next text is the brief' + (sendManual ? ', then how to write a variant.' : '. Call flipbook_guide for how to write a variant before you write.'),
     ...(leftOut.length ? { leftOut: `${LEFT_OUT} ${leftOut.join('; ')}. Each place in the brief says how to read it.` } : {}),
   }, [{ type: 'text', text: prompt }, ...(sendManual ? [{ type: 'text', text: manualText }] : [])]);
+}
+
+function inScenes(name) {
+  const scenes = scenesWith(name);
+  if (!scenes.length) return {};
+  const said = scenes.length > 6 ? `${scenes.slice(0, 6).join(', ')} and ${scenes.length - 6} more` : scenes.join(', ');
+  return { inScenes: `This round's page shows the person each ready option inside these approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.${canShoot() ? ` To see one yourself, give flipbook_screenshot in: "${scenes[0]}".` : ''}` };
 }
 
 const roundViews = (run) => run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }));

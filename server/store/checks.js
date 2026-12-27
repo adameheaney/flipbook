@@ -9,7 +9,7 @@ import { artifactDir } from './names.js';
 import { dependenciesOf, drawnRecord, nextDrawn, partsHash, partsLines, partsOf, sceneNow } from './drawn.js';
 import { lookOf, saveLook, sawIt } from './looks.js';
 import { shellIndex, shellStamp, listArtifacts } from './items.js';
-import { hash, forget, readJson, writeText, readCode, drawnCodeHash } from './files.js';
+import { hash, forget, readJson, refuseOutside, writeText, readCode, drawnCodeHash } from './files.js';
 import { listAllRuns } from './runs.js';
 
 export function readChecks(kind, name) {
@@ -127,6 +127,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function saveChecks(kind, name, findings, checked = false, against = checkInputs(kind, name), look = undefined) {
   const dir = artifactDir(kind, name);
+  refuseOutside(dir);
   const file = path.join(dir, 'checks.json');
   if (!findings.length && !checked) {
     if (fs.existsSync(file)) {

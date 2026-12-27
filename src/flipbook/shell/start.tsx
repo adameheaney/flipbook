@@ -38,6 +38,7 @@ import { go } from './useAddress';
 import { Shell } from './Shell';
 import { createQuiet } from './quiet';
 import { createShortcuts } from './shortcuts';
+import { createSingleKeys } from './singleKeys';
 import { createAgentApp } from './agentApps';
 import { createTeller } from './teller';
 import { createTheme } from './theme';
@@ -72,6 +73,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     },
   });
   const theme = createTheme(document.documentElement, localStorage, matchMedia('(prefers-color-scheme: dark)'));
+  const singleKeys = createSingleKeys(localStorage);
   const tools: Tools = {
     live,
     toasts,
@@ -79,7 +81,8 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     cheer: createCheer(),
     doors: createDoors(),
     failures: createFailures(),
-    shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]'))),
+    shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]')), singleKeys),
+    singleKeys,
     look: createLook(localStorage, followApp({ get: theme.shown, subscribe: theme.subscribe }, { hasDark: () => modesOf(live.get().project?.tokens.flat ?? []).length > 1, subscribe: live.subscribe })),
     tunes,
     teller,
@@ -104,9 +107,12 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
   const tellKeys = () => setDesignKeys(tools.shortcuts.get().map((s) => s.keys));
   tools.shortcuts.subscribe(tellKeys);
   tellKeys();
+  const showSingles = () => document.documentElement.toggleAttribute('data-single-keys-off', !singleKeys.get());
+  singleKeys.subscribe(showSingles);
+  showSingles();
   const press = (e: KeyboardEvent) => void tools.shortcuts.press(e);
   window.addEventListener('keydown', press);
-  const elsewhere = (e: StorageEvent) => tools.news.reread(e.key);
+  const elsewhere = (e: StorageEvent) => [tools.news, singleKeys].forEach((kept) => kept.reread(e.key));
   window.addEventListener('storage', elsewhere);
   let noted = '';
   const note = () => {

@@ -1,3 +1,5 @@
+import { isSingle, type SingleKeys } from './singleKeys.ts';
+
 export type Shortcut = { keys: string; label: string; stage?: boolean; typing?: boolean; run: () => void };
 type Key = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
@@ -25,14 +27,15 @@ export const isTyping = (el: unknown) => {
 };
 const moves = (e: KeyboardEvent) => (e.target as { type?: string } | null)?.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key);
 
-export function createShortcuts(covered: () => boolean = () => false, away: () => boolean = () => false) {
+export function createShortcuts(covered: () => boolean = () => false, away: () => boolean = () => false, singles?: Pick<SingleKeys, 'get' | 'subscribe'>) {
   const lists: Shortcut[][] = [];
   const listeners = new Set<() => void>();
   let known: Shortcut[] = [];
   const tell = () => {
-    known = lists.flat();
+    known = lists.flat().filter((s) => !singles || singles.get() || !isSingle(s.keys));
     listeners.forEach((fn) => fn());
   };
+  singles?.subscribe(tell);
   return {
     get: () => known,
     subscribe(fn: () => void) {

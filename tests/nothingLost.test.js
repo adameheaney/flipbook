@@ -453,3 +453,52 @@ test('the log is put right byte for byte, whatever else is in it', async () => {
   }), /no/);
   assert.deepEqual(fs.readFileSync(at('decisions.jsonl')), was);
 });
+
+test('a rename stops while a version file is held, and changes nothing', () => {
+  twoVersions();
+  const index = text(rel);
+  const kept = blobs();
+  const code = text('components/Good/Good.tsx');
+  const [held] = Object.values(JSON.parse(index).versions[0].files);
+  for (const rename of [() => V.renameItem('component', 'Good', 'Best'), () => renameArtifact('component', 'Good', 'Best')]) {
+    holdRead(new RegExp(`${held}\\.`));
+    assert.throws(rename, (e) => e.status === 409 && /versions\/blobs\/.*cannot be opened.*nothing was renamed/i.test(e.message));
+    letGo();
+    assert.equal(text(rel), index);
+    assert.deepEqual(blobs(), kept);
+    assert.equal(text('components/Good/Good.tsx'), code);
+    assert.ok(!fs.existsSync(at('versions/components/Best')) && !fs.existsSync(at('components/Best')));
+  }
+  renameArtifact('component', 'Good', 'Best');
+  const { versions } = JSON.parse(text('versions/components/Best/index.json'));
+  assert.equal(versions.length, 2);
+  for (const v of versions) assert.ok(v.files['Best.tsx'] && v.files['spec.json']);
+});
+
+test('a folder renamed outside Flipbook keeps its versions for when a held file is free again', () => {
+  twoVersions();
+  const [held] = Object.values(JSON.parse(text(rel)).versions[0].files);
+  V.renameItem('component', 'Good', 'Best');
+  const best = JSON.parse(text('versions/components/Best/index.json'));
+  holdRead(new RegExp(`${Object.values(best.versions[0].files)[0]}\\.`));
+  V.forgetSyncs();
+  V.syncAll();
+  letGo();
+  assert.ok(held);
+  assert.equal(fs.existsSync(at(rel)), false);
+  V.forgetSyncs();
+  V.syncAll();
+  assert.equal(V.list('component', 'Good').versions.length, 2);
+});
+
+test('a rename keeps the place of a version file that is already gone', () => {
+  twoVersions();
+  const { versions } = JSON.parse(text(rel));
+  const hash = versions[0].files['Good.tsx'];
+  fs.rmSync(at(`versions/blobs/${hash}.tsx`));
+  S.forget();
+  V.renameItem('component', 'Good', 'Best');
+  const after = JSON.parse(text('versions/components/Best/index.json')).versions;
+  assert.equal(after[0].files['Best.tsx'], hash);
+  assert.equal(after.length, 2);
+});

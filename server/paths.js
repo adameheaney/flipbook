@@ -13,7 +13,7 @@ export function realPath(file) {
   }
 }
 
-const isLink = (file) => {
+export const isLink = (file) => {
   try {
     return fs.lstatSync(file).isSymbolicLink();
   } catch {

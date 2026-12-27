@@ -14,6 +14,7 @@ import { answer, mcpMiddleware } from '../server/mcp/server.js';
 import { TOOLS } from '../server/mcp/tools.js';
 import * as V from '../server/versions.js';
 import { HEADLESS_SHOT } from '../server/mcp/guide.js';
+import { setHost } from '../server/host.js';
 import { setSelection, getSelection, setAgentEvents, openInAppConfirmed, setChecker } from '../server/mcp/agentState.js';
 
 before(async () => {
@@ -113,6 +114,25 @@ describe('the tools', () => {
     const run = S.getRun(runId);
     assert.equal(run.engine, 'agent');
     assert.deepEqual(run.variants.map((v) => v.status), ['generating', 'generating']);
+  });
+
+  test('flipbook_start_round names the approved scenes that show each option of a component', async () => {
+    put('components/Stub/Stub.tsx', 'export const Stub = () => <i />;\n');
+    put('components/Stub/spec.json', { name: 'Stub', kind: 'component', status: 'approved' });
+    put('pages/Door/Door.tsx', "import { Stub } from '@ds/Stub/Stub';\nexport const Door = () => <Stub />;\n");
+    put('pages/Door/spec.json', { name: 'Door', kind: 'page', status: 'approved' });
+    const stub = await call('flipbook_start_round', { kind: 'component', name: 'Stub', brief: 'Bigger.', count: 1, fromCurrent: true });
+    const door = await call('flipbook_start_round', { kind: 'page', name: 'Door', brief: 'Bigger.', count: 1, fromCurrent: true });
+    const said = textOf(stub);
+    assert.match(said, /inside these approved scenes that use Stub[^"]*: Door\. Start no scene round/);
+    assert.doesNotMatch(textOf(door), /inScenes/);
+    assert.doesNotMatch(said, /flipbook_screenshot in:/, 'only where Flipbook can take pictures');
+    const off = setHost({ shoot: async () => ({}) });
+    const again = await call('flipbook_start_round', { kind: 'component', name: 'Stub', brief: 'Smaller.', count: 1, fromCurrent: true });
+    off();
+    assert.match(jsonOf(again).inScenes, /To see one yourself, give flipbook_screenshot in: "Door"\.$/);
+    for (const r of [stub, door, again]) fs.rmSync(path.join(ROOT, 'runs', jsonOf(r).runId), { recursive: true });
+    for (const d of ['components/Stub', 'pages/Door']) fs.rmSync(path.join(ROOT, d), { recursive: true });
   });
 
   test('flipbook_start_round takes flavors, refuses requirements, and always sends how to write a variant', async () => {

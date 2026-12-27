@@ -13,7 +13,7 @@ import { isMerge, lockedPaths, lockedPlaces, stillDiffers, whatIsHere } from '..
 import { codexIsFine } from './config.js';
 import { linkable } from './index.js';
 import { modelFor } from './models.js';
-import { EDITORS, SECRETS, agentEnv, eachMessage, oneLine } from './headless.js';
+import { EDITORS, agentEnv, claudeKeepsFrom, eachMessage, oneLine } from './headless.js';
 import { startAgent } from './run.js';
 
 export const linkEnv = agentEnv;
@@ -70,7 +70,7 @@ export const linkArgs = (config, settings = '', model = '') => [
   '--tools', 'Read,Glob,Grep,Edit,Write',
   '--permission-mode', 'dontAsk',
   '--allowedTools', ['Read', 'Glob', 'Grep', 'Edit(.flipbook/**)', 'Write(.flipbook/**)', ...toolsNow().map((t) => `mcp__flipbook__flipbook_${t}`)].join(','),
-  '--disallowedTools', SECRETS.map((s) => `Read(${s})`).join(','),
+  '--disallowedTools', claudeKeepsFrom,
   ...(model ? ['--model', model] : []),
 ];
 

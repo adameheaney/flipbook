@@ -4,6 +4,7 @@ import { parseSync } from 'oxc-parser';
 import * as S from '../store.js';
 import { cleanFlavors, recordFlavors, flavorsOfPicks, variantCount, allDirections } from '../directions/flavors.js';
 import { readFolder } from './context.js';
+import { drawnWith } from './drawnWith.js';
 import { lintFiles, RENDER_RULES, BREAKS, exportsOf, listApproved } from '../checks/lint.js';
 import { usedComponents } from '../checks/uses.js';
 import { startTokenRound } from './tokenRound.js';
@@ -529,6 +530,7 @@ const folderEmpty = (dir) => !fs.existsSync(dir) || !fs.readdirSync(dir).some((n
 export function finishAgentVariant(runId, variantId, { notes } = {}) {
   const { run, v } = writableVariant(runId, variantId);
   const dir = S.variantDir(run.id, v.id);
+  S.refuseOutside(dir);
   const folder = dir.split(path.sep).join('/');
   if (folderEmpty(dir)) throw new S.HttpError(400, `The folder ${folder} is empty. Nothing was saved: write ${run.name}.tsx, ${run.name}.demo.tsx, ${run.name}.css and spec.json there, then call flipbook_write_variant again.`);
   const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !IGNORED_ENTRY.test(e.name));
@@ -576,7 +578,7 @@ function storeVariant(run, v, result, { again, keepWords }) {
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, writtenAt: Date.now(), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, writtenAt: Date.now(), drawnWith: drawnWith(result.files, { ...result.spec, name: run.name, kind: run.kind }), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }

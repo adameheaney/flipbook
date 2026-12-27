@@ -17,18 +17,21 @@ import { INSTALL_STAMPS, FLIPBOOK_SHIPS, frontendFolders, frontendHome, installe
 import { APP_PREFIX, appDefine, appFile, appPreview, appSetup, appTarget, isSecret, standInEntries } from '../app/files.js';
 import { appEntry, appId, appImporter, assetUrls, legacyReact, loadApp, serverActions, svgPart } from '../app/load.js';
 import { svgIsComponent } from '../app/svg.js';
+import { checkOwnGlobs } from '../app/ownFiles.js';
 import { appSettings, appStyleText, globFolders, isAppStyle, warmStyles, stopHelpers } from '../app/styles.js';
 import { ORIGINAL, SHARED_WITH_REDESIGN, swapId, redesignOf, redesigns } from '../app/redesigns.js';
 import { escapeRe } from '../text.js';
+import { NEXT_ID, nextCode, nextPart, readyMade } from '../app/next.js';
 import { dataUrlOf, ASSET, designCss, cssText } from './css.js';
 import { forgetReals, key, inside, packageReals, realOf, within, hashOf, inPackage, readText } from './paths.js';
 import { lru } from './lru.js';
 import { namesImported, sccs } from './graph.js';
-import { slash } from '../paths.js';
+import { realPath, slash } from '../paths.js';
 
 export const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'motion/react', '@flipbook/lucide-core'];
 export const COMPILED_PREFIX = '/__c/';
 const STYLE_UNIT_ID = 'flipbook-style:';
+const OWN_ID = '\0flipbook-';
 const ASSET_ID = '\0flipbook-asset:';
 const MISSING_ID = 'flipbook-missing:';
 const SHARED_ID = '\0flipbook-shared:';
@@ -43,6 +46,7 @@ const PAGE_DEFINE = Object.fromEntries([
   ['document.location', PAGE_LOCATION],
   ...['innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'devicePixelRatio', 'scrollX', 'scrollY', 'pageXOffset', 'pageYOffset'].map((n) => [n, `window.${n}`]),
 ]);
+const OWN_QUERIES = new Set(['flipbook-answers', ORIGINAL, SHARED_WITH_REDESIGN]);
 const REACT_PARTS = /^react(?:-dom)?\//;
 
 const UNIT_ID = 'flipbook-unit:';
@@ -52,6 +56,8 @@ const STYLE_IMPORT = /^[ \t]*import\s+["']flipbook-style:[^"']+["'];?\r?\n?/gm;
 
 const STAND_IN_HELP = 'the agent can write a stand-in for it: flipbook_guide topic "app" says how.';
 const CODE = /\.[cm]?[jt]sx?$/i;
+const DATA = /\.(?:json|txt)$/;
+const secretMessage = (rel) => `${rel} usually holds secrets, so a design cannot import it.`;
 const isDemo = (file) => /\.demo\.[jt]sx$/i.test(file);
 const MOST_UNITS = 1000;
 const MOST_ENTRIES = 500;
@@ -202,6 +208,19 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     return verdicts.get(at);
   };
   const allowedNow = (file) => within(rootOf(), file) || workspaceModuleDirs(rootOf()).some((dir) => realWithin(dir, file)) || [...linkedRoots].some((dir) => realWithin(dir, file)) || (flipbookPackages().has(packageNameOf(realOf(file))) && packages.some((dir) => realWithin(dir, file)));
+  const allowedInCss = (file) => allowed(file) && !(inApp(realOf(file)) && isSecret(realOf(file), appOf()));
+  const spelled = (id) => {
+    const at = id.startsWith(ASSET_ID) ? id.slice(ASSET_ID.length) : appImporter(id) ?? id;
+    return [...new Set([at, at.replace(/\?.*$/, ''), at.replace(/[?#].*$/, '')])].filter((f) => path.isAbsolute(f));
+  };
+  const secretIn = (id) => {
+    for (const at of spelled(id)) {
+      const real = realPath(at) ?? at;
+      const home = [appOf(), rootOf(), ...linkedRoots, packageRootOf(real)].find((dir) => dir && inside(realOf(dir), real));
+      if (isSecret(real, home ? realOf(home) : path.dirname(real))) return slash(home ? path.relative(realOf(home), real) : path.basename(real));
+    }
+    return null;
+  };
   const ownFile = (file) => inside(rootOf(), file) && !inPackage(path.relative(rootOf(), file));
   const installPaths = () => INSTALL_STAMPS.map((rel) => path.join(rootOf(), ...rel.split('/')));
   const stampInstalls = (inputs, name) => {
@@ -330,7 +349,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     let sheet = sheets.get(k);
     if (!sheet || ![...sheet.inputs].every(([f, at]) => stampOf(f) === at)) {
       const read = new Map();
-      sheet = { css: cssText(designCss(file, { root: rootOf(), base: baseOf(), inputs: read, allow: allowed, packages: workspaceModuleDirs(rootOf()), text })), inputs: read };
+      sheet = { css: cssText(designCss(file, { root: rootOf(), base: baseOf(), inputs: read, allow: allowedInCss, packages: workspaceModuleDirs(rootOf()), text })), inputs: read };
       sheets.set(k, sheet);
     }
     for (const [f, at] of sheet.inputs) inputs.set(f, at);
@@ -357,6 +376,11 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     const [file] = files;
     const together = files.length > 1;
     const reals = new Map();
+    const secrets = new Map();
+    const secretAt = (id) => {
+      if (!secrets.has(id)) secrets.set(id, secretIn(id));
+      return secrets.get(id);
+    };
     const realAt = (f) => {
       if (!reals.has(f)) reals.set(f, realOf(f));
       return reals.get(f);
@@ -440,7 +464,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
         if (file) clearScanCache();
         file = file ? findIn(scanRepo(appDir)) : null;
       }
-      return file && !isSecret(file) && inApp(realAt(file)) ? settleApp(file, query, importer) : null;
+      return file && !secretAt(file) && inApp(realAt(file)) ? settleApp(file, query, importer) : null;
     };
     const missing = (source, importer, kind) => {
       const shortcut = byShortcut(source, importer);
@@ -453,6 +477,10 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     };
     const settle = (found, source, importer, kind) => {
       if (!found || found.external || !path.isAbsolute(found.id) || !allowed(found.id)) return missing(source, importer, kind);
+      if (secretAt(found.id)) {
+        lacks({ source, importer, message: secretMessage(secretAt(found.id)) });
+        return { id: MISSING_ID + source, external: true };
+      }
       if (appDir && !inPackage(realAt(found.id)) && inApp(realAt(found.id))) return settleApp(realAt(found.id), null, importer);
       stampPackage(inputs, found.id);
       if (/\.css$/i.test(found.id)) return styleUnit(found.id);
@@ -495,6 +523,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       resolveId: {
         order: 'pre',
         async handler(source, importer, extra) {
+          if (source.startsWith(OWN_ID) && importer) return missing(source, importer);
           if (importer && isRelative(source) && inPackage(importer) && !importer.startsWith('\0') && !/\.css$/i.test(source) && !ASSET.test(source)) return null;
           const from = appImporter(importer) ?? (importer && !importer.startsWith('\0') ? importer : null);
           if (source.startsWith(STYLE_UNIT_ID)) return { id: source, external: true, moduleSideEffects: true };
@@ -507,23 +536,33 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
             const old = Boolean(from) && (appFrom || ownFile(from)) && legacyReact(source, appDir, once);
             if (old) return old;
             if (!SHARED.includes(source)) {
-              const [spec, query] = source.split('?');
+              const [spec, asked] = source.split('?');
+              const query = OWN_QUERIES.has(asked) && !importer?.startsWith('\0') ? undefined : asked;
               const beside = from && (path.isAbsolute(spec) || (appFrom && isRelative(spec))) ? path.resolve(path.dirname(from), spec) : null;
                   const near = beside && once(`file ${beside}`, () => resolveFile(beside));
-              const at = near ?? appTarget(spec, { app: appDir, root: rootOf(), setup, fromApp: appFrom });
-              if (at && (isSecret(realAt(at)) || !(inApp(at) ? inApp(realAt(at)) : within(rootOf(), at)))) return missing(source, from);
-              if (at && (inApp(at) || query?.startsWith('flipbook-') || /\.module\.css$/i.test(at))) return settleApp(at, query, from);
+              const at = near ?? appTarget(nextPart(spec) ?? spec, { app: appDir, root: rootOf(), setup, fromApp: appFrom });
+              if (at && (secretAt(at) || !(inApp(at) ? inApp(realAt(at)) : within(rootOf(), at)))) return missing(source, from);
+              if (at && (inApp(at) || OWN_QUERIES.has(query) || /\.module\.css$/i.test(at))) return settleApp(at, query, from);
               if (at && ownFile(at)) return ASSET.test(at) ? ASSET_ID + at : at;
               if (source.startsWith(APP_PREFIX)) return missing(source, from);
               if (query && appFrom) {
                 const found = await this.resolve(spec, from, { skipSelf: true });
-                if (found && !found.external && path.isAbsolute(found.id) && allowed(found.id) && !isSecret(found.id)) return settleApp(realOf(found.id), query, from);
+                if (found && !found.external && path.isAbsolute(found.id) && allowed(found.id) && !secretAt(found.id)) return settleApp(realOf(found.id), query, from);
               }
             }
           }
           if (SHARED.includes(source)) return from && !ownFile(from) ? SHARED_ID + source : { id: source, external: true };
           if (source.startsWith('\0')) return source;
           if (source.startsWith(ICON_PREFIX)) return `\0${source}`;
+          if (appDir && from && nextPart(source)) {
+            const own = byShortcut(source, from);
+            if (own) return own;
+            const next = await readyMade(source, from, { designs: ownFile(from) ? rootOf() : null, resolve: () => this.resolve(source, from, { skipSelf: true }) });
+            if (next) {
+              stampPackage(inputs, path.join(next.dir, 'package.json'));
+              return next.id;
+            }
+          }
           if (from && !ownFile(from)) return fromPackage(this, source, from, extra?.kind);
           let target = null;
           if (source === '@tokens') target = resolveFile(path.join(rootOf(), 'tokens.ts'));
@@ -545,6 +584,14 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
         },
       },
       async load(id) {
+        const secret = secretAt(id);
+        if (secret) throw new Error(secretMessage(secret));
+        if (id.startsWith(NEXT_ID)) return { code: nextCode(id, { inputs, addStyle, inline }), moduleType: 'js' };
+        const behind = appImporter(id) ?? id;
+        if (appDir && path.isAbsolute(behind) && inside(realOf(rootOf()), realAt(behind))) {
+          if (id === behind && ownFile(id) && !CODE.test(id) && !DATA.test(id)) throw new Error(`${relOf(id)} is not a kind of file a design can import. Use .tsx, .ts, .jsx, .js, .css, .json, .txt, a picture, a font or a video.`);
+          if (CODE.test(behind) || (id === behind && !DATA.test(id))) checkOwnGlobs(readText(behind), behind, rootOf());
+        }
         if (appDir) {
           const got = await loadApp(id, { app: appDir, root: rootOf(), home, inputs, addStyle, inline, changes, once });
           if (got) return got;
@@ -906,7 +953,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
   const stopFollowing = follow
     ? onWorkspaceFile((at, rel, event) => {
         if (key(at) !== key(rootOf())) return;
-        if (rel != null && /^(?:runs[\\/]+\.(?:blobs|history)|versions[\\/]+(?:blobs|\.trash))(?:[\\/]|$)/.test(rel)) return;
+        if (rel != null && /^(?:runs[\\/]+\.(?:blobs|history|writing)|versions[\\/]+(?:blobs|\.trash))(?:[\\/]|$)/.test(rel)) return;
         const name = rel == null ? null : String(rel).replace(/\\/g, '/');
         if (name !== null && (INSTALL_STAMPS.includes(name) || name === 'node_modules')) {
           clearTimeout(installTimer);

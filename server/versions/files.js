@@ -104,15 +104,46 @@ export function filesOf(version) {
   return out;
 }
 
+export function wholeFilesOf(version) {
+  const files = {};
+  const lost = {};
+  let held = null;
+  for (const [f, hash] of Object.entries(version?.files || {})) {
+    const file = blobFile(hash, f);
+    let text = S.readText(file);
+    if (text === null && !isGone(file)) {
+      S.heldShut(file);
+      S.forget(file);
+      text = S.readText(file);
+      if (text === null && !isGone(file)) held ??= file;
+    }
+    if (text !== null) files[f] = text;
+    else lost[f] = hash;
+  }
+  return { files, lost, held };
+}
+
+export const heldIn = (index) => index?.versions.map((v) => wholeFilesOf(v).held).find(Boolean) ?? null;
+
+export function refuseHeld(kind, name) {
+  refuseDamaged(kind, name);
+  const index = readIndex(kind, name);
+  const held = index ? heldIn(index) : exists(indexFile(kind, name)) ? indexFile(kind, name) : null;
+  if (held) throw new S.HttpError(409, `${path.relative(S.getRoot(), held).replaceAll('\\', '/')} cannot be opened right now, and it belongs to a version of ${name}. Nothing was renamed. Close the program that uses the file, then try again.`);
+}
+
+export function ignoreViews() {
+  const ignore = path.join(base(), '.gitignore');
+  if (exists(ignore)) return;
+  fs.mkdirSync(base(), { recursive: true });
+  S.writeText(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
+}
+
 export function materialize(kind, name, version) {
   const dir = versionDir(kind, name, version.id);
   const stamp = JSON.stringify(version.files || {});
   if (S.readText(path.join(dir, '.manifest')) === stamp) return dir;
-  const ignore = path.join(base(), '.gitignore');
-  if (!exists(ignore)) {
-    fs.mkdirSync(base(), { recursive: true });
-    fs.writeFileSync(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
-  }
+  ignoreViews();
   if (!staysIn(S.getRoot(), dir)) throw new S.HttpError(409, `${dir} leads outside the workspace, so this version was not laid out. Remove the link and try again.`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -149,10 +180,13 @@ const isGone = (file) => {
 export const damaged = (kind, name) => S.problemIn(S.versionsRel(checkKind(kind), name), S.isVersions);
 export const refuseDamaged = (kind, name) => S.refuseUnreadable(S.versionsRel(checkKind(kind), name), S.isVersions);
 
-function allIndexes() {
+export const trashDir = (kind, folder) => path.join(base(), '.trash', DIRS[checkKind(kind)], S.checkName(folder));
+
+function allIndexes(without = []) {
   const out = [];
   let whole = true;
   const take = (file) => {
+    if (without.includes(path.dirname(file))) return;
     const entry = S.jsonEntry(file);
     if (entry?.ok && S.isVersions(entry.value)) out.push(entry.value);
     else if (entry || !isGone(file)) whole = false;
@@ -170,8 +204,18 @@ function allIndexes() {
   return whole ? out : null;
 }
 
-export function sweep({ dryRun = false } = {}) {
-  const indexes = allIndexes();
+export function deletedLists() {
+  if (!allIndexes()) return [];
+  return ITEM_KINDS.flatMap((kind) =>
+    (namesIn(path.join(base(), '.trash', DIRS[kind])) ?? []).map((folder) => {
+      const dir = trashDir(kind, folder);
+      return { dir, items: [S.deletedName(folder), ...(S.readJson(path.join(dir, 'index.json'), null)?.names || [])].map((name) => `${DIRS[kind]}/${name}`) };
+    }),
+  ).filter(({ dir }) => staysIn(S.getRoot(), dir));
+}
+
+export function sweep({ dryRun = false, without = [] } = {}) {
+  const indexes = allIndexes(without);
   if (!indexes) return { removed: 0, bytes: 0 };
   const used = new Set();
   for (const index of indexes) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));

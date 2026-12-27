@@ -102,7 +102,7 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
   }, [cues, held, waits, framing.placing]);
 
   const [shellOff] = useShellHidden();
-  const shellKey = /^(pages\/|runs\/|versions\/\.view\/pages\/)/.test(dir) && shellOff;
+  const shellKey = /^(pages\/|runs\/|versions\/\.view\/(pages|tried)\/)/.test(dir) && shellOff;
   const used = useRef(false);
   useEffect(() => {
     const el = frame.current;

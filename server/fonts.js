@@ -114,14 +114,31 @@ export function fontsNotFound(fonts, repo) {
   return fonts.map(lost).filter(Boolean);
 }
 
-export function fontFile(rel, { fonts, repo, fontsAt }) {
-  let parts = String(rel || '').split('/').map((p) => {
-    try {
-      return decodeURIComponent(p);
-    } catch {
-      return '\\';
-    }
-  });
+export const fontFile = (rel, where) => fontPlace(rel, where)?.file ?? null;
+
+export function fontBeside({ home, file }, name) {
+  for (const spelled of [name, decoded(name)]) {
+    const font = spelled && !spelled.includes('\0') && FONT_FILE.test(spelled) ? realInside(home, path.resolve(path.dirname(file), spelled)) : null;
+    if (font && FONT_FILE.test(font)) return font;
+  }
+  return null;
+}
+
+function decoded(name) {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return null;
+  }
+}
+
+const placeIn = (home, name) => {
+  const file = realInside(home, path.resolve(home, name));
+  return file ? { home, file } : null;
+};
+
+export function fontPlace(rel, { fonts, repo, fontsAt }) {
+  let parts = String(rel || '').split('/').map((p) => decoded(p) ?? '\\');
   if (parts.some((p) => /[\\/\0]/.test(p))) return null;
   let listed = fonts || [];
   if (parts[0] === 'at') {
@@ -140,12 +157,12 @@ export function fontFile(rel, { fonts, repo, fontsAt }) {
     const file = cleanFile(parts.slice(scoped ? 3 : 2).join('/'));
     if (!file || !listed.some((f) => f.package === name)) return null;
     const dir = fontPackageDir(name, repo);
-    return dir ? realInside(dir, path.resolve(dir, file)) : null;
+    return dir ? placeIn(dir, file) : null;
   }
   if (parts[0] === 'repo' && repo) {
     const file = cleanFile(parts.slice(1).join('/'));
     if (!file || !listed.some((f) => f.src?.includes(file))) return null;
-    return realInside(repo, path.resolve(repo, file));
+    return placeIn(repo, file);
   }
   return null;
 }

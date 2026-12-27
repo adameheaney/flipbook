@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cutOff, growIn, nextWide, zoomToFit } from '../src/flipbook/flip/fitting.ts';
+import { cutOff, deckFit, growIn, nextWide, zoomToFit } from '../src/flipbook/flip/fitting.ts';
 
 test('a small component is drawn larger, never more than 1.7 times, and a big one is not grown', () => {
   assert.equal(growIn({ w: 1000, h: 600 }, { w: 80, h: 30 }), 1.7);
@@ -34,4 +34,13 @@ test('going to an example just as wide moves nothing, and any other width is mea
   assert.deepEqual(nextWide(one, 'two', 400, false), { of: 'two', w: 0 });
   const fluid = (scrollbar) => 800 / zoomToFit(800, 960) - 28 - scrollbar;
   for (const scrollbar of [0, 15, 17]) assert.equal(nextWide(one, 'two', fluid(scrollbar), false).w, 0, 'one that fills its frame is not taken for the same width');
+});
+
+test('a phone keeps the shape of a phone, also in a narrow window, and other sizes only their width', () => {
+  assert.deepEqual(deckFit(390, 844, false), { maxInlineSize: 390, maxBlockSize: 'min(844px, (100cqi - 2 * var(--page-padding)) * 844 / 390)', aspectRatio: '390 / 844' });
+  assert.deepEqual(deckFit(390, 844, true), { maxInlineSize: 796, maxBlockSize: 'min(844px, (100cqi - 2 * var(--page-padding)) * 844 / 796)', aspectRatio: '796 / 844' });
+  assert.deepEqual(deckFit(768, 1024, false), { maxInlineSize: 768 });
+  assert.deepEqual(deckFit(390, 0, false), { maxInlineSize: 390 });
+  assert.equal(deckFit(1440, 900, false), undefined);
+  assert.equal(deckFit(0, 844, false), undefined);
 });

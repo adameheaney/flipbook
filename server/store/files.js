@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { HttpError } from './root.js';
+import { ITEM_KINDS, dirOf } from '../kinds.js';
+import { isLink, realPath, slash, staysIn } from '../paths.js';
+import { HttpError, getRoot, repoRoot } from './root.js';
+import { writeWhole } from '../writeWhole.js';
 
 export const hash = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 10);
 
@@ -30,6 +33,66 @@ const isWatched = (file) => {
   return false;
 };
 
+const LINKS_IN = new Map([...ITEM_KINDS.map((kind) => [dirOf(kind), 2]), ['runs', 3]]);
+const plainFolders = new Set();
+const plainThisTurn = new Set();
+const forgetFolders = () => [plainFolders, plainThisTurn].forEach((folders) => folders.clear());
+
+function isPlain(at, fresh) {
+  if (!fresh && (plainFolders.has(at) || plainThisTurn.has(at))) return true;
+  if (isLink(at)) return false;
+  if (isWatched(at)) plainFolders.add(at);
+  else plainNow(at);
+  return true;
+}
+
+function plainNow(at) {
+  if (!plainThisTurn.size) queueMicrotask(() => plainThisTurn.clear());
+  plainThisTurn.add(at);
+}
+
+export function checkFoldersIn(dir) {
+  if (isWatched(dir) || plainThisTurn.has(dir + path.sep) || linkOutside(dir)) return;
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  plainNow(dir + path.sep);
+  for (const e of entries) if (e.isDirectory()) plainNow(path.join(dir, e.name));
+}
+
+export function linkOutside(file, { fresh = false } = {}) {
+  const root = getRoot();
+  if (!file.startsWith(root + path.sep)) return null;
+  const parts = file.slice(root.length + 1).split(path.sep);
+  if (!LINKS_IN.has(parts[0])) return null;
+  let at = root;
+  for (const part of parts.slice(0, parts[1]?.startsWith('.') ? 1 : LINKS_IN.get(parts[0]))) {
+    at += path.sep + part;
+    if (!isPlain(at, fresh) && ![root, repoRoot()].some((home) => home && staysIn(home, at))) return at;
+  }
+  return null;
+}
+
+function linkTarget(link) {
+  const real = realPath(link);
+  if (real) return `${real}, outside this project`;
+  try {
+    return `${fs.readlinkSync(link)}, which is not there`;
+  } catch {
+    return 'a folder that is not there';
+  }
+}
+
+export const linkSaid = (link) => `${slash(path.relative(getRoot(), link))} is a link to ${linkTarget(link)}. Put a folder with its own files in its place`;
+
+export function refuseOutside(file) {
+  const link = linkOutside(file, { fresh: true });
+  if (link) throw new HttpError(409, `${linkSaid(link)}. Until then Flipbook reads and changes nothing there.`);
+}
+
 export function watching(root, on) {
   edits += 1;
   const n = (watchedRoots.get(root) || 0) + (on ? 1 : -1);
@@ -38,6 +101,7 @@ export function watching(root, on) {
 }
 
 export function watchingFromNow(root) {
+  forgetFolders();
   for (const cache of [textCache, jsonCache, dirCache]) {
     for (const [file, entry] of cache) {
       if (!inside(root, file)) continue;
@@ -48,11 +112,12 @@ export function watchingFromNow(root) {
   watching(root, true);
 }
 
-const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history)|versions[\\/]+blobs)[\\/]+[^\\/]+$/;
+const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history|writing)|versions[\\/]+blobs)[\\/]+[^\\/]+$/;
 
 export function changed(root, rel, event = 'rename') {
   edits += 1;
   if (!rel) {
+    forgetFolders();
     for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(root, file)) cache.delete(file);
     return;
   }
@@ -62,6 +127,7 @@ export function changed(root, rel, event = 'rename') {
     dirCache.delete(path.dirname(target));
     return;
   }
+  forgetFolders();
   dirCache.delete(path.dirname(target));
   for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(target, file)) cache.delete(file);
 }
@@ -98,6 +164,7 @@ const HELD_AGAIN_MS = 1000;
 export function forget(file) {
   edits += 1;
   if (file === undefined) {
+    forgetFolders();
     textCache.clear();
     jsonCache.clear();
     dirCache.clear();
@@ -131,6 +198,7 @@ export function readExact(file) {
 }
 
 function readBoth(file) {
+  if (linkOutside(file)) return null;
   const found = cachedEntry(textCache, file);
   if (found.missing) return null;
   if ('text' in found) return found;
@@ -146,6 +214,7 @@ function readBoth(file) {
 }
 
 export function jsonEntry(file) {
+  if (linkOutside(file)) return null;
   const found = cachedEntry(jsonCache, file);
   if (found.missing) return null;
   if ('ok' in found) return found;
@@ -180,6 +249,7 @@ function keepJson(file, found, text) {
 }
 
 async function readSoon(file) {
+  if (linkOutside(file)) return;
   const [asText, asJson] = [cachedEntry(textCache, file), file.endsWith('.json') ? cachedEntry(jsonCache, file) : { ok: true }];
   const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
   if (!wants.text && !wants.json) return;
@@ -219,8 +289,9 @@ export const writesNow = () => writes;
 export const wroteSince = (file, mark) => mark < writesFrom || (wrote.get(file) ?? 0) > mark;
 
 export function writeText(file, text) {
+  refuseOutside(file);
   try {
-    fs.writeFileSync(file, text);
+    writeWhole(file, text, { root: getRoot() });
   } finally {
     if (wrote.size >= MAX_CACHED) {
       wrote.clear();
@@ -246,7 +317,7 @@ function opens(file) {
 
 let waitedAt = 0;
 export function heldShut(file) {
-  if (!isFile(file) || opens(file)) return false;
+  if (linkOutside(file) || !isFile(file) || opens(file)) return false;
   if (Date.now() - waitedAt > HELD_AGAIN_MS) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HELD_MS);
     waitedAt = Date.now();
@@ -255,13 +326,15 @@ export function heldShut(file) {
 }
 
 export function writeJson(file, value, { compact = false } = {}) {
+  refuseOutside(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   writeText(file, compact ? JSON.stringify(value) : JSON.stringify(value, null, 2) + '\n');
 }
 
 export function writeIfChanged(file, text) {
   if (readText(file) === text) return false;
-  writeText(file, text);
+  fs.writeFileSync(file, text);
+  forget(file);
   return true;
 }
 
@@ -280,6 +353,7 @@ const keepDir = (dir, entry) => {
 };
 
 export function listDir(dir) {
+  if (linkOutside(dir)) return [];
   if (isWatched(dir)) {
     const hit = dirCache.get(dir);
     if (hit && (!hit.recheck || dirStamp(dir)?.key === hit.key)) {
@@ -327,6 +401,7 @@ export function readCode(dir) {
 }
 
 export function replaceCode(dir, files) {
+  refuseOutside(dir);
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) {
     if (!/\.(tsx|css)$/.test(f) || f in files) continue;

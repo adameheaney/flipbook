@@ -1,39 +1,36 @@
-import { useEffect, useId, useRef } from 'react';
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Kbd } from './Bits';
-
-const WAIT = 450;
+import { createTipTimer } from './tipTimer';
 
 export function Tooltip({ text, hint, children }: { text: string; hint?: string; children: ReactNode }) {
   const name = `--fb${useId().replace(/\W/g, '')}`;
   const tip = useRef<HTMLSpanElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const hide = () => {
-    clearTimeout(timer.current);
-    if (tip.current?.matches(':popover-open')) tip.current.hidePopover();
-  };
-  const show = () => {
-    if (tip.current && !tip.current.matches(':popover-open')) tip.current.showPopover();
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [timer] = useState(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && made.close();
+    const made = createTipTimer(
+      () => {
+        if (!tip.current || tip.current.matches(':popover-open')) return;
+        tip.current.showPopover();
+        window.addEventListener('keydown', esc, true);
+      },
+      () => {
+        window.removeEventListener('keydown', esc, true);
+        if (tip.current?.matches(':popover-open')) tip.current.hidePopover();
+      },
+    );
+    return made;
+  });
+  useEffect(() => timer.close, [timer]);
   return (
     <span
       className="fb-tip-host"
       style={{ anchorName: name } as CSSProperties}
-      onPointerEnter={(e) => {
-        if (e.pointerType !== 'mouse') return;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(show, WAIT);
-      }}
-      onPointerLeave={hide}
-      onPointerDown={hide}
-      onFocus={(e) => {
-        if (!e.target.matches(':focus-visible')) return;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(show);
-      }}
-      onBlur={hide}
-      onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && hide()}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && timer.enter()}
+      onPointerLeave={timer.leave}
+      onPointerDown={timer.close}
+      onFocus={(e) => e.target.matches(':focus-visible') && timer.focus()}
+      onBlur={timer.close}
     >
       {children}
       <span ref={tip} popover="manual" className="fb-tip" aria-hidden="true" style={{ positionAnchor: name } as CSSProperties}>

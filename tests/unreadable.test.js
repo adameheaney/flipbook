@@ -18,7 +18,13 @@ const put = (rel, text) => {
   S.forget();
 };
 const run = '20260101000000-abcd';
-const real = { writeFileSync: fs.writeFileSync, readFileSync: fs.readFileSync, rmSync: fs.rmSync };
+const real = { writeFileSync: fs.writeFileSync, readFileSync: fs.readFileSync, rmSync: fs.rmSync, renameSync: fs.renameSync };
+const refuseMoves = (no) => {
+  fs.renameSync = (from, to) => {
+    if (no(String(to).replaceAll('\\', '/'))) throw full(to);
+    return real.renameSync(from, to);
+  };
+};
 const full = (file) => Object.assign(new Error(`ENOSPC: no space left on device, write '${file}'`), { code: 'ENOSPC', syscall: 'write', path: file });
 
 afterEach(() => {
@@ -174,6 +180,7 @@ describe('a disk that refuses a write', () => {
         fs.rmSync(at('components/Good'), { recursive: true });
         S.forget();
         fs.writeFileSync = (file, ...rest) => (refuse(String(file)) ? (() => { throw full(file); })() : real.writeFileSync(file, ...rest));
+        refuseMoves(refuse);
         throw full(at('decisions.jsonl'));
       });
     } catch (e) {
@@ -198,11 +205,13 @@ describe('a disk that refuses a write', () => {
   test('a change whose Undo step cannot be saved is taken back too', async () => {
     put('product.md', 'Before');
     fs.writeFileSync = (file, ...rest) => (/\.history/.test(String(file)) ? (() => { throw full(file); })() : real.writeFileSync(file, ...rest));
+    refuseMoves((to) => /\.history/.test(to));
     await assert.rejects(H.track('Changed it', () => fs.promises.writeFile(at('product.md'), 'After').then(() => S.forget())), { code: 'ENOSPC' });
     assert.equal(fs.readFileSync(at('product.md'), 'utf8'), 'Before');
   });
 
   const truncating = (match, times = Infinity) => {
+    refuseMoves((to) => match.test(to) && times-- > 0);
     fs.writeFileSync = (file, ...rest) => {
       if (!match.test(String(file).replaceAll('\\', '/')) || times-- <= 0) return real.writeFileSync(file, ...rest);
       real.writeFileSync(file, '');
@@ -230,7 +239,7 @@ describe('a disk that refuses a write', () => {
     await H.track('Both', async () => ['product.md', 'design-brief.md'].forEach((f) => S.writeText(at(f), 'Two')));
     truncating(/\.history\/index/);
     await assert.rejects(H.track('Third', async () => S.writeText(at('product.md'), 'Three')), { code: 'ENOSPC' });
-    fs.writeFileSync = real.writeFileSync;
+    Object.assign(fs, real);
     assert.equal(H.history().undoLabel, 'Both');
     truncating(/design-brief\.md$/, 1);
     assert.throws(() => H.undo(), { code: 'ENOSPC' });

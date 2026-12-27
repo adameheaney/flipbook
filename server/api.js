@@ -24,6 +24,7 @@ import { ruleEffects, rulesOn } from './checks/ruleEffect.js';
 import { ruleCatalog } from './checks/ruleCatalog.js';
 import { activityList, activityCall } from './mcp/agentLog.js';
 import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds, keepMarkdown } from './rounds/generate.js';
+import { tokensSince } from './rounds/drawnWith.js';
 import { designGuide, setDesignGuideOn, copyDesignGuideToWorkspace } from './rounds/designGuide.js';
 import { createEvents, syncCompiledTokens } from './watch.js';
 import { nounOf } from './kinds.js';
@@ -153,8 +154,9 @@ function send(res, status, data, req) {
 }
 
 function dirFromQuery(q) {
-  if (q.runId) return S.variantDir(q.runId, q.variant);
-  return S.artifactDir(q.kind, q.name);
+  const dir = q.runId ? S.variantDir(q.runId, q.variant) : S.artifactDir(q.kind, q.name);
+  S.refuseOutside(dir);
+  return dir;
 }
 
 const TOKEN_ROUND = /^POST \/api\/token-rounds\/([a-z0-9-]+)\/(approve|checks)$/;
@@ -269,6 +271,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
       return { ok: true };
     case 'GET /api/runs/quiet':
       return { quiet: quietRounds(S.listAllRuns().filter((r) => !S.isChanging(r.id)), S.getRoot()) };
+    case 'GET /api/runs/tokens-since':
+      return { since: q.run ? tokensSince(S.getStoredRun(S.checkRunId(q.run))) : {} };
     case 'GET /api/runs/past':
       return S.pastOptions();
     case 'POST /api/approve/again':
@@ -318,6 +322,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
       return H.undo(body.step);
     case 'POST /api/history/redo':
       return H.redo();
+    case 'POST /api/history/skip':
+      return H.skip(body.way, body.step);
     case 'POST /api/dismiss':
       await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
       return body.variant ? dismissVariant(body.runId, String(body.variant)) : dismissRun(body.runId);
@@ -487,7 +493,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser, itemsRead }
         const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, itemsRead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
         send(res, 200, HISTORY_LABELS[route] ? await tracked(route, body, run, res) : await run(), req);
       } catch (e) {
-        send(res, e.status || 500, { error: saidOf(e) });
+        send(res, e.status || 500, { error: saidOf(e), ...(e.skip ? { skip: e.skip } : {}) });
       }
     },
     listening(address, settled) {

@@ -2,7 +2,7 @@ import { test, describe, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { CONFIG_DIR, ROOT, TMP, put, read, resetRoot, wait } from './setup.js';
+import { CONFIG_DIR, ROOT, TMP, TOKENS, put, read, resetRoot, wait } from './setup.js';
 import * as S from '../server/store.js';
 import { configFile } from '../server/agents/config.js';
 import { EDITORS } from '../server/agents/headless.js';
@@ -11,6 +11,7 @@ import { addComment, commentRequest, listComments, putBack, replyTo, resolveComm
 import { agentJobs, chooseAgent, codexModels, forgetModels } from '../server/agents/models.js';
 import { renameArtifact } from '../server/artifacts.js';
 import { removeRound } from '../server/rounds/dropped.js';
+import { tokensSince } from '../server/rounds/drawnWith.js';
 import { finishAgentVariant, startRun } from '../server/rounds/generate.js';
 import { openWorkspace } from '../server/workspace.js';
 import { addToLibrary } from '../server/app/library.js';
@@ -96,6 +97,7 @@ describe('a comment on an element', () => {
     assert.equal(only().state, 'working');
     assert.deepEqual(flag(args, '--allowedTools').split(',').slice(3), [`Edit(runs/${RUN}/a/**)`, `Write(runs/${RUN}/a/**)`]);
     assert.equal(flag(args, '--tools'), 'Read,Glob,Grep,Edit,Write');
+    for (const secret of ['.env', '.npmrc', '.git-credentials', 'id_ed25519', '.git/**']) assert.ok(flag(args, '--disallowedTools').split(',').includes(`Read(**/${secret})`), secret);
     assert.equal(flag(args, '--model'), 'sonnet');
     for (const name of ['--restricted', '--strict-mcp-config']) assert.ok(args.includes(name));
     assert.match(options.input, /Say Add to cart/);
@@ -221,6 +223,61 @@ describe('putting back', () => {
     assert.equal(read(variantFile('a', 'Card.tsx')), was);
   });
 
+  const accent = ($value) => put('tokens.json', { ...TOKENS, color: { ...TOKENS.color, accent: { $value, $type: 'color' } } });
+  const stamp = () => S.getRun(RUN).variants[0].drawnWith;
+  const drawnThen = (drawnWith) => {
+    const run = S.getRun(RUN);
+    run.variants[0].drawnWith = drawnWith;
+    S.saveRun(run);
+    accent('#ff0000');
+  };
+  const OLD = { tokens: { 'color-accent': '#2563eb' } };
+  const useAccent = () => put(variantFile('a', 'Card.css'), `${read(variantFile('a', 'Card.css'))}\n.card-cta { color: var(--color-accent); }\n`);
+
+  for (const [what, had] of [['the token values it was drawn with', OLD], ['no token values when it had none', undefined]]) {
+    test(`a stopped, failed or put back comment leaves an option ${what}`, async () => {
+      useAccent();
+      drawnThen(had);
+      const noted = had ? ['a'] : [];
+      const same = () => {
+        assert.deepEqual(stamp(), had);
+        assert.deepEqual(Object.keys(tokensSince(S.getRun(RUN))), noted);
+      };
+      const { id } = add();
+      edit();
+      stopComment({ runId: RUN, id });
+      await settle();
+      same();
+      replyTo({ runId: RUN, id, text: '' }, place());
+      edit();
+      await claude(1, 'No.', { ok: false });
+      same();
+      replyTo({ runId: RUN, id, text: '' }, place());
+      edit();
+      await claude(2, 'Done.');
+      assert.equal(stamp().tokens['color-accent'], '#ff0000');
+      assert.equal('drawnWith' in only(), false);
+      replyTo({ runId: RUN, id, text: 'Bigger' }, place());
+      edit('a', 'Add to cart', 'Half made');
+      stopComment({ runId: RUN, id });
+      await settle();
+      assert.equal(stamp().tokens['color-accent'], '#ff0000');
+      putBack({ runId: RUN, id });
+      same();
+    });
+  }
+
+  test('resolving a comment while it runs also keeps the token values', async () => {
+    useAccent();
+    drawnThen(OLD);
+    const { id } = add();
+    edit();
+    resolveComment({ runId: RUN, id });
+    await settle();
+    assert.match(read(variantFile('a', 'Card.tsx')), /Buy now/);
+    assert.deepEqual(stamp(), OLD);
+  });
+
   test('files that could not go back are kept, and can be put back later', async (t) => {
     const was = read(variantFile('a', 'Card.tsx'));
     const { id } = add();
@@ -321,7 +378,7 @@ describe('which agent and model', () => {
     const limits = args.find((a) => a.startsWith('permissions.flipbook.filesystem='));
     assert.match(limits, /':root'='read'/);
     assert.deepEqual([...limits.matchAll(/'([^']+)'='write'/g)].map((m) => path.resolve(options.cwd, m[1])), [path.resolve(S.variantDir(RUN, 'a'))]);
-    assert.match(limits, /'\*\*\/\.env'='deny'/);
+    for (const secret of ['.env', '.npmrc', '.git-credentials', 'id_ed25519']) assert.ok(limits.includes(`'**/${secret}'='deny'`), secret);
     assert.equal(path.resolve(flag(args, '-C')), path.resolve(options.cwd));
     for (const word of ['web_search=disabled', 'approval_policy=never', 'permissions.flipbook.network.enabled=false', '--ignore-user-config']) assert.ok(args.includes(word), word);
     assert.ok(canPass(args));

@@ -233,7 +233,7 @@ test('an app whose build tool ignores a config above it is not given that config
   put('own/apps/light/package.json', REACT_VITE);
   put('own/apps/light/vite.config.ts', "export default { css: { transformer: 'lightningcss' } };\n");
   assert.equal(at('own/apps/light'), null);
-  for (const [n, config] of ["const postcss = { plugins: [] };\nexport default { css: { postcss } };", 'export default { "css": { "postcss": { plugins: [] } } };', "export default { include: '**/*.svg', css: { postcss: { plugins: [] } }, test: 'src/**/*.test.ts' };", "const css = { postcss: { plugins: [] } } as const;\nexport default () => ({ css });"].entries()) {
+  for (const [n, config] of ["const postcss = { plugins: [] };\nexport default { css: { postcss } };", 'export default { "css": { "postcss": { plugins: [] } } };', "export default { include: '**/*.svg', css: { postcss: { plugins: [] } }, test: 'src/**/*.test.ts' };", "const css = { postcss: { plugins: [] } } as const;\nexport default () => ({ css });", "const base = { postcss: { plugins: [] } };\nexport default { css: { ...base } };", 'export default { css: { transformer: `lightningcss` } };'].entries()) {
     put(`own/apps/form${n}/package.json`, REACT_VITE);
     put(`own/apps/form${n}/vite.config.ts`, `${config}\n`);
     assert.equal(at(`own/apps/form${n}`), null, config);
@@ -284,6 +284,8 @@ test('"package" that names no folder is passed over, and never stops the server'
   put('typo/package.json', SPACES);
   put('typo/postcss.config.cjs', paints('teal'));
   put('typo/apps/web/package.json', REACT_VITE);
+  put('typo/.flipbook/app/config.json', '{ "package": "apps/w\\u0000be" }');
+  assert.match((await design('typo')).css, /teal/);
   put('typo/.flipbook/app/config.json', '{ "package": "apps/wbe" }');
   put('typo/.flipbook/app/preview.tsx', PREVIEW);
   assert.match((await design('typo')).css, /teal/);

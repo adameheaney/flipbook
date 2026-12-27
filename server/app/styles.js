@@ -98,7 +98,9 @@ function setsPostcss(file) {
     if (node.type === 'Identifier') return plain(named.get(node.name), left - 1);
     return node.expression ? plain(node.expression, left - 1) : node;
   };
-  return given.some((css) => (plain(css)?.properties ?? []).some((p) => keyOf(p) === 'postcss' || (keyOf(p) === 'transformer' && plain(p.value)?.value === 'lightningcss')));
+  const textOf = (node) => (node?.type === 'TemplateLiteral' && !node.expressions.length ? node.quasis[0].value.cooked : node?.value);
+  const propsOf = (node, left = 9) => (left ? (plain(node)?.properties ?? []).flatMap((p) => (p.type === 'SpreadElement' ? propsOf(p.argument, left - 1) : [p])) : []);
+  return given.some((css) => propsOf(css).some((p) => keyOf(p) === 'postcss' || (keyOf(p) === 'transformer' && textOf(plain(p.value)) === 'lightningcss')));
 }
 const keepsToItself = (dir) => {
   const { dependencies, devDependencies } = jsonIn(path.join(dir, 'package.json'));
@@ -138,7 +140,13 @@ export const postcssFor = (from, app, root) => postcssSearch(from, app, root).fi
 
 const readsStyles = (dir, app, root) => hasTailwindVite(dir) || postcssFor(dir, app, root) !== null;
 const ownSettings = (dir) => POSTCSS.some((name) => has(dir, name)) || hasTailwindVite(dir);
-const isFolder = (dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
+const isFolder = (dir) => {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+};
 const inFront = (dir, app, root) => isFolder(dir) && within(realPath(app) ?? app, realPath(dir) ?? dir) && !throughOwn(dir, app, root);
 const homeOf = (root, once) => once(`frontend home ${root}`, () => frontendHome(root));
 const reactOf = (root, once) => once(`react folders ${root}`, () => reactFolders(root, () => true));

@@ -5,7 +5,8 @@ import { tokenIndex } from '../../tokenRowView.ts';
 import type { Token } from '../../types';
 import { NEED } from '../../../server/contrastPairs.js';
 import { roleOf, rolesIn } from '../../../server/tokenRoles.js';
-import { couldFollow, followersOf, ownValue, type Draft, type Mode } from './edits.ts';
+import { hardIn, listed, modesOf, worseThan, type Paint } from './contrast.ts';
+import { couldFollow, draftOf, followersOf, keepingDark, ownValue, withDrafts, type Draft, type Mode } from './edits.ts';
 import { PALETTE, hexOf } from './sheets.ts';
 
 const READY = 5;
@@ -44,27 +45,29 @@ const rgb = (hex: string) => parseAnyColor(hex)!.slice(0, 3);
 const reads = (ink: string, on: string) => contrastRatio(rgb(ink), rgb(on)) >= NEED;
 const inkOn = (hex: string) => INKS.find((ink) => reads(ink, hex)) ?? INKS[0];
 
-function hoverOf(hex: string, ink: string): string {
+function shadeOf(hex: string, ink: string, by = STEP): string {
   const [L, C, h] = toOklch(rgb(hex));
   const lightInk = toOklch(rgb(ink))[0] > L;
-  const to = lightInk ? (L > 0.3 ? L - STEP : L + STEP) : L < 0.9 ? L + STEP : L - STEP;
+  const to = lightInk ? (L > 0.3 ? L - by : L + by) : L < 0.9 ? Math.min(1, L + by) : L - by;
   let c = C;
   let next = fromOklch(to, c, h);
   for (let i = 0; i < 24 && !next.inside; i++) next = fromOklch(to, (c *= 0.9), h);
   return toHex(next.rgb);
 }
 
-function near(a: string, b: string): boolean {
+function gap(a: string, b: string): number {
   const lab = (hex: string) => {
     const [L, C, h] = toOklch(rgb(hex));
     return [L, C * Math.cos(h), C * Math.sin(h)];
   };
   const [x, y] = [lab(a), lab(b)];
-  const far = Math.hypot(...x.map((n, i) => n - y[i]));
-  return far > STEP / 4 && far < STEP * 2;
+  return Math.hypot(...x.map((n, i) => n - y[i]));
 }
+const goesWithHover = (now: string, accent: string) => gap(now, accent) > STEP / 4 && gap(now, accent) < STEP * 2;
 
-export function matchAccent(flat: Token[], path: string, was: Token | null | undefined): { what: string; drafts: Draft[] } | null {
+export type Match = { what: string; drafts: Draft[]; to: string };
+
+export function matchAccent(flat: Token[], path: string, was: Token | null | undefined, paint?: Paint): Match | null {
   const roles: Map<string, Token> = rolesIn(flat);
   const accent = roles.get('color.accent');
   if (was === undefined || roleOf(path)?.path !== 'color.accent' || accent?.path !== path) return null;
@@ -79,14 +82,16 @@ export function matchAccent(flat: Token[], path: string, was: Token | null | und
   };
   const text = partner('color.on-accent');
   const hover = partner('color.accent-hover');
+  const pressed = partner('color.accent-pressed');
   const textIn = (mode: Mode, own = roles.get('color.on-accent')) => {
     const now = own ? hex(own, mode) : '';
     return now.length === 7 && reads(now, hex(accent, mode)) ? now : inkOn(hex(accent, mode));
   };
-  const hoverIn = (mode: Mode, own: Token) => {
+  const fillIn = (by: number, fits: (now: string, mode: Mode, to: string) => boolean) => (mode: Mode, own: Token) => {
     const now = hex(own, mode);
     const ink = textIn(mode);
-    return now.length === 7 && reads(ink, now) && near(now, hex(accent, mode)) ? now : hoverOf(hex(accent, mode), ink);
+    const to = shadeOf(hex(accent, mode), ink, by);
+    return now.length === 7 && reads(ink, now) && fits(now, mode, to) ? now : to;
   };
   const fit = (own: Token | undefined, want: (mode: Mode, own: Token) => string): Draft[] => {
     if (!own) return [];
@@ -98,7 +103,61 @@ export function matchAccent(flat: Token[], path: string, was: Token | null | und
     const draft = (mode: Mode, value: string): Draft => ({ path: own.path, type: own.type, mode, value });
     return [...(light === own.value ? [] : [draft('light', light)]), ...(dark === (own.dark ?? light) ? [] : [draft('dark', dark)])];
   };
-  const [hovers, texts] = [fit(hover, hoverIn), fit(text, textIn)];
-  if (!hovers.length && !texts.length) return null;
-  return { what: [hovers.length && 'hover', texts.length && 'text'].filter(Boolean).join(' and '), drafts: [...hovers, ...texts] };
+  const parts: [string, Draft[]][] = [['hover', fit(hover, fillIn(STEP, (now, mode) => goesWithHover(now, hex(accent, mode))))], ['pressed', fit(pressed, fillIn(STEP * 2, (now, _mode, to) => gap(now, to) < STEP))], ['text', fit(text, textIn)]];
+  const drafts = parts.flatMap(([, list]) => list);
+  if (!drafts.length || !modesOf(flat).filter(moved).every((mode) => settles(flat, drafts, mode, 'color.on-accent', paint))) return null;
+  return { what: listed(parts.filter(([, list]) => list.length).map(([word]) => word)), drafts, to: path };
+}
+
+function settles(flat: Token[], drafts: Draft[], mode: Mode, ink: string, paint?: Paint): boolean {
+  const [before, after] = [hardIn(flat, paint), hardIn(withDrafts(flat, drafts), paint)];
+  if (after.some((p) => p.mode === mode && p.fg === ink)) return false;
+  return modesOf(flat).every((m) => !worseThan(before.filter((p) => p.mode === m), after.filter((p) => p.mode === m)).length);
+}
+
+const FILLS: Record<string, { base: string; moves: [string, string, number][] }> = {
+  'color.on-accent': { base: 'color.accent', moves: [['hover', 'color.accent-hover', STEP], ['pressed', 'color.accent-pressed', STEP * 2]] },
+  'color.on-danger': { base: 'color.danger', moves: [['hover', 'color.danger-hover', STEP]] },
+};
+
+export type Fix = { use: string; drafts: Draft[] } | (Match & { use?: undefined });
+
+export function fixFor(flat: Token[], ink: string, mode: Mode, paint: Paint = hexOf): Fix | null {
+  const roles: Map<string, Token> = rolesIn(flat);
+  const own = roles.get(ink);
+  if (!own) return null;
+  const { resolve, resolveDark } = tokenIndex(flat);
+  const hex = (t: Token) => paint((mode === 'dark' ? resolveDark : resolve)(ownValue(t, mode)));
+  const draft = (t: Token, value: string) => keepingDark(flat, draftOf({ path: t.path, type: t.type === 'other' ? 'color' : t.type }, mode, value));
+  const keeping = (d: Draft): Draft => {
+    const t = flat.find((x) => x.path === d.path)!;
+    return d.mode === 'light' && t.dark === undefined ? { ...d, keepDark: d.keepDark ?? t.value } : d;
+  };
+  const twoWays = modesOf(flat).length > 1;
+  const saved = (drafts: Draft[], apart = false) => {
+    const tries = !twoWays ? [drafts] : apart ? [drafts.map(keeping)] : [drafts, drafts.map(keeping)];
+    return tries.find((list) => settles(flat, list, mode, ink, paint));
+  };
+
+  const use = hardIn(flat, paint).find((p) => p.mode === mode && p.fg === ink)?.fix;
+  const one = use && saved([draft(own, use)]);
+  if (one) return { use, drafts: one };
+
+  const { base, moves } = FILLS[ink] ?? {};
+  const main = base && roles.get(base);
+  const on = main ? hex(main) : '';
+  if (!main || on.length !== 7) return null;
+  const now = hex(own);
+  for (const text of [now, ...INKS]) {
+    if (text.length !== 7 || !reads(text, on)) continue;
+    const parts = moves!.flatMap(([word, role, by]) => {
+      const t = roles.get(role);
+      const fill = t ? hex(t) : '';
+      return !t || !fill || (fill.length === 7 && reads(text, fill)) ? [] : [{ word, draft: draft(t, shadeOf(on, text, by)) }];
+    });
+    if (text !== now) parts.push({ word: 'text', draft: draft(own, text) });
+    const drafts = parts.length ? saved(parts.map((p) => p.draft), main.dark !== undefined) : undefined;
+    if (drafts) return { what: listed(parts.map((p) => p.word)), drafts, to: main.path };
+  }
+  return null;
 }

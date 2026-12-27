@@ -58,6 +58,7 @@ export function read(args) {
     const v = run.variants.find((x) => x.id === String(args.variant).toLowerCase());
     if (!v) return fail(`The round has no variant ${args.variant}.`);
     const dir = S.variantDir(run.id, v.id);
+    S.refuseOutside(dir);
     return ok({ round: run.id, kind: run.kind, name: run.name, variant: v.id, status: v.status, notes: v.notes || '', warnings: currentFindings(v.warnings), checked: Boolean(v.checked), folder: folderWord(dir), files: fileList(dir) });
   }
   if (args.kind && args.name) {

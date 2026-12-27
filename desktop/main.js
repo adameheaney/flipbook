@@ -5,26 +5,32 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, Menu, dialog, nativeImage, nativeTheme, net, protocol, screen, session, shell, utilityProcess } from 'electron';
 import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from './appMenu.js';
+import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
-import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped } from './place.js';
-import { comparePages, shootPage } from './shoot.js';
+import { soonest } from './coverOrder.js';
+import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped, whyNotOpened } from './place.js';
+import { comparePages, inTime, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
 import { SAVED, createSaved } from './saved.js';
 import { createSource, createTrust } from './signed.js';
+import { designProcesses } from './stuck.js';
 import { UPDATE, createUpdates, installerFor } from './update.js';
 import { windowPlace } from './windowPlace.js';
-import { zoomAfter } from './zoom.js';
+import { ACTUAL_FACTOR, zoomAfter, zoomBy } from './zoom.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ICON = path.join(HERE, 'icon.png');
 const TRIAL = Boolean(process.env.FLIPBOOK_TRIAL) && fs.existsSync(path.join(HERE, 'trial'));
 const NO_BODY = new Set([101, 204, 205, 304]);
 const SAFE = { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, devTools: !app.isPackaged };
+const SEEN = { ...SAFE, zoomFactor: ACTUAL_FACTOR };
 const ALLOWED = new Set(['clipboard-sanitized-write', 'fullscreen']);
 const HIDDEN = 'hidden';
+const COMPARED = ['compared-1', 'compared-2', 'compared-3'];
 const STOP_MS = 3000;
 const PRESS_MS = 5000;
+const SHOW_BY_MS = 1000;
 const LOOK_MS = 4000;
 const STUCK_LOOKS = 3;
 const ASK_MS = 15000;
@@ -114,13 +120,13 @@ function serveIn(where) {
 
 const ours = (url) => url.startsWith(`${ORIGIN}/`);
 const outside = (url) => {
-  if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
+  if (opensOutside(url)) shell.openExternal(url).catch((err) => console.error(`Nothing opened ${url}: ${err.message}`));
 };
 const ink = (color) => {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 < 140 ? '#c9c9c9' : '#3a3a3a';
 };
-const rail = () => (nativeTheme.shouldUseDarkColors ? '#000000' : '#111111');
+const rail = () => (nativeTheme.shouldUseDarkColors ? '#1c1d20' : '#e7e8eb');
 const paper = () => (nativeTheme.shouldUseDarkColors ? '#141414' : '#ffffff');
 
 function editMenu(contents, { isEditable, selectionText, editFlags, misspelledWord, dictionarySuggestions }) {
@@ -134,8 +140,8 @@ function editMenu(contents, { isEditable, selectionText, editFlags, misspelledWo
 }
 
 const barLook = (behind = paper()) => ({ titleBarStyle: 'hidden', titleBarOverlay: MAC ? { height: BAR } : { color: '#00000000', symbolColor: ink(behind), height: BAR } });
-const followColor = (win) => {
-  if (!MAC) win.webContents.on('did-change-theme-color', (_e, color) => color && win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink(color), height: BAR }));
+const followColor = (win, contents = win.webContents) => {
+  if (!MAC) contents.on('did-change-theme-color', (_e, color) => color && !win.isDestroyed() && win.setTitleBarOverlay({ color: '#00000000', symbolColor: ink(color), height: BAR }));
 };
 const drawsBar = (url) => url.startsWith(`${ORIGIN}/view/`) || new URL(url).pathname === '/';
 
@@ -160,7 +166,7 @@ app.on('web-contents-created', (_event, contents) => {
   });
   contents.setWindowOpenHandler(({ url }) => {
     if (contents.session !== session.defaultSession || !justPressed(contents)) return { action: 'deny' };
-    if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1280, height: 900, icon: ICON, backgroundColor: paper(), ...(drawsBar(url) ? barLook() : {}), webPreferences: SAFE } };
+    if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1280, height: 900, icon: ICON, backgroundColor: paper(), ...(drawsBar(url) ? barLook() : {}), webPreferences: SEEN } };
     outside(url);
     return { action: 'deny' };
   });
@@ -168,8 +174,8 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('context-menu', (_e, params) => editMenu(contents, params));
 });
 
-function hiddenWindow({ url, width = 1920, height = 1080 } = {}) {
-  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: HIDDEN, backgroundThrottling: false, disableDialogs: true } });
+function hiddenWindow({ url, width = 1920, height = 1080, apart } = {}) {
+  const win = new BrowserWindow({ show: false, width, height, webPreferences: { ...SAFE, partition: COMPARED[apart] ?? HIDDEN, backgroundThrottling: false, disableDialogs: true } });
   if (url) void win.loadURL(url).catch(() => {});
   return win;
 }
@@ -201,11 +207,11 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
   const home = screen.getPrimaryDisplay();
   const areas = [home, ...screen.getAllDisplays().filter((d) => d.id !== home.id)].map((d) => d.workArea);
   const { maximized, ...bounds } = windowPlace(keptPlace(), areas);
-  const win = new BrowserWindow({ ...bounds, show: false, title: 'Flipbook', icon: ICON, backgroundColor: rail(), ...barLook(rail()), webPreferences: SAFE });
-  const cover = coverWindow(win, ORIGIN, SAFE);
+  const win = new BrowserWindow({ ...bounds, show: false, title: 'Flipbook', icon: ICON, backgroundColor: rail(), ...barLook(rail()), webPreferences: SEEN });
+  const cover = coverWindow(win, ORIGIN, SEEN, followColor);
   followColor(win);
   mainWindow = win;
-  void cover.drawn.then(() => {
+  const shown = soonest(cover.drawn, SHOW_BY_MS).then(() => {
     if (win.isDestroyed()) return;
     if (quietly) {
       Object.assign(win, { quietly, wasMaximized: maximized });
@@ -217,8 +223,8 @@ function openMain({ quietly = false, ready = Promise.resolve() } = {}) {
     }
     else if (maximized) win.maximize();
     else win.show();
-    cover.start();
   });
+  void Promise.all([cover.drawn, shown]).then(() => cover.start());
   win.on('close', () => keepPlace(win));
   win.once('closed', () => {
     mainWindow = null;
@@ -248,7 +254,7 @@ function showMain() {
 }
 
 function menu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ choose: menuAnswers.choose, reveal: () => void revealWorkspace(), mac: MAC, dev: !app.isPackaged })));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ choose: menuAnswers.choose, reveal: () => void revealWorkspace(), zoom: (win, steps) => win?.webContents.setZoomLevel(zoomBy(win.webContents.getZoomLevel(), steps)), mac: MAC, dev: !app.isPackaged })));
   app.on('browser-window-created', (_event, win) => !MAC && win.setMenuBarVisibility(false));
 }
 
@@ -271,7 +277,6 @@ async function revealWorkspace() {
 
 const checks = new Map();
 let server = null;
-let shooting = Promise.resolve();
 
 const jobs = {
   'check-open': ({ id, url }) => {
@@ -285,9 +290,11 @@ const jobs = {
   },
   'check-close': ({ id }) => checks.get(id)?.destroy(),
   shoot: ({ what }) => {
-    const mine = shooting.then(() => (what.design ? comparePages(hiddenWindow, ORIGIN, what, (bits, size) => nativeImage.createFromBitmap(bits, size)) : shootPage(hiddenWindow, ORIGIN, what)));
-    shooting = mine.catch(() => {});
-    return mine;
+    const pictureOf = (bits, size) => nativeImage.createFromBitmap(bits, size);
+    if (what.design) return comparePages(hiddenWindow, ORIGIN, what, pictureOf);
+    if (!what.shots) return shootPage(hiddenWindow, ORIGIN, what);
+    const until = sheetUntil();
+    return inTime(sheetPages(hiddenWindow, ORIGIN, { ...what, until }, pictureOf), what, until);
   },
 };
 
@@ -307,7 +314,7 @@ function startServer() {
         ready = true;
         return resolve(message);
       }
-      if (message.type === 'failed') return reject(new Error(message.code === 'EADDRINUSE' ? 'Another copy of Flipbook is still closing, or another program uses its connection. Wait a moment and try again.' : message.error));
+      if (message.type === 'failed') return reject(new Error(whyNotOpened(message, pipePath())));
       const job = jobs[message.type];
       if (!job) return;
       try {
@@ -349,9 +356,7 @@ async function begin({ again = '' } = {}) {
 const stuck = new Map();
 async function endStuckDesigns() {
   const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed());
-  const own = new Set(windows.map((win) => win.webContents.mainFrame.osProcessId));
-  const designs = new Map();
-  for (const win of windows) for (const frame of win.webContents.mainFrame.framesInSubtree) if (frame.url.startsWith(`${DESIGNS}/`) && frame.osProcessId > 0 && !own.has(frame.osProcessId)) designs.set(frame.osProcessId, frame);
+  const designs = designProcesses(windows, DESIGNS);
   for (const pid of stuck.keys()) if (!designs.has(pid)) stuck.delete(pid);
   await Promise.all([...designs].map(async ([pid, frame]) => {
     const answered = await Promise.race([frame.executeJavaScript('1').then(() => true, () => true), new Promise((resolve) => setTimeout(resolve, LOOK_MS, false))]);
@@ -395,9 +400,14 @@ async function run() {
   if (MAC && app.isPackaged && runsFromDownload(process.execPath, writable(path.dirname(process.execPath)))) return moveIn();
   watchDesigns();
   serveIn(session.defaultSession);
-  serveIn(session.fromPartition(HIDDEN));
-  session.defaultSession.on('will-download', (_event, item) => saved.follow(item));
-  session.fromPartition(HIDDEN).on('will-download', (event) => event.preventDefault());
+  session.defaultSession.on('will-download', (_event, item) => {
+    item.setSaveDialogOptions({ title: 'Save' });
+    saved.follow(item);
+  });
+  for (const name of [HIDDEN, ...COMPARED]) {
+    serveIn(session.fromPartition(name));
+    session.fromPartition(name).on('will-download', (event) => event.preventDefault());
+  }
   menu();
   if (!TRIAL) {
     const ready = new Promise((done) => {

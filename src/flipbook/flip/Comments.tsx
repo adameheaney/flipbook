@@ -2,55 +2,91 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { designIn } from '../../designs/client';
 import type { Spot, Tracked } from '../../designs/wire';
-import { Check, Copy, LoaderCircle, MessageSquareText, TriangleAlert, Undo2, X } from '../icons';
+import { Check, LoaderCircle, MessageSquareText, TriangleAlert, Undo2, X } from '../icons';
 import { said } from '../item/useDoing';
 import { addressOf, placeOf } from '../shell/address';
-import { useCopy, useShortcuts, useTools } from '../shell/context';
+import { useShortcuts, useTools } from '../shell/context';
 import { useAnswer } from '../shell/useAnswer';
 import { Button, Field, IconButton, TextLink } from '../ui';
-import { NOW, type Card } from './cards';
-import { STATE_SAID, countOn, elementName, elementRequest, isGoing, opensLeft, pinsOf, type Comment, type CommentsNow, type Pin } from './pins';
+import type { Card } from './cards';
+import { STATE_SAID, countOn, designRequest, elementName, elementRequest, isGoing, newComment, opensLeft, pinsOf, takesPins, type Comment, type CommentsNow, type Design, type Pin } from './pins';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const TEXT_MOST = 2000;
 const DRAFT = 'draft';
 type Paper = 'light' | 'dark';
+export type Followed = { id: string; paper: Paper };
 type Draft = { variant: string; paper: Paper; spot: Spot; view: Comment['view'] };
-type Doing = (what: 'add' | 'reply' | 'stop' | 'back' | 'resolve', body: Record<string, unknown>) => Promise<string>;
+type Asked = { variant: string; spot: Spot; view: Comment['view']; text: string };
+type Doing = (what: 'reply' | 'stop' | 'back' | 'resolve', body: Record<string, unknown>) => Promise<string>;
 type Notes = {
   round: string;
+  design: Design | null;
   comments: Comment[];
   agent: CommentsNow['agent'];
+  known: boolean;
   on: boolean;
-  setOn: (on: boolean) => void;
+  setOn: (on: boolean, byKey?: boolean) => void;
+  from: RefObject<HTMLElement | null>;
+  keyed: boolean;
   draft: Draft | null;
   setDraft: (draft: Draft | null) => void;
   open: { id: string; paper: Paper; byItself?: boolean } | null;
   setOpen: (open: Notes['open']) => void;
+  add: (asked: Asked) => Promise<string>;
   act: Doing;
 };
 
 const NotesContext = createContext<Notes | null>(null);
 const NONE: Comment[] = [];
 
-export function useNotes(round: string, can: boolean) {
+type NotesFor = { round: string; can: boolean; design: Design | null; follow?: Followed; begun: (comment: Comment, paper: Paper, from: string) => Promise<void> };
+
+export function useNotes({ round, can, design, follow, begun }: NotesFor) {
   const { api } = useTools();
   const { data, load } = useAnswer<CommentsNow>(`comments?run=${encodeURIComponent(round)}`, 'runs');
-  const [on, setOn] = useState(false);
+  const [on, setPicking] = useState(false);
+  const [keyed, setKeyed] = useState(false);
+  const from = useRef<HTMLElement | null>(null);
+  const setOn: Notes['setOn'] = (next, byKey) => {
+    if (next) {
+      const held = document.activeElement as HTMLElement | null;
+      from.current = held && held !== document.body ? held : document.querySelector<HTMLElement>('.fb-main');
+      setKeyed(byKey || Boolean(held?.matches(':focus-visible')));
+    }
+    setPicking(next);
+  };
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState<Notes['open']>(null);
   const sent = useRef(new Map<string, Paper>());
   const comments = can ? (data?.comments ?? NONE) : NONE;
-  const act: Doing = async (what, body) => {
+  const trying = async (run: () => Promise<void>) => {
     try {
-      const { comment } = await api.post<{ comment?: Comment }>(what === 'add' ? 'comments' : `comments/${what}`, { runId: round, ...body });
-      if (comment && (what === 'add' || what === 'reply')) sent.current.set(comment.id, draft?.paper ?? open?.paper ?? 'light');
-      if (what === 'stop' || what === 'resolve') sent.current.delete(String(body.id));
-      await load();
+      await run();
       return '';
     } catch (e) {
       return e instanceof TypeError ? 'Flipbook didn’t answer. Try again in a moment.' : said(e);
     }
   };
+  const add: Notes['add'] = (asked) =>
+    trying(async () => {
+      const paper = draft?.paper ?? 'light';
+      const from = window.location.hash;
+      const { comment } = await api.post<{ comment: Comment }>('comments', newComment(design, round, asked));
+      if (design) return begun(comment, paper, from);
+      sent.current.set(comment.id, paper);
+      await load();
+    });
+  const act: Doing = (what, body) =>
+    trying(async () => {
+      const { comment } = await api.post<{ comment?: Comment }>(`comments/${what}`, { runId: round, ...body });
+      if (comment && what === 'reply') sent.current.set(comment.id, open?.paper ?? 'light');
+      if (what === 'stop' || what === 'resolve') sent.current.delete(String(body.id));
+      await load();
+    });
+  useEffect(() => {
+    if (follow) sent.current.set(follow.id, follow.paper);
+  }, [follow]);
   useEffect(() => {
     for (const c of comments) {
       const paper = sent.current.get(c.id);
@@ -58,11 +94,11 @@ export function useNotes(round: string, can: boolean) {
       sent.current.delete(c.id);
       if (!open && !draft && !on) setOpen({ id: c.id, paper, byItself: true });
     }
-  }, [comments]);
+  }, [comments, follow]);
   useEffect(() => {
     if (!can) setOn(false);
   }, [can]);
-  const notes: Notes = { round, comments, agent: data?.agent ?? null, on: on && can, setOn, draft, setDraft, open, setOpen, act };
+  const notes: Notes = { round, design, comments, agent: data?.agent ?? null, known: Boolean(data), on: on && can, setOn, from, keyed, draft, setDraft, open, setOpen, add, act };
   return {
     notes,
     count: (id: string) => countOn(comments, id),
@@ -89,7 +125,7 @@ type PinsProps = { card: Card; name: string; example: string; paper: Paper; widt
 
 export function Pins(props: PinsProps) {
   const notes = useContext(NotesContext);
-  return notes && props.card.id !== NOW && !props.card.away ? <PinsOn notes={notes} {...props} /> : null;
+  return notes && takesPins(props.card, notes.design) ? <PinsOn notes={notes} {...props} /> : null;
 }
 
 function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box, drawn }: PinsProps & { notes: Notes }) {
@@ -113,6 +149,13 @@ function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box
       notes.setOn(false);
     });
   }, [on, waiting, failed, card.id, paper, drawn]);
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!on) entered.current = false;
+    if (!on || waiting || failed || entered.current || document.activeElement?.tagName === 'IFRAME') return;
+    entered.current = true;
+    frameOf()?.focus({ preventScroll: true });
+  }, [on, waiting, failed]);
   useEffect(() => {
     if (waiting || failed || !spots.length) return;
     return designIn(frameOf())?.track(spots, setSeen);
@@ -139,9 +182,9 @@ function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box
 
   return (
     <div className="fb-pins" data-on={on || undefined}>
-      {on && <Leave run={() => notes.setOn(false)} />}
+      {on && <Leave run={() => { notes.setOn(false); notes.from.current?.focus({ preventScroll: true }); }} />}
       {open?.byItself && open.paper === paper && <span className="fb-pins-heard" role="status">{mine.find((c) => c.id === open.id)?.messages.at(-1)?.text}</span>}
-      {on && <p className="fb-pins-say" role="status">Click what you want changed</p>}
+      {on && <p className="fb-pins-say" role="status">{notes.keyed ? 'Arrow keys move, Enter picks what you want changed' : 'Click what you want changed'}</p>}
       {pins.map((pin) => {
         const comment = mine.find((c) => c.id === pin.key);
         if (pin.key !== DRAFT && !comment) return null;
@@ -166,7 +209,7 @@ function PinsOn({ notes, card, name, example, paper, width, waiting, failed, box
               <Face state={comment?.state} />
             </button>
             {shown && (
-              <Bubble left={opensLeft(pin, room)} quiet={comment ? open?.byItself : false} anchor={anchor} label={comment ? 'Comment' : 'New comment'} close={() => (comment ? notes.setOpen(null) : notes.setDraft(null))}>
+              <Bubble left={opensLeft(pin, room)} quiet={comment ? open?.byItself : false} anchor={anchor} label={comment ? 'Comment' : 'New comment'} from={notes.from} close={() => (comment ? notes.setOpen(null) : notes.setDraft(null))}>
                 {comment ? <Thread key={comment.id} notes={notes} comment={comment} /> : drafted && <NewOne notes={notes} draft={drafted} name={name} tag={card.tag} />}
               </Bubble>
             )}
@@ -183,7 +226,7 @@ function Face({ state }: { state?: Comment['state'] }) {
   return <MessageSquareText aria-hidden />;
 }
 
-function Bubble({ left, quiet, anchor, label, close, children }: { left: boolean; quiet?: boolean; anchor: string; label: string; close: () => void; children: ReactNode }) {
+function Bubble({ left, quiet, anchor, label, from, close, children }: { from: RefObject<HTMLElement | null>; left: boolean; quiet?: boolean; anchor: string; label: string; close: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -191,7 +234,7 @@ function Bubble({ left, quiet, anchor, label, close, children }: { left: boolean
     if (!quiet) (el.querySelector<HTMLElement>('textarea') ?? el).focus({ preventScroll: true });
     const pin = el.parentElement?.querySelector<HTMLElement>('.fb-pin');
     return () => {
-      if (el.contains(document.activeElement)) requestAnimationFrame(() => pin?.isConnected && pin.focus({ preventScroll: true }));
+      if (el.contains(document.activeElement)) requestAnimationFrame(() => (pin?.isConnected ? pin : from.current)?.focus({ preventScroll: true }));
     };
   }, []);
   return (
@@ -218,7 +261,7 @@ function Bubble({ left, quiet, anchor, label, close, children }: { left: boolean
   );
 }
 
-function Write({ label, placeholder, send, children }: { label: string; placeholder: string; send: (text: string) => Promise<string>; children?: (text: string) => ReactNode }) {
+function Write({ label, placeholder, help, send, children }: { label: string; placeholder: string; help?: string; send: (text: string) => Promise<string>; children?: (text: string) => ReactNode }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -237,7 +280,7 @@ function Write({ label, placeholder, send, children }: { label: string; placehol
   };
   return (
     <>
-      <Field label={label} rows={2} maxLength={TEXT_MOST} placeholder={placeholder} value={text} error={error} onChange={setText} onKeyDown={keys} />
+      <Field label={label} rows={2} maxLength={TEXT_MOST} placeholder={placeholder} help={help} value={text} error={error} onChange={setText} onKeyDown={keys} />
       <div className="fb-bubble-do">
         {children?.(text)}
         <Button look="main" busy={busy} disabled={!text.trim()} onClick={() => void go()}>Send</Button>
@@ -246,10 +289,11 @@ function Write({ label, placeholder, send, children }: { label: string; placehol
   );
 }
 
+const AS_NEW = 'Your change is drawn as a new option. This design stays as it is until you approve it.';
 const SETTINGS = () => addressOf(placeOf('settings', { tab: 'agent' }));
 
 function NewOne({ notes, draft, name, tag }: { notes: Notes; draft: Draft; name: string; tag: string }) {
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const [text, setText] = useState('');
   const head = (
     <header>
@@ -261,9 +305,9 @@ function NewOne({ notes, draft, name, tag }: { notes: Notes; draft: Draft; name:
     return (
       <>
         {head}
-        <Field label="What should change?" rows={2} maxLength={TEXT_MOST} value={text} onChange={setText} help={<>Connect Claude Code or Codex in <TextLink href={SETTINGS()}>Settings</TextLink> to have it done here.</>} />
+        <Field label="What should change?" rows={2} maxLength={TEXT_MOST} value={text} onChange={setText} help={<>{notes.design && `${AS_NEW} `}Connect Claude Code or Codex in <TextLink href={SETTINGS()}>Settings</TextLink> to have it done here.</>} />
         <div className="fb-bubble-do">
-          <Button look="main" icon={Copy} disabled={!text.trim()} onClick={() => void copy(elementRequest(name, tag, notes.round, draft.spot, text.trim()))}>Copy request</Button>
+          <ForAgent look="main" disabled={!text.trim()} onClick={() => void toAgent(notes.design ? designRequest(name, draft.spot, text.trim()) : elementRequest(name, tag, notes.round, draft.spot, text.trim()))} />
         </div>
       </>
     );
@@ -271,8 +315,8 @@ function NewOne({ notes, draft, name, tag }: { notes: Notes; draft: Draft; name:
   return (
     <>
       {head}
-      <Write label="What should change?" placeholder="Make this smaller" send={async (asked) => {
-        const wrong = await notes.act('add', { variant: draft.variant, spot: draft.spot, view: draft.view, text: asked });
+      <Write label="What should change?" placeholder="Make this smaller" help={notes.design ? AS_NEW : undefined} send={async (asked) => {
+        const wrong = await notes.add({ variant: draft.variant, spot: draft.spot, view: draft.view, text: asked });
         if (!wrong) notes.setDraft(null);
         return wrong;
       }} />

@@ -6,13 +6,15 @@ import { parseSync } from 'oxc-parser';
 import { onceEach, readStamped, stampOf, stampRead, underFolder } from '../fileStamp.js';
 import { scanForImports } from '../scan/scan.js';
 import { same, APP_ENV, appSetup } from './files.js';
-import { jsonIn, slash } from '../paths.js';
+import { checkOwnSheet } from './ownFiles.js';
+import { jsonIn, realPath, slash, within } from '../paths.js';
 
 export const STYLE = /\.(?:css|s[ac]ss)$/i;
 export const MODULE_STYLE = /\.module\.(?:css|s[ac]ss)$/i;
 
 const POSTCSS = ['postcss.config.js', 'postcss.config.mjs', 'postcss.config.cjs'];
 const BUNDLER = ['vite.config.ts', 'vite.config.js', 'vite.config.mjs', 'vite.config.mts', 'webpack.config.js', 'webpack.config.cjs', 'rsbuild.config.ts', 'rsbuild.config.js'];
+const NEXT = ['next.config.ts', 'next.config.js', 'next.config.mjs', 'next.config.mts'];
 const HELPER = fileURLToPath(new URL('./appStyles.mjs', import.meta.url));
 const HELPER_IDLE_MS = 600000;
 const HELPER_JOB_MS = 60000;
@@ -41,8 +43,10 @@ function dirStamp(dir) {
   return `${count}:${latest}`;
 }
 
-const packageRoot = (file, app) => {
-  for (let dir = path.dirname(file); ; dir = path.dirname(dir)) {
+const isOwn = (file, root) => Boolean(root) && (within(root, file) || within(realPath(root) ?? root, realPath(file) ?? file));
+export const packageRoot = (file, app, root) => {
+  if (isOwn(file, root) && !within(app, root)) return app;
+  for (let dir = path.dirname(isOwn(file, root) ? root : file); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
     if (same(dir, app) || path.dirname(dir) === dir) return app;
   }
@@ -124,7 +128,7 @@ function helper(cwd) {
   return made;
 }
 
-const CONFIGS = [...POSTCSS, 'tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts', 'package.json', ...BUNDLER, ...APP_ENV];
+const CONFIGS = [...POSTCSS, 'tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts', 'package.json', ...BUNDLER, ...NEXT, ...APP_ENV];
 const withoutComments = (text) => text.replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ''));
 export function appSettings(dir) {
   const out = new Set(CONFIGS.map((n) => path.join(dir, n)));
@@ -199,9 +203,11 @@ function sassPrefix(file, text) {
   return found;
 }
 
+export const bundlerConfigs = (dir) => [...BUNDLER, ...NEXT].map((n) => path.join(dir, n));
+
 const LOADS_SASS = /@(?:use|import|forward)\b/;
-function bundlerSass(file, app) {
-  const dir = packageRoot(file, app);
+function bundlerSass(file, app, root) {
+  const dir = packageRoot(file, app, root);
   const config = BUNDLER.map((n) => path.join(dir, n)).find((f) => fs.existsSync(f));
   const text = config ? fs.readFileSync(config, 'utf8') : '';
   const given = text.includes('additionalData') ? sassPrefix(config, text) : null;
@@ -213,24 +219,28 @@ function bundlerSass(file, app) {
   return { ...(given ? { sassBefore: given } : {}), sassAliases: aliases };
 }
 
-function sassSetup(file, app, setup) {
+function sassSetup(file, app, root) {
   if (!/\.s[ac]ss$/i.test(file)) return {};
   const rel = slash(path.relative(app, file));
-  const at = Object.entries(setup.sass ?? {}).find(([dir]) => rel.startsWith(dir))?.[1];
-  return at ? { sassBefore: at.before, sassAliases: Object.fromEntries(Object.entries(at.aliases ?? {}).map(([k, v]) => [k, path.join(app, v)])) } : bundlerSass(file, app);
+  const at = Object.entries(appSetup(root).sass ?? {}).find(([dir]) => rel.startsWith(dir))?.[1];
+  return at ? { sassBefore: at.before, sassAliases: Object.fromEntries(Object.entries(at.aliases ?? {}).map(([k, v]) => [k, path.join(app, v)])) } : bundlerSass(file, app, root);
 }
 
 const SETTINGS = /(?:config|preset|plugin|theme)[\w.-]*\.[cm]?[jt]s$/i;
 const made = new Map();
 const MOST_MADE = 600;
 export function compiled(job, file, { app, root, limit, once = onceEach() }) {
+  if (isOwn(file, root)) {
+    if (job !== 'styles') throw new Error(`${slash(path.relative(root, file))} is styles written as code, which only the app's own files can be.`);
+    checkOwnSheet(file, { app, root });
+  }
   const dirAt = (dir) => once(`dir ${dir}`, () => dirStamp(dir));
-  const extra = job === 'styles' ? sassSetup(file, app, appSetup(root)) : {};
+  const extra = job === 'styles' ? sassSetup(file, app, root) : {};
   const key = JSON.stringify([job, file, root, extra]);
   const had = made.get(key);
   if (had && [...had.stamps].every(([f, at]) => stampOf(f) === at) && [...had.dirs].every(([d, at]) => dirAt(d) === at)) return had.job;
   const began = Date.now();
-  const cwd = packageRoot(file, app);
+  const cwd = packageRoot(file, app, root);
   if (had && [...had.stamps].some(([f, at]) => f !== file && SETTINGS.test(path.basename(f)) && stampOf(f) !== at)) retire(cwd);
   const entry = { stamps: new Map([[file, stampOf(file)]]), dirs: new Map() };
   const before = new Map(job === 'styles' && readsStyles(cwd) ? [...new Set([app, cwd, root])].map((d) => [d, dirAt(d)]) : []);
@@ -253,16 +263,16 @@ export function compiled(job, file, { app, root, limit, once = onceEach() }) {
 }
 
 const readsStyles = (dir) => POSTCSS.some((n) => fs.existsSync(path.join(dir, n))) || hasTailwindVite(dir);
-const needsHelper = (file, app, once) => {
+const needsHelper = (file, app, root, once) => {
   if (/\.s[ac]ss$/i.test(file)) return true;
-  const cwd = once(`root ${path.dirname(file)}`, () => packageRoot(file, app));
+  const cwd = once(`root ${path.dirname(file)}`, () => packageRoot(file, app, root));
   return once(`styles ${cwd}`, () => readsStyles(cwd));
 };
 
 export const isAppStyle = (file) => STYLE.test(file) && !MODULE_STYLE.test(file);
 
 export async function appStyleText(file, { app, root, limit, once = onceEach() }) {
-  if (needsHelper(file, app, once)) return compiled('styles', file, { app, root, limit, once });
+  if (needsHelper(file, app, root, once)) return compiled('styles', file, { app, root, limit, once });
   const { value, stamp } = readStamped(file);
   return { css: value, stamps: new Map([[file, stamp]]) };
 }

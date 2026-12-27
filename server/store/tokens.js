@@ -144,7 +144,7 @@ export function saveTokens(raw, { replaceBroken = false } = {}) {
   if (wrong) throw new HttpError(400, `Flipbook did not save the tokens: ${wrong.text}`);
   const dangling = now.broken ? [] : added.filter((p) => p.code === 'alias-missing');
   if (dangling.length) throw new HttpError(400, `Flipbook did not save the tokens: ${dangling.slice(0, 3).map((p) => p.text).join(' ')}${dangling.length > 3 ? ` And ${dangling.length - 3} more.` : ''} Set the tokens they point to, or point them at tokens that exist.`);
-  if (now.broken) writeText(brokenTokensFile(), readText(tokensFile()) ?? '');
+  if (now.broken || now.raw === null || typeof now.raw !== 'object' || Array.isArray(now.raw)) writeText(brokenTokensFile(), readText(tokensFile()) ?? '');
   writeJson(tokensFile(), raw);
   compileTokens();
 }

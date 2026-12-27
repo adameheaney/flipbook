@@ -34,7 +34,7 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: u
     return kept.data as T;
   }
   const data = await res.json().catch(() => ({ error: `Request failed (${res.status})` }));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), data.skip ? { skip: data.skip } : {});
   const etag = res.headers.get('ETag');
   if (get && etag) {
     answers.delete(path);

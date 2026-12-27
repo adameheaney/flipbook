@@ -1,3 +1,5 @@
+import { isSingle, type SingleKeys } from './singleKeys.ts';
+
 export type Shortcut = { keys: string; label: string; stage?: boolean; typing?: boolean; run: () => void };
 type Key = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
@@ -7,6 +9,17 @@ export function comboOf(e: Key): string {
   return [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey && (e.key.length > 1 || e.ctrlKey || e.metaKey) ? 'Shift' : '', key].filter(Boolean).join('+');
 }
 
+const TURNS: Record<string, 'undo' | 'redo'> = { 'Ctrl+Z': 'undo', 'Ctrl+Shift+Z': 'redo', 'Ctrl+Y': 'redo' };
+export function turnOf(e: Key, text: string | null, saved: string) {
+  const turn = TURNS[comboOf(e)];
+  return text === null || (text === saved && turn === 'undo') ? turn : undefined;
+}
+
+export function pressTurn(el: EventTarget, way: 'undo' | 'redo'): boolean {
+  const key = { key: way === 'undo' ? 'z' : 'y', ctrlKey: true, bubbles: true, cancelable: true };
+  return !el.dispatchEvent(new KeyboardEvent('keydown', key));
+}
+
 const NOT_TYPED = /^(button|checkbox|radio|range|color|file|submit|reset)$/;
 export const isTyping = (el: unknown) => {
   const x = el as { tagName?: string; type?: string; isContentEditable?: boolean } | null;
@@ -14,14 +27,15 @@ export const isTyping = (el: unknown) => {
 };
 const moves = (e: KeyboardEvent) => (e.target as { type?: string } | null)?.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key);
 
-export function createShortcuts(covered: () => boolean = () => false, away: () => boolean = () => false) {
+export function createShortcuts(covered: () => boolean = () => false, away: () => boolean = () => false, singles?: Pick<SingleKeys, 'get' | 'subscribe'>) {
   const lists: Shortcut[][] = [];
   const listeners = new Set<() => void>();
   let known: Shortcut[] = [];
   const tell = () => {
-    known = lists.flat();
+    known = lists.flat().filter((s) => !singles || singles.get() || !isSingle(s.keys));
     listeners.forEach((fn) => fn());
   };
+  singles?.subscribe(tell);
   return {
     get: () => known,
     subscribe(fn: () => void) {

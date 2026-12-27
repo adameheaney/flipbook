@@ -7,7 +7,7 @@ export const NOW = 'now';
 const PUT_AWAY = { '': '', dismissed: 'dismissed', unpicked: 'not picked' };
 export type CardState = 'ready' | 'drawing' | 'broken' | 'cut';
 export type Away = '' | 'dismissed' | 'unpicked';
-export type Found = { text: string; cells?: string[] };
+export type Found = { text: string; rule?: string; cells?: string[] };
 export type Card = { id: string; tag: string; name: string; idea: string; state: CardState; dir: string; mark: string; away: Away; error: string; found?: Found[] };
 
 export const tagOf = (c: Card) => (c.away === 'unpicked' ? `${c.tag}, not picked` : c.tag);
@@ -65,7 +65,8 @@ export function cardsOf(run: Run | undefined, artifact: Artifact | undefined, pa
 export function putAside(run: Run, last: Variant[], past: Variant[] | null): Variant[] {
   if (past) return past;
   const here = new Set(run.variants.map((v) => v.id));
-  return last.filter((v) => !here.has(v.id)).map((v) => ({ ...v, left: v.left ?? (run.approved ? 'unpicked' : 'dismissed') }));
+  const once = new Map(last.filter((v) => !here.has(v.id)).map((v) => [v.id, v]));
+  return [...once.values()].map((v) => ({ ...v, left: v.left ?? (run.approved ? 'unpicked' : 'dismissed') }));
 }
 
 export function questionsOf(run: Run | undefined): Decision[] {
@@ -76,10 +77,10 @@ export function questionsOf(run: Run | undefined): Decision[] {
 
 export const inQuestion = (cards: Card[], q: Decision | undefined) => (q ? cards.filter((c) => c.id === NOW || q.options.includes(c.id)) : cards);
 
-export function firstCard(cards: Card[], run: Run | undefined): string {
+export function firstCard(cards: Card[], run: Run | undefined, picked = ''): string {
   if (run?.approved && cards.some((c) => c.id === run.approved)) return run.approved;
   const mine = cards.filter((c) => c.id !== NOW && !c.away);
-  return (mine.find((c) => c.state === 'ready') ?? mine[0] ?? cards[0])?.id ?? '';
+  return (mine.find((c) => c.id === picked) ?? mine.find((c) => c.state === 'ready' && isAgentsPick(run, c.id)) ?? mine.find((c) => c.state === 'ready') ?? mine[0] ?? cards[0])?.id ?? '';
 }
 
 const ALL_LIVE = 8;

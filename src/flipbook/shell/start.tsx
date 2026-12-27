@@ -6,6 +6,7 @@ import '../base.css';
 import '../ui/ui.css';
 import './shell.css';
 import '../flip/flip.css';
+import '../flip/share.css';
 import '../item/item.css';
 import '../tokens/tokens.css';
 import '../activity/activity.css';
@@ -16,11 +17,13 @@ import '../settings/settings.css';
 import '../help/help.css';
 import '../search/search.css';
 import '../sync/sync.css';
+import './forced.css';
 import { createSync } from '../sync/syncing';
 import { tunedList } from '../../tuning';
 import { picksNow } from '../flip/picks';
 import { createTunes } from '../item/tunes';
-import { createLook } from '../flip/look';
+import { createLook, followApp } from '../flip/look';
+import { modesOf } from '../tokens/contrast';
 import type { Tools } from './context';
 import { createToasts } from '../ui';
 import type { AgentsNow, Status } from '../agents/connect';
@@ -35,11 +38,14 @@ import { go } from './useAddress';
 import { Shell } from './Shell';
 import { createQuiet } from './quiet';
 import { createShortcuts } from './shortcuts';
+import { createSingleKeys } from './singleKeys';
+import { createAgentApp } from './agentApps';
 import { createTeller } from './teller';
 import { createTheme } from './theme';
 import { setDesignKeys } from '../../designs/client';
 import { createFailures } from '../flip/failures';
 import { createCheer } from './cheer';
+import { createDoors } from './doors';
 import { createUndoing } from './undoing';
 
 export function startShell(env: Env, box = document.getElementById('root')!) {
@@ -66,14 +72,18 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
       if (place.item === from) go({ ...place, item: to }, { replace: true });
     },
   });
+  const theme = createTheme(document.documentElement, localStorage, matchMedia('(prefers-color-scheme: dark)'));
+  const singleKeys = createSingleKeys(localStorage);
   const tools: Tools = {
     live,
     toasts,
     undoing,
     cheer: createCheer(),
+    doors: createDoors(),
     failures: createFailures(),
-    shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]'))),
-    look: createLook(localStorage),
+    shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]')), singleKeys),
+    singleKeys,
+    look: createLook(localStorage, followApp({ get: theme.shown, subscribe: theme.subscribe }, { hasDark: () => modesOf(live.get().project?.tokens.flat ?? []).length > 1, subscribe: live.subscribe })),
     tunes,
     teller,
     drafts: createDrafts(sessionStorage, () => live.get().workspace?.current.root ?? ''),
@@ -89,16 +99,20 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     quiet: createQuiet(() => env.get('runs/quiet')),
     api: { get: env.get, post: env.post, put: env.put },
     start,
+    agentApp: createAgentApp(localStorage),
     news: createNews(localStorage),
-    theme: createTheme(document.documentElement, localStorage, matchMedia('(prefers-color-scheme: dark)')),
+    theme,
   };
   new MutationObserver(tools.theme.putBack).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const tellKeys = () => setDesignKeys(tools.shortcuts.get().map((s) => s.keys));
   tools.shortcuts.subscribe(tellKeys);
   tellKeys();
+  const showSingles = () => document.documentElement.toggleAttribute('data-single-keys-off', !singleKeys.get());
+  singleKeys.subscribe(showSingles);
+  showSingles();
   const press = (e: KeyboardEvent) => void tools.shortcuts.press(e);
   window.addEventListener('keydown', press);
-  const elsewhere = (e: StorageEvent) => tools.news.reread(e.key);
+  const elsewhere = (e: StorageEvent) => [tools.news, singleKeys].forEach((kept) => kept.reread(e.key));
   window.addEventListener('storage', elsewhere);
   let noted = '';
   const note = () => {

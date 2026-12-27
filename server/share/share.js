@@ -58,6 +58,7 @@ function chosen(ask) {
   const name = S.checkName(ask?.name);
   const variant = ask.runId ? text(ask.variant, 40).toLowerCase() : '';
   const at = ask.runId ? S.variantDir(ask.runId, variant) : S.artifactDir(kind, name);
+  S.refuseOutside(at);
   const dir = path.relative(S.getRoot(), at).replace(/\\/g, '/');
   const vars = Object.fromEntries(packVars(ask.vars).split(';').filter(Boolean).map((pair) => {
     const cut = pair.indexOf(':');

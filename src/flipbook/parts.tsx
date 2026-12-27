@@ -12,6 +12,7 @@ import { BookOpen, Check, Compass, ExternalLink, Laptop, ListChecks, Moon, Plus,
 
 const toasts = createToasts();
 const nothing = () => {};
+const LONG = `Use Flipbook: fix these in my design, and tell me before you change how anything looks.\n\n${Array.from({ length: 24 }, (_, i) => `- Line ${i + 1}: the text on the card is hard to read on its background.`).join('\n')}`;
 
 const Part = ({ name, about, children }: { name: string; about: string; children: ReactNode }) => (
   <section>
@@ -45,7 +46,7 @@ function Buttons({ gray }: { gray?: boolean }) {
 
 function Parts() {
   const [dark, setDark] = useState(false);
-  const [tab, setTab] = useState<'details' | 'rounds' | 'versions'>('details');
+  const [show, setShow] = useState<'one' | 'all'>('one');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [size, setSize] = useState('laptop');
   const [chip, setChip] = useState('hover');
@@ -91,8 +92,7 @@ function Parts() {
       </Part>
       <Part name="Tabs and choices" about="One of a few. Arrow keys move between them.">
         <Line>
-          <Segments label="Panel" panel="parts-panel" value={tab} onChange={setTab} options={[{ id: 'details', label: 'Details' }, { id: 'rounds', label: 'Rounds', count: 4 }, { id: 'versions', label: 'Versions', count: 2 }]} />
-          <span id="parts-panel" role="tabpanel" aria-labelledby={`parts-panel-${tab}`} className="parts-said">Showing {tab}</span>
+          <Segments label="Show" value={show} onChange={setShow} options={[{ id: 'one', label: 'One at a time' }, { id: 'all', label: 'All' }]} />
         </Line>
         <Line gray>
           <Segments label="Design theme" value={theme} onChange={setTheme} options={[{ id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }]} />
@@ -142,6 +142,8 @@ function Parts() {
       <Part name="Message" about="Says what just happened. It waits while you point at it.">
         <Line>
           <Button onClick={() => toasts.show({ text: 'Copied. Paste it in your agent’s chat' })}>Plain</Button>
+          <Button onClick={() => toasts.show({ text: 'Address copied', detail: 'http://127.0.0.1:5199/mcp' })}>With what was copied</Button>
+          <Button onClick={() => toasts.show({ text: 'Copied. Paste it in your agent’s chat', detail: LONG })}>Copied, a long one</Button>
           <Button onClick={() => toasts.show({ text: 'Dismissed', action: { label: 'Undo', run: nothing } })}>With Undo</Button>
           <Button onClick={() => toasts.show({ text: 'Couldn’t save that. Nothing changed.', bad: true, action: { label: 'Try again', run: nothing } })}>Went wrong</Button>
         </Line>

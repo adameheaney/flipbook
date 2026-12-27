@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as S from '../store.js';
 import { atomically } from '../history/history.js';
 import { handOver } from '../app/guide.js';
-import { startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
+import { appStart, startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
 import { refuseDismissed } from '../rounds/dropped.js';
 import { recommendAsk, wantsRecommend } from '../rounds/recommend.js';
 import { promptParts, tokenRequestText } from '../rounds/context.js';
@@ -14,13 +14,14 @@ import { cleanPlan } from '../rounds/roundPlan.js';
 import { announceInApp, canDraw, checkerReady, getSelection, openInAppConfirmed } from './agentState.js';
 import { isItemKind, isWide, nounOf } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
+import { rulesToAnswer } from '../checks/ruleEffect.js';
 import { reviewAnswer } from './housekeeping.js';
 import { cleanFlavors, findDirection, variantCount, allDirections, MAX_FLAVORS } from '../directions/flavors.js';
 import { cleanDecisions, decisionsSummary, isDecisionRound, approveRefusal } from '../rounds/decisions.js';
-import { alreadyReplaced, replacedFrom } from '../app/redesigns.js';
 import { ANSWER_LIMIT, sizeOf, fitParts, joinParts } from './answerSize.js';
 import { entryLine, tokenManual, manual } from './guide.js';
-import { inApp } from '../host.js';
+import { canShoot, inApp } from '../host.js';
+import { scenesWith } from '../versions/tried.js';
 import { notDrawing, notOpen, openFlipbook, reloadIt, viewUrl, kindOf, ok, fail, folderWord } from './kit.js';
 import { tunedFor, withNote, withTuning } from './selection.js';
 
@@ -93,7 +94,7 @@ function startTokensRound(args) {
     variants: ids,
     ...(picks.length ? { refines: picks.map((p) => `variant ${p.variant.toUpperCase()} of ${p.runId}`) } : {}),
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
-    next: `Choose the tokens the request means and, unless the brief says Flipbook draws its specimen sheet, a showcase, then write tokens.json (and showcase.txt) in ${ids.length === 1 ? 'the variant\'s folder' : `each of the ${ids.length} variants' folders`} (folders) and call flipbook_write_variant (runId ${run.id}, variant ${ids.join(', ')})${ids.length > 1 ? ', with the plan on the first' : ''}. Then flipbook_checks.`,
+    next: `Choose the tokens the request means and, unless the brief says Flipbook draws its specimen sheet, a showcase, then write tokens.json (and showcase.txt) in ${ids.length === 1 ? 'the variant\'s folder' : `each of the ${ids.length} variants' folders`} (folders) and call flipbook_write_variant (runId ${run.id}, variant ${ids.join(', ')})${ids.length > 1 ? ', with the plan on the first' : ''}. Then flipbook_checks, and look at each one in light and dark (view, in its answer) before you show the person.`,
     folders: Object.fromEntries(ids.map((id) => [id, folderWord(S.variantDir(run.id, id))])),
     brief: 'The next text is the brief: the product description and design brief when written, every token with its values and what it reaches, the approved items with their examples and states, and the request. How a tokens round works follows it.',
     ...(fitted.cut.length ? { leftOut: `${LEFT_OUT} ${fitted.cut.join('; ')}. Each place in the brief says how to read it.` } : {}),
@@ -103,8 +104,8 @@ function startTokensRound(args) {
 const LEFT_OUT = `To keep this answer under ${ANSWER_LIMIT.toLocaleString('en-US')} characters, the brief leaves out`;
 export const LEAD_ROOM = 2500;
 
-function fitBrief(parts) {
-  return fitParts(parts, (texts) => sizeOf(texts), ANSWER_LIMIT - LEAD_ROOM);
+function fitBrief(parts, beside) {
+  return fitParts(parts, (texts) => sizeOf(texts), ANSWER_LIMIT - LEAD_ROOM - sizeOf(beside));
 }
 
 const STARTED_NOTE = 'Flipbook shows the person a notice that the round started, with an Open button; it does not leave the page they are on. Open it for them with flipbook_open only when they ask.';
@@ -137,20 +138,8 @@ export async function startRound(args) {
   if (hidden) return fail(hidden);
   const refining = picks.length > 0 || Boolean(args.fromCurrent);
   const count = asked ? asked.decisions.reduce((n, d) => n + d.options.length, 0) : Math.max(1, Math.min(4, Number(args.count) || Math.max(variantCount(flavors, allDirections()), refining || isWide(kind) ? 1 : DEFAULT_NEW_VARIANTS)));
-  const linked = fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
-  if (linked && !linked.access) args = { ...args, replaces: args.replaces || `${linked.file}#${linked.export}`, fromCurrent: false };
-  if (linked && S.repoRoot() && !fs.existsSync(path.join(S.repoRoot(), linked.file))) return fail(`${name} shows the app's ${linked.file}, which the app no longer has. When it moved, flipbook_library with action "add" and no ids follows it. Otherwise put the last design back with flipbook_restore_version, then start this round again.`);
-  let replaces = null;
-  if (args.replaces) {
-    if (!S.repoRoot()) return fail('No app is connected, so there is no component to replace. Leave replaces out.');
-    if (kind !== 'component' && !linked) return fail('replaces is for a component of the connected app. A scene draws the app\'s page by importing its parts from "@app/...".');
-    replaces = replacedFrom(args.replaces, name, { app: S.repoRoot(), root: S.getRoot() });
-    if (replaces.error) return fail(replaces.error);
-    const taken = alreadyReplaced(replaces, name, S.getRoot());
-    if (taken) return fail(taken);
-    const scene = kind !== 'page' && S.listArtifacts().find((a) => a.kind === 'page' && a.spec.link?.file === replaces.file && a.spec.link.export === replaces.export);
-    if (scene) return fail(`${replaces.file} (${replaces.export}) is what the scene ${scene.name} shows. To redesign it, start the round on that scene.`);
-  }
+  const { replaces, fromCurrent, error } = appStart(kind, name, args);
+  if (error) return fail(error);
   let created = false;
   if (!fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json'))) {
     await atomically(() => S.createArtifact(kind, name, String(args.description || '').slice(0, 400)));
@@ -164,7 +153,7 @@ export async function startRound(args) {
     count,
     picks,
     instruction: String(args.instruction || ''),
-    fromCurrent: Boolean(args.fromCurrent),
+    fromCurrent,
     flavors,
     created,
     ...(asked ? { decisions: args.decisions } : {}),
@@ -176,7 +165,8 @@ export async function startRound(args) {
   const parts = promptParts({ ...now, count });
   const at = parts.findIndex((p) => p.order === 4);
   if (manualText) parts.splice(at < 0 ? parts.length : at, 0, { text: manualText, short: '', order: 3.5, label: MANUAL });
-  const fitted = fitBrief(parts);
+  const shownIn = kind === 'component' ? inScenes(name) : {};
+  const fitted = fitBrief(parts, shownIn);
   const sendManual = Boolean(manualText) && !fitted.cut.includes(MANUAL);
   const prompt = joinParts(fitted.kept.filter((p) => p.label !== MANUAL));
   const leftOut = fitted.cut.filter((c) => c !== MANUAL);
@@ -191,6 +181,7 @@ export async function startRound(args) {
     ...(replaces ? { replaces: `${replaces.file}, export ${replaces.export}. Once approved, ${kind === 'page' ? 'the scene shows it in place of the app\'s own' : 'it takes that component\'s place everywhere in Flipbook'}; the app is not changed` } : {}),
     revises: base ? 'a design: each folder starts with its files, so edit only what the request changes' : null,
     ...(base && revisedView(now) ? { revisesView: revisedView(now) } : {}),
+    ...shownIn,
     app: tabs ? STARTED_NOTE : checkerReady() ? `${notOpen()}: it checks the round in the background; ask the person to ${openFlipbook()} to see it` : `${notOpen()}: ask the person to ${openFlipbook()} to see the round. ${notDrawing()}`,
     ...(isDecisionRound(now) ? { decisions: decisionsSummary(now).decisions } : {}),
     next: isDecisionRound(now)
@@ -202,7 +193,14 @@ export async function startRound(args) {
   }, [{ type: 'text', text: prompt }, ...(sendManual ? [{ type: 'text', text: manualText }] : [])]);
 }
 
-const roundViews = (run) => (!isItemKind(run.kind) ? [] : run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id })));
+function inScenes(name) {
+  const scenes = scenesWith(name);
+  if (!scenes.length) return {};
+  const said = scenes.length > 6 ? `${scenes.slice(0, 6).join(', ')} and ${scenes.length - 6} more` : scenes.join(', ');
+  return { inScenes: `This round's page shows the person each ready option inside these approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.${canShoot() ? ` To see one yourself, give flipbook_screenshot in: "${scenes[0]}".` : ''}` };
+}
+
+const roundViews = (run) => run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }));
 
 const itemViews = ({ kind, name }) => (fs.existsSync(path.join(S.artifactDir(kind, name), `${name}.tsx`)) ? [viewUrl({ kind, name })] : []);
 
@@ -249,11 +247,13 @@ export async function writeVariant(args) {
   const run = S.getRun(runId);
   const v = run.variants.find((x) => x.id === variant);
   const lint = currentFindings(v.warnings).map((w) => ({ file: w.file, rule: w.rule, text: w.text }));
+  const unsaid = rulesToAnswer(run.kind, run.name, S.readJson(path.join(S.variantDir(runId, variant), 'spec.json'), {}));
   return ok({
     runId,
     variant,
     status: v.status,
     lint,
+    ...(unsaid.length ? { rulesNotSaid: { ids: unsaid, what: 'Flipbook cannot fully check these rules, and spec.json says nothing about them, or only what it said before the rule changed. Say in one new line each, in "rules" in spec.json, how this design follows them, then call this again.' } } : {}),
     view: viewUrl({ kind: run.kind, name: run.name, runId, variant }),
     ...(unchanged ? { unchanged: 'Its code is the same as the design this round revises: if you meant to change it, check that your edits were saved in its folder.' } : {}),
     ...said,
@@ -269,6 +269,13 @@ const brokenElsewhere = (files) => {
   return `It cannot be drawn yet: ${names.join(', ')} ${names.length === 1 ? 'does' : 'do'} not compile (${files.join(', ')}). That is outside this variant, so writing it again does not fix it; the design draws once ${names.length === 1 ? 'that compiles' : 'those compile'}.`;
 };
 
+const MOST_CHANGES = 12;
+const removals = (changes) => {
+  const gone = changes.filter((c) => /^Removes token /.test(c)).length;
+  return gone ? `, ${gone} of them ${gone === 1 ? 'a removal' : 'removals'}` : '';
+};
+export const changesWords = (changes = []) => (changes.length > MOST_CHANGES ? { changes: `${changes.length} token changes${removals(changes)}. flipbook_read with runId and variant lists each.` } : { changes });
+
 function writeTokensVariant(runId, variant, args) {
   if (args.reply !== undefined) return fail(`flipbook_write_variant takes no reply: write tokens.json (and showcase.txt) in the variant's folder, ${folderWord(S.variantDir(runId, variant))}, then call it with runId and variant.`);
   finishTokenVariant(runId, variant, { notes: args.notes, plan: args.plan });
@@ -278,10 +285,11 @@ function writeTokensVariant(runId, variant, args) {
     runId,
     variant,
     status: v?.status,
-    changes: v?.changes || [],
+    ...changesWords(v?.changes),
     showcase: (derived.showcase || []).map(entryLine),
     ...(v?.error ? { error: v.error } : {}),
-    ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : {}),
+    ...(v?.status === 'ready' ? { view: viewUrl({ kind: 'tokens', runId, variant }) } : {}),
+    ...(S.getRun(runId).specimen ? { found: [...specimenContrastWords(v?.specimenContrast), ...missingWords(S.getRun(runId), v)] } : missingWords(S.getRun(runId), v).length ? { found: missingWords(S.getRun(runId), v) } : {}),
     next: S.getRun(runId).specimen ? SPECIMEN_NEXT : canDraw() ? 'The app draws the showcase with it and checks it now. Call flipbook_checks for what it found.' : notDrawing(),
   });
 }
@@ -294,8 +302,8 @@ export function tokenCheckWords(run, v) {
   const label = (i) => (entries[i] ? `${i + 1} (${entries[i].kind === 'page' ? 'scene' : entries[i].kind} ${entries[i].name} ${entries[i].view})` : String(i + 1));
   const c = v.tokenChecks;
   if (v.status !== 'ready') return v.error ? [`Not checked: ${v.error}`] : [`Not checked: the variant is ${v.status}.`];
-  if (!c) return run.specimen ? [...specimenContrastWords(v.specimenContrast), ...missingWords(run, v)] : ['Not checked yet.'];
-  const out = [];
+  if (!c) return run.specimen ? [...specimenContrastWords(v.specimenContrast), ...missingWords(run, v)] : ['Not checked yet.', ...missingWords(run, v)];
+  const out = missingWords(run, v);
   if (c.unchanged?.length) out.push(`It does not visibly change showcase ${c.unchanged.length === 1 ? 'entry' : 'entries'} ${c.unchanged.map(label).join(', ')}: replace ${c.unchanged.length === 1 ? 'it' : 'them'} with entries where the change shows, or leave ${c.unchanged.length === 1 ? 'it' : 'them'} if that is the point.`);
   for (const f of c.findings || []) out.push(`Entry ${label(f.entry)}, ${f.theme}: ${f.text}${f.rule ? ` (${f.rule})` : ''}`);
   if (!out.length) out.push('Every showcase entry changes and nothing failed, in light and dark.');
@@ -318,7 +326,7 @@ export async function approve(args) {
   }
   const fromCanvas = args.knobs === undefined ? tunedFor(runId, variant) : null;
   const knobs = args.knobs !== undefined ? args.knobs || {} : fromCanvas?.knobs || {};
-  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs));
+  const { removed, tuned, carried = [] } = await atomically(() => S.approveVariant(runId, variant, knobs), { runIds: [runId] });
   const letters = removed.map((id) => id.toUpperCase()).join(', ');
   return ok({ approved: `${run.kind} ${run.name}, variant ${variant.toUpperCase()}`, kept: designKept(run), ...learnedFrom(run), ...(tuned.length ? { tuned: `Baked in${fromCanvas ? ' the values the person tuned on the canvas' : ''}: ${tuned.join(', ')}.` } : {}), ...(carried.length ? { examples: `Flipbook kept the person's own examples, which this variant did not have as they are now: ${carried.join(', ')}. See that the design draws them.` } : {}), ...(removed.length ? { removed: `The round's other ${removed.length === 1 ? 'variant' : 'variants'} (${letters}) ${removed.length === 1 ? 'is' : 'are'} not picked, so ${removed.length === 1 ? 'it leaves' : 'they leave'} the round: it is decided. ${removed.length === 1 ? 'Its' : 'Their'} files stay until the person deletes them or runs Clean up.` } : {}) });
 }
@@ -334,14 +342,14 @@ export const SCREENS = ['home', 'tokens', 'rules'];
 export async function open(args) {
   let target;
   if (args.screen && !SCREENS.includes(String(args.screen))) return fail('screen is one of home, tokens or rules.');
-  const tokenRound = args.runId && !args.name ? S.getRun(S.checkRunId(String(args.runId))) : null;
-  if (tokenRound?.kind === 'tokens') target = { screen: 'tokens', round: tokenRound.id };
+  const run = args.runId ? S.getRun(S.checkRunId(String(args.runId))) : null;
+  if (run) target = run.kind === 'tokens' ? { screen: 'tokens', round: run.id } : { kind: run.kind, name: run.name, round: run.id };
   else if (args.screen) target = { screen: String(args.screen) };
-  else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)), ...(args.runId ? { round: S.checkRunId(String(args.runId)) } : {}) };
-  else return fail('Say what to open: kind and name (and runId for a round), the runId of a tokens round, or screen ("home", "tokens", "rules").');
+  else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)) };
+  else return fail('Say what to open: kind and name for an item, runId for a round, or screen ("home", "tokens", "rules").');
   const there = (now) => Boolean(now) && (target.screen ? now.screen === target.screen && (!target.round || now.round === target.round) : now.kind === target.kind && now.name === target.name);
   const { tabs, shown } = await openInAppConfirmed(target, there);
-  const views = target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
+  const views = run?.kind === 'tokens' ? roundViews(run) : target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
   const view = views.length ? `\nIts own page${views.length > 1 ? 's' : ''}, to see it yourself: ${views.join(' ')}` : '';
   if (!tabs) return ok(`${notOpen()}. Ask the person to ${openFlipbook()}.${view}`);
   return ok(`${shown ? 'It is showing in Flipbook.' : `Asked ${inApp() ? 'Flipbook to show it, but it did not report' : `${tabs} Flipbook tab(s) to show it, but none reported`} getting there within a few seconds. The person may need to ${reloadIt()}.`}${view}`);

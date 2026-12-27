@@ -2,16 +2,27 @@ import path from 'node:path';
 import { ruleScopeOf } from '../kinds.js';
 import { getRoot, HttpError } from './root.js';
 import { NAME_RE } from './names.js';
-import { assertParses, hash, readJson, writeJson } from './files.js';
+import { assertParses, hash, readJson, readText, writeJson, writeText } from './files.js';
 
 const standardsFile = () => path.join(getRoot(), 'standards.json');
-export const getStandards = () => readJson(standardsFile(), []);
-export function saveStandards(list) {
+export const getStandards = () => {
+  const list = readJson(standardsFile(), []);
+  return Array.isArray(list) ? list : [];
+};
+export function assertStandardsReadable() {
   assertParses(standardsFile());
+  if (!Array.isArray(readJson(standardsFile(), []))) throw new HttpError(409, 'standards.json is not a list of rules, so Flipbook changes nothing in it. Fix it by hand first.');
+}
+export function saveStandards(list) {
+  assertStandardsReadable();
   writeJson(standardsFile(), normalizeStandards(list, getStandards()));
 }
 export const writeStandardsAsIs = (list) => writeJson(standardsFile(), list);
-export const restoreStandards = (list) => writeJson(standardsFile(), Array.isArray(list) ? list.map(normalizedRule) : []);
+export function restoreStandards(list) {
+  const now = readText(standardsFile());
+  if (now?.trim() && !Array.isArray(readJson(standardsFile(), null))) writeText(`${standardsFile()}.broken`, now);
+  writeJson(standardsFile(), Array.isArray(list) ? list.map(normalizedRule) : []);
+}
 export const RULE_SCOPES = ['all', 'component', 'page'];
 export const SAID_LIMIT = 300;
 export const ruleLevel = (s) => (s?.level === 'prefer' ? 'prefer' : 'must');

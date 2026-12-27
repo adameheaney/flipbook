@@ -3,10 +3,14 @@ import { openTokenRounds } from '../../status.ts';
 import type { Card } from '../flip/cards.ts';
 import type { Link, LinkStep } from '../agents/connect.ts';
 import type { Values } from '../tokens/options.ts';
+import { stepOf, type Begin } from './begin.ts';
 
 export const QUIET = 3 * 60 * 1000;
 
 type Known = Pick<Project, 'artifacts'> & { tokens: Pick<Project['tokens'], 'flat' | 'broken'> };
+
+export const lookSettled = (begin: Begin, making: boolean, needs: boolean) => begin.path === 'new' && stepOf(begin, making).id === 'look' && !needs;
+
 export const needsLook = (project: Known, runs: Pick<Run, 'kind'>[]) => !project.artifacts.length && !project.tokens.flat.length && !project.tokens.broken && runs.every((r) => r.kind === 'tokens');
 
 export const lookRound = (runs: Run[]): Run | undefined => openTokenRounds(runs).find((r) => !r.dismissed && r.variants.some((v) => !v.dropped && !v.dismissed));

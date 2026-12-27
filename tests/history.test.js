@@ -62,6 +62,52 @@ describe('history: approvals', () => {
   });
 });
 
+describe('history: an approval by the agent after the step', () => {
+  beforeEach(() => {
+    resetRoot();
+    fs.rmSync(path.join(ROOT, 'runs', '.history'), { recursive: true, force: true });
+  });
+  const css = path.join(ROOT, 'components', 'Chip', 'Chip.css');
+  const spec = () => S.getArtifact('component', 'Chip').spec;
+  const agentRevises = () => {
+    S.saveRun({ id: 'r2', kind: 'component', name: 'Chip', brief: 'b', createdAt: '2026-01-02T00:00:00Z', variants: [{ id: 'a', status: 'ready' }] });
+    put('runs/r2/a/Chip.tsx', 'export const Chip = () => null;\n');
+    put('runs/r2/a/Chip.css', '.ds-chip { color: var(--color-text); }\n');
+    put('runs/r2/a/spec.json', { description: 'New', states: [{ id: 'default' }], transitions: [] });
+    S.approveVariant('r2', 'a');
+  };
+
+  test('undo and redo of a review keep which round the design came from', async () => {
+    round();
+    S.approveVariant('r1', 'a');
+    await H.track('Reviewed Chip', () => S.markReviewed('component', 'Chip'));
+    agentRevises();
+    const now = spec();
+    const text = fs.readFileSync(path.join(ROOT, 'components', 'Chip', 'spec.json'), 'utf8');
+    assert.deepEqual(now.approvedFrom, { run: 'r2', variant: 'a' });
+    H.undo();
+    assert.deepEqual(spec(), now);
+    H.redo();
+    assert.deepEqual(spec(), now);
+    assert.equal(fs.readFileSync(path.join(ROOT, 'components', 'Chip', 'spec.json'), 'utf8').endsWith('}\n'), text.endsWith('}\n'));
+    assert.match(fs.readFileSync(css, 'utf8'), /--color-text/);
+  });
+
+  test('the step itself is still taken back', async () => {
+    round();
+    S.approveVariant('r1', 'a');
+    await H.track('Moved Chip to Forms', () => S.setGroup('component', 'Chip', 'Forms'));
+    agentRevises();
+    assert.equal(spec().group, 'Forms');
+    H.undo();
+    assert.equal(spec().group, undefined);
+    assert.deepEqual(spec().approvedFrom, { run: 'r2', variant: 'a' });
+    H.redo();
+    assert.equal(spec().group, 'Forms');
+    assert.deepEqual(spec().approvedFrom, { run: 'r2', variant: 'a' });
+  });
+});
+
 describe('history: an action that fails partway', () => {
   beforeEach(() => {
     resetRoot();
@@ -103,7 +149,7 @@ describe('history: a file changed outside the undo history since the step', () =
     put('components/Chip/Chip.css', '.ds-chip { color: red; }\n');
     fs.writeFileSync(spec, ours.replace('Second', 'Third, from an editor'));
     S.forget(spec);
-    assert.throws(() => H.undo(), (e) => e.status === 409 && /Can't undo "Described Chip": components\/Chip\/spec\.json changed since/.test(e.message) && /nothing was changed/.test(e.message));
+    assert.throws(() => H.undo(), (e) => e.status === 409 && e.message === `Can't undo "Described Chip". Chip/spec.json was changed after it, so nothing was changed. Earlier versions are under Versions.`);
     assert.match(fs.readFileSync(spec, 'utf8'), /Third, from an editor/);
     assert.equal(H.history().canUndo, true, 'the step is still there');
     fs.writeFileSync(spec, ours);
@@ -117,7 +163,7 @@ describe('history: a file changed outside the undo history since the step', () =
     await H.track('Described Chip', () => describeAs('Second'));
     H.undo();
     describeAs('Typed by hand');
-    assert.throws(() => H.redo(), (e) => e.status === 409 && /Can't redo "Described Chip"/.test(e.message));
+    assert.throws(() => H.redo(), (e) => e.status === 409 && /Can't redo "Described Chip"\. Chip\/spec\.json was changed since, so/.test(e.message));
     assert.equal(S.getArtifact('component', 'Chip').spec.description, 'Typed by hand');
   });
 
@@ -136,7 +182,7 @@ describe('history: a file changed outside the undo history since the step', () =
     assert.equal(fs.readFileSync(css, 'utf8'), '.ds-chip {\n  color: red;\n}\n');
   });
 
-  test('more than three changed files are counted, and a spec that no longer parses refuses', async () => {
+  test('with several changed files the first is named and the others are counted, and a spec that no longer parses refuses', async () => {
     S.createArtifact('component', 'Chip', 'First');
     const files = ['A', 'B', 'C', 'D'].map((n) => `components/Chip/Part${n}.css`);
     await H.track('Added parts', () => {
@@ -144,10 +190,10 @@ describe('history: a file changed outside the undo history since the step', () =
       describeAs('Second');
     });
     for (const f of files) put(f, '.x { color: green; }\n');
-    assert.throws(() => H.undo(), /PartC\.css and 1 more changed since/);
+    assert.throws(() => H.undo(), /Added parts"\. PartA\.css and 3 more were changed after it, /);
     for (const f of files) put(f, '.x { color: red; }\n');
     fs.writeFileSync(path.join(ROOT, 'components', 'Chip', 'spec.json'), '{ not json');
-    assert.throws(() => H.undo(), /components\/Chip\/spec\.json changed since/);
+    assert.throws(() => H.undo(), /Chip\/spec\.json was changed after it/);
   });
 
   test('what Flipbook writes on its own without a step (checks, measured widths) does not block an undo', async () => {

@@ -1,4 +1,4 @@
-.fb-agents { width: 100%; display: grid; gap: var(--gap-related); }
+.fb-agents { --fb-fill: var(--color-surface); width: 100%; display: grid; gap: var(--gap-related); }
 .fb-agents ul { display: grid; gap: var(--inset-sm); margin: 0; padding: 0; list-style: none; }
 .fb-agents li {
   display: grid;

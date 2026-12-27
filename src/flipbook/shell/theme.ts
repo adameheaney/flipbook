@@ -10,14 +10,18 @@ export function createTheme(root: { dataset: { theme?: string } }, store: Store,
   const listeners = new Set<() => void>();
   const kept = store.getItem(KEY) ?? store.getItem(TODAY);
   let choice: Theme = isTheme(kept) ? kept : 'auto';
+  const shown = () => (choice === 'auto' ? (dark.matches ? 'dark' : 'light') : choice);
   const draw = () => {
-    const now = choice === 'auto' ? (dark.matches ? 'dark' : 'light') : choice;
-    if (root.dataset.theme !== now) root.dataset.theme = now;
+    if (root.dataset.theme !== shown()) root.dataset.theme = shown();
   };
-  dark.addEventListener('change', draw);
+  dark.addEventListener('change', () => {
+    draw();
+    listeners.forEach((fn) => fn());
+  });
   draw();
   return {
     get: () => choice,
+    shown,
     putBack: draw,
     set(next: Theme) {
       choice = next;

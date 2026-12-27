@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react';
-import type { InputHTMLAttributes, KeyboardEvent, ReactNode, Ref, TextareaHTMLAttributes } from 'react';
+import type { CSSProperties, InputHTMLAttributes, KeyboardEvent, ReactNode, Ref, TextareaHTMLAttributes } from 'react';
 import { Search, X } from '../icons';
+import { Kbd } from './Bits';
 import { IconButton } from './Button';
 
 type Native = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className' | 'style' | 'id' | 'size'>;
@@ -18,7 +19,7 @@ export type FieldProps = Native & {
 export function Field({ label, value, onChange, help, error, rows, onEnter, onKeyDown, ref, ...rest }: FieldProps) {
   const id = useId();
   const said = error || help;
-  const shared = { autoComplete: 'off', ...rest, id, value, 'aria-invalid': error ? true : undefined, 'aria-describedby': said ? `${id}-said` : undefined };
+  const shared = { autoComplete: 'off', ...rest, id, value, 'aria-invalid': error ? true : rest['aria-invalid'], 'aria-describedby': said ? `${id}-said` : rest['aria-describedby'] };
   const keys = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
     if (e.defaultPrevented || !onEnter || e.key !== 'Enter' || e.nativeEvent.isComposing) return;
@@ -43,7 +44,7 @@ export function Field({ label, value, onChange, help, error, rows, onEnter, onKe
   );
 }
 
-export function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function SearchField({ label, value, hint, onChange }: { label: string; value: string; hint?: string; onChange: (value: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
     onChange('');
@@ -68,7 +69,7 @@ export function SearchField({ label, value, onChange }: { label: string; value: 
           onChange('');
         }}
       />
-      {value && <IconButton label="Clear" icon={X} onClick={clear} />}
+      {value ? <IconButton label="Clear" icon={X} onClick={clear} /> : hint && <Kbd>{hint}</Kbd>}
     </div>
   );
 }
@@ -77,13 +78,14 @@ type SliderProps = { label: string; value: number; min: number; max: number; ste
 
 export function Slider({ label, value, min, max, step = 1, unit = '', help, onChange }: SliderProps) {
   const id = useId();
+  const at = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
     <div className="fb-slider">
       <label htmlFor={id}>
         {label}
         <output htmlFor={id}>{`${value}${unit}`}</output>
       </label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={`${value}${unit}`} aria-describedby={help ? `${id}-said` : undefined} onChange={(e) => onChange(Number(e.target.value))} />
+      <input id={id} type="range" style={{ '--fb-at': `${at}%` } as CSSProperties} min={min} max={max} step={step} value={value} aria-valuetext={`${value}${unit}`} aria-describedby={help ? `${id}-said` : undefined} onChange={(e) => onChange(Number(e.target.value))} />
       {help && <p id={`${id}-said`}>{help}</p>}
     </div>
   );

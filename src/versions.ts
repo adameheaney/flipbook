@@ -1,13 +1,14 @@
 import { KINDS } from './kinds.ts';
 import type { Kind } from './types';
 
-export type VersionKind = Kind | 'tokens' | 'rules' | 'product';
+export type VersionKind = Kind | 'tokens' | 'rules' | 'product' | 'design-brief';
 export type VersionSource = {
   type: 'approved' | 'edit' | 'restore' | 'undo' | 'external' | 'linked' | 'seed';
   run?: string;
   variant?: string;
   version?: string;
   part?: 'look';
+  by?: 'agent';
   backfilled?: boolean;
 };
 export type Version = {
@@ -39,7 +40,7 @@ export function sourceText(v: Version): string {
     case 'approved':
       return v.source.backfilled ? 'Approved from a round, as it was generated' : 'Approved from a round';
     case 'edit':
-      return 'Edited in Flipbook';
+      return v.source.by === 'agent' ? 'Edited by your agent' : 'Edited in Flipbook';
     case 'restore':
       return v.source.part === 'look' ? 'The look of an earlier version, under the examples of that day' : 'An earlier version, made current again';
     case 'undo':

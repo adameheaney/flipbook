@@ -20,6 +20,12 @@ export const sampleWorkspace = (dir, env = process.env) => env.FLIPBOOK_WORKSPAC
 
 export const whyItStopped = (heard) => heard.split('\n').findLast((line) => /Error/.test(line) && !/^\s+at /.test(line)) || 'Its server stopped.';
 
+export function whyNotOpened({ code, error }, pipe) {
+  if (code === 'EADDRINUSE') return 'Another copy of Flipbook is still closing, or another program uses its connection. Wait a moment and try again.';
+  if (code === 'EINVAL') return `The path of its config folder is too long for this system: ${path.dirname(pipe)}. Set FLIPBOOK_CONFIG_DIR to a shorter one.`;
+  return error;
+}
+
 export const greetingFile = (env = process.env) => path.join(configHome(env), 'mcp-greeting.json');
 
 const SCREEN = ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS'];

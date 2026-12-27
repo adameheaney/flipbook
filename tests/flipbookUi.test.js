@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { moveTo, typedTo } from '../src/flipbook/ui/keys.ts';
-import { QUICK, SLOW, createToasts } from '../src/flipbook/ui/toasts.ts';
+import { QUICK, SLOW, createToasts, heardOf, previewOf, staysFor } from '../src/flipbook/ui/toasts.ts';
 import { topDialog } from '../src/flipbook/ui/topDialog.ts';
 import { FROM, TO, appTokens } from '../scripts/app-tokens.mjs';
 
@@ -56,6 +56,34 @@ test('a plain message leaves soon, one with something to press stays longer', ()
   assert.equal(t.get().text, 'Dismissed');
   clock.pass(SLOW - QUICK);
   assert.equal(t.get(), null);
+});
+
+test('a message that shows what was copied stays longer, and only the message is read out', () => {
+  const ask = { text: 'Copied', detail: 'Use Flipbook: draw it' };
+  assert.equal(staysFor(ask), SLOW);
+  assert.equal(staysFor({ text: 'Copied', detail: '' }), QUICK);
+  assert.equal(heardOf(ask), 'Copied');
+  assert.equal(heardOf({ text: 'Dismissed', action: { label: 'Undo', run() {} } }), 'Dismissed. Undo');
+});
+
+test('the preview of what was copied keeps its lines, drops the empty ones and stays short', () => {
+  assert.equal(previewOf('\nFix these:\r\n\r\n  - One\n\n\n- Two\n'), 'Fix these:\n- One\n- Two');
+  assert.equal(previewOf('x'.repeat(50000)).length, 600);
+});
+
+const mix = (over, under, share) => over.map((c, i) => c * share + under[i] * (1 - share));
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const light = (c) => c.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+
+test('what was copied is readable on the message in light and dark', () => {
+  const [day, night] = fs.readFileSync(TO, 'utf8').split('[data-theme="dark"]');
+  const quiet = Number(/--state-quiet-opacity: ([\d.]+)/.exec(day)[1]);
+  for (const theme of [day, night]) {
+    const color = (name) => rgb(new RegExp(`--color-${name}: (#\\w{6})`).exec(theme)[1]);
+    const back = color('surface-inverse');
+    const [a, b] = [light(back), light(mix(color('text-inverse'), back, quiet))].sort((x, y) => y - x);
+    assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${(a + 0.05) / (b + 0.05)}`);
+  }
 });
 
 test('a message that stays is there until it is closed', () => {

@@ -42,6 +42,10 @@ describe('what counts as installed', () => {
   });
 });
 
+test('a require written with an escape still counts', () => {
+  assert.deepEqual(moduleSpecifiers("const x = \\u0072equire('escaped');\n").map((s) => s.spec), ['escaped']);
+});
+
 test('require() counts only when the code calls it, not in a comment, a string or JSX text', () => {
   const code = "// const x = require('commented')\nconst s = \"require('in-string')\";\nconst j = <pre>require('jsx-text')</pre>;\nconst real = require('real-one');\nimport z = require('ts-style');\n";
   assert.deepEqual(moduleSpecifiers(code).map((m) => m.spec).sort(), ['real-one', 'ts-style']);

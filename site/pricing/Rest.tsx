@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 const ASKED = [
   ['Is there a trial that runs out?', 'No. Nothing runs out and nothing is locked.'],
   ['Do I need a card or an account?', 'Neither. You download Flipbook and open it.'],
-  ['Can I use it at work?', 'Yes. The one thing the license rules out is using it to make a product that competes with Flipbook.'],
+  ['Can I use it at work?', 'Yes, for your company and for clients. What you design is yours. The license only rules out passing on Flipbook itself, or offering it as a service.'],
   ['Will it cost something later?', 'No. It’s completely free, and there’s nothing to pay later.'],
 ];
 

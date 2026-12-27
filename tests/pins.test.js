@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countOn, elementName, opensLeft, pinsOf } from '../src/flipbook/flip/pins.ts';
+import { approvedDesign, canComment, countOn, designRequest, elementName, elementRequest, newComment, opensLeft, pinsOf, takesPins } from '../src/flipbook/flip/pins.ts';
 
 const sheet = { left: 100, top: 50, width: 800, height: 600 };
 const at = (left, top, right, bottom) => ({ left, top, right, bottom });
@@ -46,4 +46,51 @@ test('an element is named by what it is and says', () => {
 test('comments are counted per option', () => {
   const list = [{ variant: 'a', state: 'done' }, { variant: 'a', state: 'waiting' }, { variant: 'b', state: 'failed' }];
   assert.equal(countOn(list, 'a'), 2);
+});
+
+const card = (more = {}) => ({ id: 'a', state: 'ready', away: '', ...more });
+const now = card({ id: 'now' });
+const hero = { kind: 'component', name: 'Hero' };
+
+test('only a design that is approved and drawn, with no round on screen, takes comments of its own', () => {
+  const artifact = { ...hero, hasCode: true, spec: { status: 'approved' } };
+  assert.deepEqual(approvedDesign(undefined, artifact), hero);
+  assert.equal(approvedDesign({ id: 'r1' }, artifact), null);
+  assert.equal(approvedDesign(undefined, { ...artifact, spec: { status: 'draft' } }), null);
+  assert.equal(approvedDesign(undefined, { ...artifact, hasCode: false }), null);
+  assert.equal(approvedDesign(undefined, undefined), null);
+});
+
+test('comments are for an option of an open round, or the approved design on its own page', () => {
+  const can = (more) => canComment({ card: card(), open: false, board: false, design: null, failed: false, ...more });
+  assert.equal(can({ open: true }), true);
+  assert.equal(can({}), false);
+  assert.equal(can({ open: true, card: now }), false);
+  assert.equal(can({ card: now, design: hero }), true);
+  assert.equal(can({ card: now, design: hero, failed: true }), false);
+  assert.equal(can({ card: now, design: hero, board: true }), false);
+  assert.equal(can({ open: true, board: true }), false);
+  assert.equal(can({ open: true, card: card({ state: 'drawing' }) }), false);
+  assert.equal(can({ open: true, card: card({ away: 'dismissed' }) }), false);
+  assert.equal(can({ open: true, card: undefined }), false);
+});
+
+test('what you have now shows pins only on its own page', () => {
+  assert.equal(takesPins(card(), null), true);
+  assert.equal(takesPins(now, null), false);
+  assert.equal(takesPins(now, hero), true);
+  assert.equal(takesPins(card({ away: 'unpicked' }), null), false);
+});
+
+test('a comment on an approved design names the design, and one in a round names its option', () => {
+  const asked = { variant: 'now', spot: {}, view: {}, text: 'Smaller' };
+  assert.deepEqual(newComment(hero, '', asked), { ...hero, spot: {}, view: {}, text: 'Smaller' });
+  assert.deepEqual(newComment(null, 'r1', { ...asked, variant: 'b' }), { runId: 'r1', variant: 'b', spot: {}, view: {}, text: 'Smaller' });
+});
+
+test('the request to copy asks for a change in the round, or for a round from the approved design', () => {
+  const spot = { path: '0/1', tag: 'button', classes: 'cta', text: 'Buy', part: '', label: '', html: '<button>' };
+  const where = 'On this element: {"tag":"button","classes":"cta","text":"Buy","part":""}. Make it smaller';
+  assert.equal(elementRequest('Hero', 'B', 'r1', spot, 'Make it smaller'), `Use Flipbook: change variant B of Hero, round r1. ${where}`);
+  assert.equal(designRequest('Hero', spot, 'Make it smaller'), `Use Flipbook: start a round of Hero from the approved design, with one option. ${where}`);
 });

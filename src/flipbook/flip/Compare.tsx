@@ -14,7 +14,8 @@ import { NOW, examplesOf, stepCard } from './cards';
 import type { StageProps } from './Flip';
 import { Pair } from './Pair';
 import { TryIt } from './Side';
-import { LookTools, Pile } from './Stage';
+import { Pile, ViewMenu } from './Stage';
+import { RoundMenu } from './RoundMenu';
 import { Strip } from './Strip';
 import { useSpecs } from './useRound';
 
@@ -25,7 +26,7 @@ const SAID: Record<Way, string> = {
   differences: 'One is laid over the other. What is the same disappears, and what is left differs.',
 };
 
-export function Compare({ place, artifact, kind, name, tokens, story, onList, details, showing }: StageProps) {
+export function Compare({ place, artifact, kind, name, tokens, story, onList, details, showing, past }: StageProps) {
   const { look: looks } = useTools();
   const { project } = useLive();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
@@ -63,6 +64,7 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
   if (!cards.length) {
     return (
       <Trouble quiet title="Nothing to compare" line={`${spoken(name)} isn’t drawn from your app, or it was never designed here.`}>
+        {past('History')}
         <Button onClick={close}>Open {spoken(name)}</Button>
       </Trouble>
     );
@@ -83,10 +85,10 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
         </>,
         details,
       )}
-      <PageHead title={spoken(name)} about="Compared with its design" onList={onList} tools={
+      <PageHead title={spoken(name)} past={past('History')} about="Compared with its design" menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} onList={onList} tools={
         <>
           <Segments label="How to compare" value={way} onChange={(to: Way) => setWay(to)} options={[{ id: 'flip', label: 'Flip between them', icon: GalleryHorizontal }, { id: 'side', label: 'Side by side', icon: LayoutGrid }, { id: 'differences', label: 'Only the differences', icon: Blend }]} />
-          <LookTools kind={kind} one reload={() => setEpoch(epoch + 1)} />
+          <ViewMenu kind={kind} one />
         </>
       } />
       <div className="fb-solo">

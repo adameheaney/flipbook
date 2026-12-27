@@ -12,6 +12,9 @@ export function directionsAsk(kind: Kind | 'tokens', name: string, approved: boo
   return approved ? `Use Flipbook: start a round of ${what} from the approved design, with three directions.` : `Use Flipbook: design ${what}. Give me three directions.`;
 }
 
+export const buildAsk = (kind: Kind, name: string): string =>
+  `Use Flipbook: build the approved design of the ${KINDS[kind].noun} ${name} into my app. Read its files first, then write it in the app’s own code, the way the app is written, with the app’s own components and tokens. flipbook_guide topic "app" says how. When it is built, record it with flipbook_library, action "built", and compare it with the design. If no app is connected to this workspace, tell me before you start.`;
+
 export function lookAgainAsk(items: Pick<Artifact, 'kind' | 'name' | 'stale'>[]): string {
   const list = items.map((a) => `${KINDS[a.kind].noun} ${a.name}: ${a.stale.map((r) => r.text).join('; ')}`);
   return `Use Flipbook: something changed under ${items.length === 1 ? 'this approved design' : 'these approved designs'}. Look at how ${items.length === 1 ? 'it renders' : 'each one renders'} now. If it still looks right, mark it as reviewed. If not, start a round that fixes it.\n${lines(list)}`;
@@ -21,6 +24,8 @@ export function ruleAsk(rule: Pick<Standard, 'title' | 'rule'>, notes: RuleNote[
   const list = notes.map((n) => `${KINDS[n.kind].noun} ${n.name}${n.text ? `: ${n.text}` : ''}`);
   return `Use Flipbook: ${notes.length === 1 ? 'an approved design breaks' : 'some approved designs break'} my rule “${rule.title}”: ${rule.rule}\n${lines(list)}\nStart a round of ${notes.length === 1 ? 'it' : 'each'} from the approved design that follows the rule and changes nothing else.`;
 }
+
+export const commitAsk = 'Commit my .flipbook folder and push it, so someone else can open this design system in their own Flipbook. Commit only that folder, and leave out what its .gitignore leaves out. If this project has no Git repository or nowhere to push to, ask me first.';
 
 export const boardAsk = (problems: string[], broken: boolean): string =>
   `Use Flipbook: ${broken ? 'my mood board can’t be read' : 'some of my mood board can’t be read'}. Fix board.json without losing a pin, and ask me about anything you can’t tell.\n${lines(problems)}`;

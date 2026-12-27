@@ -69,7 +69,7 @@ function Foot({ now }: { now: PageId }) {
       <div>
         <div className="site-in">
           <div>
-            <h2>Source available.<br />Read it, change it, share&nbsp;it.</h2>
+            <h2>Source available.<br />Read it, change your own&nbsp;copy.</h2>
             <a href={REPO} className="site-btn" data-main><GitHub />See the code</a>
           </div>
           <nav aria-label="Footer">

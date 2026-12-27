@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { TABS, addressOf, fromToday, parsePlace, placeOf, placeOfRound, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
 import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
 import { DOWN_AFTER, GATHER, createLive } from '../src/flipbook/shell/live.ts';
-import { comboOf, createShortcuts } from '../src/flipbook/shell/shortcuts.ts';
+import { comboOf, createShortcuts, pressTurn, turnOf } from '../src/flipbook/shell/shortcuts.ts';
+import { createSingleKeys } from '../src/flipbook/shell/singleKeys.ts';
+import { designKeys } from '../src/flipbook/help/words.ts';
+import { comesUpItself } from '../src/flipbook/shell/started.ts';
 import { createTheme } from '../src/flipbook/shell/theme.ts';
 import { createTeller } from '../src/flipbook/shell/teller.ts';
 
@@ -122,7 +125,7 @@ describe('what a place shows', () => {
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('ready')])), '2 directions to choose from');
     assert.equal(roundLine(run('x', 'A', [v('ready'), v('stopped')])), '1 ready, 1 never finished');
     assert.equal(roundLine(run('x', 'A', [v('ready')], { decisions: [{ n: 1, options: ['a'] }, { n: 2, options: ['b'] }] })), '2 questions to settle');
-    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'You approved Front page');
+    assert.equal(roundLine(run('x', 'A', [v('ready')], { approved: 'a', plan: [{ id: 'a', name: 'Front page' }] })), 'Approved Front page');
   });
 
   test('a room goes back to where you were, unless that is gone', () => {
@@ -142,6 +145,30 @@ describe('what a place shows', () => {
     trail.note(placeOf('activity', { round: 'done' }));
     assert.equal(trail.hrefOf('activity', settled), '#/activity');
     assert.equal(trail.hrefOf('activity', dataOf([], [{ ...runs[0], id: 'done' }])), '#/activity/done');
+  });
+
+  test('Activity does not come back to a round that a later one replaced', () => {
+    const old = { ...runs[0], id: 'old' };
+    const trail = createTrail();
+    trail.note(placeOf('activity', { round: 'old' }));
+    assert.equal(trail.hrefOf('activity', dataOf([], [old])), '#/activity/old');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'newer' }, old])), '#/activity');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'newer', approved: 'a', approvedAt: 5 }, old])), '#/activity');
+    assert.equal(trail.hrefOf('activity', dataOf([], [{ ...old, id: 'other', name: 'Other' }, old])), '#/activity/old');
+  });
+
+  test('a room comes back to the item, not to a round or version that is over', () => {
+    const open = { ...runs[0], id: 'open' };
+    const item = placeOf('system', { item: 'Button' });
+    const trail = createTrail();
+    trail.note({ ...item, round: 'open' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [open])), addressOf({ ...item, round: 'open' }));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, approved: 'a', approvedAt: 5 }])), addressOf(item));
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [{ ...open, id: 'newer' }, open])), addressOf(item));
+    trail.note({ ...item, version: '2' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf(item));
+    trail.note({ ...item, version: 'design' });
+    assert.equal(trail.hrefOf('system', dataOf([art('Button')], [])), addressOf({ ...item, version: 'design' }), 'a comparison with the design is not over');
   });
 
   test('a workspace has initials', () => {
@@ -340,6 +367,46 @@ describe('keys', () => {
     assert.equal(comboOf(key('Z', { metaKey: true, shiftKey: true })), 'Ctrl+Shift+Z');
     assert.equal(comboOf(key('x')), 'X');
   });
+
+  test('undo in a box with nothing unsaved is the undo of the app, not of the text', () => {
+    const press = (k, more = {}) => key(k, { ctrlKey: true, ...more });
+    assert.equal(turnOf(press('z'), null, '3px'), 'undo');
+    assert.equal(turnOf(press('z'), '3px', '3px'), 'undo');
+    assert.equal(turnOf(press('z'), '4px', '3px'), undefined);
+    assert.equal(turnOf(press('y'), null, '3px'), 'redo');
+    assert.equal(turnOf(press('y'), '3px', '3px'), undefined, 'text just taken back is what redo brings back');
+    assert.equal(turnOf(press('z', { shiftKey: true }), null, '3px'), 'redo');
+    assert.equal(turnOf(key('z'), null, '3px'), undefined);
+  });
+
+  test('Undo and Redo in the menu ask the box you are in first, as their keys do', () => {
+    globalThis.KeyboardEvent = class extends Event {
+      constructor(type, init) {
+        super(type, init);
+        for (const k of ['key', 'ctrlKey']) Object.defineProperty(this, k, { value: init[k] });
+        Object.assign(this, { code: '', altKey: false, shiftKey: false, metaKey: false });
+      }
+    };
+    const box = (text) => {
+      const el = new EventTarget();
+      const did = [];
+      el.addEventListener('keydown', (e) => {
+        const turn = turnOf(e, text, '3px');
+        if (turn) {
+          e.preventDefault();
+          did.push(turn);
+        }
+      });
+      return { el, did };
+    };
+    const saved = box(null);
+    assert.equal(pressTurn(saved.el, 'undo'), true);
+    assert.equal(pressTurn(saved.el, 'redo'), true);
+    assert.deepEqual(saved.did, ['undo', 'redo']);
+    const typed = box('4px');
+    assert.equal(pressTurn(typed.el, 'undo'), false, 'the text is taken back instead');
+    delete globalThis.KeyboardEvent;
+  });
   test('keys rest while you type, while something covers the page, and while held down', () => {
     let covered = false;
     let n = 0;
@@ -368,6 +435,40 @@ describe('keys', () => {
     off();
     assert.equal(s.press(key('x')), false);
   });
+
+  test('keys that work on their own can rest, and the choice is kept', () => {
+    const box = new Map();
+    const store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
+    const singles = createSingleKeys(store);
+    const s = createShortcuts(undefined, undefined, singles);
+    const pressed = [];
+    s.add(['X', '1', '/', '?', '+', 'ArrowRight', 'Escape', 'Ctrl+K', 'Alt+1'].map((keys) => ({ keys, label: '', run: () => pressed.push(keys) })));
+    assert.equal(s.get().length, 9, 'on until someone turns it off');
+    let told = 0;
+    s.subscribe(() => told++);
+    singles.turn(false);
+    assert.equal(told, 1, 'the designs hear which keys are left');
+    assert.deepEqual(s.get().map((x) => x.keys), ['ArrowRight', 'Escape', 'Ctrl+K', 'Alt+1']);
+    assert.equal(s.press(key('x')), false);
+    assert.equal(s.press(key('?', { shiftKey: true })), false);
+    assert.equal(s.press(key('Escape')), true);
+    assert.equal(s.press(key('k', { ctrlKey: true })), true);
+    assert.deepEqual(pressed, ['Escape', 'Ctrl+K']);
+    assert.deepEqual(designKeys(false).map(([keys]) => keys), [['←', '→']]);
+    assert.ok(designKeys(true).length > 5);
+    assert.equal(createSingleKeys(store).get(), false);
+    singles.turn(true);
+    assert.equal(s.press(key('x')), true);
+    box.set('flipbook.singleKeys', 'off');
+    singles.reread('something.else');
+    assert.equal(singles.get(), true);
+    singles.reread('flipbook.singleKeys');
+    assert.equal(singles.get(), false, 'another window turned it off');
+    const shut = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } };
+    const alone = createSingleKeys(shut);
+    alone.turn(false);
+    assert.equal(alone.get(), false);
+  });
 });
 
 test('the theme follows the computer until one is chosen, and starts from the one already set', () => {
@@ -380,9 +481,14 @@ test('the theme follows the computer until one is chosen, and starts from the on
   assert.equal(root.dataset.theme, 'dark');
   theme.set('auto');
   assert.equal(root.dataset.theme, 'light');
+  let told = 0;
+  theme.subscribe(() => told++);
+  assert.equal(theme.shown(), 'light');
   screen.matches = true;
   changed();
   assert.equal(root.dataset.theme, 'dark');
+  assert.equal(theme.shown(), 'dark');
+  assert.equal(told, 1);
   assert.equal(kept.get('studio.mode'), 'dark');
   assert.equal(kept.get('flipbook.theme'), 'auto');
   root.dataset.theme = 'light';
@@ -421,4 +527,39 @@ test('the agent hears which option is on screen, also on the page of its item', 
   t.tell({ screen: 'home' });
   due();
   assert.deepEqual(sent, [{ kind: 'page', name: 'HomeFeed', round: ID, variant: 'b' }, { kind: 'page', name: 'HomeFeed', round: 'other' }, { screen: 'home' }]);
+});
+
+describe('a round your agent starts', () => {
+  const art = (name, kind = 'page') => ({ name, kind, spec: {} });
+  const run = (id, name, status, more = {}) => ({ id, kind: 'page', name, brief: '', createdAt: '', variants: [{ id: 'a', status }], ...more });
+  const dataOf = (artifacts, runs) => ({ project: { artifacts }, runs });
+  const home = placeOf('scenes', { item: 'Home' });
+  const started = placeOf('scenes', { item: 'Home', round: 'r2' });
+  const quiet = dataOf([art('Feed'), art('Home')], []);
+
+  test('is already there when its address is open', () => {
+    assert.equal(comesUpItself(started, started, null), true);
+    assert.equal(comesUpItself(home, started, null), false);
+  });
+
+  test('needs Open on the page of its item, which shows it only once an option is ready', () => {
+    assert.equal(comesUpItself(home, started, quiet), false);
+    assert.equal(comesUpItself({ ...home, version: '2' }, started, quiet), false);
+  });
+
+  test('needs Open from any other page', () => {
+    assert.equal(comesUpItself(placeOf('scenes', { item: 'Feed' }), started, quiet), false);
+    assert.equal(comesUpItself(placeOf('scenes'), started, quiet), false, 'the first scene is Feed');
+    assert.equal(comesUpItself(placeOf('system', { item: 'Home' }), started, quiet), false);
+    assert.equal(comesUpItself(placeOf('direction'), started, quiet), false);
+    assert.equal(comesUpItself(placeOf('system', { tab: 'tokens' }), placeOf('system', { tab: 'tokens', round: 'r2' }), quiet), false);
+  });
+
+  test('comes up by itself in Activity when nothing waits there', () => {
+    const tokens = placeOf('system', { tab: 'tokens', round: 'r2' });
+    assert.equal(comesUpItself(placeOf('activity'), started, quiet), true);
+    assert.equal(comesUpItself(placeOf('activity'), tokens, quiet), true);
+    assert.equal(comesUpItself(placeOf('activity'), started, dataOf(quiet.project.artifacts, [run('r1', 'Feed', 'ready')])), false);
+    assert.equal(comesUpItself(placeOf('activity', { round: 'r1' }), started, dataOf(quiet.project.artifacts, [run('r1', 'Feed', 'generating')])), false);
+  });
 });

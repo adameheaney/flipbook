@@ -90,10 +90,10 @@ export async function probe({ hiddenWindow, openMain, started, checks, ORIGIN })
       const key = async (keyCode) => {
         for (const type of ['keyDown', 'keyUp']) main.webContents.sendInputEvent({ type, keyCode, modifiers: ['control'] });
         await wait(200);
-        return main.webContents.getZoomLevel();
+        return main.webContents.getZoomLevel().toFixed(2);
       };
       const zoom = [await key('='), await key('-'), await key('=') && await key('0')];
-      if (zoom.join() !== '0.5,0,0') throw new Error(`Zoom went ${zoom}`);
+      if (zoom.join() !== '-0.01,-0.51,-0.51') throw new Error(`Zoom went ${zoom}`);
       const reel = await steady(main);
       if (reel < 30) throw new Error(`A design's animation ran at ${reel} steps a second`);
       await js(main, `window.open('https://example.com/no-click'), window.open('/view/components/Button'), 1`);

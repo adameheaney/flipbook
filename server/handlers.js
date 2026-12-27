@@ -12,9 +12,8 @@ import { configDir } from './brand.js';
 import { setHost } from './host.js';
 import { packageVersion } from './about.js';
 import { onWorkspaceChange } from './workspace.js';
-import { readAhead } from './readAhead.js';
+import { readFirst, readingSoon } from './readAhead.js';
 
-const READ_AHEAD_MS = 3000;
 
 export { packageVersion };
 
@@ -26,23 +25,19 @@ export function notFound(_req, res) {
 
 export function createFlipbook({ version = packageVersion(), browser, host = null } = {}) {
   const unhost = setHost(host);
-  const api = apiHandlers({ loadProblem: (url) => compiler.problemOf(url), compiled: (entry) => compiler.compile(entry), ahead: () => compiler.ahead(), browser });
+  const api = apiHandlers({ loadProblem: (url) => compiler.problemOf(url), compiled: (entry) => compiler.compile(entry), ahead: () => compiler.ahead(), browser, itemsRead: () => itemsRead });
+  const readItems = () => readFirst().catch(() => {});
+  let itemsRead = readItems();
   const compiler = createCompiler({ follow: true, cache: compileCache(path.join(configDir(), 'cache', 'designs')), onInvalidate: ({ files }) => api.events.broadcast({ compiled: { files } }) });
   const forget = setActiveCompiler(compiler);
   const warm = () => void compiler.warm().catch(() => {});
   const first = setTimeout(warm, 0);
-  let reading = null;
-  let round = 0;
-  const readSoon = () => {
-    const mine = ++round;
-    clearTimeout(reading);
-    reading = setTimeout(() => void readAhead(() => mine !== round).catch(() => {}), READ_AHEAD_MS);
-    reading.unref();
-  };
+  const reading = readingSoon();
   const unfollow = onWorkspaceChange(() => {
+    itemsRead = readItems();
     compiler.letGo();
     warm();
-    readSoon();
+    reading.again();
   });
   const shared = sharedModules();
   const chain = [designsMiddleware(), compiledMiddleware({ compiler, shared }), viewMiddleware(), versionsMiddleware(), api.handle, mcpMiddleware({ version })];
@@ -58,15 +53,14 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
       return step();
     },
     listening(address) {
-      api.listening(address);
+      reading.again();
+      api.listening(address, reading.done());
       shared.warm();
-      readSoon();
     },
     compiler,
     close() {
       clearTimeout(first);
-      clearTimeout(reading);
-      round += 1;
+      reading.close();
       unfollow();
       api.close();
       compiler.close();

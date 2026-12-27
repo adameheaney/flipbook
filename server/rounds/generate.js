@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseSync } from 'oxc-parser';
 import * as S from '../store.js';
 import { cleanFlavors, recordFlavors, flavorsOfPicks, variantCount, allDirections } from '../directions/flavors.js';
 import { readFolder } from './context.js';
-import { lintFiles, RENDER_RULES, BREAKS, listApproved } from '../checks/lint.js';
+import { drawnWith } from './drawnWith.js';
+import { lintFiles, RENDER_RULES, BREAKS, exportsOf, listApproved } from '../checks/lint.js';
 import { usedComponents } from '../checks/uses.js';
 import { startTokenRound } from './tokenRound.js';
-import { pickDir, VERSION_PICK } from '../versions.js';
+import { pickDir, sync, VERSION_PICK } from '../versions.js';
 import { homeProblem, madeBefore, refuseDismissed, refusePicked, removeRound, removeVariants } from './dropped.js';
 import { deleteArtifact } from '../artifacts.js';
 import { shapeOf, nearDuplicates } from '../checks/variantShape.js';
@@ -19,7 +21,7 @@ import { onWorkspaceFile } from '../watch.js';
 import { onWorkspaceChange } from '../workspace.js';
 import { INSTALL_STAMPS } from '../compile/packages.js';
 import { appHash } from '../app/files.js';
-import { appSeedFiles } from '../app/redesigns.js';
+import { alreadyReplaced, appSeedFiles, replacedFrom } from '../app/redesigns.js';
 import { cleanDecisions, optionIds, isDecisionRound } from './decisions.js';
 
 function tunedFor(run) {
@@ -92,7 +94,12 @@ export function startRun({ kind, name, brief, count, picks, instruction, fromCur
   };
   if (!run.auto) run.planned = n;
   S.saveRun(run);
-  prepareFolders(run);
+  try {
+    prepareFolders(run);
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
   S.logDecision({ action: picks?.length ? 'refined' : 'explored', kind, name, run: id, brief: run.brief, picks: run.picks, instruction: run.instruction });
   return run;
 }
@@ -137,7 +144,9 @@ function checkedSpec({ runId, variant, kind, name }) {
   }
 }
 
-export function recordChecks({ runId, variant, kind, name, findings, shape, contentWidths, writes, against, tokens }) {
+const cleanLook = (look) => (typeof look === 'string' && /^[\w-]{1,64}$/.test(look) ? look : '');
+
+export function recordChecks({ runId, variant, kind, name, findings, shape, contentWidths, writes, against, tokens, look }) {
   const widths = cleanWidths(contentWidths);
   const seen = new Set();
   const clean = [];
@@ -152,13 +161,14 @@ export function recordChecks({ runId, variant, kind, name, findings, shape, cont
     if (clean.length >= 24) break;
   }
   if (!runId) {
-    S.getArtifact(S.checkKind(kind), S.checkName(name));
-    if (S.saveChecks(kind, name, clean, true, against).stale) return { ok: true, findings: 0, stale: true };
+    const marks = () => JSON.stringify(S.getArtifact(S.checkKind(kind), S.checkName(name)).stale);
+    const before = marks();
+    if (S.saveChecks(kind, name, clean, true, against, kind === 'page' ? cleanLook(look) : undefined).stale) return { ok: true, findings: 0, stale: true };
     if (kind === 'shell' && widths) {
       const art = S.getArtifact('shell', S.checkName(name));
       if (JSON.stringify(art.spec.contentWidths) !== JSON.stringify(widths)) S.saveSpec('shell', name, { ...art.spec, contentWidths: widths });
     }
-    return { ok: true, findings: clean.length };
+    return { ok: true, findings: clean.length, ...(marks() === before ? {} : { marked: true }) };
   }
   const run = S.getRun(runId);
   if (run.kind === 'tokens') throw new S.HttpError(400, 'A tokens round records its checks under /api/token-rounds.');
@@ -208,7 +218,93 @@ export function compareRound(runId) {
   return found;
 }
 
-const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, ...spec }) => spec;
+const designSpec = ({ layout, builtAgainst, approvedFrom, status, specDirty, name, kind, link, builtInApp, contentWidths, ...spec }) => spec;
+
+function filesOfLinked(run) {
+  const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir(run.kind, run.name));
+  return { ...kept, ...appSeedFiles(run.replaces, run.name, { app: S.repoRoot(), root: S.getRoot() }) };
+}
+
+export function appStart(kind, name, asked) {
+  const linked = fs.existsSync(path.join(S.artifactDir(kind, name), 'spec.json')) ? S.getArtifact(kind, name).spec.link : null;
+  const app = S.repoRoot();
+  const wanted = linked && !linked.access ? asked.replaces || `${linked.file}#${linked.export}` : asked.replaces;
+  const fromCurrent = linked && !linked.access ? false : Boolean(asked.fromCurrent);
+  if (linked && app && !fs.existsSync(path.join(app, linked.file))) return { linked, error: `${name} shows the app's ${linked.file}, which the app no longer has. When it moved, flipbook_library with action "add" and no ids follows it. Otherwise put the last design back with flipbook_restore_version, then start this round again.` };
+  if (!wanted) return { linked, replaces: null, fromCurrent };
+  if (!app) return { linked, error: 'No app is connected, so there is no component to replace. Leave replaces out.' };
+  if (kind !== 'component' && !linked) return { linked, error: 'replaces is for a component of the connected app. A scene draws the app\'s page by importing its parts from "@app/...".' };
+  const replaces = replacedFrom(wanted, name, { app, root: S.getRoot() });
+  if (replaces.error) return { linked, error: replaces.error };
+  const taken = alreadyReplaced(replaces, name, S.getRoot());
+  if (taken) return { linked, error: taken };
+  const scene = kind !== 'page' && S.listArtifacts().find((a) => a.kind === 'page' && a.spec.link?.file === replaces.file && a.spec.link.export === replaces.export);
+  if (scene) return { linked, error: `${replaces.file} (${replaces.export}) is what the scene ${scene.name} shows. To redesign it, start the round on that scene.` };
+  return { linked, replaces, fromCurrent };
+}
+
+function lostParts(name, files, shown) {
+  const linked = exportsOf(shown);
+  const copied = exportsOf(files[`${name}.tsx`]);
+  if (!linked || !copied) return false;
+  const { module } = parseSync('Demo.tsx', files[`${name}.demo.tsx`] ?? '');
+  const used = module.staticImports.filter((i) => i.moduleRequest.value === `./${name}`).flatMap((i) => i.entries).filter((e) => !e.isType).map((e) => e.importName.name);
+  return used.some((part) => linked.values.has(part) && !copied.values.has(part));
+}
+
+function copyOf(kind, name) {
+  const { linked, replaces, error } = appStart(kind, name, { fromCurrent: true });
+  const refuse = (why) => {
+    throw new S.HttpError(409, `${why} Ask your agent in its own chat to redesign ${name} instead.`);
+  };
+  if (linked && !S.repoRoot()) throw new S.HttpError(409, `${name} shows a file of your app, and no app is connected. Connect the app, then try again.`);
+  if (linked && !fs.existsSync(path.join(S.repoRoot(), linked.file))) throw new S.HttpError(409, `${name} shows the app's ${linked.file}, which the app no longer has.`);
+  if (error) refuse(`${name} shows the app's ${linked.file}, which Flipbook cannot copy.`);
+  const run = { kind, name, fromCurrent: true, ...(replaces ? { replaces } : {}) };
+  const base = baseFor(run);
+  if (!base) refuse(`Flipbook could not copy the files of ${name}.`);
+  if (replaces && lostParts(name, base.files, S.readCode(S.artifactDir(kind, name))[`${name}.tsx`])) refuse(`${name} is drawn from several parts of the app's ${linked.file}, which Flipbook cannot copy together.`);
+  try {
+    readFolder(base.files, JSON.stringify(base.spec), name);
+  } catch {
+    refuse(`The files of ${name} are not complete, so Flipbook cannot copy them.`);
+  }
+  return run;
+}
+
+export function startCopy({ kind, name, brief, notes }) {
+  const run = startRun({ ...copyOf(kind, name), brief, count: 1 });
+  try {
+    finishAgentVariant(run.id, run.variants[0].id, { notes });
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
+  return S.getRun(run.id);
+}
+
+export function startCombined(from, picks, instruction) {
+  const { kind, name, brief, replaces: was } = from;
+  const { replaces, error } = appStart(kind, name, was ? { replaces: `${was.file}#${was.export}` } : {});
+  if (error) throw new S.HttpError(409, error);
+  const base = baseFor({ kind, name, picks: picks.slice(0, 1) });
+  if (!base) throw new S.HttpError(409, `The files of ${picks[0].variant.toUpperCase()} could not be read.`);
+  const run = startRun({ kind, name, brief, count: 1, picks, instruction, ...(replaces ? { replaces } : {}) });
+  try {
+    seedFolder(S.variantDir(run.id, run.variants[0].id), run, base);
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
+  return run;
+}
+
+export function dropCopy(runId) {
+  try {
+    removeRound(runId);
+  } catch {
+  }
+}
 
 function baseFor(run) {
   try {
@@ -220,18 +316,15 @@ function baseFor(run) {
     }
     if (run.replaces && !run.picks?.length && !run.fromCurrent) {
       const where = { app: S.repoRoot(), root: S.getRoot() };
-      const files = appSeedFiles(run.replaces, run.name, where);
       const now = run.kind === 'page' ? S.getArtifact('page', run.name) : null;
-      if (now?.spec.link) {
-        const { [`${run.name}.tsx`]: _shown, ...kept } = S.readCode(S.artifactDir('page', run.name));
-        return { files: { ...kept, ...files }, spec: designSpec(now.spec) };
-      }
-      return { files, spec: { description: '', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [] } };
+      if (now?.spec.link) return { files: filesOfLinked(run), spec: designSpec(now.spec) };
+      return { files: appSeedFiles(run.replaces, run.name, where), spec: { description: '', props: [], states: [{ id: 'default', label: 'Default', via: {} }], examples: [], transitions: [] } };
     }
     if (run.fromCurrent) {
       const art = S.getArtifact(run.kind, run.name);
       if (art.hasCode) {
-        return { files: S.readCode(S.artifactDir(run.kind, run.name)), spec: designSpec(art.spec) };
+        const showsApp = run.replaces && art.spec.link && !art.spec.link.access;
+        return { files: showsApp ? filesOfLinked(run) : S.readCode(S.artifactDir(run.kind, run.name)), spec: designSpec(art.spec) };
       }
     }
   } catch {
@@ -409,7 +502,7 @@ function writableVariant(runId, variantId) {
 
 const fileOrNull = (file) => {
   try {
-    return fs.readFileSync(file, 'utf8');
+    return S.readPlain(file);
   } catch {
     return null;
   }
@@ -437,6 +530,7 @@ const folderEmpty = (dir) => !fs.existsSync(dir) || !fs.readdirSync(dir).some((n
 export function finishAgentVariant(runId, variantId, { notes } = {}) {
   const { run, v } = writableVariant(runId, variantId);
   const dir = S.variantDir(run.id, v.id);
+  S.refuseOutside(dir);
   const folder = dir.split(path.sep).join('/');
   if (folderEmpty(dir)) throw new S.HttpError(400, `The folder ${folder} is empty. Nothing was saved: write ${run.name}.tsx, ${run.name}.demo.tsx, ${run.name}.css and spec.json there, then call flipbook_write_variant again.`);
   const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !IGNORED_ENTRY.test(e.name));
@@ -446,7 +540,7 @@ export function finishAgentVariant(runId, variantId, { notes } = {}) {
   if (odd.length) throw new S.HttpError(400, `${odd.join(', ')} in ${folder} ${odd.length === 1 ? 'is not a plain file' : 'are not plain files'} (a link, for example). Nothing was saved: put the file itself there.`);
   S.forgetTree(dir);
   const files = {};
-  for (const e of entries) if (e.name !== 'spec.json') files[e.name] = fs.readFileSync(path.join(dir, e.name), 'utf8');
+  for (const e of entries) if (e.name !== 'spec.json') files[e.name] = S.readPlain(path.join(dir, e.name));
   let read;
   try {
     read = readFolder(files, fileOrNull(path.join(dir, 'spec.json')), run.name, { folder });
@@ -464,15 +558,27 @@ export function finishAgentVariant(runId, variantId, { notes } = {}) {
   return written;
 }
 
+function answered(run, v, lines) {
+  if (!lines) return null;
+  const from = baseFor(run)?.spec;
+  const now = new Map(S.standardsFor(run.kind, run.name).map((s) => [s.id, S.standardHash(s)]));
+  return Object.fromEntries(Object.entries(lines).map(([id, line]) => {
+    const before = v.said?.[id]?.line === line ? v.said[id].for : from?.rules?.[id] === line ? (from.rulesFor?.[id] ?? '') : now.get(id) ?? '';
+    return [id, { line, for: before }];
+  }));
+}
+
 function storeVariant(run, v, result, { again, keepWords }) {
   result.spec = withMarks(result.spec, Object.keys(run.personExamples || {}));
   const dir = S.variantDir(run.id, v.id);
   const uses = result.spec.uses && typeof result.spec.uses === 'object' && !Array.isArray(result.spec.uses) ? result.spec.uses : {};
   result.spec.uses = { ...uses, components: usedComponents(result.files, run.name, listApproved(), uses.components) };
+  const said = answered(run, v, result.spec.rules);
+  if (said) result.spec.rulesFor = Object.fromEntries(Object.entries(said).map(([id, s]) => [id, s.for]));
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, writtenAt: Date.now(), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, writtenAt: Date.now(), drawnWith: drawnWith(result.files, { ...result.spec, name: run.name, kind: run.kind }), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }
@@ -538,10 +644,40 @@ const seedMarkdown = () => {
 seedMarkdown();
 onWorkspaceChange(seedMarkdown);
 
+const VERSIONED = { 'product.md': 'product', 'design-brief.md': 'design-brief' };
+const KEEP_MS = 500;
+const keeping = new Map();
+
+const keepVersion = (kind) => {
+  try {
+    sync(kind, kind);
+  } catch {
+  }
+};
+
+export function keepMarkdown() {
+  for (const kind of Object.values(VERSIONED)) keepVersion(kind);
+}
+onWorkspaceChange(keepMarkdown);
+
+function keepSoon(root, kind) {
+  clearTimeout(keeping.get(kind));
+  const timer = setTimeout(() => {
+    keeping.delete(kind);
+    if (root === S.getRoot()) keepVersion(kind);
+  }, KEEP_MS);
+  timer.unref();
+  keeping.set(kind, timer);
+}
+
 onWorkspaceFile((root, rel) => {
   if (root !== S.getRoot()) return;
   const names = rel == null ? Object.keys(MARKDOWN) : [String(rel).replace(/\\/g, '/')];
-  for (const name of names) if (MARKDOWN[name] && S.markdownChanged(path.join(root, name))) S.logDecision({ action: MARKDOWN[name], by: 'file' });
+  for (const name of names) {
+    if (!MARKDOWN[name] || !S.markdownChanged(path.join(root, name))) continue;
+    S.logDecision({ action: MARKDOWN[name], by: 'file' });
+    if (VERSIONED[name]) keepSoon(root, VERSIONED[name]);
+  }
 });
 
 let rechecking = null;

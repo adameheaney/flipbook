@@ -388,7 +388,7 @@ describe('tokens round: what a check result is tied to', () => {
       assert.ok(Date.now() - started >= 600, 'it waited for the new result');
       const a = result.variants.find((v) => v.variant === 'a');
       assert.equal(a.checked, true);
-      assert.deepEqual(a.unchanged, [0]);
+      assert.match(a.found[0], /does not visibly change showcase entry 1 \(/);
       assert.equal(result.note, undefined);
     } finally {
       setAgentEvents(null);

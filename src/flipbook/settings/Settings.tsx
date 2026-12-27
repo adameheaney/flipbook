@@ -7,6 +7,7 @@ import { ArrowRight, Copy, FolderOpen, RefreshCw, Trash2, X } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { useSpaces } from '../setup/useSetup';
 import { addressOf, placeOf } from '../shell/address';
+import { AGENT_APPS, JUST_COPY, appOf } from '../shell/agentApps';
 import { useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
 import { TryAgain } from '../shell/States';
@@ -47,7 +48,7 @@ const GUIDE = 'Flipbook’s own advice on good design, sent with every design ro
 type JobAgents = { now: string; agents: { id: string; name: string; model: string; models: { id: string; name: string }[] }[] };
 type Job = 'comments' | 'sync';
 const JOBS: { job: Job; title: string; line: string; none: string }[] = [
-  { job: 'comments', title: 'Comments', line: 'Makes the change when you comment on an element in a round.', none: 'Connect Claude Code or Codex, and it can change what you comment on in a round.' },
+  { job: 'comments', title: 'Comments and picks', line: 'Makes the change when you comment on an element, and combines your picks into one design.', none: 'Connect Claude Code or Codex, and it can change what you comment on and combine your picks.' },
   { job: 'sync', title: 'Sync', line: 'Links your app, and brings in what is new when you sync.', none: 'Connect Claude Code or Codex, and it can link your app and keep it in step.' },
 ];
 
@@ -89,6 +90,18 @@ function AgentJobs() {
   );
 }
 
+function AgentAppSetting() {
+  const { agentApp } = useTools();
+  const choice = useSyncExternalStore(agentApp.subscribe, agentApp.get);
+  const app = appOf(choice);
+  const items = [...AGENT_APPS, { id: JUST_COPY, name: 'Just copy it' }].map(({ id, name }) => ({ id, label: name, checked: id === choice, run: () => agentApp.set(id) }));
+  return (
+    <Setting title="Open in" line={app ? `Asking for something copies your words and opens ${app.name}. You paste them there.` : 'The app you talk to your agent in. Asking for something copies your words and opens it.'}>
+      <Menu label="Open in" text={app?.name ?? (choice ? 'Just copy it' : 'Choose an app')} ticks items={items} />
+    </Setting>
+  );
+}
+
 function AgentPage({ onList }: PageProps) {
   const { api } = useTools();
   const guide = useAnswer<DesignGuide>('design-guide', 'product');
@@ -108,6 +121,7 @@ function AgentPage({ onList }: PageProps) {
     <>
       <DocHead title="Your agent" line="It designs, Flipbook shows. Flipbook never runs a model of its own." onList={onList} />
       <div className="fb-setting-agents"><Agents /></div>
+      <AgentAppSetting />
       <AgentJobs />
       <Asked title="Design guide" line={GUIDE} now={guide}>
         {(g) => {
@@ -129,7 +143,8 @@ function AgentPage({ onList }: PageProps) {
 }
 
 function AppPage({ onList }: PageProps) {
-  const { api, theme, start, news } = useTools();
+  const { api, theme, start, news, singleKeys } = useTools();
+  const singles = useSyncExternalStore(singleKeys.subscribe, singleKeys.get);
   const { on: wanted } = useSyncExternalStore(news.subscribe, news.get);
   const shade = useSyncExternalStore(theme.subscribe, theme.get);
   const opens = useSyncExternalStore(start.subscribe, start.get);
@@ -168,6 +183,9 @@ function AppPage({ onList }: PageProps) {
           <Switch label="News from Flipbook" on={wanted} onChange={news.turn} />
         </Setting>
       )}
+      <Setting title="Single-key shortcuts" line="Keys that work on their own, such as X, M and 1 to 9. Turn them off if you speak to type, or press keys by accident. Arrow keys, Esc, and keys with Ctrl or Alt stay.">
+        <Switch label="Single-key shortcuts" on={singles} onChange={singleKeys.turn} />
+      </Setting>
       <Setting title="Keyboard shortcuts" line="Every key there is.">
         <Button icon={ArrowRight} onClick={() => go(placeOf('help', { tab: 'keys' }))}>See them</Button>
       </Setting>

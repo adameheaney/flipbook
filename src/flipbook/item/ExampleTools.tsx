@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from '../icons';
 import { useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Dialog, Field, IconButton, Segments } from '../ui';
+import { Fold } from './Fold';
 import { addExample, dropExample, editExample, wordsOf, type Words } from './play';
 import { useDoing } from './useDoing';
 
@@ -89,14 +90,13 @@ export function ExampleTools({ artifact, example, again }: { artifact: Artifact;
     });
   const remove = () => doing('remove', () => put((spec) => dropExample(spec, it.id), `Deleted the example ${label}`));
   return (
-    <section>
-      <h3>This example</h3>
+    <Fold id="example" title="This example" note={label}>
       <div className="fb-example-tools">
         <b>{label}</b>
         <IconButton label={`Edit ${label}`} icon={Pencil} onClick={() => setOpen(wordsOf(it))} />
         <IconButton label={`Delete the example ${label}`} icon={Trash2} aria-disabled={busy === 'remove' || undefined} onClick={remove} />
       </div>
       {open && <WordsDialog key={it.id} title={`Edit ${label}`} start={open} part={artifact.kind === 'component'} busy={busy === 'edit'} onSave={edit} onClose={() => setOpen(null)} />}
-    </section>
+    </Fold>
   );
 }

@@ -1,14 +1,22 @@
 import { addressOf, placeOf } from '../shell/address.ts';
 
-export type Step = { who: 'You' | 'Your agent' | 'Flipbook'; title: string; text: string };
+export type Step = { who: 'You' | 'Your agent' | 'Flipbook' | 'They' | 'Both of you'; title: string; text: string };
 export const STEPS: Step[] = [
-  { who: 'You', title: 'You ask your agent', text: 'In its own chat, such as Claude Code or Codex. Flipbook can’t start a conversation there, so its copy buttons give you words to paste.' },
+  { who: 'You', title: 'You ask your agent', text: 'In its own chat, such as Claude Code or Codex. Flipbook can’t start a conversation there, so its buttons copy your words, and can open your agent’s app for you to paste them.' },
   { who: 'Your agent', title: 'It reads', text: 'What Flipbook is, what your workspace has, and which design you have open or picked.' },
   { who: 'Your agent', title: 'It starts a round', text: 'The round shows up in Activity, and your agent gets the brief: your request, your direction, your tokens and the components it can build with.' },
   { who: 'Your agent', title: 'It draws the options', text: 'One to four for a design, or a few for each question it asks you. Each shows up here as soon as it is drawn.' },
   { who: 'Flipbook', title: 'Flipbook checks them', text: 'It reads the code, then draws every example and state in the background to find what overflows, overlaps or gets cut off. Your agent hears what it found, and fixes it. What is left shows beside the design.' },
-  { who: 'You', title: 'You flip and pick', text: 'Flip through the options and approve one, dismiss them, or leave a note on one and ask for another round. In a round of questions you pick one for each, and it builds from your picks.' },
+  { who: 'You', title: 'You flip and pick', text: 'Flip through the options and approve one, dismiss them, or say what to change in one and ask for another round. In a round of questions you pick one for each, and it builds from your picks.' },
   { who: 'Flipbook', title: 'Flipbook keeps it', text: 'What you approve becomes the design, and the one before stays as an earlier version. Ctrl+Z takes it back, and you can go back to an earlier version any time.' },
+];
+
+export const TOGETHER: Step[] = [
+  { who: 'You', title: 'Open your project’s folder', text: 'Flipbook keeps the design system in a .flipbook folder inside it. In the sample store, start your own first.' },
+  { who: 'You', title: 'Approve what they should have', text: 'Options you did not approve stay on your computer, and so do your comments. What goes along is what you approved with its earlier versions, your tokens, rules, product, brief and mood board, and a log of what you asked for, with your notes that a next round was made from.' },
+  { who: 'You', title: 'Commit and push .flipbook', text: 'With the rest of your project, for example to GitHub. Your agent can do it for you.' },
+  { who: 'They', title: 'They open the same project', text: 'They pull it, then choose Open another folder from the workspace button in their Flipbook, and pick the project’s folder. Their own agent designs from there.' },
+  { who: 'Both of you', title: 'Pull before you start, push when you are done', text: 'Flipbook shows what changed as soon as the files do. If you both worked at once, Git can report a conflict, as with code. In the log, decisions.jsonl, keep the lines from both.' },
 ];
 
 type Told = { title: string; text: string; href: string };
@@ -80,18 +88,20 @@ export const WORDS: { word: string; text: string }[] = [
 ];
 
 type KeyLine = [string[], string];
-export const DESIGN_KEYS: KeyLine[] = [
+const DESIGN_KEYS: KeyLine[] = [
   [['←', '→'], 'Flip through the designs'],
   [['A', 'F'], 'Go straight to one, from A to F'],
   [['X'], 'Flip between a design and what you have now'],
   [['1', '9'], 'Try it with another example, or go to a question'],
-  [['M'], 'Comment on an element of the option you see'],
+  [['M'], 'Comment on an element of the design you see'],
   [['[', ']'], 'The round before or after'],
   [['-', '='], 'Zoom, with all of them side by side'],
   [['0'], 'Fit everything'],
+  [['/'], 'Find a token, on the Tokens page'],
 ];
+export const designKeys = (singles: boolean) => (singles ? DESIGN_KEYS : DESIGN_KEYS.filter(([keys]) => keys[0] === '←'));
 export const WRITE_KEYS: KeyLine[] = [
-  [['Ctrl', 'Enter'], 'Save what you are writing'],
+  [['Ctrl', 'Enter'], 'Save what you are writing, or ask for the change'],
   [['Esc'], 'Cancel it'],
 ];
 

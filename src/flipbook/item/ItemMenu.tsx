@@ -3,23 +3,24 @@ import type { Artifact } from '../../types';
 import { toComponentName } from '../../names';
 import { GROUP_MAX, groupNames, groupOf } from '../../groups';
 import { defaultShellName } from '../../shells';
-import { Check, Copy, Ellipsis, Folder, Pencil, Trash2 } from '../icons';
+import { Check, Ellipsis, Folder, Pencil, Trash2 } from '../icons';
 import { addressOf, itemPlace, placeOf, type Place } from '../shell/address';
 import { freeAsk } from '../shell/asks';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { go } from '../shell/useAddress';
 import { undoSaid } from '../shell/undoing';
-import { Button, Chip, Dialog, Field, Menu, TextLink, type MenuItem } from '../ui';
+import { Button, Chip, Dialog, Field, Menu, TextLink, ruled, type MenuItem } from '../ui';
 import { usersOf } from './play';
 import { useDoing } from './useDoing';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
-export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Artifact; place: Place; again: () => Promise<void>; more?: MenuItem[] }) {
+export function ItemMenu({ artifact, place, again, first, last }: { artifact: Artifact; place: Place; again: () => Promise<void>; first: MenuItem[]; last: MenuItem[] }) {
   const { api, live } = useTools();
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { kind, name } = artifact;
   const noun = NOUNS[kind];
   const { busy, doing, back, undoStep } = useDoing(again);
@@ -88,9 +89,11 @@ export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Arti
       await again();
       back(`Deleted ${spoken(name)}`, undoStep(step), () => moves && go(place));
     });
+  const own: MenuItem[] = [{ id: 'rename', label: 'Rename', icon: Pencil, run: () => show('rename') }, { id: 'group', label: 'Move to a group', icon: Folder, run: () => show('group') }, ...(others ? [{ id: 'default', label: 'Make it the default', icon: Check, run: makeDefault }] : [])];
+  const items = [...first, ...ruled(own), ...ruled([...last, { id: 'delete', label: `Delete ${noun}`, icon: Trash2, danger: true, run: () => show('delete') }])];
   return (
     <>
-      <Menu label={`More for ${spoken(name)}`} icon={Ellipsis} items={[{ id: 'rename', label: 'Rename', icon: Pencil, run: () => show('rename') }, { id: 'group', label: 'Move to a group', icon: Folder, run: () => show('group') }, ...(others ? [{ id: 'default', label: 'Make it the default', icon: Check, run: makeDefault }] : []), ...more, { id: 'delete', label: `Delete ${noun}`, icon: Trash2, danger: true, run: () => show('delete') }]} />
+      <Menu label={`More for ${spoken(name)}`} icon={Ellipsis} end items={items} />
       <Dialog open={open === 'rename'} title={`Rename ${spoken(name)}`} onClose={close} actions={
         <>
           <Button onClick={close}>Cancel</Button>
@@ -132,10 +135,10 @@ export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Arti
       <Dialog open={open === 'delete' && users.length > 0} title={`You can’t delete ${spoken(name)} yet`} onClose={close} actions={
         <>
           <Button onClick={close}>Close</Button>
-          {kind === 'component' && <Button look="main" icon={Copy} onClick={() => {
+          {kind === 'component' && <ForAgent look="main" onClick={() => {
             close();
-            void copy(freeAsk(name, users.map((a) => a.name)));
-          }}>Copy for your agent</Button>}
+            void toAgent(freeAsk(name, users.map((a) => a.name)));
+          }} />}
         </>
       }>
         <p>{kind === 'shell' ? `${users.length === 1 ? 'This scene sits' : `These ${users.length} scenes sit`} in it:` : `${users.length === 1 ? 'This design is' : `These ${users.length} designs are`} built with it, and would break without it:`}</p>
@@ -146,7 +149,7 @@ export function ItemMenu({ artifact, place, again, more = [] }: { artifact: Arti
             </li>
           ))}
         </ul>
-        <p>{kind === 'shell' ? `Open ${users.length === 1 ? 'it' : 'each one'} and choose another app shell, or None, in the side panel. Then you can delete this one.` : `${users.length === 1 ? 'Its' : 'Their'} code has to change first, which your agent can do. Once ${users.length === 1 ? 'it no longer uses' : 'none of them use'} it, you can delete it here.`}</p>
+        <p>{kind === 'shell' ? `Open ${users.length === 1 ? 'it' : 'each one'} and choose another app shell, or None, under About this scene in the side panel. Then you can delete this one.` : `${users.length === 1 ? 'Its' : 'Their'} code has to change first, which your agent can do. Once ${users.length === 1 ? 'it no longer uses' : 'none of them use'} it, you can delete it here.`}</p>
       </Dialog>
     </>
   );

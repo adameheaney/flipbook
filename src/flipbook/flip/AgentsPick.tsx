@@ -1,14 +1,15 @@
 import { ThumbsUp } from '../icons';
+import { More } from '../ui';
 
 export const PickMark = () => <ThumbsUp className="fb-pick-mark" aria-hidden />;
 
 export function AgentsPick({ why }: { why: string }) {
   return (
-    <p className="fb-best">
+    <div className="fb-best">
       <PickMark />
-      <span>
+      <More lines={2}>
         <b>Your agent would pick this one.</b> {why}
-      </span>
-    </p>
+      </More>
+    </div>
   );
 }

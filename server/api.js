@@ -9,6 +9,7 @@ import * as W from './workspace.js';
 import * as H from './history/history.js';
 import { groupLabel, rulesLabel, specLabel, tokensLabel } from './history/labels.js';
 import * as A from './artifacts.js';
+import { saidOf } from './diskErrors.js';
 import * as Store from './storage.js';
 import { refuseCrossSite, refuseForeign } from './origin.js';
 import { setViewOrigin } from './viewAddress.js';
@@ -19,15 +20,16 @@ import { about } from './about.js';
 import * as Help from './helpApi.js';
 import { repoOverview } from './scan/repoOverview.js';
 import { overview, liveRawLeft } from './overview.js';
-import { ruleEffects } from './checks/ruleEffect.js';
+import { ruleEffects, rulesOn } from './checks/ruleEffect.js';
 import { ruleCatalog } from './checks/ruleCatalog.js';
 import { activityList, activityCall } from './mcp/agentLog.js';
-import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds } from './rounds/generate.js';
+import { recordChecks, dismissRun, dismissVariant, restoreDismissed, deleteForGood, useOption, optionRunIds, keepMarkdown } from './rounds/generate.js';
+import { tokensSince } from './rounds/drawnWith.js';
 import { designGuide, setDesignGuideOn, copyDesignGuideToWorkspace } from './rounds/designGuide.js';
 import { createEvents, syncCompiledTokens } from './watch.js';
 import { nounOf } from './kinds.js';
 import { quietRounds } from './mcp/quiet.js';
-import { getAgentStatus, heardChecker, noteChecked, setAgentEvents, setSelection } from './mcp/agentState.js';
+import { agentEvents, getAgentStatus, heardChecker, noteChecked, setAgentEvents, setSelection } from './mcp/agentState.js';
 import { readBody } from './http.js';
 import { serveFont } from './fonts.js';
 import { fontsAt } from './versions.js';
@@ -36,6 +38,7 @@ import { checkFolderApart } from './scan/checkFolderApart.js';
 import { revealWorkspace } from './reveal.js';
 import { connectAgent, disconnectAgent, listAgents } from './agents/index.js';
 import { linkJob, linkedOver, startLink, stopLink } from './agents/link.js';
+import { combinePicks, settleLostCombines, stopAllCombines, stopCombine, stopCombineInto } from './agents/combine.js';
 import { addComment, listComments, putBack, replyTo, resolveComment, stopAllComments, stopComment, stopCommentsOn } from './agents/comment.js';
 import { agentFor, agentJobs, chooseAgent } from './agents/models.js';
 import { takeFromApp } from './app/merge.js';
@@ -93,6 +96,9 @@ function runIdsOf(route, body) {
   return safely(() => optionRunIds(body.runId), []);
 }
 
+let lastShown = '';
+const BY_ITSELF = /^POST \/api\/(?:agent\/checker|agent\/selection|checks|token-rounds\/[^/]+\/checks|load-problem|compiled|workspace\/check)$/;
+
 const KEPT = {
   'PUT /api/product': { file: 'product.md', read: S.getProduct },
   'PUT /api/design-brief': { file: 'design-brief.md', read: S.getDesignBrief },
@@ -121,6 +127,11 @@ class Json {
   }
 }
 
+function tellMarks({ marked, ...answer }) {
+  if (marked) agentEvents()?.broadcast({ topics: ['artifacts'] });
+  return answer;
+}
+
 let lastTag = { text: '', etag: '' };
 let dueKnown = null;
 const anyDue = () => (dueKnown ??= S.checksDue().length > 0);
@@ -143,8 +154,9 @@ function send(res, status, data, req) {
 }
 
 function dirFromQuery(q) {
-  if (q.runId) return S.variantDir(q.runId, q.variant);
-  return S.artifactDir(q.kind, q.name);
+  const dir = q.runId ? S.variantDir(q.runId, q.variant) : S.artifactDir(q.kind, q.name);
+  S.refuseOutside(dir);
+  return dir;
 }
 
 const TOKEN_ROUND = /^POST \/api\/token-rounds\/([a-z0-9-]+)\/(approve|checks)$/;
@@ -155,11 +167,12 @@ async function tokenRoundRoute(id, action, body, onStep) {
   return T.recordTokenChecks(id, String(body.variant || ''), { unchanged: body.unchanged, findings: body.findings, writtenAt: body.writtenAt, tokens: body.tokens, showcase: body.showcase, drawn: body.drawn });
 }
 
-async function handle(route, q, body, { loadProblem, compiled, ahead, checker, onStep }) {
+async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead, checker, onStep }) {
   const tokenRound = TOKEN_ROUND.exec(route);
   if (tokenRound) return tokenRoundRoute(tokenRound[1], tokenRound[2], body, onStep);
   switch (route) {
     case 'GET /api/project': {
+      await itemsRead?.();
       const tokens = S.getTokens();
       const artifacts = S.listArtifacts().map((a) => {
         const inApp = builtState(a);
@@ -187,6 +200,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       S.saveDesignBrief(body.designBrief);
       S.logDecision({ action: 'design-brief-changed' });
       return { ok: true };
+    case 'GET /api/unreadable':
+      return { files: S.unreadableFiles() };
     case 'GET /api/design-guide':
       return designGuide();
     case 'PUT /api/design-guide':
@@ -201,6 +216,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       return setChecksOn(body.on, checker);
     case 'GET /api/standards/effect':
       return { rules: ruleEffects() };
+    case 'GET /api/standards/on': {
+      const kind = S.checkKind(q.kind);
+      return { rules: rulesOn(kind, S.checkName(q.name), q.run ? S.checkRunId(q.run) : '') };
+    }
     case 'GET /api/standards/catalog':
       return ruleCatalog();
     case 'POST /api/review/all': {
@@ -251,7 +270,9 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       S.approveVariant(body.runId, body.variant, body.knobs);
       return { ok: true };
     case 'GET /api/runs/quiet':
-      return { quiet: quietRounds(S.listAllRuns(), S.getRoot()) };
+      return { quiet: quietRounds(S.listAllRuns().filter((r) => !S.isChanging(r.id)), S.getRoot()) };
+    case 'GET /api/runs/tokens-since':
+      return { since: q.run ? tokensSince(S.getStoredRun(S.checkRunId(q.run))) : {} };
     case 'GET /api/runs/past':
       return S.pastOptions();
     case 'POST /api/approve/again':
@@ -259,12 +280,16 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/dismiss/restore':
       return restoreDismissed(body.runId, body.variant ? String(body.variant) : '');
     case 'POST /api/rounds/delete':
-      await stopCommentsOn(body.runId, body.variant);
+      await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
       return deleteForGood(body.runId, body.variant ? String(body.variant) : '');
     case 'POST /api/round-choice':
       return S.chooseOption(body.runId, body.decision, body.variant == null ? '' : String(body.variant));
     case 'POST /api/round-note':
       return S.noteOption(body.runId, body.variant, body.note);
+    case 'POST /api/combine':
+      return combinePicks(body);
+    case 'POST /api/combine/stop':
+      return stopCombine(body);
     case 'GET /api/comments':
       return listComments(q.run);
     case 'POST /api/comments':
@@ -280,7 +305,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'POST /api/checks':
       noteChecked();
       dueKnown = null;
-      return recordChecks(body);
+      return tellMarks(recordChecks(body));
     case 'GET /api/checks': {
       const kind = S.checkKind(q.kind);
       const name = S.checkName(q.name);
@@ -297,8 +322,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
       return H.undo(body.step);
     case 'POST /api/history/redo':
       return H.redo();
+    case 'POST /api/history/skip':
+      return H.skip(body.way, body.step);
     case 'POST /api/dismiss':
-      await stopCommentsOn(body.runId, body.variant);
+      await Promise.all([stopCommentsOn(body.runId, body.variant), stopCombineInto(body.runId)]);
       return body.variant ? dismissVariant(body.runId, String(body.variant)) : dismissRun(body.runId);
     case 'GET /api/flavors':
       return F.flavorCatalog();
@@ -349,6 +376,8 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, checker, o
     case 'GET /api/folders':
       return W.listFolders(q.path || '');
     case 'POST /api/agent/selection':
+      if (JSON.stringify(body) !== lastShown) checker.used();
+      lastShown = JSON.stringify(body);
       setSelection(body);
       return { ok: true };
     case 'POST /api/agent/checker':
@@ -404,7 +433,7 @@ export function viewOriginOf(a) {
 
 const NOT_FROM_OTHER_SITES = ['/api/load-problem', '/api/compiled', '/api/workspace/check', '/api/folders'];
 
-export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
+export function apiHandlers({ loadProblem, compiled, ahead, browser, itemsRead } = {}) {
   S.init();
   const stops = [];
   const checker = runChecker(browser);
@@ -418,6 +447,9 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
   stops.push(() => events.close());
   stops.push(() => stopLink());
   stops.push(() => stopAllComments());
+  stops.push(() => stopAllCombines());
+  settleLostCombines();
+  keepMarkdown();
   setAgentEvents(events);
   return {
     events,
@@ -433,7 +465,7 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
           const name = new URL(req.url, 'http://localhost').searchParams.get('name') || '';
           return send(res, 200, Board.saveImage(name, await Board.readImageBody(req)));
         } catch (e) {
-          return send(res, e.status || 500, { error: String(e.message || e) });
+          return send(res, e.status || 500, { error: saidOf(e) });
         }
       }
       if (req.url.startsWith('/api/tokens.css')) {
@@ -455,18 +487,19 @@ export function apiHandlers({ loadProblem, compiled, ahead, browser } = {}) {
       }
       try {
         const url = new URL(req.url, 'http://localhost');
+        if (req.method !== 'GET' && !BY_ITSELF.test(`${req.method} ${url.pathname}`)) checker.used();
         const body = req.method === 'GET' ? {} : await readBody(req);
         const route = `${req.method} ${url.pathname}`;
-        const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
+        const run = () => handle(route, Object.fromEntries(url.searchParams), body, { loadProblem, compiled, ahead, itemsRead, checker, onStep: (id) => res.setHeader('X-Flipbook-Step', id) });
         send(res, 200, HISTORY_LABELS[route] ? await tracked(route, body, run, res) : await run(), req);
       } catch (e) {
-        send(res, e.status || 500, { error: String(e.message || e) });
+        send(res, e.status || 500, { error: saidOf(e), ...(e.skip ? { skip: e.skip } : {}) });
       }
     },
-    listening(address) {
+    listening(address, settled) {
       const origin = typeof address === 'string' ? address : viewOriginOf(address);
       if (origin) setViewOrigin(origin);
-      checker.listen(origin);
+      checker.listen(origin, settled);
     },
     close() {
       for (const stop of stops.splice(0)) stop();

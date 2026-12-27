@@ -5,7 +5,7 @@ import sharp from 'sharp';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const INK = '#111111';
-const TURNING = '#f81cb7';
+const TURNING = '#f754bc';
 const PAPER = '#ffffff';
 
 const large = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><rect width="160" height="160" rx="36" fill="${PAPER}"/><g transform="translate(30 29)"><path transform="rotate(-9 50 50)" d="M6 26H76V96H6Z" fill="${INK}"/><g transform="rotate(5 50 50)"><path d="M25 6H77L95 24V76H25Z" fill="${TURNING}" stroke="${PAPER}" stroke-width="6"/><path d="M40.2 53.5Q48.2 42 56.2 53.5M65.8 53.5Q73.8 42 81.8 53.5" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/></g></g></svg>`;

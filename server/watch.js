@@ -60,7 +60,7 @@ export function topicOf(rel) {
   if (first === 'board' || (parts.length === 1 && first === 'board.json')) return 'board';
   if (first === 'app') return parts.some((p) => p === 'node_modules' || p.startsWith('.')) ? null : 'artifacts';
   if (kindOfDir(first)) return parts.length === 3 && parts[2] === 'checks.json' ? 'checks' : 'artifacts';
-  if (first === 'runs') return parts[1] === '.history' || parts[1] === '.blobs' ? null : 'runs';
+  if (first === 'runs') return ['.history', '.blobs', '.writing'].includes(parts[1]) ? null : 'runs';
   return null;
 }
 
@@ -114,7 +114,7 @@ export function snapshot(root) {
     }
   }
   for (const rel of INSTALL_STAMPS) checks.push(`${rel}=${stamp(path.join(root, ...rel.split('/')))}`);
-  const runs = list(path.join(root, 'runs')).map((id) => `${id}=${stamp(path.join(root, 'runs', id, 'run.json'))}`);
+  const runs = list(path.join(root, 'runs')).filter((id) => !id.startsWith('.')).map((id) => `${id}=${stamp(path.join(root, 'runs', id, 'run.json'))}`);
   runs.push(...list(path.join(root, 'runs', '.comments')).map((f) => `.comments/${f}=${stamp(path.join(root, 'runs', '.comments', f))}`));
   return {
     tokens: stamp(path.join(root, 'tokens.json')),

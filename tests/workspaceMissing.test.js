@@ -10,6 +10,7 @@ fs.mkdirSync(CONFIG_DIR, { recursive: true });
 fs.writeFileSync(config, JSON.stringify({ current: gone, recent: [gone] }));
 const S = await import('../server/store.js');
 const W = await import('../server/workspace.js');
+const { overview } = await import('../server/mcp/overview.js');
 S.init();
 
 test('a saved folder that is gone: the sample opens, the folder is reported and its path stays saved', () => {
@@ -19,6 +20,7 @@ test('a saved folder that is gone: the sample opens, the folder is reported and 
   assert.deepEqual(info.missing, { path: gone, name: 'was here' });
   assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).current, gone);
   assert.ok(!fs.existsSync(gone));
+  assert.ok(overview().workspace.missing.startsWith(`${gone} was open before and is not there any more`), 'the agent is told too');
 });
 
 test('a refused switch keeps the report', () => {
@@ -31,6 +33,7 @@ test('the report ends when the folder is back and opened', () => {
   assert.equal(W.workspaceInfo().missing.path, gone);
   const info = W.openWorkspace(gone);
   assert.equal(info.missing, null);
+  assert.equal(overview().workspace.missing, undefined);
   assert.equal(info.current.path, gone);
 });
 

@@ -10,14 +10,14 @@ Flipbook is where a small app's design system gets decided: you and your own age
 
 Small developers building small things: an internal tool, an app for yourself, an app you want to publish. You may not have a designer, and you do not want to spend weeks on a design system, but you want the app to look like one person designed it on purpose.
 
-Flipbook is for one person and their agent, on their own machine. Others can read what you decided (it is plain files you can commit), but Flipbook itself runs only on your machine, for one person ([Known limitations](limitations.md)). There are no accounts and no hosted version. To show someone a design, [save it as a file](using-flipbook.md#sharing-a-design) and send it.
+Flipbook is for one person and their agent, on their own machine. Others can read what you decided, or open the same design system in their own Flipbook ([it is plain files you can commit](workspaces.md)), but Flipbook itself runs only on your machine, for one person ([Known limitations](limitations.md)). There are no accounts and no hosted version. To show someone a design, [save it as a file](using-flipbook.md#sharing-a-design) and send it.
 
 ## What it does for you
 
 - **Options, not one answer.** A design round gives one to four variants, each drawn live in every example and state, side by side. Your agent says which one it would pick, and why. You approve one, or ask it to refine one or combine two.
 - **Directions to choose from.** **Explore ideas** has flavors (design directions), free component libraries rebuilt in your tokens, references and motion patterns, each one a request away. A tokens round tries different sets of token changes (colors, type, spacing) on your approved designs (or on a sample, before you have any), and nothing changes until you approve one.
 - **Cohesion that holds.** Everything is built from your tokens (once you have some) and rules, and every new design is asked to build on what you already approved. Change a token and the approved designs that use it are listed in Activity under **Worth another look**. Rules can carry a check, and the linter shows which designs break them.
-- **Nothing is lost.** Every look a design, the tokens, the rules or the product description has had is kept as a version, and you can go back to any of them.
+- **Nothing is lost.** Every change made in Flipbook or by your agent with its tools keeps the design, the tokens, the rules, the product description and the design brief as they were, and you can go back to any version.
 
 ## How it fits together
 

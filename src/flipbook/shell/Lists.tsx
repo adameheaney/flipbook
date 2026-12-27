@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { BookOpen, Frame, Image, Keyboard, LayoutGrid, ListChecks, MessageSquareText, NotebookPen, Settings, TriangleAlert, WholeWord } from '../icons';
+import { BookOpen, Frame, Image, Keyboard, LayoutGrid, ListChecks, MessageSquareText, NotebookPen, Settings, TriangleAlert, Users, WholeWord } from '../icons';
 import { librarySections } from '../../libraryList';
 import type { Artifact, Kind } from '../../types';
 import { Activity } from '../activity/Activity';
@@ -18,8 +18,6 @@ import { go } from './useAddress';
 import { isBroken } from '../flip/failures';
 export type Wall = { on: boolean; set: (on: boolean) => void };
 type ListProps = { shown: Shown; data: Data };
-const NEW_SCENE = 'Design a new scene in Flipbook: the library, where readers find the posts they saved. Give me three directions.';
-const NEW_COMPONENT = 'Design a new component in Flipbook: a date picker for scheduling a post. Give me two directions.';
 
 const NONE = { page: 'Whole pages of your product will be listed here.', component: 'The pieces your scenes are built from.', shell: 'The frames your scenes sit in.' };
 
@@ -55,7 +53,7 @@ function Scenes(props: ListProps & { wall: Wall }) {
       <Head title="Scenes">
         <div className="fb-list-do">
           {total(props.data, 'page') > 0 && <ShowAll wall={props.wall} />}
-          <New noun="scene" example={NEW_SCENE} />
+          <New noun="scene" />
         </div>
       </Head>
       <Designs {...props} kind="page" />
@@ -83,7 +81,7 @@ function System(props: ListProps & { wall: Wall }) {
         <div className="fb-list-do">
           {kind && total(props.data, kind) > 0 && <ShowAll wall={props.wall} />}
           <SyncButton />
-          {kind === 'component' && <New noun="component" example={NEW_COMPONENT} />}
+          {kind === 'component' && <New noun="component" />}
         </div>
         <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }]} />
         {searchable && <SearchField label="Find a component" value={find} onChange={setFind} />}
@@ -103,7 +101,7 @@ function System(props: ListProps & { wall: Wall }) {
 
 const PAGES: Record<'direction' | 'help' | 'settings', [string, string, Icon][]> = {
   direction: [['product', 'What it is and who for', BookOpen], ['brief', 'How it should look and feel', NotebookPen], ['rules', 'What your agent always follows', ListChecks], ['mood', 'What it should feel like', Image]],
-  help: [['how', 'From asking to approving', BookOpen], ['told', 'And where to change it', MessageSquareText], ['fix', 'What to try first', TriangleAlert], ['words', 'Round, option, scene', WholeWord], ['keys', 'Get around faster', Keyboard]],
+  help: [['how', 'From asking to approving', BookOpen], ['together', 'Share your design system', Users], ['told', 'And where to change it', MessageSquareText], ['fix', 'What to try first', TriangleAlert], ['words', 'Round, option, scene', WholeWord], ['keys', 'Get around faster', Keyboard]],
   settings: [['agent', 'Connection and guide', MessageSquareText], ['app', 'Theme, start and checks', Settings], ['space', 'Folder and storage', Frame]],
 };
 

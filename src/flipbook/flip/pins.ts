@@ -1,9 +1,12 @@
 import type { Spot } from '../../designs/wire';
 import type { Rect } from '../../preview/rects';
+import type { Artifact, Kind, Run } from '../../types';
+import { NOW, type Card } from './cards.ts';
 
 export type Said = { by: 'you' | 'agent' | 'flipbook'; text: string; at: number };
 export type Comment = {
   id: string;
+  run?: string;
   variant: string;
   spot: Spot;
   view: { example: string; theme: 'light' | 'dark'; width: number };
@@ -24,6 +27,15 @@ const CARD = 320;
 const EDGE = 4;
 const IN_ROW = 6;
 const TRIES = 90;
+
+export type Design = { kind: Kind; name: string };
+export const approvedDesign = (run: Run | undefined, artifact: Artifact | undefined): Design | null => (!run && artifact?.hasCode && artifact.spec.status === 'approved' ? { kind: artifact.kind, name: artifact.name } : null);
+export function canComment({ card, open, board, design, failed }: { card: Pick<Card, 'id' | 'state' | 'away'> | undefined; open: boolean; board: boolean; design: Design | null; failed: boolean }): boolean {
+  if (board || card?.state !== 'ready' || card.away) return false;
+  return card.id === NOW ? Boolean(design) && !failed : open;
+}
+export const takesPins = (card: Pick<Card, 'id' | 'away'>, design: Design | null) => !card.away && (card.id !== NOW || Boolean(design));
+export const newComment = (design: Design | null, round: string, { variant, ...asked }: { variant: string; spot: Spot; view: Comment['view']; text: string }) => (design ? { ...design, ...asked } : { runId: round, variant, ...asked });
 
 export const isGoing = (c: Pick<Comment, 'state'>) => c.state === 'waiting' || c.state === 'working';
 export const countOn = (comments: Comment[], variant: string) => comments.filter((c) => c.variant === variant).length;
@@ -70,5 +82,6 @@ export const opensLeft = (pin: Pick<Pin, 'x'>, room: number) => pin.x + CARD > r
 
 export const STATE_SAID: Record<Comment['state'], string> = { waiting: 'Waits for the change before it', working: 'Making the change', done: 'Done', failed: 'It didn’t work', stopped: 'Stopped. Nothing was changed' };
 
-export const elementRequest = (what: string, tag: string, round: string, spot: Spot, text: string) =>
-  `Use Flipbook: change variant ${tag} of ${what}, round ${round}. On this element: ${JSON.stringify({ tag: spot.tag, classes: spot.classes, text: spot.text, part: spot.part })}. ${text}`;
+const onElement = (spot: Spot, text: string) => `On this element: ${JSON.stringify({ tag: spot.tag, classes: spot.classes, text: spot.text, part: spot.part })}. ${text}`;
+export const elementRequest = (what: string, tag: string, round: string, spot: Spot, text: string) => `Use Flipbook: change variant ${tag} of ${what}, round ${round}. ${onElement(spot, text)}`;
+export const designRequest = (what: string, spot: Spot, text: string) => `Use Flipbook: start a round of ${what} from the approved design, with one option. ${onElement(spot, text)}`;

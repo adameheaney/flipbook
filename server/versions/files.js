@@ -5,11 +5,11 @@ import * as S from '../store.js';
 import { ITEM_KINDS, dirOf, isItemKind } from '../kinds.js';
 import { isPlainName, staysIn } from '../paths.js';
 
-export const DIRS = { ...Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)])), tokens: 'tokens', rules: 'rules', product: 'product' };
+export const DIRS = { ...Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)])), tokens: 'tokens', rules: 'rules', product: 'product', 'design-brief': 'design-brief' };
 
-export const SINGLE_FILE = { tokens: 'tokens.json', rules: 'standards.json', product: 'product.md' };
-const ID_RE = /^v[1-9][0-9]{0,5}$/;
-const HASH_RE = /^[0-9a-f]{64}$/;
+export const FOUNDATIONS = ['tokens', 'rules', 'product', 'design-brief'];
+
+export const SINGLE_FILE = { tokens: 'tokens.json', rules: 'standards.json', product: 'product.md', 'design-brief': 'design-brief.md' };
 export const VERSION_PICK = 'version';
 
 export const { designOf, designFields, NAME_RE, recentDecisions } = S;
@@ -20,7 +20,7 @@ export const checkKind = (kind) => {
   return kind;
 };
 export const checkId = (id) => {
-  if (!ID_RE.test(id || '')) throw new S.HttpError(400, 'Bad version id.');
+  if (!S.VERSION_ID.test(id || '')) throw new S.HttpError(400, 'Bad version id.');
   return id;
 };
 export const base = () => path.join(S.getRoot(), 'versions');
@@ -34,7 +34,7 @@ export const exists = (p) => fs.existsSync(p);
 export function current(kind, name) {
   if (!isItem(kind)) {
     const text = S.readText(path.join(S.getRoot(), SINGLE_FILE[kind]));
-    if (kind === 'product') {
+    if (SINGLE_FILE[kind].endsWith('.md')) {
       if (text !== null) return { [SINGLE_FILE[kind]]: text };
       return exists(indexFile(kind, name)) ? { [SINGLE_FILE[kind]]: '' } : null;
     }
@@ -104,15 +104,46 @@ export function filesOf(version) {
   return out;
 }
 
+export function wholeFilesOf(version) {
+  const files = {};
+  const lost = {};
+  let held = null;
+  for (const [f, hash] of Object.entries(version?.files || {})) {
+    const file = blobFile(hash, f);
+    let text = S.readText(file);
+    if (text === null && !isGone(file)) {
+      S.heldShut(file);
+      S.forget(file);
+      text = S.readText(file);
+      if (text === null && !isGone(file)) held ??= file;
+    }
+    if (text !== null) files[f] = text;
+    else lost[f] = hash;
+  }
+  return { files, lost, held };
+}
+
+export const heldIn = (index) => index?.versions.map((v) => wholeFilesOf(v).held).find(Boolean) ?? null;
+
+export function refuseHeld(kind, name) {
+  refuseDamaged(kind, name);
+  const index = readIndex(kind, name);
+  const held = index ? heldIn(index) : exists(indexFile(kind, name)) ? indexFile(kind, name) : null;
+  if (held) throw new S.HttpError(409, `${path.relative(S.getRoot(), held).replaceAll('\\', '/')} cannot be opened right now, and it belongs to a version of ${name}. Nothing was renamed. Close the program that uses the file, then try again.`);
+}
+
+export function ignoreViews() {
+  const ignore = path.join(base(), '.gitignore');
+  if (exists(ignore)) return;
+  fs.mkdirSync(base(), { recursive: true });
+  S.writeText(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
+}
+
 export function materialize(kind, name, version) {
   const dir = versionDir(kind, name, version.id);
   const stamp = JSON.stringify(version.files || {});
   if (S.readText(path.join(dir, '.manifest')) === stamp) return dir;
-  const ignore = path.join(base(), '.gitignore');
-  if (!exists(ignore)) {
-    fs.mkdirSync(base(), { recursive: true });
-    fs.writeFileSync(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
-  }
+  ignoreViews();
   if (!staysIn(S.getRoot(), dir)) throw new S.HttpError(409, `${dir} leads outside the workspace, so this version was not laid out. Remove the link and try again.`);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
@@ -129,38 +160,65 @@ export function materialize(kind, name, version) {
   return dir;
 }
 
-const itemNames = (kind) => {
+const gone = (e) => e.code === 'ENOENT' || e.code === 'ENOTDIR';
+const namesIn = (dir) => {
   try {
-    return fs.readdirSync(kindDir(kind)).filter((n) => NAME_RE.test(n));
-  } catch {
-    return [];
+    return fs.readdirSync(dir).filter((n) => NAME_RE.test(n));
+  } catch (e) {
+    return gone(e) ? [] : null;
+  }
+};
+const isGone = (file) => {
+  try {
+    fs.statSync(file);
+    return false;
+  } catch (e) {
+    return gone(e);
   }
 };
 
-function allIndexes() {
+export const damaged = (kind, name) => S.problemIn(S.versionsRel(checkKind(kind), name), S.isVersions);
+export const refuseDamaged = (kind, name) => S.refuseUnreadable(S.versionsRel(checkKind(kind), name), S.isVersions);
+
+export const trashDir = (kind, folder) => path.join(base(), '.trash', DIRS[checkKind(kind)], S.checkName(folder));
+
+function allIndexes(without = []) {
   const out = [];
+  let whole = true;
   const take = (file) => {
-    const index = S.readJson(file, null);
-    if (index && Array.isArray(index.versions)) out.push(index);
+    if (without.includes(path.dirname(file))) return;
+    const entry = S.jsonEntry(file);
+    if (entry?.ok && S.isVersions(entry.value)) out.push(entry.value);
+    else if (entry || !isGone(file)) whole = false;
   };
-  take(path.join(kindDir('tokens'), 'index.json'));
-  take(path.join(kindDir('rules'), 'index.json'));
-  take(path.join(kindDir('product'), 'index.json'));
+  const takeAll = (dir) => {
+    const names = namesIn(dir);
+    if (!names) whole = false;
+    for (const name of names ?? []) take(path.join(dir, name, 'index.json'));
+  };
+  for (const kind of FOUNDATIONS) take(path.join(kindDir(kind), 'index.json'));
   for (const kind of ITEM_KINDS) {
-    for (const name of itemNames(kind)) take(path.join(kindDir(kind), name, 'index.json'));
-    let trashed = [];
-    try {
-      trashed = fs.readdirSync(path.join(base(), '.trash', DIRS[kind]));
-    } catch {
-    }
-    for (const name of trashed) take(path.join(base(), '.trash', DIRS[kind], name, 'index.json'));
+    takeAll(kindDir(kind));
+    takeAll(path.join(base(), '.trash', DIRS[kind]));
   }
-  return out;
+  return whole ? out : null;
 }
 
-export function sweep({ dryRun = false } = {}) {
+export function deletedLists() {
+  if (!allIndexes()) return [];
+  return ITEM_KINDS.flatMap((kind) =>
+    (namesIn(path.join(base(), '.trash', DIRS[kind])) ?? []).map((folder) => {
+      const dir = trashDir(kind, folder);
+      return { dir, items: [S.deletedName(folder), ...(S.readJson(path.join(dir, 'index.json'), null)?.names || [])].map((name) => `${DIRS[kind]}/${name}`) };
+    }),
+  ).filter(({ dir }) => staysIn(S.getRoot(), dir));
+}
+
+export function sweep({ dryRun = false, without = [] } = {}) {
+  const indexes = allIndexes(without);
+  if (!indexes) return { removed: 0, bytes: 0 };
   const used = new Set();
-  for (const index of allIndexes()) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));
+  for (const index of indexes) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));
   if (!staysIn(S.getRoot(), blobDir())) return { removed: 0, bytes: 0 };
   let names = [];
   try {
@@ -197,35 +255,39 @@ export const parse = (text, fallback) => {
   }
 };
 
-const isVersion = (v) => ID_RE.test(v?.id || '') && (!v.files || (typeof v.files === 'object' && Object.entries(v.files).every(([f, hash]) => isPlainName(f) && HASH_RE.test(hash))));
+function textsIn(dir) {
+  try {
+    return Object.fromEntries(fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => [e.name, fs.readFileSync(path.join(dir, e.name), 'utf8')]));
+  } catch (e) {
+    return gone(e) ? {} : null;
+  }
+}
 
 export function readIndex(kind, name) {
   const index = S.readJson(indexFile(kind, name), null);
-  if (!index || !Array.isArray(index.versions)) return null;
-  index.versions = index.versions.filter(isVersion);
-  let moved = false;
-  for (const v of index.versions) {
-    if (v.files) continue;
-    const old = path.join(itemDir(kind, name), v.id);
-    if (!staysIn(S.getRoot(), old)) continue;
-    const files = {};
-    try {
-      for (const f of fs.readdirSync(old)) files[f] = fs.readFileSync(path.join(old, f), 'utf8');
-    } catch {
-    }
+  if (!S.isVersions(index)) return null;
+  const old = index.versions.filter((v) => !v.files).map((v) => ({ v, dir: path.join(itemDir(kind, name), v.id) })).filter(({ dir }) => staysIn(S.getRoot(), dir));
+  if (!old.length) return index;
+  const texts = old.map(({ dir }) => textsIn(dir));
+  if (texts.includes(null)) return null;
+  old.forEach(({ v }, i) => {
+    const files = texts[i];
     if (isItem(kind) && files['spec.json']) {
       const spec = parse(files['spec.json'], {});
       v.kept = Object.fromEntries(KEPT.filter((k) => spec[k] !== undefined).map((k) => [k, k === 'builtAgainst' ? S.withoutBefore(spec[k]) : spec[k]]));
       files['spec.json'] = JSON.stringify({ name, kind, ...designFields(spec) }, null, 2) + '\n';
     }
     v.files = store(files);
-    fs.rmSync(old, { recursive: true, force: true });
-    moved = true;
+  });
+  S.writeJson(indexFile(kind, name), index);
+  for (const { dir } of old) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      continue;
+    }
   }
-  if (moved) {
-    S.forget();
-    S.writeJson(indexFile(kind, name), index);
-  }
+  S.forget();
   return index;
 }
 export const writeIndex = (kind, name, index) => S.writeJson(indexFile(kind, name), index);

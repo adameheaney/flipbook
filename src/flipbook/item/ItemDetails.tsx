@@ -1,33 +1,39 @@
+import type { ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
-import { staleLine } from '../../status';
-import { Blend, Check, Copy } from '../icons';
-import { addressOf, itemPlace } from '../shell/address';
+import { whatChanged } from '../whatChanged';
+import { ChangeLines, Exact } from '../shell/PlainLines';
+import { Blend, Check } from '../icons';
+import { COMPARE, addressOf, itemPlace } from '../shell/address';
 import { lookAgainAsk } from '../shell/asks';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { Button, Menu, Switch, TextLink } from '../ui';
 import { go } from '../shell/useAddress';
-import { COMPARE } from './compare';
 import { usersOf } from './play';
 import { shellRows, type ShellRow } from './shellChoice';
 import { useDoing } from './useDoing';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
+
+const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
 type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: string; again: () => Promise<void> };
 
 export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const { api, live } = useTools();
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { busy, doing, back, undoStep } = useDoing(again);
   const [hidden, setHidden] = useShellHidden();
   const artifacts = project!.artifacts;
   const uses = (spec?.uses?.components ?? []).filter((name) => artifacts.some((a) => a.kind === 'component' && a.name === name));
-  if (!artifact) return <Uses names={uses} />;
+  if (!artifact) return <AboutIt noun="design" filled={uses.length > 0}><Uses names={uses} /></AboutIt>;
   const { kind, name } = artifact;
   const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
   const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
+  const within = kind === 'component' ? usersOf(artifact, artifacts).filter((a) => a.kind === 'component') : kind === 'shell' ? usersOf(artifact, artifacts) : [];
+  const filled = Boolean((now && artifact.inApp) || (rows.length && (now || shell)) || uses.length || within.length);
   const move = (row: ShellRow) =>
     doing('shell', async () => {
       const { step } = await api.put<{ step?: string }>('spec', { kind, name, spec: { shell: row.shell } });
@@ -45,42 +51,56 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
       {now && artifact.stale.length > 0 && (
         <section>
           <h3>Worth another look</h3>
-          <p>{staleLine(artifact.stale)}</p>
+          <ChangeLines changes={whatChanged(artifact.stale)} />
           <div className="fb-side-do">
             <Button icon={Check} busy={busy === 'fine'} onClick={fine}>Looks fine</Button>
-            <Button icon={Copy} onClick={() => void copy(lookAgainAsk([artifact]))}>Copy for your agent</Button>
+            <ForAgent onClick={() => void toAgent(lookAgainAsk([artifact]))} />
           </div>
+          <Exact lines={artifact.stale.map((r) => r.text)} />
         </section>
       )}
-      {now && artifact.inApp && (
-        <section>
-          <h3>In your app</h3>
-          <InApp state={artifact.inApp} file={(artifact.spec.link ?? artifact.spec.builtInApp)?.file} />
-          {design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
-            <div className="fb-side-do">
-              <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
-            </div>
-          )}
-        </section>
-      )}
-      {rows.length > 0 && (now || shell) && (
-        <section>
-          <h3>App shell</h3>
-          {now && (
-            <Menu label="App shell" text={shell ? spoken(shell.name) : 'None'} disabled={busy === 'shell'} items={rows.map((r) => ({ id: r.id, label: r.id === 'none' ? 'None' : spoken(r.name), sub: r.id === 'none' ? 'A page with no frame' : r.follows ? 'The default. Follows it if you change it' : rows.some((o) => o.follows && o.name === r.name) ? 'Always this one, whatever the default is' : undefined, checked: r.on, run: () => !r.on && void move(r) }))} />
-          )}
-          {shell && (
-            <div className="fb-side-switch">
-              <span>Hide it while I look</span>
-              <Switch label="Hide the app shell while I look" on={hidden} onChange={setHidden} />
-            </div>
-          )}
-        </section>
-      )}
-      <Uses names={uses} />
-      {kind === 'component' && <Links title="Used inside" items={usersOf(artifact, artifacts).filter((a) => a.kind === 'component')} />}
-      {kind === 'shell' && <Links title="Scenes in it" items={usersOf(artifact, artifacts)} />}
+      <AboutIt noun={NOUNS[kind]} filled={filled}>
+        {now && artifact.inApp && (
+          <section>
+            <h3>In your app</h3>
+            <InApp state={artifact.inApp} file={(artifact.spec.link ?? artifact.spec.builtInApp)?.file} />
+            {design && (artifact.inApp === 'live' || artifact.inApp === 'standIn') && (
+              <div className="fb-side-do">
+                <Button icon={Blend} onClick={() => go({ ...itemPlace(kind, name)!, version: COMPARE })}>Compare with the design</Button>
+              </div>
+            )}
+          </section>
+        )}
+        {rows.length > 0 && (now || shell) && (
+          <section>
+            <h3>App shell</h3>
+            {now && (
+              <Menu label="App shell" text={shell ? spoken(shell.name) : 'None'} disabled={busy === 'shell'} items={rows.map((r) => ({ id: r.id, label: r.id === 'none' ? 'None' : spoken(r.name), sub: r.id === 'none' ? 'A page with no frame' : r.follows ? 'The default. Follows it if you change it' : rows.some((o) => o.follows && o.name === r.name) ? 'Always this one, whatever the default is' : undefined, checked: r.on, run: () => !r.on && void move(r) }))} />
+            )}
+            {shell && (
+              <div className="fb-side-switch">
+                <span>Hide it while I look</span>
+                <Switch label="Hide the app shell while I look" on={hidden} onChange={setHidden} />
+              </div>
+            )}
+          </section>
+        )}
+        <Uses names={uses} />
+        <Links title={kind === 'shell' ? 'Scenes in it' : 'Used inside'} items={within} />
+      </AboutIt>
     </>
+  );
+}
+
+function AboutIt({ noun, filled, children }: { noun: string; filled: boolean; children: ReactNode }) {
+  if (!filled) return null;
+  return (
+    <details className="fb-aside">
+      <summary>
+        <b>About this {noun}</b>
+      </summary>
+      {children}
+    </details>
   );
 }
 

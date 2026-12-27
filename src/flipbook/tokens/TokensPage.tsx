@@ -3,24 +3,28 @@ import type { RefObject } from 'react';
 import { tokenIndex } from '../../tokenRowView';
 import type { Kind } from '../../types';
 import { roleOf } from '../../../server/tokenRoles.js';
-import { Copy, History, Plus, RotateCcw } from '../icons';
+import { Plus, RotateCcw } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { useStory } from '../item/useStory';
 import { VersionDetails } from '../item/VersionDetails';
 import type { Place } from '../shell/address';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useLive, useTools } from '../shell/context';
 import { Trouble } from '../shell/States';
 import { Button, TextLink } from '../ui';
+import { Side } from '../flip/Side';
 import { Board } from './Board';
 import { firstToken, niceName, sheetInfo, sheetOf } from './sheets';
 import { AddToken } from './Dialogs';
 import { goToToken, landing, onToken } from './landing';
 import { changedSince, ownValue, putBack, withDrafts, type Before, type Mode } from './edits';
 import { TokenFonts } from './Face';
-import { TokenRounds, TokenSide, TokenVersions, useTokensAt } from './Past';
+import { TokenHistory, useTokensAt } from './Past';
 import { TokenPanel } from './TokenPanel';
 import { TokensLost } from './TokensLost';
 import { useEdits } from './useEdits';
+import { Exact } from '../shell/PlainLines';
+import { plainToken } from '../whatChanged';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 type PageProps = { place: Place; sheet: string; onList?: () => void };
 
@@ -52,13 +56,18 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
   const [seen, setSeen] = useState(() => landing.version);
   const board = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
+  const toRow = () => {
+    const row = board.current?.querySelector<HTMLElement>('[aria-pressed="true"][data-token]');
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  };
   const mode: Mode = look.paper === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
     const { token } = landing;
     Object.assign(landing, { token: '', version: '' });
     if (!token) return;
-    board.current?.querySelector('[aria-pressed="true"][class="fb-token"], .fb-ramp [aria-pressed="true"]')?.scrollIntoView({ block: 'center' });
+    toRow();
   }, []);
 
   const known = flat.some((t) => t.path === picked) || Boolean(roleOf(picked));
@@ -76,14 +85,13 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
   const choose = (path: string) => {
     edits.flush();
     setPicked(path);
-    looks.set({ tab: 'details' });
     const el = page.current;
     const side = el?.querySelector('.fb-side');
     if (!el || !side) return;
     const inside = side.contains(document.activeElement);
     const stacked = el.scrollHeight > el.clientHeight + 1;
     requestAnimationFrame(() => {
-      if (inside) side.querySelector<HTMLElement>('[role="tabpanel"]')?.focus();
+      if (inside) side.querySelector<HTMLElement>('[data-about]')?.focus();
       if (stacked) side.scrollIntoView({ block: 'nearest' });
     });
   };
@@ -93,7 +101,6 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
       if (!tokens.flat.some((t) => t.path === path) && roleOf(path)) setAll(true);
       return choose(path);
     }
-    looks.set({ tab: 'details' });
     goToToken(path);
   };
   const landed = useRef(open);
@@ -104,7 +111,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
         if (sheetOf(path) !== sheet) return;
         landing.token = '';
         landed.current(path);
-        requestAnimationFrame(() => board.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'center' }));
+        requestAnimationFrame(toRow);
       }),
     [sheet],
   );
@@ -127,16 +134,23 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
   };
 
   const drawn = version ? then.flat : flat;
+  const current = versions.find((v) => v.live);
+  const history = (
+    <TokenHistory story={story} place={place} text={version ? `Version ${version.n}` : current ? `Version ${current.n}` : 'History'} version={version?.id} see={(v) => {
+      edits.flush();
+      setSeen(v.live ? '' : v.id);
+    }} />
+  );
   return (
     <div className="fb-tokens-room">
       <div ref={page} className="fb-tokens">
         <TokenFonts href={version ? `/api/versions/tokens.css?id=${encodeURIComponent(version.id)}` : `/api/tokens.css?v=${encodeURIComponent(tokens.hash)}`} />
         <div className="fb-tokens-main" data-ground="panel">
           {drawn ? (
-            <Board ref={board} sheet={sheet} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : choose} onList={onList}
+            <Board ref={board} sheet={sheet} mode={mode} flat={drawn} at={version ? '' : at} all={all} setAll={setAll} pick={version ? undefined : open} onList={onList}
+              past={history}
               tools={
                 <div className="fb-tools">
-                  <Button icon={History} aria-pressed={look.tab === 'versions'} onClick={() => looks.set({ tab: look.tab === 'versions' ? 'details' : 'versions' })}>Earlier versions</Button>
                   {!version && <Button icon={Plus} onClick={() => setAdding(true)}>Add a token</Button>}
                 </div>
               }
@@ -144,6 +158,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
             />
           ) : then.failed ? (
             <Trouble title="That version didn’t load" line="Your tokens are fine. Reading the earlier ones went wrong." said={then.failed}>
+              {history}
               <Button onClick={then.retry}>Try again</Button>
               <Button onClick={() => setSeen('')}>Close</Button>
             </Trouble>
@@ -162,28 +177,21 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
             </footer>
           )}
         </div>
-        <TokenSide story={story} first="Details">
-          {{
-            details: version ? (
-              <VersionDetails key={version.id} kind={'tokens' as Kind} name="tokens" version={version} versions={versions} runs={runs} then={false} setThen={() => {}} again={story.again} busy={false}>{null}</VersionDetails>
-            ) : at ? (
-              <TokenPanel key={at} path={at} flat={flat} mode={mode} setMode={(m) => {
-                edits.flush();
-                looks.set({ paper: m });
-              }} edits={edits} was={was.current.get(at)} start={start} touch={touch} allBack={changed.length > 1 ? allBack : undefined} open={open} gone={() => {
-                was.current.delete(at);
-                setPicked((p) => (p === at && !roleOf(at) ? '' : p));
-              }} />
-            ) : (
-              <p className="fb-side-none">Pick a token to see what it’s for and change it.</p>
-            ),
-            rounds: <TokenRounds story={story} place={place} at="" />,
-            versions: <TokenVersions story={story} at={version?.id ?? ''} choose={(v) => {
+        <Side label="About your tokens">
+          {version ? (
+            <VersionDetails key={version.id} kind={'tokens' as Kind} name="tokens" version={version} versions={versions} runs={runs} then={false} setThen={() => {}} again={story.again} busy={false}>{null}</VersionDetails>
+          ) : at ? (
+            <TokenPanel key={at} path={at} flat={flat} mode={mode} setMode={(m) => {
               edits.flush();
-              setSeen(v.live ? '' : v.id);
-            }} />,
-          }}
-        </TokenSide>
+              looks.set({ paper: m });
+            }} edits={edits} was={was.current.get(at)} start={start} touch={touch} allBack={changed.length > 1 ? allBack : undefined} open={open} gone={() => {
+              was.current.delete(at);
+              setPicked((p) => (p === at && !roleOf(at) ? '' : p));
+            }} />
+          ) : (
+            <p className="fb-side-none">Pick a token to see what it’s for and change it.</p>
+          )}
+        </Side>
         {adding && <AddToken sheet={sheet} flat={tokens.flat} edits={edits} onClose={() => setAdding(false)} added={open} />}
       </div>
     </div>
@@ -192,7 +200,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
 
 function Problems({ open }: { open: (path: string) => void }) {
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const list = project!.tokens.problems ?? [];
   if (!list.length) return null;
   const paths = new Set(project!.tokens.flat.map((t) => t.path));
@@ -201,11 +209,12 @@ function Problems({ open }: { open: (path: string) => void }) {
       <b>{list.length === 1 ? 'One token needs a look' : `${list.length} tokens need a look`}</b>
       {list.slice(0, PROBLEMS).map((p, i) => (
         <p key={i}>
-          {p.text} {p.path && paths.has(p.path) && <TextLink onClick={() => open(p.path!)}>Open {niceName(p.path)}</TextLink>}
+          {plainToken(p)} {p.path && paths.has(p.path) && <TextLink onClick={() => open(p.path!)}>Open {niceName(p.path)}</TextLink>}
         </p>
       ))}
       {list.length > PROBLEMS && <p>And {list.length - PROBLEMS} more.</p>}
-      <Button icon={Copy} onClick={() => copy(`Use Flipbook: fix these in my tokens, and tell me before you change how anything looks.\n${list.map((p) => `- ${p.text}`).join('\n')}`)}>Copy for your agent</Button>
+      <Exact lines={list.map((p) => p.text)} />
+      <ForAgent onClick={() => toAgent(`Use Flipbook: fix these in my tokens, and tell me before you change how anything looks.\n${list.map((p) => `- ${p.text}`).join('\n')}`)} />
     </div>
   );
 }

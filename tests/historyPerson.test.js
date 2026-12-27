@@ -1,4 +1,4 @@
-import { ROOT, read, resetRoot } from './setup.js';
+import { ROOT, read, resetRoot, wait } from './setup.js';
 import { test, describe, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -51,7 +51,7 @@ describe('who goes into the undo history', () => {
       await tool('flipbook_rules', { action: 'add', title: 'Calm motion', rule: 'Keep motion short.', said: 'keep the motion calm' }),
       await tool('flipbook_rules', { action: 'change', id: 'calm-motion', rule: 'Keep motion short and soft.', said: 'soft too' }),
       await tool('flipbook_rules', { action: 'remove', id: 'calm-motion' }),
-      await tool('flipbook_rules', { action: 'replace', rules: S.getStandards().slice(0, 1) }),
+      await tool('flipbook_rules', { action: 'replace', rules: S.getStandards().slice(0, 1), leaveOut: S.getStandards().slice(1).map((r) => r.id) }),
       await tool('flipbook_start_round', { kind: 'component', name: 'Ticket', brief: 'A support ticket card.', count: 1 }),
     ];
     fs.writeFileSync(path.join(ROOT, 'product.md'), '# Ledgerly\n\nBookkeeping for small studios.\n');
@@ -93,7 +93,7 @@ describe('a step of the person, then a change of the agent', () => {
     await api('PUT', '/api/tokens', { raw: tokensWith('#eeeeee') });
     await tool('flipbook_set_tokens', { patch: { set: { 'color.accent': { $value: '#ff0000', $type: 'color' } } } });
     const agents = read('tokens.json');
-    assert.throws(() => H.undo(), (e) => e.status === 409 && /tokens\.json changed since, outside the undo history \(your agent/.test(e.message) && /nothing was changed/.test(e.message));
+    assert.throws(() => H.undo(), (e) => e.status === 409 && /tokens\.json was changed after it/.test(e.message) && /nothing was changed/.test(e.message));
     assert.equal(read('tokens.json'), agents);
     assert.equal(H.history().canUndo, true, 'the step stays, for after the agent puts the file back');
   });
@@ -172,9 +172,10 @@ describe('undoing a rename after the round moved on', () => {
   test('Redo does not take an item away from under a round the agent started since', async () => {
     const id = await round();
     assert.equal((await api('POST', '/api/dismiss', { runId: id })).status, 200);
-    const next = await round();
+    await wait(5);
+    await round();
     assert.equal(await step('undo'), 'ok');
-    assert.match(await step('redo'), new RegExp(`^409 .*${next}`));
+    assert.match(await step('redo'), /^409 .*The round was changed since/);
     assert.ok(fs.existsSync(path.join(ROOT, 'components', 'Ticket', 'spec.json')));
   });
 

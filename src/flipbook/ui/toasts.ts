@@ -1,9 +1,13 @@
-export type ToastAsk = { text: string; bad?: boolean; stays?: boolean; action?: { label: string; run: () => unknown; step?: string } };
+export type ToastAsk = { text: string; detail?: string; bad?: boolean; stays?: boolean; action?: { label: string; run: () => unknown; step?: string } };
 export type ToastShown = ToastAsk & { key: number };
 
 export const QUICK = 3000;
 export const SLOW = 7000;
-export const staysFor = (t: ToastAsk) => (t.stays ? Infinity : t.bad || t.action ? SLOW : QUICK);
+export const staysFor = (t: ToastAsk) => (t.stays ? Infinity : t.bad || t.action || t.detail ? SLOW : QUICK);
+
+const PREVIEW = 600;
+export const previewOf = (detail: string) => detail.trim().replace(/\s*\n\s*/g, '\n').slice(0, PREVIEW);
+export const heardOf = ({ text, action }: ToastAsk) => (action ? `${text}. ${action.label}` : text);
 
 type Clock = { set: (fn: () => void, ms: number) => unknown; clear: (id: any) => void; now: () => number };
 const real: Clock = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id), now: () => Date.now() };

@@ -4,9 +4,9 @@ import { createHash } from 'node:crypto';
 import { ResolverFactory } from 'rolldown/experimental';
 import { stampOf } from '../fileStamp.js';
 import { resolveFile } from '../resolveFile.js';
-import { SECRET_FILE } from '../scan/safeRead.js';
+import { SECRET_FILE, SECRET_FOLDER } from '../scan/safeRead.js';
 import { moduleSpecifiers } from '../compile/packages.js';
-import { jsonIn, realPath, samePath, slash } from '../paths.js';
+import { jsonIn, realPath, samePath, slash, within } from '../paths.js';
 
 export const APP_PREFIX = '@app/';
 export const APP_FOLDER = 'app';
@@ -15,7 +15,11 @@ export const same = (a, b) => samePath(path.resolve(a), path.resolve(b));
 
 export const appFile = (root, name) => path.join(root, APP_FOLDER, name);
 export const appPreview = (root) => [appFile(root, 'preview.tsx'), appFile(root, 'preview.jsx')].find((f) => fs.existsSync(f)) ?? null;
-export const isSecret = (file) => SECRET_FILE.test(path.basename(file));
+const belowApp = (file, app) => {
+  const home = [app, realPath(app)].find((dir) => dir && within(dir, file));
+  return home ? path.sep + path.relative(home, file) : file;
+};
+export const isSecret = (file, app) => SECRET_FILE.test(path.basename(file)) || SECRET_FOLDER.test(belowApp(file, app));
 export const APP_ENV = ['.env', '.env.development'];
 export const appSetup = (root) => jsonIn(appFile(root, 'config.json'));
 
@@ -32,7 +36,7 @@ export function standInEntries(app, root, setup = appSetup(root)) {
     const target = path.resolve(home, to);
     const file = resolveFile(target);
     const inside = (dir, at) => !path.relative(dir, at).startsWith('..') && !path.isAbsolute(path.relative(dir, at));
-    const ok = inside(home, target) && !isSecret(target) && (!file || (inside(realOf(home), realOf(file)) && !isSecret(realOf(file))));
+    const ok = inside(home, target) && !isSecret(target, app) && (!file || (inside(realOf(home), realOf(file)) && !isSecret(realOf(file), app)));
     out.set(relKey(app, resolveFile(original) ?? original), { target, file: ok ? file : null, problem: !ok ? `config.json's stand-in for ${name} has to be a file in the workspace's app folder, not ${to}.` : file ? null : `config.json names ${to} as the stand-in for ${name}, but there is no such file in the workspace's app folder.` });
   }
   return out;
@@ -65,12 +69,12 @@ export function standInsUsed(files, { app, root }) {
   return out;
 }
 
-export function appEnv(app) {
+export function appEnv(app, home) {
   const out = { MODE: 'development', DEV: true, PROD: false, SSR: false, BASE_URL: '/' };
-  for (const name of APP_ENV) {
+  for (const file of [app, ...(home ? [home] : [])].flatMap((dir) => APP_ENV.map((name) => path.join(dir, name)))) {
     let text = '';
     try {
-      text = fs.readFileSync(path.join(app, name), 'utf8');
+      text = fs.readFileSync(file, 'utf8');
     } catch {
       continue;
     }
@@ -79,8 +83,8 @@ export function appEnv(app) {
   return out;
 }
 
-export function appDefine(app, setup) {
-  const out = { 'import.meta.env': JSON.stringify(appEnv(app)) };
+export function appDefine(app, setup, home) {
+  const out = { 'import.meta.env': JSON.stringify(appEnv(app, home)) };
   for (const [name, value] of Object.entries(setup.define ?? {})) out[name] = JSON.stringify(value);
   return out;
 }
@@ -116,12 +120,12 @@ export function appResolve(source, from, { app, root, setup = appSetup(root) }) 
 }
 
 export const RELINK = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\n]+)\2/g;
-export function relinked(code, file, { app, root }) {
+export function relinked(code, file, { app, root, asPart = () => false }) {
   return code.replace(RELINK, (whole, lead, q, spec) => {
     if (spec.startsWith(APP_PREFIX)) return whole;
     const at = appResolve(spec, file, { app, root });
     if (!at) return whole;
-    const query = spec.includes('?') ? spec.slice(spec.indexOf('?')) : '';
+    const query = spec.includes('?') ? spec.slice(spec.indexOf('?')) : asPart(at) ? '?react' : '';
     return `${lead}${q}${APP_PREFIX}${slash(path.relative(app, at)).replace(/\.[cm]?[jt]sx?$/, '')}${query}${q}`;
   });
 }

@@ -1,6 +1,6 @@
-# PolyForm Shield License 1.0.0
+# PolyForm Internal Use License 1.0.0
 
-<https://polyformproject.org/licenses/shield/1.0.0>
+<https://polyformproject.org/licenses/internal-use/1.0.0>
 
 ## Acceptance
 
@@ -8,17 +8,7 @@ In order to get any license under these terms, you must agree to them as both st
 
 ## Copyright License
 
-The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
-
-## Distribution License
-
-The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
-
-## Notices
-
-You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
-
-> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license), and you may not distribute the software.
 
 ## Changes and New Works License
 
@@ -28,31 +18,13 @@ The licensor grants you an additional copyright license to make changes and new 
 
 The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
 
-## Noncompete
-
-Any purpose is a permitted purpose, except for providing any product that competes with the software or any product the licensor or any of its affiliates provides using the software.
-
-## Competition
-
-Goods and services compete even when they provide functionality through different kinds of interfaces or for different technical platforms.  Applications can compete with services, libraries with plugins, frameworks with development tools, and so on, even if they're written in different programming languages or for different computer architectures.  Goods and services compete even when provided free of charge.  If you market a product as a practical substitute for the software or another product, it definitely competes.
-
-## New Products
-
-If you are using the software to provide a product that does not compete, but the licensor or any of its affiliates brings your product into competition by providing a new version of the software or another product using the software, you may continue using versions of the software available under these terms beforehand to provide your competing product, but not any later versions.
-
-## Discontinued Products
-
-You may begin using the software to compete with a product or service that the licensor or any of its affiliates has stopped providing, unless the licensor includes a plain-text line beginning with `Licensor Line of Business:` with the software that mentions that line of business.  For example:
-
-> Licensor Line of Business: YoyodyneCMS Content Management System (http://example.com/cms)
-
-## Sales of Business
-
-If the licensor or any of its affiliates sells a line of business developing the software or using the software to provide a product, the buyer can also enforce [Noncompete](#noncompete) for that product.
-
 ## Fair Use
 
 You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## Internal Business Use
+
+Use of the software for the internal business operations of you and your company is use for a permitted purpose.
 
 ## No Other Rights
 
@@ -74,15 +46,9 @@ The first time you are notified in writing that you have violated any of these t
 
 The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
 
-A **product** can be a good or service, or a combination of them.
-
 **You** refers to the individual or entity agreeing to these terms.
 
-**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all its affiliates.
-
-**Affiliates** means the other organizations than an organization has control over, is under the control of, or is under common control with.
-
-**Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
 
 **Your licenses** are all the licenses granted to you for the software under these terms.
 
@@ -92,4 +58,14 @@ A **product** can be a good or service, or a combination of them.
 
 Required Notice: Copyright 2026 Adam Heaney (https://github.com/adameheaney)
 
-Required Notice: The terms above cover Flipbook's code. They give no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. You may leave them in an unchanged copy, and in a changed copy you keep to yourself. Remove them from any changed copy you share, except one made to propose a change to Flipbook. You may always say truthfully that your work is based on Flipbook.
+Required Notice: The terms above cover Flipbook's code. They give no rights to the Flipbook name, its logo, the characters Flippy and Booky, or the design and artwork of its website. You may leave them in your own copy.
+
+## Additional Permissions
+
+The licensor gives these permissions on top of the PolyForm Internal Use License above. They are not part of its text.
+
+**Personal use.** Use of the software for personal projects, hobbies, study, teaching or research is use for a permitted purpose.
+
+**Design work.** Use of the software to design or build your own products, your company's or your clients' is use for a permitted purpose. This does not allow you to give the software to anyone else, or to offer it to them as a service.
+
+**What you make.** The licensor claims no rights in the designs you make with the software. You may use, change, share and sell them for any purpose. That includes any part of the software that Flipbook itself puts in your workspace, or in a file or picture you save with **Share**, such as the sample design system and the code that shows a shared design. You may share those parts only as part of your own work, not as a design tool.

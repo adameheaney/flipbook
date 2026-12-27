@@ -62,7 +62,7 @@ export async function agentJobs(given) {
 }
 
 export async function chooseAgent({ job, agent, model } = {}, given) {
-  if (!Object.hasOwn(JOBS, job)) throw new S.HttpError(400, 'Flipbook starts an agent for comments and for a sync only.');
+  if (!Object.hasOwn(JOBS, job)) throw new S.HttpError(400, 'Flipbook starts an agent for comments, picks and a sync only.');
   if (!Object.hasOwn(FIRST, agent)) throw new S.HttpError(400, 'Flipbook cannot start that agent.');
   const own = job === 'sync' && model === '';
   if (model !== undefined && !own && !NAME.test(String(model))) throw new S.HttpError(400, 'That is not the name of a model.');

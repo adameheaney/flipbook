@@ -2,17 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as S from '../store.js';
-import { configDir } from '../brand.js';
 import { nounOf, isItemKind } from '../kinds.js';
 import { onWorkspaceChange } from '../workspace.js';
-import { compileWritten, finishAgentVariant } from '../rounds/generate.js';
-import { BREAKS, currentFindings } from '../checks/lint.js';
+import { compileWritten, dropCopy, finishAgentVariant, startCopy } from '../rounds/generate.js';
 import { agentEvents } from '../mcp/agentState.js';
-import { EDITORS, agentEnv, eachMessage, oneLine } from './headless.js';
-import { codexIsFine } from './config.js';
+import { breaksOf, broken, editOnce, isAlive } from './edit.js';
+import { refuseWhileCombining } from './combine.js';
+import { oneLine } from './headless.js';
 import { commentable } from './index.js';
 import { agentFor, modelFor } from './models.js';
-import { startAgent } from './run.js';
 
 export const COMMENT_LIMIT_MS = 10 * 60 * 1000;
 const LOST_MS = 6 * COMMENT_LIMIT_MS;
@@ -23,21 +21,12 @@ const SPOT = { path: 600, tag: 40, text: 160, classes: 200, part: 80, label: 120
 
 const queue = [];
 const working = new Map();
-let configs = 0;
 
 const words = (value, most) => (typeof value === 'string' ? value.replace(/\0/g, '').trim().slice(0, most) : '');
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
-
 function openVariant(runId, variant) {
   const run = S.getRun(S.checkRunId(String(runId || '')));
   const id = String(variant || '').toLowerCase();
+  refuseWhileCombining(run.id);
   if (!isItemKind(run.kind)) throw new S.HttpError(400, 'Comments are for components, scenes and app shells.');
   if (run.approved) throw new S.HttpError(409, 'That round is decided: a variant of it was approved.');
   const v = run.variants.find((x) => x.id === id);
@@ -67,14 +56,33 @@ const mineOf = (runId, id) => working.get(id) ?? queue.find((j) => j.id === id &
 
 function settleLost(runId) {
   for (const c of S.readComments(runId)) {
-    if (!S.isGoing(c) || mineOf(runId, c.id) || (c.pid !== process.pid && alive(c.pid) && Date.now() - lastAsk(c).at < LOST_MS)) continue;
-    if (c.state === 'working') settle(runId, c.id, 'stopped', '', c.before);
+    if (!S.isGoing(c) || mineOf(runId, c.id) || (c.pid !== process.pid && isAlive(c.pid) && Date.now() - lastAsk(c).at < LOST_MS)) continue;
+    if (c.state === 'working') settle(runId, c.id, 'stopped', '', c.before && { files: c.before, drawnWith: c.drawnWith });
     else change(runId, c.id, (x) => Object.assign(x, { state: 'stopped' }));
   }
 }
 
-function putFiles(runId, variant, files) {
-  if (!files) return true;
+const drawnWithOf = (runId, variant) => S.getStoredRun(runId).variants.find((x) => x.id === variant)?.drawnWith;
+
+function putDrawnWith(runId, variant, drawnWith) {
+  const run = S.getStoredRun(runId);
+  const v = run.variants.find((x) => x.id === variant);
+  if (!v || JSON.stringify(v.drawnWith) === JSON.stringify(drawnWith)) return;
+  v.drawnWith = drawnWith;
+  S.saveStoredRun(run);
+}
+
+function putFiles(runId, variant, had) {
+  if (!had) return true;
+  const back = writeBack(runId, variant, had.files);
+  try {
+    if (back) putDrawnWith(runId, variant, had.drawnWith);
+  } catch {
+  }
+  return back;
+}
+
+function writeBack(runId, variant, files) {
   const dir = S.variantDir(runId, variant);
   try {
     if (S.printOf(S.readFolderWhole(dir)) === S.printOf(files)) return true;
@@ -97,13 +105,13 @@ const printNow = (runId, variant) => {
   }
 };
 
-function settle(runId, id, state, text, files, more = {}) {
+function settle(runId, id, state, text, had, more = {}) {
   const comment = S.readComments(runId).find((c) => c.id === id);
-  if (!comment) return void putFiles(runId, more.variant, files);
+  if (!comment) return void putFiles(runId, more.variant, had);
   const { variant: _variant, ...kept } = more;
-  const back = putFiles(runId, comment.variant, files);
+  const back = putFiles(runId, comment.variant, had);
   change(runId, id, (c) => {
-    const pair = back ? { before: c.prior?.before, after: c.prior?.after } : { before: files, after: printNow(runId, c.variant) };
+    const pair = back ? { before: c.prior?.before, after: c.prior?.after, drawnWith: c.prior?.drawnWith } : { before: had.files, after: printNow(runId, c.variant), drawnWith: had.drawnWith };
     Object.assign(c, { state: back ? state : 'failed', prior: undefined, ...pair, ...kept });
     if (text) c.messages.push(said(state === 'done' ? 'agent' : 'flipbook', oneLine(text)));
     if (!back) c.messages.push(said('flipbook', 'Flipbook could not put the files back: one of them is in use. Close what has it open, then choose Put it back.'));
@@ -115,7 +123,7 @@ const canPutBack = (c) => {
 };
 
 function shown(c) {
-  const { prior: _prior, before: _before, after: _after, session: _session, pid: _pid, undone: _undone, ...rest } = c;
+  const { prior: _prior, before: _before, after: _after, drawnWith: _drawnWith, session: _session, pid: _pid, undone: _undone, ...rest } = c;
   return { ...rest, ...(canPutBack(c) ? { canPutBack: true } : {}) };
 }
 
@@ -129,7 +137,7 @@ function whoAnswers(given) {
 }
 
 export function listComments(runId, given = {}) {
-  if (!runId) return { comments: [], agent: null };
+  if (!runId) return { comments: [], agent: whoAnswers(given) };
   const id = S.checkRunId(String(runId || ''));
   let run;
   try {
@@ -145,32 +153,66 @@ export function listComments(runId, given = {}) {
 const lastAsk = (comment) => comment.messages.findLast((m) => m.by === 'you');
 const said = (by, text) => ({ by, text, at: Date.now() });
 
-export function addComment({ runId, variant, spot, view, text }, given = {}) {
-  const { run, variant: v } = openVariant(runId, variant);
+function askedFor(text) {
   const asked = words(text, TEXT_MOST + 1);
   if (!asked) throw new S.HttpError(400, 'Say what to change.');
   if (asked.length > TEXT_MOST) throw new S.HttpError(400, `A comment is at most ${TEXT_MOST} characters.`);
-  const all = S.readComments(run.id);
-  if (all.length >= MOST) throw new S.HttpError(409, `This round has ${MOST} comments. Resolve some first.`);
+  return asked;
+}
+
+function needAgent(given) {
   const agent = agentFor('comments', given);
   if (!agent) throw new S.HttpError(409, 'No connected agent can take comments. Connect Claude Code or Codex in Settings.');
   commentable(agent.id, given);
-  const comment = {
-    id: randomUUID().slice(0, 8),
-    run: run.id,
-    variant: v,
-    spot: { ...Object.fromEntries(Object.entries(SPOT).map(([key, most]) => [key, words(spot?.[key], most)])), shell: spot?.shell === true },
-    view: { example: words(view?.example, 80), theme: view?.theme === 'dark' ? 'dark' : 'light', width: Number.isFinite(view?.width) ? Math.max(0, Math.round(view.width)) : 0 },
-    state: 'waiting',
-    pid: process.pid,
-    messages: [said('you', asked)],
-  };
+}
+
+const newComment = (runId, variant, spot, view, asked) => ({
+  id: randomUUID().slice(0, 8),
+  run: runId,
+  variant,
+  spot: { ...Object.fromEntries(Object.entries(SPOT).map(([key, most]) => [key, words(spot?.[key], most)])), shell: spot?.shell === true },
+  view: { example: words(view?.example, 80), theme: view?.theme === 'dark' ? 'dark' : 'light', width: Number.isFinite(view?.width) ? Math.max(0, Math.round(view.width)) : 0 },
+  state: 'waiting',
+  pid: process.pid,
+  messages: [said('you', asked)],
+});
+
+export function addComment({ runId, variant, kind, name, spot, view, text }, given = {}) {
+  if (!runId) return commentOnApproved({ kind, name, spot, view, text }, given);
+  const { run, variant: v } = openVariant(runId, variant);
+  const asked = askedFor(text);
+  const all = S.readComments(run.id);
+  if (all.length >= MOST) throw new S.HttpError(409, `This round has ${MOST} comments. Resolve some first.`);
+  needAgent(given);
+  const comment = newComment(run.id, v, spot, view, asked);
   S.saveComments(run.id, [...all, comment]);
   return line(comment, given);
 }
 
-function line(comment, given) {
-  const job = { id: comment.id, runId: comment.run, variant: comment.variant, root: S.getRoot(), given, stop: () => {}, free: S.markChanging(comment.run, comment.variant) };
+function commentOnApproved({ kind, name, spot, view, text }, given) {
+  if (!isItemKind(kind)) throw new S.HttpError(400, 'Comments are for components, scenes and app shells.');
+  const { spec, hasCode } = S.getArtifact(kind, S.checkName(name));
+  if (spec.status !== 'approved') throw new S.HttpError(409, `${name} is not approved yet. Comment on an option in its round instead.`);
+  if (!hasCode) throw new S.HttpError(409, `${name} has no code to change.`);
+  const asked = askedFor(text);
+  needAgent(given);
+  const newest = S.listRuns(kind, name).find((r) => r.variants.some((v) => ['ready', 'generating', 'error'].includes(v.status)));
+  const waiting = !newest || newest.approved ? [] : newest.variants.filter((v) => !v.dropped && !v.dismissed).map((v) => v.status);
+  if (waiting.includes('generating')) throw new S.HttpError(409, 'Your agent is still drawing a round of this design. Wait for it, or dismiss it in Activity first.');
+  if (waiting.includes('ready')) throw new S.HttpError(409, 'A round of this design is waiting for you. Comment on an option there, or decide it first.');
+  const run = startCopy({ kind, name, brief: asked, notes: 'Your change: Starts from the approved design, and changes only what your comments ask for.' });
+  const comment = newComment(run.id, run.variants[0].id, spot, view, asked);
+  try {
+    S.saveComments(run.id, [comment]);
+  } catch (e) {
+    dropCopy(run.id);
+    throw e;
+  }
+  return line(comment, given, { copied: true });
+}
+
+function line(comment, given, { copied = false } = {}) {
+  const job = { copied, id: comment.id, runId: comment.run, variant: comment.variant, root: S.getRoot(), given, stop: () => {}, free: S.markChanging(comment.run, comment.variant) };
   job.over = new Promise((resolve) => (job.end = resolve));
   queue.push(job);
   tell();
@@ -197,9 +239,9 @@ export function putBack({ runId, id }) {
   openVariant(c.run, c.variant);
   S.refuseWhileChanging(c.run, c.variant);
   if (!canPutBack(c)) throw new S.HttpError(409, 'The design changed since, so this change cannot be put back on its own. Reply to say what you want instead.');
-  if (!putFiles(c.run, c.variant, c.before)) throw new S.HttpError(409, 'Flipbook could not put the files back: one of them is in use. Close what has it open, then try again.');
+  if (!putFiles(c.run, c.variant, { files: c.before, drawnWith: c.drawnWith })) throw new S.HttpError(409, 'Flipbook could not put the files back: one of them is in use. Close what has it open, then try again.');
   return { comment: shown(change(c.run, c.id, (x) => {
-    Object.assign(x, { before: undefined, after: undefined, undone: true });
+    Object.assign(x, { before: undefined, after: undefined, drawnWith: undefined, undone: true });
     x.messages.push(said('flipbook', 'Put back to how it was.'));
   })) };
 }
@@ -299,52 +341,21 @@ ${problem}
 
 Fix that and keep the change. ${RULES}`;
 
-async function runOnce(job, { id, model, session, input }) {
-  const { given } = job;
-  const { place, name, file } = commentable(id, given);
-  const editor = EDITORS[id];
-  const base = S.repoRoot() ?? job.root;
-  const config = path.resolve(configDir(), `comment-${process.pid}-${++configs}.json`);
-  const seen = { session: '', said: '', over: false, bad: false, trouble: '' };
-  fs.mkdirSync(path.dirname(config), { recursive: true });
-  fs.writeFileSync(config, '{"mcpServers":{}}\n');
-  try {
-    const at = { base, folder: path.relative(base, job.dir).replaceAll('\\', '/'), config, model, session, fine: id !== 'codex' || codexIsFine(place) };
-    const { done, stop } = (given.start ?? startAgent)(file, editor.args(at), { platform: place.platform, env: agentEnv(place.env), cwd: editor.cwd(at), limit: COMMENT_LIMIT_MS, input, onText: eachMessage((message) => editor.hear(message, seen)) });
-    job.stop = stop;
-    if (job.stopped) stop();
-    const how = await done;
-    if (how.timedOut) return { ...seen, failed: `${name} was still going after ${COMMENT_LIMIT_MS / 60000} minutes, so Flipbook stopped it.` };
-    if (!seen.over) return { ...seen, early: true, failed: seen.trouble || `${name} did not start or stopped early. Check that it opens in a terminal, then try again.` };
-    if (!how.ok || seen.bad) return { ...seen, early: true, failed: seen.said || seen.trouble || `${name} stopped before it was done.` };
-    return seen;
-  } finally {
-    fs.rmSync(config, { force: true });
-  }
-}
-
-const breaksOf = (runId, variant) => currentFindings(S.getRun(runId).variants.find((v) => v.id === variant)?.warnings).filter((w) => BREAKS.has(w.rule)).map((w) => `${w.file}: ${w.text}`);
-
-async function broken(job, had) {
-  try {
-    finishAgentVariant(job.runId, job.variant);
-    await compileWritten(job.runId, job.variant);
-  } catch (e) {
-    return e.message;
-  }
-  return breaksOf(job.runId, job.variant).filter((text) => !had.includes(text)).join('\n');
-}
-
 async function work(job) {
   let before = null;
+  let drawnWith;
   const here = () => job.root === S.getRoot();
   const end = (state, text, more = {}) => {
     if (!here()) return;
-    settle(job.runId, job.id, state, text, state === 'done' ? null : before, { ...more, variant: job.variant });
+    settle(job.runId, job.id, state, text, state === 'done' || !before ? null : { files: before, drawnWith }, { ...more, variant: job.variant });
   };
   try {
+    if (job.copied) await compileWritten(job.runId, job.variant).catch(() => null);
+    if (!here()) return;
+    if (job.stopped) return end('stopped');
     const { run } = openVariant(job.runId, job.variant);
     job.dir = S.variantDir(run.id, job.variant);
+    drawnWith = drawnWithOf(run.id, job.variant);
     before = S.readFolderWhole(job.dir);
     const was = S.printOf(before);
     const had = breaksOf(run.id, job.variant);
@@ -352,12 +363,12 @@ async function work(job) {
     if (!now) return end('failed', 'No connected agent can take comments. Connect Claude Code or Codex in Settings.');
     const id = now.id;
     const model = modelFor('comments', id);
-    const comment = change(run.id, job.id, (c) => Object.assign(c, { state: 'working', prior: c.before && c.after ? { before: c.before, after: c.after } : undefined, before, after: undefined, model, name: now.name, ...(c.agent === id ? {} : { agent: id, session: '' }) }));
+    const comment = change(run.id, job.id, (c) => Object.assign(c, { state: 'working', prior: c.before && c.after ? { before: c.before, after: c.after, drawnWith: c.drawnWith } : undefined, before, after: undefined, drawnWith, model, name: now.name, ...(c.agent === id ? {} : { agent: id, session: '' }) }));
     if (!comment) return;
     const fresh = commentRequest(run, comment, { dir: job.dir, root: job.root });
-    let answer = await runOnce(job, { id, model, session: comment.session, input: comment.session ? againRequest(comment) : fresh });
+    let answer = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: comment.session, input: comment.session ? againRequest(comment) : fresh });
     const untouched = () => S.printOf(S.readFolderWhole(job.dir)) === was;
-    if (answer.early && comment.session && !job.stopped && untouched()) answer = await runOnce(job, { id, model, session: '', input: fresh });
+    if (answer.early && comment.session && !job.stopped && untouched()) answer = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: '', input: fresh });
     if (!here()) return S.writeFolderWhole(job.dir, before);
     if (job.stopped) return end('stopped');
     const kept = { session: answer.session, undone: undefined };
@@ -366,7 +377,7 @@ async function work(job) {
     openVariant(job.runId, job.variant);
     let problem = await broken(job, had);
     if (problem && answer.session && !job.stopped) {
-      const fixed = await runOnce(job, { id, model, session: answer.session, input: fixRequest(problem) });
+      const fixed = await editOnce(job, { limit: COMMENT_LIMIT_MS, id, model, session: answer.session, input: fixRequest(problem) });
       if (!fixed.failed) {
         answer = fixed;
         problem = await broken(job, had);
@@ -375,7 +386,7 @@ async function work(job) {
     if (!here()) return S.writeFolderWhole(job.dir, before);
     if (job.stopped) return end('stopped');
     if (problem) return end('failed', 'The change broke the design, so it is back to how it was. Try saying it another way.', kept);
-    end('done', answer.said || 'Done.', { ...kept, before, after: S.printOf(S.readFolderWhole(job.dir)) });
+    end('done', answer.said || 'Done.', { ...kept, before, drawnWith, after: S.printOf(S.readFolderWhole(job.dir)) });
   } catch (e) {
     try {
       end('failed', e.message);

@@ -106,6 +106,20 @@ describe('applyTokensPatch', () => {
     assert.deepEqual(applyTokensPatch(TOKENS, { $patch: true, remove: ['nope.nothing'] }), TOKENS, 'removing what is not there is fine');
   });
 
+  test('a light value is checked by the type the token has, or its role has', () => {
+    const set = (path, token, raw = TOKENS) => applyTokensPatch(raw, { $patch: true, set: { [path]: token } });
+    assert.equal(TOKENS.color.bg.$type, 'color');
+    assert.throws(() => set('color.bg', { $value: '16px' }), /gives color\.bg the value "16px", which is not a color/);
+    assert.throws(() => set('color.bg', { $value: '16px' }, {}), /which is not a color/, 'a missing role');
+    assert.throws(() => set('color.bg', { $value: '16px' }, { color: { bg: { $value: '#ffffff' } } }), /which is not a color/, 'a stored role with no type');
+    assert.equal(set('color.bg', { $value: '#000' }).color.bg.$value, '#000');
+    assert.equal(set('color.bg', { $value: '{color.blue.500}' }).color.bg.$value, '{color.blue.500}');
+    assert.equal(set('misc.gap', { $value: '16px' }).misc.gap.$value, '16px', 'nothing says what it is');
+    assert.equal(set('color.bg', { $value: '16px', $type: 'dimension' }).color.bg.$type, 'dimension', 'the type in the patch wins');
+    assert.equal(set('misc.name', { $value: 'Two' }, { misc: { name: { $value: 'One', $type: 'string' } } }).misc.name.$value, 'Two', 'a stored type Flipbook does not know');
+    assert.throws(() => set('color.bg', { $value: '#000', $type: 'string' }), /which is not a token type/);
+  });
+
   test('a token set on a group names what the group holds and how to name it beside them', () => {
     const steps = { 'color.accent.400': { $value: '#f87171' }, 'color.accent.600': { $value: '#dc2626' }, 'color.accent': { $value: '{color.accent.600}' } };
     assert.throws(() => applyTokensPatch({}, { set: steps }), (e) => /sets color\.accent, which is a group \(it holds color\.accent\.400, color\.accent\.600\)/.test(e.message) && /for example color\.accent-400/.test(e.message) && /pointing color\.accent at one with an alias/.test(e.message));

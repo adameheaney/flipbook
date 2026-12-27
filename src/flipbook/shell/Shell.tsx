@@ -8,15 +8,17 @@ import { List, NoList, listsPages } from './Lists';
 import { Main } from './Pages';
 import { createTrail, kindOfPlace, shownAt, spoken, titleOf, type Data } from './places';
 import { Rail } from './Rail';
+import type { Feature } from '../search/features';
 import { Search } from '../search/Search';
-import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar } from './States';
+import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar, UnreadBar } from './States';
 import { SyncDialog, useSyncNews } from '../sync/Sync';
+import { comesUpItself } from './started';
 import { TitleBar } from './TitleBar';
 import { go, useAddress, useHash } from './useAddress';
 
 const ROOMS: Room[] = ['activity', 'scenes', 'system', 'direction'];
 
-function useAgentNews(looks: boolean) {
+function useAgentNews(full: boolean, looks: boolean) {
   const { live, toasts } = useTools();
   useEffect(
     () =>
@@ -25,12 +27,15 @@ function useAgentNews(looks: boolean) {
         if (to) go(to);
         const begun = started as { name?: unknown; screen?: unknown } | undefined;
         const at = placeOfTarget(begun);
-        if (!at || window.location.hash.includes(at.round || '\n')) return;
-        if (looks && begun?.screen === 'tokens') return;
+        if (!at) return;
+        const { project, runs } = live.get();
+        const { place } = parsePlace(window.location.hash);
+        if (full ? looks && begun?.screen === 'tokens' : place.round === at.round) return;
+        const itself = !full && comesUpItself(place, at, project && { project, runs });
         const name = begun?.screen === 'tokens' ? 'Tokens' : spoken(String(begun?.name));
-        toasts.show({ text: `${name}: your agent started a round`, action: { label: 'Open', run: () => go(at) } });
+        toasts.show({ text: `${name}: your agent started a round`, ...(itself ? {} : { action: { label: 'Open', run: () => go(at) } }) });
       }),
-    [live, toasts, looks],
+    [live, toasts, full, looks],
   );
 }
 
@@ -46,7 +51,7 @@ function useBack() {
 }
 
 function Frame() {
-  const { toasts, live, teller, undoing } = useTools();
+  const { toasts, live, teller, undoing, look, doors } = useTools();
   const { phase, project, runs, workspace } = useLive();
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
@@ -55,11 +60,12 @@ function Frame() {
   const [trail] = useState(createTrail);
   const [seeking, setSeeking] = useState(false);
   const [, setFinds] = useState(0);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const finding = useRef(false);
   const leaving = useRef(false);
   const settling = useRef('');
+  const listing = useRef(false);
   const close = useCallback(() => {
     if (list.current?.contains(document.activeElement) && matchMedia(NARROW).matches) leaving.current = true;
     setDrawer(false);
@@ -78,7 +84,8 @@ function Frame() {
   useEffect(() => {
     trail.note(place);
     if (settling.current === address) settling.current = '';
-    else if (!finding.current) close();
+    else if (!finding.current && !listing.current) close();
+    listing.current = false;
   }, [trail, address, narrow, close]);
   const settled = ready && !shown.lost && !shown.empty ? addressOf(shown.place) : '';
   useEffect(() => {
@@ -97,6 +104,17 @@ function Frame() {
     if (!leaving.current || main.current?.inert) return;
     leaving.current = false;
     main.current?.focus();
+  });
+  const held = useRef<Element | null>(null);
+  useEffect(() => {
+    const note = (e: FocusEvent) => void (held.current = e.target as Element);
+    document.addEventListener('focusin', note);
+    return () => document.removeEventListener('focusin', note);
+  }, []);
+  useEffect(() => {
+    const lost = () => Boolean(held.current) && !held.current!.isConnected && document.activeElement === document.body;
+    if (!lost()) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => lost() && main.current?.focus({ preventScroll: true })));
   });
   useEffect(() => {
     document.title = [title, workspace?.current.name, 'Flipbook'].filter(Boolean).join(' · ');
@@ -122,6 +140,18 @@ function Frame() {
     };
   }, [teller, live]);
 
+  const doFeature = (feature: Feature) => {
+    close();
+    if (feature.list) {
+      listing.current = addressOf(feature.place) !== address;
+      setDrawer(true);
+    }
+    go(feature.place);
+    if (feature.look) look.set(feature.look);
+    if (feature.told) toasts.show({ text: feature.told });
+    if (feature.door) doors.ask(feature.door);
+  };
+
   const hrefOf = (room: Room) => trail.hrefOf(room, data);
   const open = !narrow || drawer;
   const spread = wallOn && open && Boolean(shown && kindOfPlace(shown.place)) && Boolean(ready);
@@ -143,16 +173,18 @@ function Frame() {
   return (
     <>
       <StopBar />
+      <UnreadBar off={place.tab === 'tokens' ? ['tokens.json'] : place.tab === 'mood' ? ['board.json'] : []} />
       <SyncDialog key={workspace?.current.root} />
-      {seeking && <Search onClose={() => setSeeking(false)} />}
+      {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
       <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined}>
-        <Rail room={place.room} hrefOf={hrefOf} onSame={() => setDrawer(narrow && !drawer)} onSearch={() => setSeeking(true)} />
-        <div ref={list} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>
+        {!spread && <button type="button" className="fb-skip" onClick={() => { close(); main.current?.focus(); }}>Skip to the page</button>}
+        <Rail room={place.room} hrefOf={hrefOf} onSame={() => (shown?.lost ? go(placeOf(place.room, { tab: place.tab })) : setDrawer(narrow && !drawer))} onSearch={() => setSeeking(true)} />
+        <section ref={list} aria-label={`${ROOM_NAMES[place.room]} list`} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>
           <Safe name="The list" at={address}>
             {ready ? <List shown={shown} data={data} wall={wall} /> : phase === 'opening' ? <ListWait title={ROOM_NAMES[place.room]} rows={listsPages(place.room)} small={place.room === 'system'} /> : <NoList room={place.room} line={phase === 'gone' ? 'Your designs show up again once the folder is found.' : 'Your designs show up here once they can be read.'} />}
           </Safe>
-        </div>
-        <main ref={main} tabIndex={-1} className="fb-main" inert={spread} data-ground="gray" onPointerDown={() => drawer && close()}>
+        </section>
+        <main ref={main} tabIndex={-1} aria-label={title} className="fb-main" inert={spread} data-ground="gray" onPointerDown={() => drawer && close()}>
           <Safe at={address} name={title}>
             {ready ? <Main key={`${place.room}/${place.tab}/${shown.place.item}`} shown={shown} onList={narrow ? () => setDrawer(true) : undefined} /> : phase === 'gone' ? <FolderGone key={workspace?.missing?.path ?? workspace?.current.path} /> : phase === 'lost' ? <Lost /> : listsPages(place.room) ? <DocWait /> : <MainWait />}
           </Safe>
@@ -199,7 +231,7 @@ function Body() {
   const { path } = useBegin();
   const { place } = parsePlace(hash);
   const full = useFull(workspace) && phase === 'ready' && place.room === 'activity' && !place.round;
-  useAgentNews(full && path === 'new');
+  useAgentNews(full, path === 'new');
   useEffect(() => {
     if (phase !== 'opening') document.documentElement.dataset.opened = '';
   }, [phase]);

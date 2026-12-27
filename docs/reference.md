@@ -29,13 +29,17 @@ src/hash.ts, src/colorMath.ts, src/anyColor.ts  One copy of the short hash, the 
 src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx mounts a design in it (designLoader.ts loads it,
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
                         reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
-                        and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part).
+                        and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
+                        reactErrors.ts puts React's shortened errors into words,
+                        entrance.ts plays a design's entrance once it can be seen).
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and
                         in each design's frame, though every frame asks for its own. The page keeps one pixel in sight, because Chromium slows a hidden page.
-                        After each step it wakes every design's frame that has a canvas: what is drawn on a canvas from
-                        another page is otherwise not put on screen.
+                        It wakes a design's frame whenever an element, attribute or text changes in its document or in a shadow root made
+                        with attachShadow, and after each step when one of those has a canvas: what this page changes or draws there, as
+                        Motion does, is otherwise put on screen late or not at all. Without a canvas, a step that changes only a stylesheet's rules or a
+                        scroll position wakes nothing.
                         preview/designs.html is the page runtime.ts runs on.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
 src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which
@@ -49,7 +53,7 @@ src/lucideCore.ts       createLucideIcon on its own, so a design's icons are dra
 src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe document (isolated CSS and forced states), all sharing the designs page's one copy of React, Motion and the icons.
                         preview/view.html is each design's own page, at its view address (see View addresses below), and in the
                         desktop app the window of a mood board picture (preview/picture.ts, at /view/picture/<file>);
-                        preview/windowBar.ts draws the bar of such a window.
+                        preview/windowBar.ts draws the bar of such a window. preview/tokenSet.tsx draws a variant of a tokens round there.
                         preview/checks.html (src/checks/checksPage.tsx) is the page the background checker opens.
                         A preview never imports a design file itself: it asks /api/compiled for the design's .demo.tsx
                         (src/preview/compiledDesign.ts) and imports the module address the answer gives, or shows the answer's
@@ -62,6 +66,9 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         anew if its module address changed, and the CSS each preview needs is asked again.
                         Thumbnails draw nearest to the view first (src/preview/drawQueue.ts), one after another for up to 8 ms of
                         an animation frame and then on in the next, all at once while the tab is hidden; rendered-check frames and a preview you work in draw at once.
+                        A thumbnail in view starts at once. One up to 320 px outside its list (nearOptions in
+                        src/nearView.ts) starts as soon as none in view is waiting (src/ahead.ts), so it is ready when
+                        it is scrolled to.
                         A thumbnail tells its design the person asked for less motion (src/preview/stillMotion.ts), so an
                         animation that honors that draws its finished frame and leaves the thread to the design being looked at.
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page
@@ -73,7 +80,8 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         theme and display flags, with the workspace CSS it used and its frame size. When a thumbnail
                         mounts again at the same look and size (back on a screen, or scrolled back), the copy is put in
                         at once: no module import, no React and no wait for its turn. Changing its view, props or forced
-                        states draws it live as before. While a new version draws, a thumbnail keeps the last picture
+                        states draws it live as before. A design whose HTML a browser would nest differently when it reads it
+                        back, such as a button inside a button, is never kept and draws live each time. While a new version draws, a thumbnail keeps the last picture
                         on top (src/flipbook/flip/layers.ts), and a first drawing finishes before the next version starts,
                         so files that keep changing never leave it on the loading lines. Any change to a compiled file empties the cache, a design's own
                         .css files included. A copy is not kept when the design used a canvas, its CSS list was not
@@ -87,11 +95,12 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         preview/parts.html shows every basic component, in the dev server only.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it
-                        follows the files, shortcuts.ts the keys, theme.ts light and dark, teller.ts what the agent hears is open, picked
+                        follows the files, shortcuts.ts the keys, singleKeys.ts the switch for keys that work on their own,
+                        theme.ts light and dark, forced.css high contrast, teller.ts what the agent hears is open, picked
                         and tuned, undoing.ts what Ctrl+Z and Ctrl+Shift+Z do (a message still on screen is undone by its own button);
                         Rail, Lists, Pages and States draw it. flip/ is where a design is looked at, for a round and for an
                         approved scene, component or app shell: cards.ts what is on the stack and in what order, tuck.ts the
-                        flip's motion, view.ts the canvas's fit and zoom, look.ts the size and theme kept in the browser,
+                        flip's motion, view.ts the canvas's fit and zoom, fitting.ts how large a design is drawn on the stage and the shape of a phone, look.ts the size and theme kept in the browser,
                         useRound.ts what approving, dismissing and picking send. Deck shows one design at a time, Board all of
                         them on a Canvas, and Design draws each through src/preview/. A scene or an app shell starts over
                         each time you try it with another state; a component keeps its instance, so the change animates. Stage is the frame Flip (a round, or
@@ -99,18 +108,19 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         didn't load; failures.ts keeps which ones, for every picture of them, and draws the ones Flipbook did not
                         answer for again once it is back. item/ is what is around that design: history.ts its
                         rounds and versions in words, tunes.ts the tuning you try before you keep it, shellChoice.ts the app
-                        shells a scene can sit in, and the side panel's tabs, the name's menu, the tiles and New. For a component, play.ts is
+                        shells a scene can sit in, and the history, the three dots menu, the tiles and New. For a component, play.ts is
                         the example, state and options on show and how an example is saved, usePlay.ts keeps them, PartPage its
                         page (the bench, its examples, every state, where it is used) and PlayPanel the controls beside it;
                         linked.ts, useLinked.ts and LinkedNews say what is new, changed or missing in the linked app, and
                         shell/LeftOut.tsx lists what was not linked. reacts.ts keeps which states a design's styles react to. activity/ is the Activity
                         list: rounds.ts its lines and which designs are worth another look, RoundThumb a round's picture,
                         CaughtUp the page Activity opens when nothing waits, FirstAsk the page an empty Activity, Scenes, Components or App shells opens, asked.ts what was asked there and
-                        whether a round has come of it, and steps.ts with FirstSteps the first steps in a linked app. shell/quiet.ts asks
+                        whether a round has come of it, and steps.ts with FirstSteps the first steps in a linked app, and missing.ts with NextSteps what the design system still
+                        needs. shell/quiet.ts asks
                         `GET /api/runs/quiet`, while something is being drawn, which rounds went quiet. tokens/ is the token
                         sheets and token rounds: sheets.ts what is on each sheet, edits.ts what an edit, rename or delete does
                         to the file, useEdits.ts when an edit is a draft and when it is saved, contrast.ts the pairs that are
-                        hard to read, options.ts what a round's option changes, colors.ts the colors to try and what goes with a new accent. direction/ is what the agent goes by: DocPage
+                        hard to read, options.ts what a round's option changes, colors.ts the colors to try, what goes with a new accent and the fix for text that is hard to read. direction/ is what the agent goes by: DocPage
                         edits product.md and design-brief.md part by part (parts.ts what is asked and where an answer goes,
                         markdown.ts what is drawn), RulesPage and ExploreRules the rules (rules.ts), MoodPage and ExploreIdeas
                         the mood board and the built-in and own ideas (ideas.ts) and the sites to look on (sites.ts), Earlier the kept versions. shell/kept.ts holds
@@ -125,13 +135,18 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         agents and what connecting one is up to (connect.ts), and shell/Blank the page with a line drawing for a list with nothing in it.
                         sync/ is Sync with your app: syncing.ts which view it is on and its words, Sync.tsx the button and the window.
                         settings/ is the three Settings pages: lines.ts what they say about the guide, the checks and storage, and CleanUp
-                        the dialog that says what goes for good. shell/opening.ts keeps where the app starts, and where you left off, in the
+                        the dialog that says what goes for good. shell/agentApps.ts has the apps **Open in** can open and which one is chosen, ForAgent the button that
+                        copies a request and opens it. shell/opening.ts keeps where the app starts, and where you left off, in the
                         browser; an address kept for another workspace, or for a design that is gone or a round already approved in Activity, opens Activity, and one for a version or a round that is gone opens the design. help/ is the Help pages:
                         words.ts holds all their words, and "What your agent is told" shows Flipbook's own texts as `GET /api/help/agent` gives them.
-                        search/ is Ctrl+K: find.ts what can be found and in what order, Search the dialog. flip/picks.ts says which options the
-                        agent refines (picked ones, or ones with your note, kept in run.json as `yourNotes`), YourNote writes the note, and
+                        search/ is Ctrl+K: find.ts what can be found and in what order, features.ts what can be done from it, Search the dialog. shell/doors.ts
+                        lets it open a form or menu on another page. flip/picks.ts says which options the
+                        agent refines (picked ones, or ones you wrote about, kept in run.json as `yourNotes`), Change is the box for that, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
+                        The list beside the rail has `contain: strict` (shell/shell.css), so a thumbnail that is drawn or replaced in it
+                        never lays out the open screen again. Around a design being drawn, avoid a `:has()` that a new child can match:
+                        the browser then works out the styles of everything it covers for each frame that comes and goes.
 src/ideas/              The pictures of flavors and patterns.
 vite.build.config.js    `npm run build`: the app (index.html) and each design's page (preview/view.html)
                         and the background checker's page (preview/checks.html) built into dist/
@@ -205,8 +220,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         origin Flipbook is served at).
   board.js              The mood board: reads and cleans board.json, saves and serves the images in board/, and finds
                         the images no pin uses for Clean up.
-  contrastPairs.js      Which colors are read against which: the pairs tokenContrast.js and the Tokens page
-                        measure.
+  contrastPairs.js      Which colors are read against which, and how those pairs are measured, for the app and the
+                        server.
   packagePaths.js       The Flipbook folder, found from the server's own files and never from the current folder, and
                         the node_modules folders above it, as Node searches them: compile/compiler.js, compile/lucide.js
                         and fonts.js find packages there, so an installed package whose dependencies sit in a parent
@@ -230,16 +245,21 @@ server/                 The local API, run inside the Vite dev server (vite.conf
   reveal.js             Opens the workspace's folder in the file manager (explorer.exe, open or xdg-open, never through
                         a shell): POST /api/workspace/reveal, which takes no path.
   agents/               Finding Claude Code, Codex and Antigravity on this machine, and adding or removing Flipbook in
-                        their MCP settings with their own command. Starting Claude Code or Codex to link an app, or to
-                        make the change a comment asks for.
+                        their MCP settings with their own command. Starting Claude Code or Codex to link an app, to make
+                        the change a comment asks for, or to combine picks.
     index.js            GET /api/agents, and POST /api/agents/connect { id, replace } and /disconnect { id }, one at a
                         time.
     headless.js         How Claude Code and Codex are started without a window, with what limits, and how each one's
                         messages are read.
-    models.js           GET /api/agents/jobs, and PUT { job, agent, model }: which agent and model for comments and for a
-                        sync.
-    comment.js          GET /api/comments?run=, POST /api/comments { runId, variant, spot, view, text }, and /reply,
-                        /stop, /back and /resolve { runId, id }: comments on an element.
+    models.js           GET /api/agents/jobs, and PUT { job, agent, model }: which agent and model for comments and picks,
+                        and for a sync.
+    comment.js          GET /api/comments?run=, POST /api/comments { runId, variant, spot, view, text }, or { kind,
+                        name, spot, view, text } for an approved design, which opens a round with a copy of it. And
+                        /reply, /stop, /back and /resolve { runId, id }: comments on an element.
+    combine.js          POST /api/combine { runId } and /combine/stop { runId }: one design from the picks of a round of
+                        questions, in a new round.
+    edit.js             The one run that comment.js and combine.js share: it may write in one variant's folder, and
+                        whether what it wrote can be drawn.
     link.js             POST /api/agents/link { id }, /link/stop and /link/tokens { tokens }: the one link that can
                         run, what the agent may do and is asked, and which step it is on. GET /api/agents has it as
                         link. In a workspace already in use it is a sync (app/merge.js).
@@ -254,6 +274,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         as the topic "app".
   versionsApi.js        /api/versions, and the sync before and after every change (mounted before api.js), skipped for
                         the requests in KEEPS_VERSIONS, which write no versioned file (the selection, checks).
+                        mcp/tools.js does the same around the agent's tools.
   storage.js            What a workspace takes on disk, and Clean up.
   tokenRoles.js         The standard token roles: names, groups, types and what each is for. The app, tokens.css,
                         flipbook_guide topic "roles" and the sample sheet read them from here.
@@ -265,8 +286,17 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         workspace/ first and to server/sample/ when workspace/ does not have them (a checkout without
                         workspace/, CI). The comment ratchet skips it: it is design content, not Flipbook code.
   store.js              The workspace files, in store/ (below). versions.js does the same for versions/.
-  readAhead.js          Reads the items' files into the store's cache a few seconds after start, in short slices, so the
-                        first change in a large workspace does not wait for them.
+  readAhead.js          Reads the items' files into the store's cache, several at a time and off the main thread: each item's
+                        spec.json and .tsx as Flipbook starts (`GET /api/project` waits for them), the rest a second later,
+                        so nothing else in a large workspace waits for them. The background checker first looks for work once they are
+                        read, or after 15 seconds. A file that changes while it is read is not kept.
+  writeWhole.js         Replaces a file in one step, so a crash leaves the old one or the new one, not half of it:
+                        every workspace file saved with S.writeText or S.writeJson, and the settings. The new text is
+                        written in runs/.writing/ and flushed to the disk first. A file another program holds
+                        open is tried for about 0.2 seconds and then written in place, as is one with a second name (a hard link) or on another disk: a
+                        crash during such a write can leave half a file.
+                        tokens.css and tokens.ts are always written in place: opening the workspace makes them again, and
+                        a replaced file would make every design beside them compile again.
   text.js, paths.js, mediaTypes.js, fileStamp.js, resolveFile.js  Small helpers several folders share. They import
                         nothing of Flipbook but each other.
   useCases.js, viewAddress.js, tokenRoles.js, contrastPairs.js  Plain modules the app imports too, each with a .d.ts
@@ -281,15 +311,19 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     rules.js, documents.js  standards.json; product.md and design-brief.md.
     items.js            spec.json of components, scenes and shells, app shells, and what makes a design need review.
     checks.js           What a rendered check was made with, and which designs are due one.
+    drawn.js, looks.js  Whether a scene looks different since a component it uses changed; how each scene last looked,
+                        kept in cache/looks of the settings folder.
     runs.js, approve.js  Rounds, and the options put aside; approving a variant.
-    comments.js         runs/.comments/<round>.json, a variant's files before a comment changed them, and which
-                        variants are being changed.
+    comments.js         runs/.comments/<round>.json, a variant's files, and the token values it was drawn with, before a comment
+                        changed them, and which variants are being changed.
     log.js              decisions.jsonl.
-  versions/             Versions of components, scenes, the product description, tokens and rules: made by comparing
-                        the files, stored as blobs.
+  versions/             Versions of components, scenes, the product description, the design brief, tokens and rules: made
+                        by comparing the files, stored as blobs.
     files.js            The index and blobs of each item's versions.
+    tried.js            An option of a component laid out inside the approved scenes that use it.
     changes.js          What changed between two versions, in words.
-    sync.js             Comparing the files with the last version and adding one; renaming and removing.
+    sync.js             Comparing the files with the last version and adding one; renaming and removing,
+                        with the history of every deleted item set aside in versions/.trash/.
     list.js             Listing, naming, comparing and restoring versions.
   history/              Undo and Redo.
     history.js          The undo history: one labeled step per change you make in Flipbook (never your agent's), the
@@ -297,6 +331,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     blobs.js            The texts the undo history keeps, stored once by content in runs/.blobs/.
   rounds/               Design rounds, from the brief to approval.
     tokenRound.js       Tokens rounds: the showcase, the token patches and their checks.
+    drawnWith.js        The token values an option was drawn with, its components and app shell included, and which
+                        changed since (GET /api/runs/tokens-since?run=).
     dropped.js          Options put aside: what Clean up may remove, removing them, and refusing while a later round was
                         made from one.
     personExamples.js   The person's examples: marking them, and carrying them over when a variant is approved.
@@ -324,6 +360,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     tokenContrast.js    Measures text contrast from token values, for a tokens round with no showcase.
     browser.js          Finds the Edge or Chrome on the machine, starts it with no window and closes it.
     checker.js          Background checks: when to start and close that browser, and what waits for a check.
+    room.js             Whether the computer has room for more checking browsers.
     tokenCheck.js       Checks tokens.json on every read and save: a token's shape, aliases to tokens that do not
                         exist, alias loops and aliases to a token of another type.
     lint.js             The linter; deadCss.js finds the rules in an imported item's CSS that its
@@ -409,9 +446,12 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         when more than 200 did). forgetOldScan() drops the remembered scan of the app when a file
                         changed since.
     guide.js            What the agent is told about using the connected app's components.
+    next.js             Flipbook's own stand-ins for links, images, navigation and fonts of Next.js.
     files.js            The connected app's files: @app/... addresses, stand-ins, its setup in app/config.json.
     redesigns.js        Putting an approved redesign in the place of the app's own component.
     styles.js, appStyles.mjs  The app's styles, made by its own Tailwind, PostCSS or Sass in a process of their own.
+    ownFiles.js         What a design's own stylesheets and import.meta.glob may ask for in a linked app.
+    readSheet.js        Reads those stylesheets strictly: text that style tools could read in different ways is refused.
     load.js             The modules the compiler makes for the app's files: the preview around a demo, CSS modules,
                         svg components, older React.
     candidates.js       Ranks the app's components for the agent to pick from, and the Left out list
@@ -451,6 +491,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 ```
 /view/<components|scenes|shells>/<Name>                          the approved design
 /view/<components|scenes|shells>/<Name>/round/<runId>/<variant>  a variant of a round
+/view/tokens/round/<runId>/<variant>                             a variant of a tokens round
 ```
 
 | Query | Effect |
@@ -461,11 +502,12 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `state=<id>` | Only that example or state, by its id in `spec.json`. By default every one. |
 | `shell=0` | A scene without its app shell. |
 | `tune=<knob>:<value>;...` | Draw with those knobs tuned, by knob id (as **Tune** sets them). |
-| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. |
+| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. For a scene it can also be `versions/.view/tried/<round>/<variant>/pages/<Name>`: the scene with that variant of a component in it, which `flipbook_screenshot` draws with `in`. |
+| `state=<n>` or `state=sample` | A variant of a tokens round: only that entry of the showcase, by its number, or only the sample sheet. By default the whole showcase, then the sheet. Of the other options, a tokens round takes `theme`, `width` and `live=0`. |
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 
-When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. Over MCP, `flipbook_write_variant`, `flipbook_start_round` and `flipbook_open` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.
+When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. A variant of a tokens round sets it only when nothing drew: a showcase entry that is gone or fails says so in its own place, beside the others. Over MCP, `flipbook_write_variant`, `flipbook_open` and, for a design, `flipbook_start_round` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.
 
 ## Tests
 
-`npm test` runs the tests in `tests/` with Node's built-in runner and no extra dependencies. They cover the brief and how to write a variant (`server/rounds/context.js`), the screens' own logic (`src/flipbook/`, the plain `.ts` files, run directly by Node), what waits for you (`src/status.ts`), a design's knobs (`src/tuning.ts`), names (`src/names.ts`), renaming a component across the scenes that use it, token flattening, aliases and compilation, the linter, stale detection, the folder browser and workspace switching, the demo a new sample workspace starts with (`tests/sample.test.js`), the file watcher and the events stream, reading the connected app (the scan, a component's sources, its classes, spec and demo), and storage: undo texts stored by content, and Clean up (what it removes and what is never touched); the desktop app's connector and window (`tests/desktop.test.js`); and the MCP server your own agent uses, its tools and the stdio bridge (`tests/mcp.test.js`). Each test file works in a new temporary folder (through `FLIPBOOK_WORKSPACE` and `FLIPBOOK_CONFIG_DIR`), never in your workspaces or your `~/.flipbook`, and none of them call a model.
+`npm test` runs the tests in `tests/` with Node's built-in runner and no extra dependencies. They cover the brief and how to write a variant (`server/rounds/context.js`), the screens' own logic (`src/flipbook/`, the plain `.ts` files, run directly by Node), what waits for you (`src/status.ts`), the plain sentence for every problem and change (`src/plainWords.ts`, `src/flipbook/whatChanged.ts`), a design's knobs (`src/tuning.ts`), names (`src/names.ts`), renaming a component across the scenes that use it, token flattening, aliases and compilation, the linter, stale detection, the folder browser and workspace switching, the demo a new sample workspace starts with (`tests/sample.test.js`), the file watcher and the events stream, reading the connected app (the scan, a component's sources, its classes, spec and demo), and storage: undo texts stored by content, and Clean up (what it removes and what is never touched); the desktop app's connector and window (`tests/desktop.test.js`); and the MCP server your own agent uses, its tools and the stdio bridge (`tests/mcp.test.js`). Each test file works in a new temporary folder (through `FLIPBOOK_WORKSPACE` and `FLIPBOOK_CONFIG_DIR`), never in your workspaces or your `~/.flipbook`, and none of them call a model.

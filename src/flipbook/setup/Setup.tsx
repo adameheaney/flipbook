@@ -134,7 +134,7 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
   const named = (x: string) => (x === 'hello' ? 'Welcome' : (cards.find((c) => x === `look:${c.id}`)?.name ?? steps.find(([s]) => s === (x === 'linked' ? 'link' : x.split('-')[0]))?.[1] ?? 'Setup'));
   const drawn = (x: string) => {
     if (x === 'hello') return <Hello onNew={() => start('new')} onApp={() => start('app')} />;
-    if (x === 'agent') return <AgentStep none={Boolean(agents && !connected && !anyInstalled(agents))} />;
+    if (x === 'agent') return <AgentStep connected={connected} none={Boolean(agents && !connected && !anyInstalled(agents))} />;
     if (x === 'product') return <ProductStep product={product} making={making} next={() => void goTo(step + 1)} />;
     if (x === 'feeling') return <FeelingStep />;
     if (x === 'folder') return <FolderStep making={making} next={() => void goTo(step + 1)} />;
@@ -204,7 +204,7 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
             {forward()}
           </>
         ) : (
-          full && <TextLink onClick={later}>{workspace!.current.isDefault ? 'Look around a sample blog first' : `Back to ${workspace!.current.name}`}</TextLink>
+          full && <TextLink onClick={later}>{workspace!.current.isDefault ? 'Look around a sample store first' : `Back to ${workspace!.current.name}`}</TextLink>
         )}
       </footer>
     </div>

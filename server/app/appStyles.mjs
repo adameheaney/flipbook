@@ -122,7 +122,7 @@ async function styles({ file, app, flipbook, sassBefore, sassAliases }) {
     } catch {
       postcss = await loadPackage(locate(import.meta.filename)('postcss'));
     }
-    const out = await postcss(plugins).process(text, { from: file });
+    const out = await postcss(plugins).process(text, { from: file, map: false });
     for (const m of out.messages) {
       if (m.type === 'dependency' && m.file) deps.add(path.resolve(m.file));
       if (m.type === 'dir-dependency' && m.dir) dirs.add(path.resolve(m.dir));

@@ -4,7 +4,7 @@ import { countLine } from '../setup/look.ts';
 import { drawingRounds, settledRounds, waitingRounds } from '../shell/places.ts';
 
 export type FirstStep = 'ask' | 'approve';
-export type StepRow = { name: string; line: string; at: 'done' | 'now' | 'next' };
+export type StepRow = { name: string; line: string; at: 'done' | 'now' | 'next'; href?: string };
 
 const designs = (runs: Run[]) => runs.filter((r) => r.kind !== 'tokens');
 const chosen = (a: Artifact) => Boolean(a.spec.approvedFrom) || (a.kind === 'page' && a.hasCode);

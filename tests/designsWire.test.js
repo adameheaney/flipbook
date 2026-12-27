@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appOrigin, designsOrigin } from '../src/designs/address.ts';
-import { packOverride, plainValue, readExtent, readFailure, readMeasured, readPointed, readTracked, unpackOverride } from '../src/designs/wire.ts';
+import { packOverride, plainValue, readCrash, readExtent, readFailure, readMeasured, readPointed, readTracked, unpackOverride } from '../src/designs/wire.ts';
 
 test('designs and the app have two addresses, in a browser and in the desktop app', () => {
   for (const [from, app, designs] of [
@@ -31,6 +31,9 @@ test('a prop that reports crosses as its name, and comes back with a plain value
 test('what a design sends is read as plain text and sane numbers', () => {
   assert.equal(readFailure('x'), null);
   assert.deepEqual(readFailure({ headline: 'a'.repeat(900), where: {}, details: 5, lost: 'yes', more: 1 }), { headline: 'a'.repeat(500), where: '', details: '', check: '' });
+  for (const raw of [null, 'x', 4]) assert.equal(readCrash(raw), null);
+  assert.deepEqual(readCrash({ example: {}, said: 'a'.repeat(9000), more: 1 }), { example: '', said: 'a'.repeat(2000) });
+  assert.deepEqual(readCrash({ example: 'empty', said: '' }), { example: 'empty', said: '' });
   assert.deepEqual(readExtent(null), { draw: 0, view: { w: 0, h: 0 }, down: 0, flow: null, all: null, whole: false, used: false });
   assert.deepEqual(readExtent({ draw: 2, view: { w: 300, h: '9' }, flow: { left: -1e9, top: NaN, right: '4', bottom: 12 }, whole: 1, used: true }), { draw: 2, view: { w: 300, h: 0 }, down: 0, flow: { left: -100000, top: 0, right: 0, bottom: 12 }, all: null, whole: false, used: true });
   assert.equal(readMeasured({ paper: 'rgb(1, 2, 3)' }).paper, 'rgb(1, 2, 3)');

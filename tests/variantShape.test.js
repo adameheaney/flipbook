@@ -1,3 +1,4 @@
+import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { shapeOf, alike, nearDuplicates, bagSimilarity, colorBucket, NEAR_DUPLICATE } from '../server/checks/variantShape.js';

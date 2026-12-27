@@ -1,7 +1,7 @@
 import type { Artifact, Kind, Project, Run } from '../../types';
-import { isOpenTokenRound, openRound, runsByItem } from '../../status.ts';
+import { isDesign, isOpenTokenRound, itemKey, openRound, runsByItem } from '../../status.ts';
 import { approvedName, cardsOf, isDone, pickOf, questionsOf } from '../flip/cards.ts';
-import { ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
+import { COMPARE, ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
 
 export const TOKEN_GROUPS = ['color', 'type', 'space', 'motion', 'other'];
 export type Data = { project: Project; runs: Run[] };
@@ -37,14 +37,15 @@ export function roundLine(run: Run, quiet = false): string {
   const done = ready(run).length;
   const drawing = count(run, 'generating');
   const broken = count(run, 'error') + count(run, 'stopped');
-  if (run.approved) return `You approved ${approvedName(run)}`;
+  if (run.approved) return `Approved ${approvedName(run)}`;
   if (drawing && quiet) return done ? `${done} ready, then your agent went quiet` : 'Your agent went quiet';
   if (drawing) return done ? `${done} ready, ${drawing} still being drawn` : 'Your agent is drawing';
   if (broken) return done ? `${done} ready, ${broken} never finished` : 'It never finished';
   const questions = questionsOf(run);
   if (questions.length) {
     const left = questions.filter((q) => !pickOf(run, {}, q.n)).length;
-    return !left ? 'Picks ready, tell your agent' : left === 1 ? '1 question to settle' : `${left} questions to settle`;
+    if (run.combine?.state === 'working') return 'Combining your picks';
+    return !left ? (questions.length > 1 ? 'Picks ready to combine' : 'Pick ready, tell your agent') : left === 1 ? '1 question to settle' : `${left} questions to settle`;
   }
   const only = done === 1 ? cardsOf(run, undefined).find((c) => c.state === 'ready') : undefined;
   if (only && only.name !== `Option ${only.tag}`) return only.name;
@@ -89,7 +90,7 @@ export function shownAt(p: Place, data: Data): Shown {
 
 export const PAGE_NAMES: Record<string, string> = {
   product: 'Product', brief: 'Design brief', rules: 'Rules', mood: 'Mood board',
-  how: 'How a round works', told: 'What your agent is told', fix: 'When something’s wrong', words: 'Words', keys: 'Keys',
+  how: 'How a round works', together: 'Working with someone', told: 'What your agent is told', fix: 'When something’s wrong', words: 'Words', keys: 'Keys',
   agent: 'Your agent', app: 'App', space: 'Workspace', tokens: 'Tokens',
 };
 
@@ -101,7 +102,17 @@ export function titleOf(shown: Shown): string {
   return (!kindOfPlace(place) && PAGE_NAMES[place.tab]) || ROOM_NAMES[place.room];
 }
 
-export const resting = (p: Place, runs: Run[]): Place => (p.room === 'activity' && isDone(runs.find((r) => r.id === p.round)) ? placeOf('activity') : p);
+function isOver(run: Run, runs: Run[]): boolean {
+  if (isDone(run)) return true;
+  if (run.kind === 'tokens') return isDesign(run) && !isOpenTokenRound(run, runs);
+  const list = runsByItem(runs).get(itemKey(run.kind, run.name)) ?? [];
+  return list.slice(0, list.indexOf(run)).some(isDesign);
+}
+export function resting(p: Place, runs: Run[]): Place {
+  const run = runs.find((r) => r.id === p.round);
+  if (p.room === 'activity') return run && isOver(run, runs) ? placeOf('activity') : p;
+  return { ...p, version: p.version === COMPARE ? COMPARE : '', round: run && !isOver(run, runs) ? run.id : '' };
+}
 
 export function createTrail() {
   const last = new Map<Room, Place>();

@@ -1,6 +1,4 @@
-<!-- Code is only taken when it was agreed on in an issue first: see CONTRIBUTING.md. -->
-
-**The issue where this was agreed:** #
+<!-- Flipbook doesn't take code from other people. Please open an issue instead: see CONTRIBUTING.md. -->
 
 **What changed, and why**
 

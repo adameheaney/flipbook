@@ -9,6 +9,7 @@ import { startRun } from '../server/rounds/generate.js';
 import { buildPrompt } from '../server/rounds/context.js';
 import { lintFiles } from '../server/checks/lint.js';
 import { callTool } from '../server/mcp/tools.js';
+import { changesWords, tokenCheckWords } from '../server/mcp/rounds.js';
 import { putTokens } from './fixtures/folder.js';
 import { tokenVars } from '../src/tokenRound.ts';
 
@@ -181,6 +182,23 @@ describe('a tokens round on an empty workspace builds the set', () => {
     assert.equal(bg.dark, '#101012');
   });
 
+  test('setting a font that is not installed says so', async () => {
+    const out = jsonOf(await callTool('flipbook_set_tokens', { patch: { fonts: [{ family: 'Nowhere', package: '@fontsource/nowhere' }] } }));
+    assert.match(out.fontsMissing, /^Nowhere: the package @fontsource\/nowhere is not installed\./);
+  });
+
+  test('approving the first look keeps the fonts that were listed before', async () => {
+    const fonts = [{ family: 'Inter Variable', package: '@fontsource-variable/inter', file: 'index.css' }];
+    await callTool('flipbook_set_tokens', { patch: { fonts } });
+    const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
+    assert.equal(S.getRun(run.id).building, true);
+    T.writeTokenVariant(run.id, 'a', reply(BUILT));
+    await T.approveTokenVariant(run.id, 'a');
+    assert.deepEqual(S.getTokens().fonts, fonts);
+    assert.match(fs.readFileSync(path.join(ROOT, 'tokens.css'), 'utf8'), /@fontsource-variable\/inter/);
+    assert.ok(S.getTokens().flat.some((t) => t.path === 'color.bg'));
+  });
+
   test('a dark value needs the token in "set"', () => {
     const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
     assert.throws(() => T.writeTokenVariant(run.id, 'a', reply({ set: BUILT.set, dark: { 'color.surface': '#000' } })), /no "\$value"/);
@@ -251,6 +269,7 @@ describe('review: building rounds after the workspace has tokens', () => {
   });
 
   test('approving a second building round replaces the tokens instead of merging', async () => {
+    S.saveTokens({ $extensions: { fonts: [{ family: 'Inter', package: '@fontsource/inter' }] } });
     const one = T.startTokenRound({ brief: 'Foundations', count: 1 });
     const two = T.startTokenRound({ brief: 'Foundations again', count: 1 });
     T.writeTokenVariant(one.id, 'a', reply(BUILT));
@@ -259,6 +278,7 @@ describe('review: building rounds after the workspace has tokens', () => {
     const out = await T.approveTokenVariant(two.id, 'a');
     assert.deepEqual(S.getTokens().flat.map((t) => t.path).sort(), Object.keys(GREEN.set).sort());
     assert.ok(out.changes.some((c) => /Removes token color-blue-600/.test(c)));
+    assert.deepEqual(S.getTokens().fonts.map((f) => f.family), ['Inter'], 'the fonts stay');
   });
 
   test('a specimen round stays a specimen round after a design is approved', () => {
@@ -293,7 +313,44 @@ describe('review: building rounds after the workspace has tokens', () => {
     assert.ok(wrote.found.some((l) => /^Specimen sheet, dark: color\.text-muted on color\.surface is 2\.\d:1/.test(l)));
     assert.match(wrote.next, /measured its text contrast/);
     const out = jsonOf(await callTool('flipbook_checks', { runId: run.id }));
-    assert.ok(out.variants[0].findings.some((f) => f.theme === 'light' && f.fg === 'color.text-muted' && f.bg === 'color.surface' && f.ratio === 2.8));
+    assert.ok(out.variants[0].found.some((l) => /^Specimen sheet, light: color\.text-muted on color\.surface is 2\.8:1/.test(l)));
+    assert.equal(out.variants[0].findings, undefined, 'the words say it once');
+  });
+
+  test('a whole token set is counted, not repeated, on the write and in flipbook_checks', async () => {
+    const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
+    const set = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`color.step.${i}`, { $value: '#101012', $type: 'color' }]));
+    putTokens(run.id, 'a', { set });
+    const wrote = jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a', notes: 'Steps.' }));
+    assert.equal(wrote.changes, '13 token changes. flipbook_read with runId and variant lists each.');
+    assert.equal(jsonOf(await callTool('flipbook_checks', { runId: run.id })).variants[0].changes, wrote.changes);
+    delete set['color.step.12'];
+    putTokens(run.id, 'a', { set });
+    assert.equal(jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a' })).changes.length, 12);
+  });
+
+  test('a token can be a plain value or a light and dark pair, and the file stays as the agent wrote it', async () => {
+    const run = T.startTokenRound({ brief: 'Foundations', count: 1 });
+    const short = '{ "set": { "color.bg": ["#ffffff", "#101012"], "gap.group": "16px", "layer.overlay": 40, "color.ink.900": { "$value": "#111111", "$type": "color" } } }';
+    const file = path.join(S.variantDir(run.id, 'a'), 'tokens.json');
+    fs.writeFileSync(file, short);
+    jsonOf(await callTool('flipbook_write_variant', { runId: run.id, variant: 'a', notes: 'Short.' }));
+    const { tokens } = S.getRun(run.id).variants[0];
+    assert.deepEqual(tokens.set, { 'color.bg': { $value: '#ffffff' }, 'gap.group': { $value: '16px' }, 'layer.overlay': { $value: '40' }, 'color.ink.900': { $value: '#111111', $type: 'color' } });
+    assert.deepEqual(tokens.dark, { 'color.bg': '#101012' });
+    assert.equal(fs.readFileSync(file, 'utf8'), short);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff'] } } }), /not \["light value", "dark value"\]/);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.bg': ['#fff', '#000'] }, dark: { 'color.bg': '#111' } } }), /two dark values/);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'font.family.sans': ['Inter Variable', 'sans-serif'] } } }), /only a color or a shadow takes/);
+    assert.throws(() => T.writeTokenVariant(run.id, 'a', { tokens: { set: { 'color.blue.600': ['#1d4ed8', '#93c5fd'], 'space.x': 4, 'color.bg': '#fff' } } }), /gives color\.blue\.600, space\.x no type/);
+  });
+
+  test('removals are counted, and a round with a showcase names the roles left out too', () => {
+    const many = [...Array.from({ length: 11 }, (_, i) => `Adds token color-${i}`), 'Removes token a (#fff)', 'Removes token b (#000)'];
+    assert.match(changesWords(many).changes, /^13 token changes, 2 of them removals\./);
+    const v = { status: 'ready', tokens: { set: { 'color.bg': { $value: '#fff' } } } };
+    assert.match(tokenCheckWords({ building: true }, v).join(' '), /Not checked yet\. Standard roles this variant does not define: /);
+    assert.match(tokenCheckWords({ building: true }, { ...v, tokenChecks: {} }).join(' '), /^Standard roles this variant does not define: /);
   });
 
   test('an empty showcase is the same as leaving it out', () => {

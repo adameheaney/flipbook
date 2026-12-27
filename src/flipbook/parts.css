@@ -7,7 +7,6 @@ main section > header p { margin: 0; color: var(--color-text-muted); }
 main section > div { display: grid; gap: var(--gap-related); align-content: start; }
 .parts-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-gap); }
 .parts-line[data-ground='gray'] { margin-inline: calc(-1 * var(--inset-md)); padding: var(--inset-md); border-radius: var(--surface-radius); background: var(--color-bg); }
-.parts-said { color: var(--color-text-muted); margin-inline-start: var(--gap-related); }
 .parts-fields { display: grid; gap: var(--gap-group); max-width: 420px; }
 .parts-rows { display: grid; gap: var(--gap-tight); max-width: 290px; }
 @media (max-width: 720px) { main section { grid-template-columns: minmax(0, 1fr); } }

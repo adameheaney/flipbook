@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { addSection, insertSection, removeSection, replaceSection, splitSections } from '../../productSections';
-import { Copy, Pencil, Plus, Trash2 } from '../icons';
+import { Pencil, Plus, Trash2 } from '../icons';
 import { useDoing } from '../item/useDoing';
-import { placeOf } from '../shell/address';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { addressOf, placeOf } from '../shell/address';
+import { useLive, useTools } from '../shell/context';
 import { go } from '../shell/useAddress';
-import { Button, Field, IconButton } from '../ui';
-import { DOCS, bare, editing, partsOf, placeFor, titleIn, withTitle, type DocId, type Edit, type Part } from './parts';
+import { Button, Field, IconButton, TextLink } from '../ui';
+import { DOCS, bare, editing, leadsToTokens, partsOf, placeFor, titleIn, withTitle, type DocId, type Edit, type Part } from './parts';
 import { atEnd } from './atEnd';
 import { Changed } from './Changed';
 import { Earlier } from './Earlier';
@@ -15,14 +15,16 @@ import { DocHead } from './Heads';
 import { useDraft } from './useDraft';
 import { Words } from './Words';
 import { writeOver } from './writeOver';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
+const TokensLine = () => <p className="fb-doc-aside">The exact colors, type and corners are in <TextLink href={addressOf(placeOf('system', { tab: 'tokens' }))}>System, Tokens</TextLink>.</p>;
 const quoted = (heading: string) => heading.trim() || 'The opening text';
 
 export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
   const tools = useTools();
   const { toasts } = tools;
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const doc = DOCS[id];
   const text = project![doc.field] || '';
   const parts = partsOf(text, id);
@@ -92,6 +94,7 @@ export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
     <Editor
       key={key}
       edit={edit!}
+      aside={leadsToTokens(id, edit!.base?.heading ?? (edit!.asked ? edit!.heading : '')) && <TokensLine />}
       changed={!now!.changed ? '' : now!.at < 0 ? 'gone' : 'changed'}
       needsHeading={edit!.base ? Boolean(edit!.base.heading) : parts.some((p) => p.index >= 0)}
       busy={busy}
@@ -112,22 +115,28 @@ export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
   return (
     <article ref={page} className="fb-doc" data-ground="panel">
       <DocHead title={titleIn(text) || doc.title} line={`${doc.file}. Your agent reads this before every round.`} onList={onList}>
-        {id === 'product' && <Earlier kind="product" />}
-        {parts.some((p) => p.index < 0) && <Button look="main" icon={Copy} onClick={() => void copy(interview)}>Have your agent interview you</Button>}
+        <Earlier key={id} kind={id === 'product' ? 'product' : 'design-brief'} />
+        {parts.some((p) => p.index < 0) && <ForAgent look="main" onClick={() => void toAgent(interview)}>Have your agent interview you</ForAgent>}
       </DocHead>
       {parts.map((p, i) => {
         if (isOpen(p)) return editor(`${p.index}/${p.heading}`);
         const name = quoted(p.heading);
+        const aside = leadsToTokens(id, p.heading) && <TokensLine />;
+        const opens = !p.body && !edit;
         return (
           <section key={`${i}/${p.heading}`}>
-            {p.heading ? <h2>{p.heading}</h2> : <span />}
+            {p.heading ? <h2 data-opens={opens || undefined} onClick={opens ? () => start(p) : undefined}>{p.heading}</h2> : <span />}
             {p.body ? (
               <div className="fb-doc-text">
                 <Words text={p.body} />
                 <IconButton label={`Edit ${name}`} icon={Pencil} data-part={p.heading} disabled={Boolean(edit)} onClick={() => start(p)} />
+                {aside}
               </div>
             ) : (
-              <button type="button" className="fb-ask" data-part={p.heading} disabled={Boolean(edit)} onClick={() => start(p)}>{p.ask}</button>
+              <div className="fb-doc-empty">
+                <button type="button" className="fb-ask" data-part={p.heading} disabled={Boolean(edit)} onClick={() => start(p)}>{p.ask}</button>
+                {aside}
+              </div>
             )}
           </section>
         );
@@ -142,9 +151,9 @@ export function DocPage({ id, onList }: { id: DocId; onList?: () => void }) {
   );
 }
 
-type EditorProps = { edit: Edit; changed: '' | 'changed' | 'gone'; needsHeading: boolean; busy: string; set: (e: Edit) => void; save: (mine?: boolean) => void; cancel: () => void; remove?: () => void; takeTheirs: () => void };
+type EditorProps = { edit: Edit; aside: ReactNode; changed: '' | 'changed' | 'gone'; needsHeading: boolean; busy: string; set: (e: Edit) => void; save: (mine?: boolean) => void; cancel: () => void; remove?: () => void; takeTheirs: () => void };
 
-function Editor({ edit, changed, needsHeading, busy, set, save, cancel, remove, takeTheirs }: EditorProps) {
+function Editor({ edit, aside, changed, needsHeading, busy, set, save, cancel, remove, takeTheirs }: EditorProps) {
   const first = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
   useEffect(() => atEnd(first.current), [edit.base]);
   const fixed = edit.asked || Boolean(edit.base && !edit.base.heading);
@@ -167,6 +176,7 @@ function Editor({ edit, changed, needsHeading, busy, set, save, cancel, remove, 
       {fixed ? edit.heading ? <h2>{edit.heading}</h2> : <span /> : <Field ref={newOne ? first : undefined} label="Heading" value={edit.heading} onChange={(heading) => set({ ...edit, heading })} placeholder="How it speaks" maxLength={80} readOnly={Boolean(busy)} />}
       <div>
         <Field ref={newOne ? undefined : first} label={fixed ? quoted(edit.heading) : 'What it says'} rows={Math.min(16, Math.max(5, edit.body.split('\n').length + 1))} value={edit.body} onChange={(body) => set({ ...edit, body })} readOnly={Boolean(busy)} />
+        {aside}
         {changed && <Changed what="part" how={changed} />}
         <div className="fb-doc-do">
           {changed ? (

@@ -1,3 +1,4 @@
+import './setup.js';
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { answer, mcpMiddleware } from '../server/mcp/server.js';

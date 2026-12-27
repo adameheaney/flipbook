@@ -7,7 +7,7 @@ const FACTS = [
   ['tools', 'Bring your own skills and MCP servers', 'Whatever your agent already uses, it can use when it designs here.', Plug, ['Mobbin', 'craftwork.design', 'Impeccable', 'Taste']],
   ['harness', 'Any harness', 'These, or whichever one you use.', Terminal, ['Claude Code', 'T3', 'Hermes', 'Antigravity']],
   ['plan', 'Use your subscriptions', 'It runs on the plan you already pay for. No API key.', IdCard, ['Claude', 'ChatGPT']],
-  ['source', 'Source available', 'Read the code, change it, share it.', Code],
+  ['source', 'Source available', 'Read the code, and change your own copy.', Code],
 ] as const;
 
 export const Facts = () => (

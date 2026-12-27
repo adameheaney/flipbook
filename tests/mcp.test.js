@@ -12,7 +12,9 @@ import { putFolder, putSample, putTokens, emptyFolder } from './fixtures/folder.
 import { sampleFiles } from './fixtures/sample.js';
 import { answer, mcpMiddleware } from '../server/mcp/server.js';
 import { TOOLS } from '../server/mcp/tools.js';
+import * as V from '../server/versions.js';
 import { HEADLESS_SHOT } from '../server/mcp/guide.js';
+import { setHost } from '../server/host.js';
 import { setSelection, getSelection, setAgentEvents, openInAppConfirmed, setChecker } from '../server/mcp/agentState.js';
 
 before(async () => {
@@ -112,6 +114,25 @@ describe('the tools', () => {
     const run = S.getRun(runId);
     assert.equal(run.engine, 'agent');
     assert.deepEqual(run.variants.map((v) => v.status), ['generating', 'generating']);
+  });
+
+  test('flipbook_start_round names the approved scenes that show each option of a component', async () => {
+    put('components/Stub/Stub.tsx', 'export const Stub = () => <i />;\n');
+    put('components/Stub/spec.json', { name: 'Stub', kind: 'component', status: 'approved' });
+    put('pages/Door/Door.tsx', "import { Stub } from '@ds/Stub/Stub';\nexport const Door = () => <Stub />;\n");
+    put('pages/Door/spec.json', { name: 'Door', kind: 'page', status: 'approved' });
+    const stub = await call('flipbook_start_round', { kind: 'component', name: 'Stub', brief: 'Bigger.', count: 1, fromCurrent: true });
+    const door = await call('flipbook_start_round', { kind: 'page', name: 'Door', brief: 'Bigger.', count: 1, fromCurrent: true });
+    const said = textOf(stub);
+    assert.match(said, /inside these approved scenes that use Stub[^"]*: Door\. Start no scene round/);
+    assert.doesNotMatch(textOf(door), /inScenes/);
+    assert.doesNotMatch(said, /flipbook_screenshot in:/, 'only where Flipbook can take pictures');
+    const off = setHost({ shoot: async () => ({}) });
+    const again = await call('flipbook_start_round', { kind: 'component', name: 'Stub', brief: 'Smaller.', count: 1, fromCurrent: true });
+    off();
+    assert.match(jsonOf(again).inScenes, /To see one yourself, give flipbook_screenshot in: "Door"\.$/);
+    for (const r of [stub, door, again]) fs.rmSync(path.join(ROOT, 'runs', jsonOf(r).runId), { recursive: true });
+    for (const d of ['components/Stub', 'pages/Door']) fs.rmSync(path.join(ROOT, d), { recursive: true });
   });
 
   test('flipbook_start_round takes flavors, refuses requirements, and always sends how to write a variant', async () => {
@@ -283,6 +304,7 @@ describe('the tools', () => {
     assert.ok(round.includes(`http://127.0.0.1:5199/view/components/Ticket/round/${runId}/a`), round);
     assert.ok(!round.includes(`/round/${runId}/b`), 'a variant not written yet has no page');
     assert.ok(!round.includes('/view/scenes/'), round);
+    assert.equal(textOf(await call('flipbook_open', { runId })), round, 'its runId alone is enough');
     const item = textOf(await call('flipbook_open', { kind: 'component', name: 'Ticket' }));
     assert.ok(!item.includes('/view/'), `no approved code yet, so no page: ${item}`);
   });
@@ -395,6 +417,29 @@ describe('the tools', () => {
     const none = await call('flipbook_read', { kind: 'component', name: 'Zebra' });
     assert.equal(textOf(none), 'Zebra not found: no component, scene or app shell has that name. flipbook_overview lists what the workspace has.');
     assert.notEqual((await call('flipbook_read', { kind: 'shell', name: 'AppFrame' })).isError, true);
+  });
+
+  test('flipbook_set_tokens takes the short forms a tokens round teaches, where the type is known', async () => {
+    const before = read('tokens.json');
+    const send = (patch) => call('flipbook_set_tokens', { patch });
+    const at = (p) => p.split('.').reduce((n, k) => n[k], JSON.parse(read('tokens.json')));
+    jsonOf(await send({ set: { 'color.bg': ['#fafafa', '#101012'], 'color.focus': ['#1d4ed8', '#93c5fd'], 'layer.overlay': 40 } }));
+    assert.deepEqual([at('color.bg').$value, S.darkOf(at('color.bg')), at('color.bg').$type], ['#fafafa', '#101012', 'color']);
+    assert.deepEqual([at('color.focus').$value, S.darkOf(at('color.focus')), at('color.focus').$type], ['#1d4ed8', '#93c5fd', 'color']);
+    assert.deepEqual([String(at('layer.overlay').$value), at('layer.overlay').$type], ['40', 'number']);
+    jsonOf(await send({ set: { 'color.bg': '#f5f5f5' } }));
+    assert.deepEqual([at('color.bg').$value, S.darkOf(at('color.bg'))], ['#f5f5f5', '#101012'], 'a value alone leaves the dark value');
+    const kept = read('tokens.json');
+    for (const [set, why] of [[{ 'color.blue.950': ['#1d4ed8', '#93c5fd'], 'space.x': 4 }, /adds color\.blue\.950, space\.x as a value alone.*\$type/], [{ 'layer.overlay': ['1', '2'] }, /only a color or a shadow/], [{ 'color.bg': '16px' }, /not a color/], [{ 'color.bg': ' ' }, /empty value/], [{ 'color.bg': ['#fff', ''] }, /empty value/], [{ 'color.bg': ['#fff', '16px'] }, /dark value "16px", which is not a color/], [{ 'color-bg': ['#fff', '#000'] }, /adds color-bg as a value alone/]]) {
+      const out = await send({ set });
+      assert.equal(out.isError, true);
+      assert.match(textOf(out), why);
+    }
+    assert.equal((await send({ set: { 'color.bg': ['#fff', '#000'] }, dark: [] })).isError, true, 'never a light value saved without its dark one');
+    assert.equal(read('tokens.json'), kept);
+    jsonOf(await send({ set: { 'color.bg': ['#fff', '#000'] }, dark: null }));
+    assert.equal(S.darkOf(at('color.bg')), '#000');
+    put('tokens.json', before);
   });
 
   test('flipbook_set_tokens changes a token and leaves Flipbook\'s undo history alone', async () => {
@@ -659,6 +704,28 @@ describe('fixes from review', () => {
     assert.ok(S.getRun(runId).variants[0].checked);
   });
 
+  test('flipbook_checks names a design that stopped the page instead of asking to call again', async (t) => {
+    const runId = await round('Looper', 1);
+    setChecker({ ready: () => true, hung: () => [`${runId}/a`] });
+    t.after(() => setChecker(null));
+    const started = Date.now();
+    const { note } = jsonOf(await call('flipbook_checks', { runId, waitSeconds: 5 }));
+    assert.ok(Date.now() - started < 3000, 'no wait for it');
+    assert.match(note, /stopped answering or closed while it drew a\..*loop that never ends/);
+    assert.doesNotMatch(note, /Call again/);
+  });
+
+  test('flipbook_checks says when a shell leaves a page little of a phone, until it is written again', async () => {
+    const { recordChecks } = await import('../server/rounds/generate.js');
+    const { runId } = jsonOf(await call('flipbook_start_round', { kind: 'shell', name: 'PhoneFrame', brief: 'A frame.', count: 1, haveManual: true }));
+    assert.notEqual((await writeSample(runId, 'a', 'PhoneFrame')).isError, true);
+    recordChecks({ runId, variant: 'a', findings: [], contentWidths: { 390: 126, 1440: 1176 }, tokens: S.getTokens().hash });
+    assert.match(jsonOf(await call('flipbook_checks', { runId, waitSeconds: 5 })).phone, /^a: on a phone the app shell PhoneFrame.* 126 of the 390 pixels across\. Change it/);
+    await writeSample(runId, 'a', 'PhoneFrame', 1);
+    assert.equal(jsonOf(await call('flipbook_checks', { runId, waitSeconds: 5 })).phone, undefined);
+    S.saveRun({ ...S.getRun(runId), approved: 'a' });
+  });
+
   test('flipbook_checks says when findings predate the tokens, and does not wait on a variant Flipbook will not check next', async (t) => {
     setChecker({ ready: () => true });
     t.after(() => setChecker(null));
@@ -915,7 +982,8 @@ describe('health, size and what reaches the agent', () => {
       assert.notEqual(r.isError, true, textOf(r));
     }
     const text = textOf(await call('flipbook_overview'));
-    assert.ok(text.length <= 9500, `${text.length} characters`);
+    const long = text.replaceAll(JSON.stringify(ROOT).slice(1, -1), 'C:/work/flipbook/workspace').length;
+    assert.ok(long <= 9500, `${long} characters`);
     const out = JSON.parse(text);
     assert.equal(out.items.components.length, 31);
     assert.match(out.items.components[0], /^Card0 \(approved, needs review\): A card that shows/);
@@ -1035,6 +1103,21 @@ describe('health, size and what reaches the agent', () => {
     setSelection({});
   });
 
+  test('a round a newer one replaced says so among the recent rounds', async () => {
+    resetRoot();
+    const first = await tunableRound('Twice');
+    S.saveStoredRun({ ...S.getStoredRun(first), createdAt: '2020-01-01T00:00:00.000Z' });
+    const second = await tunableRound('Twice');
+    const said = async () => jsonOf(await call('flipbook_overview')).recentRounds.map((r) => [r.id, r.replaced]);
+    assert.deepEqual(await said(), [[second, undefined], [first, true]]);
+    const half = S.getStoredRun(second);
+    S.saveStoredRun({ ...half, variants: half.variants.map((v) => ({ ...v, status: 'stopped' })) });
+    assert.deepEqual(await said(), [[second, undefined], [first, undefined]], 'the one stopped halfway replaced nothing, and nothing replaced it');
+    S.saveStoredRun(half);
+    await call('flipbook_approve', { runId: second, variant: 'a', knobs: {} });
+    assert.deepEqual(await said(), [[second, undefined], [first, true]]);
+  });
+
   test('an undecided round older than the recent ones keeps its id in the overview', async () => {
     resetRoot();
     const ids = [];
@@ -1045,6 +1128,50 @@ describe('health, size and what reaches the agent', () => {
     assert.ok(!out.recentRounds.some((r) => r.id === ids[0]));
     assert.deepEqual(out.olderOpenRounds, [`${ids[0]} component Open0 (1 ready)`]);
     assert.match(TOOLS.find((t) => t.name === 'flipbook_overview').description, /not on the current design/);
+  });
+
+  test('a round a later one replaced is not told as open, as in the app', async () => {
+    resetRoot();
+    const { drawingRounds, waitingRounds } = await import('../src/flipbook/shell/places.ts');
+    const made = (n, name, more = {}) => S.saveStoredRun({ id: `202001010000${String(n).padStart(2, '0')}-open`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:${String(n).padStart(2, '0')}.000Z`, variants: [{ id: 'a', status: 'ready' }], ...more });
+    const idOf = (n) => `202001010000${String(n).padStart(2, '0')}-open`;
+    const pick = (n) => ({ picks: [{ runId: idOf(n), variant: 'a', note: '' }] });
+    made(1, 'Replaced');
+    made(2, 'Replaced', { ...pick(1), approved: 'a' });
+    made(3, 'Refined');
+    made(4, 'Refined', pick(3));
+    made(5, 'Stopped');
+    made(6, 'Stopped', { variants: [{ id: 'a', status: 'stopped' }] });
+    made(7, 'Tokens', { kind: 'tokens' });
+    made(8, 'Tokens', { kind: 'tokens', ...pick(7) });
+    made(9, 'Tokens', { kind: 'tokens' });
+    const all = S.listAllRuns();
+    const open = S.openRounds().map((r) => r.id);
+    assert.deepEqual(open, [9, 8, 5, 4].map(idOf));
+    const inApp = [...waitingRounds(all), ...drawingRounds(all)];
+    assert.deepEqual(inApp.map((r) => r.id).sort(), [...open].sort());
+    for (let i = 10; i < 16; i++) made(i, `Later${i}`);
+    const out = jsonOf(await call('flipbook_overview'));
+    assert.deepEqual(out.olderOpenRounds, [`${idOf(5)} component Stopped (1 ready)`, `${idOf(4)} component Refined (1 ready)`]);
+    assert.deepEqual(out.openTokenRounds.map((r) => r.id), [9, 8].map(idOf));
+  });
+
+  test('a round Flipbook stopped halfway is still open, as in the app', async () => {
+    const { waitingRounds } = await import('../src/flipbook/shell/places.ts');
+    const made = (n, name, more = {}) => S.saveStoredRun({ id: `2020010100000${n}-half`, kind: 'component', name, brief: 'x', picks: [], createdAt: `2020-01-01T00:00:0${n}.000Z`, variants: [{ id: 'a', status: 'stopped' }], ...more });
+    const agree = (ids) => {
+      assert.deepEqual(S.openRounds().map((r) => r.id), ids.map((n) => `2020010100000${n}-half`));
+      assert.deepEqual(waitingRounds(S.listAllRuns()).map((r) => r.id), ids.map((n) => `2020010100000${n}-half`));
+    };
+    resetRoot();
+    made(1, 'Halfway');
+    agree([1]);
+    assert.doesNotMatch(textOf(await call('flipbook_checks', { waitSeconds: 1 })), /No round is open/);
+    made(2, 'Tokens', { kind: 'tokens' });
+    agree([2, 1]);
+    made(3, 'Settled', { variants: [{ id: 'a', status: 'ready' }], approved: 'a', approvedAt: Date.parse('2020-01-02') });
+    made(4, 'Settled');
+    agree([2, 1]);
   });
 });
 
@@ -1451,5 +1578,69 @@ describe('finishing a variant from its folder', () => {
     assert.equal(fs.readFileSync(path.join(out.folders['1b'], 'Deciding.tsx'), 'utf8'), made.files['Deciding.tsx']);
     assert.deepEqual(fs.readdirSync(out.folders['1c']).sort(), ['Mine.tsx', 'keep.txt'], 'a folder with files is left alone');
     assert.equal(stateOfVariant(out.runId, '1b').status, 'generating', 'a seeded folder is not a written variant');
+  });
+});
+
+describe('what the agent changes is kept as versions, without anything listing them in between', () => {
+  const indexOf = (rel) => JSON.parse(read(`versions/${rel}/index.json`)).versions;
+  const approveNew = async (index) => {
+    const { runId } = jsonOf(await call('flipbook_start_round', { kind: 'component', name: 'Ledger', brief: 'A small ledger.', count: 1 }));
+    await writeSample(runId, 'a', 'Ledger', index);
+    const out = await call('flipbook_approve', { runId, variant: 'a' });
+    assert.notEqual(out.isError, true, textOf(out));
+    return read('components/Ledger/Ledger.tsx') + read('components/Ledger/Ledger.css');
+  };
+  const codeOf = (id) => {
+    const files = V.versionFiles('component', 'Ledger', id);
+    return files['Ledger.tsx'] + files['Ledger.css'];
+  };
+
+  test('approving twice keeps both looks', async () => {
+    const first = await approveNew(0);
+    const second = await approveNew(1);
+    assert.notEqual(first, second);
+    const kept = indexOf('components/Ledger');
+    assert.deepEqual(kept.map((v) => v.source.type), ['approved', 'approved']);
+    assert.deepEqual(kept.map((v) => codeOf(v.id)), [first, second]);
+  });
+
+  test('a file changed by hand before an approval is kept too', async () => {
+    const byHand = `${read('components/Ledger/Ledger.css')}\n.by-hand{color:red}\n`;
+    put('components/Ledger/Ledger.css', byHand);
+    S.forget();
+    await approveNew(0);
+    assert.ok(indexOf('components/Ledger').some((v) => V.versionFiles('component', 'Ledger', v.id)['Ledger.css'] === byHand));
+  });
+
+  test('two token changes in a row are two versions, by the agent', async () => {
+    const values = ['#f1f1f1', '#f2f2f2'];
+    for (const $value of values) await call('flipbook_set_tokens', { patch: { set: { 'color.bg': { $value, $type: 'color' } } } });
+    const last = indexOf('tokens').slice(-2);
+    assert.deepEqual(last.map((v) => v.source), [{ type: 'edit', by: 'agent' }, { type: 'edit', by: 'agent' }]);
+    assert.deepEqual(last.map((v) => JSON.parse(V.versionFiles('tokens', 'tokens', v.id)['tokens.json']).color.bg.$value), values);
+  });
+
+  test('changes sent all at once are each kept, by the agent', async () => {
+    const values = ['#e1e1e1', '#e2e2e2', '#e3e3e3', '#e4e4e4'];
+    await Promise.all(values.map(($value) => call('flipbook_set_tokens', { patch: { set: { 'color.bg': { $value, $type: 'color' } } } })));
+    const last = indexOf('tokens').slice(-4);
+    assert.deepEqual(last.map((v) => v.source.by), ['agent', 'agent', 'agent', 'agent']);
+    assert.deepEqual(last.map((v) => JSON.parse(V.versionFiles('tokens', 'tokens', v.id)['tokens.json']).color.bg.$value), values);
+  });
+
+  test('two rule changes in a row are two versions', async () => {
+    const before = V.list('rules', 'rules').versions.length;
+    for (const title of ['Ledger one', 'Ledger two']) {
+      const out = await call('flipbook_rules', { action: 'add', title, rule: `${title} is flat.`, said: 'Keep it flat.' });
+      assert.notEqual(out.isError, true, textOf(out));
+    }
+    assert.equal(indexOf('rules').length, before + 2);
+  });
+
+  test('a rename keeps every look under the new name', async () => {
+    const before = indexOf('components/Ledger').length;
+    const out = await call('flipbook_rename', { kind: 'component', name: 'Ledger', to: 'Journal' });
+    assert.notEqual(out.isError, true, textOf(out));
+    assert.ok(indexOf('components/Journal').length >= before);
   });
 });

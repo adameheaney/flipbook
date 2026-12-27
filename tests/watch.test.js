@@ -9,6 +9,8 @@ import * as W from '../server/workspace.js';
 import { EventEmitter } from 'node:events';
 import { topicOf, syncCompiledTokens, snapshot, watchWorkspace, createEvents, namesRoot, TOPICS } from '../server/watch.js';
 
+const settled = () => wait(500);
+
 function recorder() {
   const events = [];
   let waiter = null;
@@ -52,6 +54,7 @@ describe('topicOf', () => {
   test('ignores the undo log under runs/.history, which every edit in the app writes', () => {
     assert.equal(topicOf('runs/.history/index.json'), null);
     assert.equal(topicOf('runs\\.history\\abc.json'), null);
+    assert.equal(topicOf('runs\\.writing\\1.a.part'), null);
     assert.equal(topicOf('runs/r1/run.json'), 'runs');
   });
 });
@@ -102,9 +105,10 @@ for (const forcePoll of [false, true]) {
   describe(`watchWorkspace (${forcePoll ? 'polling fallback' : 'fs.watch'})`, () => {
     let stop;
     let rec;
-    before(() => {
+    before(async () => {
       resetRoot();
       S.compileTokens();
+      await settled();
     });
     beforeEach(async () => {
       rec = recorder();
@@ -148,6 +152,30 @@ for (const forcePoll of [false, true]) {
       await wait(500);
       assert.deepEqual(rec.events, []);
       S.compileTokens();
+    });
+
+    test('a file Flipbook replaces sends its own topic, once', async () => {
+      S.init();
+      S.createArtifact('component', 'Whole');
+      put('components/Whole/Whole.css', '.a {}');
+      put('components/Whole/checks.json', {});
+      await rec.next();
+      const raw = structuredClone(TOKENS);
+      raw.color.bg.$value = forcePoll ? '#0000cc' : '#0000dd';
+      const file = (name) => path.join(ROOT, 'components/Whole', name);
+      for (const [topic, change] of [
+        ['tokens', () => S.saveTokens(raw)],
+        ['artifacts', () => S.writeText(file('Whole.css'), '.b {}')],
+        ['artifacts', () => S.saveSpec('component', 'Whole', { ...S.getArtifact('component', 'Whole').spec, description: 'New words' })],
+        ['checks', () => S.writeText(file('checks.json'), '{"at":1}')],
+        ['standards', () => S.saveStandards([])],
+      ]) {
+        const from = rec.events.length;
+        change();
+        await rec.next();
+        assert.deepEqual(rec.events.slice(from), [[topic]]);
+      }
+      assert.equal(S.readText(file('Whole.css')), '.b {}');
     });
 
     test('a burst of changes becomes one event', async () => {
@@ -244,9 +272,12 @@ describe('watchWorkspace follows a workspace switch', () => {
     try {
       W.openWorkspace(repo);
       assert.deepEqual(await rec.next(), [...TOPICS].sort());
+      await settled();
+      const heard = rec.events.length;
+      if (process.platform !== 'darwin') assert.equal(heard, 1, 'one event for the switch; a Mac may report the new folder late');
       put('standards.json', []);
       await wait(500);
-      assert.equal(rec.events.length, 1, 'the old root is no longer watched');
+      assert.equal(rec.events.length, heard, 'the old root is no longer watched');
       fs.writeFileSync(path.join(repo, '.flipbook', 'standards.json'), '[]\n');
       assert.deepEqual(await rec.next(), ['standards']);
     } finally {
@@ -259,6 +290,7 @@ describe('watchWorkspace follows a workspace switch', () => {
 describe('createEvents (GET /api/events)', () => {
   test('streams { topics } as Server-Sent Events and drops a client that disconnects', async () => {
     resetRoot();
+    await settled();
     const events = createEvents();
     const server = http.createServer((req, res) => events.serve(req, res));
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -396,6 +428,7 @@ describe('the store cache while the watcher reports changes', () => {
   test('with the real watcher: a hand edit is read fresh by the time the app is told', async () => {
     resetRoot();
     S.createArtifact('component', 'Chip', 'Before.');
+    await settled();
     const rec = recorder();
     const stop = watchWorkspace(rec.notify);
     try {

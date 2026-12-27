@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Decision, Kind } from '../../types';
-import { Check, ChevronLeft, ChevronRight } from '../icons';
-import { IconButton } from '../ui';
+import { Check } from '../icons';
 import { PickMark } from './AgentsPick';
 import type { Card } from './cards';
 import { NOW, spokenCard, tagOf } from './cards';
@@ -21,7 +20,7 @@ type StripProps = {
   picked: (n: number) => string;
   chosen: (card: Card) => boolean;
   best: (id: string) => boolean;
-  where: ReactNode;
+  where?: ReactNode;
   label: string;
   title?: string;
   ask: (n: number) => void;
@@ -29,25 +28,26 @@ type StripProps = {
   children: ReactNode;
   spot?: string;
   comments?: (id: string) => number;
+  say?: ReactNode;
 };
 
-export function RoundSteps({ number, of, before, after }: { number: number; of: number; before?: () => void; after?: () => void }) {
-  return (
-    <>
-      <IconButton label="Round before" hint="[" icon={ChevronLeft} disabled={!before} onClick={before} />
-      <span>
-        Round {number}
-        <small>of {of}</small>
-      </span>
-      <IconButton label="Round after" hint="]" icon={ChevronRight} disabled={!after} onClick={after} />
-    </>
-  );
-}
-
-export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, ...look }: StripProps) {
+export function Strip({ cards, at, questions, question, picked, chosen, best, where, label, title, ask, choose, children, comments, say, ...look }: StripProps) {
   const row = useRef<HTMLDivElement>(null);
+  const [flipped, setFlipped] = useState('');
+  const was = useRef(at);
   useEffect(() => {
-    row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (was.current === at) return;
+    was.current = at;
+    const card = cards.find((c) => c.id === at);
+    const pressed = row.current?.querySelector('[aria-pressed="true"]');
+    setFlipped(card && pressed !== document.activeElement ? `Showing ${spokenCard(card)}` : '');
+  }, [at, cards]);
+  useEffect(() => {
+    const box = row.current?.getBoundingClientRect();
+    const card = row.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect();
+    if (!box || !card) return;
+    if (card.left < box.left) row.current!.scrollLeft -= box.left - card.left + 10;
+    else if (card.right > box.right) row.current!.scrollLeft += card.right - box.right + 10;
   }, [at]);
   return (
     <footer className="fb-strip">
@@ -63,6 +63,8 @@ export function Strip({ cards, at, questions, question, picked, chosen, best, wh
         </div>
       )}
       {title && <h3>{title}</h3>}
+      <p className="fb-strip-say" role="status">{say}</p>
+      <span className="fb-toast-heard" role="status">{flipped}</span>
       <div className="fb-strip-row">
         <div className="fb-where">{where}</div>
         <div ref={row} className="fb-cards" role="group" aria-label={label}>

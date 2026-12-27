@@ -15,11 +15,11 @@ Flipbook is a desktop app for designing UI. It runs on this computer only, needs
 | Mac with Intel | https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Mac-Intel.dmg |
 | Ubuntu, Debian and systems based on them, 64-bit Intel or AMD | https://github.com/adameheaney/flipbook/releases/latest/download/Flipbook-Linux.deb |
 
-There is no installer for other systems. If a link answers 404, no version has been released yet: say so, and stop.
+There is no installer for other systems. If a link answers 404, no version has been released yet: say so, and stop. Offer the other way, and wait for a yes: [running Flipbook from its code](install.md#run-it-from-the-code), in the browser. It needs Git and Node.js 22.12 or newer, stops when its terminal closes, and is connected by an address instead of the command in step 3.
 
 ## 2. Install it
 
-- **Windows:** in PowerShell, `Start-Process -Wait -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S'`. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only, asks nothing and needs no administrator. It adds Flipbook to the desktop and the Start menu. If Flipbook is there already, it closes and updates it, in the folder the person chose. If it ends with code 2, ask the person to run the installer and choose a folder.
+- **Windows:** in PowerShell, `(Start-Process -Wait -PassThru -FilePath "<full path>\Flipbook-Setup.exe" -ArgumentList '/S').ExitCode`. It prints 0 when Flipbook is installed. Do not run it from Git Bash, which turns `/S` into a folder. It installs for this person only, asks nothing and needs no administrator. It adds Flipbook to the desktop and the Start menu. If Flipbook is there already, it closes and updates it, in the folder the person chose. If it ends with code 2, ask the person to run the installer and choose a folder.
 - **Mac:** if Flipbook is there already, quit it and move `/Applications/Flipbook.app` to the Trash. Then open the disk image, copy the app with `ditto "/Volumes/Flipbook/Flipbook.app" /Applications/Flipbook.app`, and eject the image.
 - **Ubuntu or Debian:** `sudo apt install ./Flipbook-Linux.deb`. It needs the person's password, so ask them to run it in a terminal. Never ask them for the password.
 

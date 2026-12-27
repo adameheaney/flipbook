@@ -8,6 +8,7 @@ export type ProbeTarget = {
   name: string;
   version: string;
   quick?: boolean;
+  look?: boolean;
 };
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { failingNotes, newRule } from '../../rulesSheet';
 import type { RuleEffect } from '../../ruleEffect';
 import type { Standard } from '../../types';
-import { Compass, Copy, Pencil, Plus, TriangleAlert } from '../icons';
+import { Compass, Pencil, Plus, TriangleAlert } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { addressOf, itemPlace, placeOf } from '../shell/address';
 import { ruleAsk } from '../shell/asks';
-import { useCopy, useLive, useTools } from '../shell/context';
+import { useDoor, useLive, useTools } from '../shell/context';
 import { spoken } from '../shell/places';
 import { go } from '../shell/useAddress';
 import { Button, IconButton } from '../ui';
@@ -17,6 +17,8 @@ import { RuleForm } from './RuleForm';
 import { reachLine, ruleChanged, savedRules, type RuleEdit } from './rules';
 import { useDraft } from './useDraft';
 import { writeOver } from './writeOver';
+import { Exact } from '../shell/PlainLines';
+import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const explore = () => go(placeOf('direction', { tab: 'rules', item: 'explore' }));
 
@@ -34,7 +36,7 @@ export function useRules() {
 export function RulesPage({ at, onList }: { at: string; onList?: () => void }) {
   const { api, toasts } = useTools();
   const { project } = useLive();
-  const copy = useCopy();
+  const toAgent = useToAgent();
   const { standards: rules, artifacts } = project!;
   const { busy, doing, put } = useRules();
   const { draft: edit, now: current, set: setEdit, bring } = useDraft<RuleEdit>('rule');
@@ -62,6 +64,7 @@ export function RulesPage({ at, onList }: { at: string; onList?: () => void }) {
     setEdit(null);
   };
   const add = () => setEdit({ rule: newRule(new Date()), base: null });
+  useDoor('new-rule', () => !edit && add());
   const undoTo = (was: RuleEdit, put = bring) => ({ label: 'Undo', run: () => { put(was); go(placeOf('direction', { tab: 'rules' })); } });
   const cancel = (was: RuleEdit) => {
     const typed = was.base ? JSON.stringify(was.rule) !== JSON.stringify(was.base) : was.rule.rule.trim() || was.rule.title.trim();
@@ -121,10 +124,11 @@ export function RulesPage({ at, onList }: { at: string; onList?: () => void }) {
                 {broken.map((n) => (
                   <p key={`${n.kind}/${n.name}`} className="fb-rule-broken">
                     <TriangleAlert aria-hidden />
-                    <span><a className="fb-link" href={addressOf(itemPlace(n.kind, n.name)!)}>{spoken(n.name)}</a> breaks this{n.text ? `: ${n.text}` : ''}</span>
+                    <span><a className="fb-link" href={addressOf(itemPlace(n.kind, n.name)!)}>{spoken(n.name)}</a> goes against this.</span>
                   </p>
                 ))}
-                {broken.length > 0 && <Button icon={Copy} onClick={() => void copy(ruleAsk(r, broken))}>Copy for your agent</Button>}
+                {broken.length > 0 && <ForAgent onClick={() => void toAgent(ruleAsk(r, broken))} />}
+                <Exact lines={broken.filter((n) => n.text).map((n) => `${n.name}: ${n.text}`)} />
               </div>
               <IconButton label={`Edit ${r.title}`} icon={Pencil} data-part={r.id} disabled={Boolean(edit)} onClick={() => setEdit({ rule: r, base: r })} />
             </div>

@@ -1,5 +1,5 @@
 import { renamedTo } from '../../names.ts';
-import type { Toasts } from '../ui/toasts';
+import type { ToastAsk, Toasts } from '../ui/toasts';
 import { spoken } from './places.ts';
 
 export type HistoryNow = { canUndo: boolean; canRedo: boolean; undoId: string; undoLabel: string; redoLabel: string };
@@ -41,13 +41,28 @@ export function createUndoing({ get, post, toasts, names, refresh, renamed }: En
     toasts.show({ text: words(did), action: way === 'undo' ? { label: 'Redo', run: () => go('redo') } : { label: 'Undo', run: () => go('undo') } });
   }
 
-  async function go(way: Way): Promise<void> {
+  const refused = (e: unknown, way: Way = 'undo'): ToastAsk => {
+    const step = e instanceof Error && 'skip' in e ? String(e.skip) : '';
+    return { text: undoSaid(e), bad: true, ...(step && { stays: true, action: { label: 'Skip this step', run: () => skip(way, step) } }) };
+  };
+
+  const skip = (way: Way, step: string) =>
+    alone(way, async () => {
+      const now = await post<HistoryNow & { skipped: string }>('history/skip', { way, step });
+      const next = way === 'undo' ? now.canUndo && now.undoLabel : now.canRedo && now.redoLabel;
+      const text = `Skipped: ${inWords(now.skipped, names())}. No file was changed.`;
+      toasts.show(next ? { text: `${text} Next to ${way}: ${inWords(next, names())}`, action: { label: way === 'undo' ? 'Undo it' : 'Redo it', run: () => go(way) } } : { text: `${text} There is nothing else to ${way}` });
+    });
+
+  const go = (way: Way) => alone(way, () => step(way));
+
+  async function alone(way: Way, act: () => Promise<void>): Promise<void> {
     if (working) return;
     working = true;
     try {
-      await step(way);
+      await act();
     } catch (e) {
-      toasts.show({ text: undoSaid(e), bad: true });
+      toasts.show(refused(e, way));
     } finally {
       working = false;
     }
@@ -56,6 +71,7 @@ export function createUndoing({ get, post, toasts, names, refresh, renamed }: En
   return {
     undo: () => go('undo'),
     redo: () => go('redo'),
+    refused,
     now: () => get<HistoryNow>('history'),
     before(fn: () => Promise<boolean>) {
       first.add(fn);

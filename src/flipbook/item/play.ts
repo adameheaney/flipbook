@@ -14,6 +14,7 @@ export type Play = { example: string; states: string[]; opts: Values };
 export const playWith = (example: string): Play => ({ example, states: [], opts: {} });
 
 export type PartExample = { id: string; label: string; about: string; edge: boolean; when: string; notFor: string; wording: string };
+export const isAdvised = (e: PartExample) => Boolean(e.when || e.notFor || e.wording);
 const isExample = (e: ExampleDef | null | undefined): e is ExampleDef => Boolean(e && typeof e.id === 'string' && e.id);
 
 export function partExamples(spec: Playable): PartExample[] {
@@ -138,4 +139,12 @@ export function usersOf(artifact: Pick<Artifact, 'kind' | 'name' | 'hasCode'>, a
     const shell = a.kind === 'page' ? shellOf(a.spec, artifacts) : null;
     return shell?.name === name && (shell.chosen || artifact.hasCode);
   });
+}
+
+const FEW = 3;
+const SHORT = 22;
+const ROW = 28;
+export function fitsInRow(label: string, choices: string[]): boolean {
+  const long = choices.join('').length;
+  return choices.length <= FEW && long <= SHORT && label.length + long <= ROW;
 }

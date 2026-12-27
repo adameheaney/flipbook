@@ -10,16 +10,9 @@ In Flipbook, **Help**, then **When something's wrong**, then **Report a problem*
 
 ## Code
 
-**Please ask before you write any.** Code is only taken when it was agreed on in an issue first. Other pull requests are closed, however good they are.
+**Flipbook doesn't take code from other people.** Pull requests from outside are closed, however good they are. Please open an issue instead: a clear problem or idea helps more.
 
-That's because one person looks after Flipbook, and because you keep the rights to what you write. We need to settle those rights before your code goes in. You can always change your own copy, within [the license](LICENSE.md).
-
-When we've agreed on a change:
-
-1. Read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md). They have the same rules, for people and agents.
-2. Run `npm install`, then `npm run dev`.
-3. Keep it to one change, with a test for new logic and the docs updated.
-4. Run `npm run check` before you open the pull request.
+You can change your own copy, within [the license](LICENSE.md), but not publish it, in a fork either.
 
 ## How issues are handled
 

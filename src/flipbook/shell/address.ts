@@ -6,13 +6,14 @@ export const TABS: Record<Room, string[]> = {
   scenes: [],
   system: ['components', 'shells', 'tokens'],
   direction: ['product', 'brief', 'rules', 'mood'],
-  help: ['how', 'told', 'fix', 'words', 'keys'],
+  help: ['how', 'together', 'told', 'fix', 'words', 'keys'],
   settings: ['agent', 'app', 'space'],
 };
 export const ROOM_NAMES: Record<Room, string> = { activity: 'Activity', scenes: 'Scenes', system: 'System', direction: 'Direction', help: 'Help', settings: 'Settings' };
 const isRoom = (x: string): x is Room => Object.hasOwn(TABS, x);
 const designs = (room: Room, tab: string) => room === 'scenes' || (room === 'system' && tab !== 'tokens');
 
+export const COMPARE = 'design';
 export const placeOf = (room: Room, more: Partial<Place> = {}): Place => ({ room, tab: TABS[room][0] ?? '', item: '', round: '', version: '', ...more });
 
 const decode = (s: string) => {

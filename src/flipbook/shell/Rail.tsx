@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useAgents } from '../agents/Agents';
+import { noAgent } from '../agents/connect';
 import { FolderDialog } from '../setup/FolderDialog';
 import { useSpaces } from '../setup/useSetup';
-import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plus, Search, Settings, SwatchBook } from '../icons';
+import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plug, Plus, Search, Settings, SwatchBook } from '../icons';
 import { Dot, Menu, type Icon, type MenuItem } from '../ui';
-import { ROOM_NAMES, placeOf, type Room } from './address';
+import { ROOM_NAMES, addressOf, placeOf, type Room } from './address';
 import { useLive, useTools } from './context';
 import { Flippy } from './Flippy';
 import { initialsOf, shortPath, waitingRounds } from './places';
@@ -27,7 +29,7 @@ function Spaces() {
   const items: MenuItem[] = [
     { id: 'now', label: current.name, sub: current.path ? shortPath(current.path) : 'The sample', face: initialsOf(current.name), checked: true, run: () => {} },
     ...others.map((x) => ({ id: x.path!, label: x.name, sub: x.exists === false ? 'Its folder isn’t there' : shortPath(x.path!), face: initialsOf(x.name), checked: false, disabled: x.exists === false, run: () => open(x.path, x.name) })),
-    ...(current.path === null ? [] : [{ id: 'sample', label: 'Sample workspace', sub: 'A small blog to look around in', face: initialsOf('Sample workspace'), checked: false, run: () => open(null, 'the sample') }]),
+    ...(current.path === null ? [] : [{ id: 'sample', label: 'Sample workspace', sub: 'A small store to look around in', face: initialsOf('Sample workspace'), checked: false, run: () => open(null, 'the sample') }]),
     { id: 'new', label: 'Start something new', icon: Plus, run: () => void spaces.startNew().then(() => go(placeOf('activity'))) },
     { id: 'more', label: 'Open another folder', icon: FolderOpen, run: () => setBrowsing(true) },
   ];
@@ -55,6 +57,7 @@ type RailProps = { room: Room; hrefOf: (room: Room) => string; onSame: () => voi
 
 export function Rail({ room, hrefOf, onSame, onSearch }: RailProps) {
   const { runs, phase } = useLive();
+  const alone = noAgent(useAgents(true, false).data);
   const waiting = phase === 'ready' ? waitingRounds(runs).length : 0;
   const link = ([id, Face]: [Room, Icon]) => (
     <a
@@ -81,6 +84,13 @@ export function Rail({ room, hrefOf, onSame, onSearch }: RailProps) {
       </button>
       {MAIN.map(link)}
       <span />
+      {alone && (
+        <a className="fb-rail-alone" href={addressOf(placeOf('settings', { tab: 'agent' }))} title="No agent is connected, so nothing new can be designed" aria-label="Connect your agent. None is connected">
+          <Plug aria-hidden />
+          Connect
+          <i className="fb-dot" aria-hidden="true" />
+        </a>
+      )}
       {REST.map(link)}
       <Spaces />
     </nav>

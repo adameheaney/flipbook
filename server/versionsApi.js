@@ -1,6 +1,8 @@
 import * as S from './store.js';
 import * as H from './history/history.js';
+import { triedFilesAt, triedScenes } from './versions/tried.js';
 import * as V from './versions.js';
+import { saidOf } from './diskErrors.js';
 import { refuseForeign } from './origin.js';
 import { readBody } from './http.js';
 
@@ -34,7 +36,11 @@ async function handle(route, q, body, onStep) {
   switch (route) {
     case 'GET /api/versions':
       return V.list(q.kind, q.name || q.kind);
+    case 'GET /api/versions/tried':
+      return triedScenes(q.run, q.variant);
     case 'GET /api/versions/files': {
+      const tried = triedFilesAt(q.dir);
+      if (tried) return tried;
       const out = V.filesAt(q.dir);
       return { ...out, shell: S.previewShell(out.spec) };
     }
@@ -50,7 +56,7 @@ async function handle(route, q, body, onStep) {
       return V.removeVersion(body.kind, body.name || body.kind, body.id);
     case 'POST /api/versions/restore': {
       const name = body.name || body.kind;
-      const what = V.isItem(body.kind) ? name : body.kind === 'tokens' ? 'the tokens' : body.kind === 'product' ? 'the product description' : 'the rules';
+      const what = V.isItem(body.kind) ? name : body.kind === 'tokens' ? 'the tokens' : body.kind === 'product' ? 'the product description' : body.kind === 'design-brief' ? 'the design brief' : 'the rules';
       return H.track(body.part === 'look' ? `Restored the look of an earlier version of ${what}` : `Restored an earlier version of ${what}`, () => V.restore(body.kind, name, body.id, { part: body.part === 'look' ? 'look' : 'all' }), [], { onStep });
     }
     default:
@@ -71,7 +77,7 @@ export function versionsMiddleware() {
         res.setHeader('Cache-Control', 'private, max-age=3600');
         res.end(css);
       } catch (e) {
-        send(res, e.status || 500, { error: String(e.message || e) });
+        send(res, e.status || 500, { error: saidOf(e) });
       }
       return;
     }
@@ -85,7 +91,7 @@ export function versionsMiddleware() {
         const body = req.method === 'GET' ? {} : await readBody(req);
         send(res, 200, await handle(`${req.method} ${url.pathname}`, Object.fromEntries(url.searchParams), body, (id) => res.setHeader('X-Flipbook-Step', id)));
       } catch (e) {
-        send(res, e.status || 500, { error: String(e.message || e) });
+        send(res, e.status || 500, { error: saidOf(e) });
       } finally {
         if (changes) V.appRequest.end();
       }

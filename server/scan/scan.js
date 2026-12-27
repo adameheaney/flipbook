@@ -8,6 +8,7 @@ import { nextImports } from '../app/next.js';
 import { itemLinks, noteProvided, placesSeen } from './usage.js';
 import { findShell } from './shell.js';
 import { appItems, itemsMounted } from './appItems.js';
+import { entryStyles } from './entryStyles.js';
 import { improveProps, propHints } from './propHints.js';
 import { placesStamp, treeStamps, walkTree } from './walk.js';
 import { statCache, buildResolver, resolvers } from './resolve.js';
@@ -153,6 +154,7 @@ function computeScan(root) {
     ...(shellFrom ? { shellFrom } : {}),
     app,
     skipped: skipped.slice(0, MAX_SKIPPED),
+    entryStyles: entryStyles(mods, resolveImport),
     galleries: tree.galleries,
     next: nextImports(mods),
     learned,

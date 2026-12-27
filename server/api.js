@@ -2,6 +2,7 @@ import { appReady } from './app/guide.js';
 import { builtState } from './app/builtState.js';
 import { libraryNow, planLibrary, writeLibrary } from './app/library.js';
 import { leftOutList } from './app/candidates.js';
+import { stylesNotLoaded } from './app/globalStyles.js';
 import { librarySummary } from './mcp/library.js';
 import path from 'node:path';
 import * as S from './store.js';
@@ -359,7 +360,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
       if (adds && !plan.added.length) throw new S.HttpError(409, plan.kept[0] ?? plan.needs[0]?.why ?? 'The app no longer has that component.');
       let step;
       await H.track(adds ? `Added ${plan.added[0]} from the app` : "Brought the app's components up to date", () => writeLibrary(plan), [], { onStep: (id) => (step = id) });
-      return { added: plan.added, updated: plan.updated.length, ...(step ? { step } : {}) };
+      const now = adds ? libraryNow() : null;
+      const added = now?.scan.components.find((c) => c.id.toLowerCase() === id.toLowerCase());
+      const unstyled = Boolean(added && stylesNotLoaded({ app: now.repo, root: S.getRoot(), scan: now.scan, component: added.file }).length);
+      return { added: plan.added, updated: plan.updated.length, ...(unstyled ? { unstyled } : {}), ...(step ? { step } : {}) };
     }
     case 'GET /api/storage':
       return Store.usage();

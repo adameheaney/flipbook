@@ -9,6 +9,8 @@ import { canShoot } from '../host.js';
 import { librarySummary } from '../mcp/library.js';
 import { JOB_ENV, JOB_HEADER, closeJob, openJob } from '../mcp/jobs.js';
 import { appReady } from '../app/guide.js';
+import { stylesNotLoaded } from '../app/globalStyles.js';
+import { libraryNow } from '../app/library.js';
 import { isMerge, lockedPaths, lockedPlaces, stillDiffers, whatIsHere } from '../app/merge.js';
 import { codexIsFine } from './config.js';
 import { linkable } from './index.js';
@@ -45,12 +47,14 @@ End with one plain sentence for the person, under 30 words: anything that is not
 
 const some = (list, most = 60) => (list.length > most ? [...list.slice(0, most), `and ${list.length - most} more`] : list).join(', ');
 
-export function syncRequest(here, ready = appReady()) {
+const missingStyles = () => stylesNotLoaded({ app: S.repoRoot(), root: S.getRoot(), scan: libraryNow()?.scan });
+
+export function syncRequest(here, ready = appReady(), sheets = missingStyles()) {
   const shells = [...here.items].filter((i) => i.startsWith('shell/')).map((i) => i.slice(6));
   return `${LINK_REQUEST}
 
 This workspace is already in use, so this is a sync: add what the app has and Flipbook lacks, and leave what is there. Where this differs from the steps above, it wins.
-- ${ready ? 'app/ is set up. Read it and change only what no longer fits the app.' : 'app/ is not set up yet, so step 1 is still to do.'}
+- ${ready ? 'app/ is set up. Read it and change only what no longer fits the app.' : 'app/ is not set up yet, so step 1 is still to do.'}${ready && sheets.length ? ` app/preview.tsx loads none of the global stylesheets that the app's entry file imports (${some(sheets, 10)}). Import them there first, unless the components need none of them.` : ''}
 - Step 2: link the building blocks that are missing. One marked "left out" was turned down: leave it out. One whose name a design here already has stays out too, under any name.
 - Step 3: send the app's value for every role the app has, also for tokens that are here, with the app's variable in "from" and the dark values in the same patch. Flipbook adds the missing ones, keeps the values that are here, and lists where the two differ for the person to decide. Never send the whole file.
 - Step 4: ${shells.length ? `skip it. The app shell is here: ${some(shells)}.` : 'add it, there is none yet.'}

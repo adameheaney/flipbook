@@ -177,7 +177,7 @@ test('the person adds one from Left out as one step, and Undo takes it back whol
 test('a long Left out list is grouped, and a search finds a name', () => {
   const one = (name, hint, fresh = false) => ({ id: name, name, file: `src/${name}.tsx`, hint, places: 1, fresh });
   const all = [...Array.from({ length: 12 }, (_, i) => one(`Part${i}`, 'page part')), one('PinDialog', 'one job'), one('Chip', 'building block', true)];
-  assert.deepEqual(leftOutGroups(all, '').map((g) => [g.title, g.items.length]), [['New', 1], ['Parts of a page', 12], ['For one job', 1]]);
+  assert.deepEqual(leftOutGroups(all, '').map((g) => [g.title, g.items.length]), [['Building blocks', 1], ['Parts of a page', 12], ['For one job', 1]]);
   assert.deepEqual(leftOutGroups(all, 'pin d').map((g) => g.items.map((c) => c.name)), [['PinDialog']]);
   assert.deepEqual(leftOutGroups(all, 'zebra'), []);
 });

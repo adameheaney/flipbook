@@ -465,9 +465,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     library.js          The app's components on the Components page: which there are, linking them, and going back to
                         the app's own after a redesign.
   scan/                 Reading the app's code.
-    scan.js             scanRepo(repo): what the app's code is made of, without running it. scanSoon(repo) makes the
-                        first scan in a worker (scanWorker.js), so previews are answered meanwhile; if the worker fails,
-                        scanRepo scans directly. It reads as the list of
+    scan.js             scanRepo(repo): what the app's code is made of, without running it. scanSoon(repo) makes a
+                        scan that is not kept yet in a worker (scanWorker.js), at start and for /api/library, so the server
+                        answers meanwhile; if the worker fails, or something needs the scan sooner, scanRepo scans directly. It reads as the list of
                         steps, each in a file: walk.js the files, resolve.js import paths, entryStyles.js the stylesheets
                         the entry files import, readModules.js and
                         analyze.js each file (candidates.js, routeSpecs.js, switches.js, shadows.js and tops.js are

@@ -597,13 +597,13 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   };
   const drawLive = async (load: number, stale: () => boolean) => {
     lastCrash = '';
-    liveGen = stills.generation();
     let finished = () => {};
     const turn = new Promise<void>((done) => (finished = done));
     const opened = opts.thumb || opts.probe ? () => {} : openedFirst.opens();
     try {
       if (opts.thumb) await openedFirst.turn();
       if (stale()) return;
+      liveGen = stills.generation();
       const { dir, name, version } = opts;
       const { spec, workspace, url, shell, base } = await loadSource(dir, name, version);
       moduleUrl = url;

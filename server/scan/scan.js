@@ -37,10 +37,9 @@ function ofTheApp(mod, cands, props) {
 
 const cache = new Map();
 const scanning = new Map();
-let cleared = 0;
 
 export function clearScanCache() {
-  cleared += 1;
+  for (const { stop } of scanning.values()) stop();
   cache.clear();
   scanning.clear();
   statCache.clear();
@@ -54,34 +53,37 @@ export function scanFresh(key) {
 const keep = (key, { value, stamp, places }) => cache.set(key, { at: Date.now(), placesAt: Date.now(), value, stamp, places });
 
 function inWorker(key) {
-  return new Promise((resolve) => {
-    const worker = new Worker(new URL('./scanWorker.js', import.meta.url), { workerData: key });
-    const end = (made) => {
-      void worker.terminate();
+  const worker = new Worker(new URL('./scanWorker.js', import.meta.url), { workerData: key });
+  worker.unref();
+  const stop = () => void worker.terminate();
+  const done = new Promise((resolve) => {
+    worker.once('message', (made) => {
+      stop();
       resolve(made);
-    };
-    worker.once('message', end);
-    worker.once('error', () => end(null));
+    });
+    worker.once('error', () => resolve(null));
     worker.once('exit', () => resolve(null));
-    worker.unref();
   });
+  return { done, stop };
 }
 
-export function scanSoon(repo) {
+export function scanSoon(repo, begin = inWorker) {
   if (!repo) return Promise.resolve();
   const key = path.resolve(repo);
   if (cache.has(key)) return Promise.resolve();
-  if (!scanning.has(key)) {
-    const from = cleared;
-    scanning.set(key, inWorker(key).then((made) => {
-      if (from !== cleared) return;
-      scanning.delete(key);
-      if (!made || cache.has(key)) return;
-      statCache.clear();
-      keep(key, made);
-    }));
-  }
-  return scanning.get(key);
+  const had = scanning.get(key);
+  if (had) return had.kept;
+  const { done, stop } = begin(key);
+  const mine = { stop };
+  mine.kept = done.then((made) => {
+    if (scanning.get(key) !== mine) return;
+    scanning.delete(key);
+    if (!made || cache.has(key)) return;
+    statCache.clear();
+    keep(key, made);
+  });
+  scanning.set(key, mine);
+  return mine.kept;
 }
 
 export function scanRepo(repo) {

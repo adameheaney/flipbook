@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { clearScanCache, scanRepo, scanSoon } from '../server/scan/scan.js';
+import { clearScanCache, scanFresh, scanRepo, scanSoon } from '../server/scan/scan.js';
 import { resolverFor } from '../server/scan/resolve.js';
 
 const APP = path.join(TMP, 'soon-scan');
@@ -28,41 +28,47 @@ test('a scan made beside the server is the one the next question gets, and says 
   const direct = { ...plain(scanRepo(APP)), at: 0 };
   clearScanCache();
   await scanSoon(APP);
+  write('src/Later.jsx', 'export const Later = () => <i />;\n');
   const soon = scanRepo(APP);
-  assert.equal(scanRepo(APP), soon);
   assert.deepEqual({ ...plain(soon), at: 0 }, direct);
   assert.equal(resolverFor(soon)('src/Home.jsx', '~ui/Card').file, 'src/ui/Card.jsx');
 });
 
-test('the server stays free while the app is scanned', async () => {
-  let turns = 0;
-  const count = setInterval(() => (turns += 1), 1);
-  await scanSoon(APP);
-  clearInterval(count);
-  assert.ok(turns > 0);
-});
-
 test('two questions at once share one scan, and a scan already kept is not made again', async () => {
-  const first = scanSoon(APP);
-  assert.equal(scanSoon(APP), first);
-  await first;
-  const kept = scanRepo(APP);
-  await scanSoon(APP);
-  assert.equal(scanRepo(APP), kept);
+  let begun = 0;
+  const begin = (key) => {
+    begun += 1;
+    return { done: Promise.resolve(scanFresh(key)), stop: () => {} };
+  };
+  await Promise.all([scanSoon(APP, begin), scanSoon(APP, begin)]);
+  await scanSoon(APP, begin);
+  assert.equal(begun, 1);
 });
 
-test('a scan that began before the app changed is not kept', async () => {
-  const old = scanSoon(APP);
+test('a scan that began before the app changed is stopped and not kept', async () => {
+  const early = scanFresh(APP);
+  let answer;
+  let stopped = 0;
+  const old = scanSoon(APP, () => ({ done: new Promise((done) => (answer = done)), stop: () => (stopped += 1) }));
   write('src/Extra.jsx', 'export const Extra = () => <i />;\n');
   clearScanCache();
+  assert.equal(stopped, 1);
+  const next = scanSoon(APP);
+  answer(early);
   await old;
+  await next;
   assert.ok(names(scanRepo(APP)).includes('Extra'));
 });
 
-test('an app that cannot be scanned beside the server is left for the direct scan', async () => {
-  const gone = path.join(TMP, 'no-such-app');
-  await scanSoon(gone);
-  await scanSoon(null);
-  await scanSoon(APP);
+test('clearing while a worker scans lets everyone who waits go on', async () => {
+  const waiting = scanSoon(APP);
+  clearScanCache();
+  await waiting;
   assert.deepEqual(names(scanRepo(APP)), ['Card', 'Home']);
+});
+
+test('when the scan beside the server fails, the direct scan answers', async () => {
+  await scanSoon(APP, () => ({ done: Promise.resolve(null), stop: () => {} }));
+  assert.deepEqual(names(scanRepo(APP)), ['Card', 'Home']);
+  await scanSoon(null);
 });

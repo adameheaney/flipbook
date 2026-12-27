@@ -18,7 +18,7 @@ import { APP_PREFIX, appDefine, appFile, appPreview, appSetup, appTarget, isSecr
 import { appEntry, appId, appImporter, assetUrls, legacyReact, loadApp, serverActions, svgPart } from '../app/load.js';
 import { svgIsComponent } from '../app/svg.js';
 import { checkOwnGlobs } from '../app/ownFiles.js';
-import { appSettings, appStyleText, globFolders, isAppStyle, warmStyles, stopHelpers } from '../app/styles.js';
+import { appStyleText, globFolders, isAppStyle, styleSettings, warmStyles, stopHelpers } from '../app/styles.js';
 import { ORIGINAL, SHARED_WITH_REDESIGN, swapId, redesignOf, redesigns } from '../app/redesigns.js';
 import { escapeRe } from '../text.js';
 import { NEXT_ID, nextCode, nextPart, readyMade } from '../app/next.js';
@@ -408,8 +408,9 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       if (twin) throw new Error(`${rel} and ${twin[0]} share one stand-in, so a redesign of one would change both. Give each a stand-in file of its own.`);
       changes.byFile.set(standInRel(at), changes.byFile.get(rel));
     }
-    if (appDir) for (const f of [appFile(rootOf(), 'config.json'), appFile(rootOf(), 'preview.tsx'), ...new Set([appDir, ...frontendFolders(rootOf()), ...(home ? [home] : [])].flatMap(appSettings))]) inputs.set(f, stampOf(f));
+    if (appDir) for (const f of [appFile(rootOf(), 'config.json'), appFile(rootOf(), 'preview.tsx'), ...styleSettings(appDir, rootOf(), home)]) inputs.set(f, stampOf(f));
     const once = onceEach();
+    if (appDir) once(`frontend home ${rootOf()}`, () => home);
     const inline = (file, text) => inlined(file, text, inputs);
     const addStyle = (file, text) => {
       const ref = styleRef(file);
@@ -985,7 +986,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     stats,
     async warm() {
       if (!appOf() || !appPreview(rootOf())) return;
-      warmStyles([...frontendFolders(rootOf()), appOf()][0]);
+      warmStyles(appOf(), rootOf());
       const newest = recentDemo(rootOf());
       if (newest) await compile(newest).catch(() => null);
     },

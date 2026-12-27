@@ -103,18 +103,32 @@ export function trace(ctx: CanvasRenderingContext2D, pts: Pt[]) {
   ctx.closePath();
 }
 
+const sameWay = (pts: Pt[]) => {
+  const area = pts.reduce((sum, [x, y], i) => {
+    const [nextX, nextY] = pts[(i + 1) % pts.length];
+    return sum + x * nextY - nextX * y;
+  }, 0);
+  return area < 0 ? [...pts].reverse() : pts;
+};
+
 export function paint(ctx: CanvasRenderingContext2D, polys: Poly[], colors: Colors, map: (p: Pt) => Pt = (p) => p) {
-  for (const poly of polys) {
+  for (let i = 0; i < polys.length; i++) {
+    const poly = polys[i];
     ctx.beginPath();
+    if (poly.shade > 0.01) {
+      trace(ctx, sameWay(poly.pts.map(map)));
+      while (polys[i + 1]?.shade === poly.shade && polys[i + 1].ink === poly.ink) trace(ctx, sameWay(polys[++i].pts.map(map)));
+      ctx.fillStyle = colors[poly.ink];
+      ctx.fill();
+      ctx.fillStyle = `rgb(0 0 0 / ${poly.shade})`;
+      ctx.fill();
+      continue;
+    }
     trace(ctx, poly.pts.map(map));
     if (poly.hole) trace(ctx, poly.hole.map(map));
     ctx.globalAlpha = poly.alpha ?? 1;
     ctx.fillStyle = colors[poly.ink];
     ctx.fill('evenodd');
-    if (poly.shade > 0.01) {
-      ctx.fillStyle = `rgb(0 0 0 / ${poly.shade})`;
-      ctx.fill('evenodd');
-    }
     ctx.globalAlpha = 1;
   }
 }

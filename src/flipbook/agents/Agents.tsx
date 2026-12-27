@@ -6,7 +6,7 @@ import { useCopy, useTools } from '../shell/context';
 import { TryAgain } from '../shell/States';
 import { Button, TextLink, type Icon } from '../ui';
 import { failed } from '../ui/failed';
-import { SITES, anyConnected, anyInstalled, connectorText, rowOf, type Agent, type AgentId, type Doing } from './connect';
+import { SITES, anyInstalled, connectorText, inOtherCopy, noAgent, rowOf, type Agent, type AgentId, type Doing } from './connect';
 
 const FACES: Record<AgentId, Icon> = { 'claude-code': Asterisk, codex: SquareTerminal, antigravity: Orbit };
 const EVERY = 4000;
@@ -80,8 +80,7 @@ export function Agents() {
     await agents.load();
   };
   const linking = data.link?.state === 'working' ? data.link.agent : '';
-  const connected = anyConnected(data);
-  const best = connected ? undefined : data.agents.find((a) => a.installed)?.id;
+  const best = noAgent(data) ? (inOtherCopy(data) ?? data.agents.find((a) => a.installed))?.id : undefined;
   const act = (a: Agent, { does, at }: ReturnType<typeof rowOf>): ReactNode => {
     if (does === 'get') return <a className="fb-btn" data-look="plain" data-size="md" href={SITES[a.id]} target="_blank" rel="noreferrer"><ExternalLink aria-hidden />Get it</a>;
     if (does === 'disconnect') return <span className="fb-agent-do">{at === 'added' && <Waiting />}<TextLink onClick={() => void drop(a)} aria-label={`Disconnect ${a.name}`}>Disconnect</TextLink></span>;

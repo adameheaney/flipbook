@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TMP } from './setup.js';
-import { resetAgentStatus } from '../server/mcp/agentState.js';
+import { getAgentStatus, noteAgentHello, resetAgentStatus } from '../server/mcp/agentState.js';
 import { connectAgent, disconnectAgent, listAgents } from '../server/agents/index.js';
 import { configFile, safeAddress, sameAddress, tomlEntry } from '../server/agents/config.js';
 
@@ -131,7 +131,10 @@ describe('connect and disconnect', () => {
       const run = works(id);
       assert.equal((await connectAgent(id, place({ run }))).connected, true);
       assert.equal((await connectAgent(id, place())).connected, true);
+      noteAgentHello({ name: id });
+      assert.deepEqual(getAgentStatus().reached, [id]);
       assert.equal((await disconnectAgent(id, place({ run }))).connected, false);
+      assert.deepEqual(getAgentStatus().reached, []);
       assert.equal((await disconnectAgent(id, place())).connected, false);
       assert.equal(calls.length, 2);
     });

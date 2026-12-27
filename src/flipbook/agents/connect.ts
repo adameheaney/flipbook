@@ -1,6 +1,6 @@
 export type AgentId = 'claude-code' | 'codex' | 'antigravity';
 export type Agent = { id: AgentId; name: string; installed: boolean; connected: boolean; links?: boolean; comments?: boolean; turnedOff?: boolean; otherAddress?: string; replaces?: 'address' | 'program'; heard: number; active: boolean; command: string; removeCommand: string };
-export type Status = { client: { name: string; version: string } | null; heard: number; connected: boolean };
+export type Status = { client: { name: string; version: string } | null; heard: number; connected: boolean; reached: string[] };
 export type LinkStep = 'read' | 'setup' | 'tokens' | 'draw';
 export type Link = { agent: AgentId; name: string; state: 'working' | 'done' | 'failed' | 'stopped'; step: LinkStep; file: string; said: string; startedAt: number; sync: Synced };
 export type Differ = { path: string; name: string; mode: 'light' | 'dark'; yours: string; app: string };
@@ -33,5 +33,10 @@ export const connectorText = (connector: Connector) => JSON.stringify({ mcpServe
 export const anyInstalled = (now: AgentsNow) => now.agents.some((a) => a.installed);
 export const linker = (now: AgentsNow | null) => now?.agents.find((a) => a.links && a.id === now.syncWith) ?? now?.agents.find((a) => a.links);
 export const anyConnected = (now: AgentsNow | null) => Boolean(now && (now.agents.some((a) => a.connected) || now.status.heard > 0));
-export const noAgent = (now: AgentsNow | null) => Boolean(now) && !anyConnected(now) && !now!.agents.some((a) => a.comments);
+export const inOtherCopy = (now: AgentsNow) => now.agents.find((a) => a.comments && !a.connected);
+export const noAgent = (now: AgentsNow | null) => Boolean(now) && !now!.agents.some((a) => a.connected) && !now!.status.reached.some((id) => !now!.agents.some((a) => a.id === id && a.comments));
+export function whyAlone(now: AgentsNow) {
+  const other = inOtherCopy(now);
+  return other ? `${other.name} is connected to another copy of Flipbook. Connect it to this one` : 'No agent is connected, so nothing new can be designed';
+}
 export const lastHeard = (now: AgentsNow | null) => (now ? Math.max(now.status.heard, ...now.agents.map((a) => a.heard)) : 0);

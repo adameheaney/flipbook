@@ -13,7 +13,7 @@ describe('the server notes the agent', () => {
   });
 
   test('no agent until one calls', () => {
-    assert.deepEqual(getAgentStatus(), { client: null, heard: 0, connected: false });
+    assert.deepEqual(getAgentStatus(), { client: null, heard: 0, connected: false, reached: [] });
   });
 
   test('connected means heard from in the last five minutes', () => {

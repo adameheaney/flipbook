@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_DIR } from './setup.js';
 import { mcpMiddleware } from '../server/mcp/server.js';
-import { CONNECTED_MS, agentCalls, noteAgentCall, noteAgentHello, resetAgentStatus, setAgentEvents } from '../server/mcp/agentState.js';
+import { CONNECTED_MS, agentCalls, dropAgent, getAgentStatus, noteAgentCall, noteAgentHello, resetAgentStatus, setAgentEvents } from '../server/mcp/agentState.js';
 
 const FILE = path.join(CONFIG_DIR, 'agents.json');
 const T = 1_700_000_000_000;
@@ -95,4 +95,16 @@ test('over HTTP, a session Flipbook gave out still names its agent after a resta
   await post('ping', {}, session);
   assert.ok(agentCalls()['claude-code'].active);
   assert.equal(agentCalls().codex.heard, 0);
+});
+
+test('a disconnected agent no longer counts as reached, until a new chat of it says hello', () => {
+  resetAgentStatus();
+  noteAgentHello({ name: 'someone-else' }, 'session-d', T);
+  noteAgentHello({ name: 'claude-code' }, 'session-a', T + 1);
+  assert.deepEqual(getAgentStatus(T + 1).reached, ['other', 'claude-code']);
+  dropAgent('claude-code');
+  noteAgentCall(T + 2, 'session-a');
+  assert.deepEqual(getAgentStatus(T + 2), { client: { name: 'someone-else', version: '' }, heard: T, connected: true, reached: ['other'] });
+  noteAgentHello({ name: 'claude-code' }, 'session-e', T + 3);
+  assert.deepEqual(getAgentStatus(T + 3).reached, ['other', 'claude-code']);
 });

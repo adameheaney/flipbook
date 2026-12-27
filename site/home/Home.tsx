@@ -18,8 +18,8 @@ export function Home({ at }: { at?: number }) {
       <section className="site-hero" data-part="hero">
         <Paint />
         <div>
-          <h1>A window into<br />your app’s design system.</h1>
-          <p>See your colors, components and screens in one place, and work on them with any agent until your app looks like one app.</p>
+          <h1>Flip through designs<br />your AI agent makes.</h1>
+          <p>Ask the agent you already use for a screen, get up to four working designs, and keep the one you like. They can use your app’s own colors and components.</p>
         </div>
         <Get />
       </section>

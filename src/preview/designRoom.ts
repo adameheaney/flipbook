@@ -37,7 +37,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     const { rect, whole } = reachOf(stage, win);
     const rest = restingRect(stage, win);
     const onScreen = fit.onScreen();
-    if (!onScreen && (whole || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen();
+    if (!onScreen && (whole || stage.querySelector('dialog[open]') || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen();
     tell({ flow: rest, all: rect || rest, whole: fit.onScreen() });
     if (fit.onScreen()) return onScreen;
     fit.frameThumb();

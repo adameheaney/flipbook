@@ -1,0 +1,62 @@
+{
+  "name": "WebsiteChangelog",
+  "kind": "page",
+  "status": "approved",
+  "description": "The changelog of Flipbook's website: what changed in each version, newest first.",
+  "props": [
+    {
+      "name": "versions",
+      "type": "Version[]",
+      "description": "The versions listed, newest first.",
+      "default": "VERSIONS"
+    }
+  ],
+  "examples": [
+    {
+      "id": "reading",
+      "label": "Today",
+      "kind": "use",
+      "props": {},
+      "when": "Only the first version is out."
+    },
+    {
+      "id": "later",
+      "label": "Later (made up)",
+      "kind": "use",
+      "props": {
+        "versions": "many"
+      },
+      "when": "Several versions are out. The newer two are examples."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "One version",
+      "via": {
+        "props": {}
+      }
+    },
+    {
+      "id": "many",
+      "label": "Three versions",
+      "via": {
+        "props": {
+          "versions": "many"
+        }
+      }
+    }
+  ],
+  "transitions": [],
+  "specDirty": false,
+  "uses": {
+    "components": [
+      "Page"
+    ]
+  },
+  "link": {
+    "file": "site/changelog/Changelog.tsx",
+    "export": "Changelog",
+    "hash": "Oii3GpgcjPIB"
+  }
+}

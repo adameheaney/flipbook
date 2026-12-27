@@ -1,0 +1,67 @@
+{
+  "name": "WebsiteDownload",
+  "kind": "page",
+  "status": "approved",
+  "description": "The download page of Flipbook's website: get the app, open it and connect your agent.",
+  "props": [
+    {
+      "name": "system",
+      "type": "'windows' | 'mac' | 'linux'",
+      "description": "The computer chosen first. Left out, the visitor's own."
+    }
+  ],
+  "examples": [
+    {
+      "id": "reading",
+      "label": "Reading",
+      "kind": "use",
+      "props": {},
+      "when": "Someone wants Flipbook on their computer."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Windows",
+      "via": {
+        "props": {
+          "system": "windows"
+        }
+      }
+    },
+    {
+      "id": "mac",
+      "label": "Mac",
+      "via": {
+        "props": {
+          "system": "mac"
+        }
+      }
+    },
+    {
+      "id": "linux",
+      "label": "Linux",
+      "via": {
+        "props": {
+          "system": "linux"
+        }
+      }
+    }
+  ],
+  "transitions": [],
+  "specDirty": false,
+  "uses": {
+    "components": [
+      "Page",
+      "DownloadAsked",
+      "Need",
+      "Steps",
+      "Ways"
+    ]
+  },
+  "link": {
+    "file": "site/download/Download.tsx",
+    "export": "Download",
+    "hash": "gYD-GICWVTAT"
+  }
+}

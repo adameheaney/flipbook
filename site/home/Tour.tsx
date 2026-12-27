@@ -165,8 +165,8 @@ function App({ now }: { now: Moment }) {
   );
 }
 
-export function Tour({ flippy }: { flippy: RefObject<FlippyHandle | null> }) {
-  const [now, setNow] = useState(() => frameAt(0));
+export function Tour({ at, flippy }: { at?: number; flippy: RefObject<FlippyHandle | null> }) {
+  const [now, setNow] = useState(() => frameAt(at ?? 0));
   const [size, setSize] = useState({ zoom: 0.8, small: false, column: false, high: 499, pad: 36, top: HEADER, stick: 300 });
   const track = useRef<HTMLOListElement>(null);
   const whole = useRef<HTMLDivElement>(null);
@@ -177,11 +177,12 @@ export function Tour({ flippy }: { flippy: RefObject<FlippyHandle | null> }) {
   sized.current = size;
 
   const progress = useCallback(() => {
+    if (at !== undefined) return at;
     const line = sized.current.stick + 24;
     const parts = [...track.current!.children].map((el) => el.getBoundingClientRect());
     const i = parts.findLastIndex((r) => r.top <= line);
     return i < 0 ? 0 : Math.min(LAST, i + Math.min(0.999, (line - parts[i].top) / parts[i].height));
-  }, []);
+  }, [at]);
 
   const paint = useCallback(() => {
     const el = desk.current;
@@ -294,18 +295,19 @@ export function Tour({ flippy }: { flippy: RefObject<FlippyHandle | null> }) {
     return () => view.cancelAnimationFrame(frame);
   }, [now.step, now.at, now.noting, now.pinned, now.approved, paint]);
 
+  const still = at !== undefined;
   const sheet = sheetOf(now.step);
   return (
-    <section className="site-tour" ref={whole} data-part="walkthrough" data-small={on(size.small)} data-column={on(size.column)} aria-label="How it works" style={{ '--ds-stick': `${size.stick}px`, '--ds-top': `${size.top}px`, '--ds-high': `${size.high}px` } as CSSProperties}>
+    <section className="site-tour" ref={whole} data-part="walkthrough" data-small={on(size.small)} data-column={on(size.column)} data-still={on(still)} aria-label="How it works" style={{ '--ds-stick': `${size.stick}px`, '--ds-top': `${size.top}px`, '--ds-high': `${size.high}px` } as CSSProperties}>
       <ol className="site-steps" ref={track}>
-        {TOLD.map(([title, about], i) => (
-          <li key={title} data-side={i % 2 ? 'end' : 'start'} data-on={on(i === now.step)} style={{ '--ds-long': LONG[i] / 100 } as CSSProperties}>
+        {TOLD.map(([title, about], i) => (still && i !== now.step ? null : (
+          <li key={title} data-side={i % 2 ? 'end' : 'start'} data-on={on(i === now.step)} style={still ? undefined : { '--ds-long': LONG[i] / 100 } as CSSProperties}>
             <div>
               <h2>{title}</h2>
               <p><Say>{about}</Say></p>
             </div>
           </li>
-        ))}
+        )))}
       </ol>
       <div className="site-pin">
         <div className="site-room">

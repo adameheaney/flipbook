@@ -1,0 +1,73 @@
+{
+  "name": "WebsitePricing",
+  "kind": "page",
+  "status": "approved",
+  "description": "The pricing page of Flipbook's website: flip through the plans, and every one is $0.",
+  "props": [
+    {
+      "name": "plan",
+      "type": "Plan",
+      "description": "The plan on top of the pile first."
+    },
+    {
+      "name": "chosen",
+      "type": "Plan",
+      "description": "The plan already picked."
+    }
+  ],
+  "examples": [
+    {
+      "id": "reading",
+      "label": "Reading",
+      "kind": "use",
+      "props": {},
+      "when": "Someone wants to know what Flipbook costs."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {
+        "props": {}
+      }
+    },
+    {
+      "id": "enterprise",
+      "label": "Enterprise plan",
+      "via": {
+        "props": {
+          "plan": "enterprise"
+        }
+      }
+    },
+    {
+      "id": "chosen",
+      "label": "Plan chosen",
+      "via": {
+        "props": {
+          "chosen": "business"
+        }
+      }
+    }
+  ],
+  "transitions": [],
+  "specDirty": false,
+  "uses": {
+    "components": [
+      "Back",
+      "SiteFlippy",
+      "Get",
+      "Page",
+      "Plans",
+      "Same",
+      "PricingAsked",
+      "Why"
+    ]
+  },
+  "link": {
+    "file": "site/pricing/Pricing.tsx",
+    "export": "Pricing",
+    "hash": "emcDHmTjBH6F"
+  }
+}

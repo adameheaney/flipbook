@@ -129,7 +129,8 @@ and sorts them in bulk. Moving or renaming a file that still has comments means 
 `docs/reference.md` has the full layout. The main paths:
 
 - `.flipbook/` Flipbook's own design system, opened in Flipbook itself: the approved Flipbook logo (`FlipbookFullLogo`,
-  `FlipbookSymbol`, `FlipbookLogo`) and its tokens. It is committed; the drafts in `.flipbook/runs/` are not.
+  `FlipbookSymbol`, `FlipbookLogo`), its tokens, and a scene for each page of the website, linked to `site/`. It is committed; the drafts in
+  `.flipbook/runs/`, the versions and the activity log are not.
 - `src/flipbook/` the app: `shell/` the frame, the addresses and live data; `activity/`, `flip/` (looking at a round or a
   design), `item/` (a component, scene or app shell), `tokens/`, `direction/` (product, brief, rules, mood board), `setup/`,
   `agents/`, `settings/`, `help/`, `search/` (Ctrl+K); `ui/` its basic components.

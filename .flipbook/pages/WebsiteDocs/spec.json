@@ -1,0 +1,62 @@
+{
+  "name": "WebsiteDocs",
+  "kind": "page",
+  "status": "approved",
+  "description": "The documentation of Flipbook's website: six short pages for people who use it, with a list of them always at hand.",
+  "props": [],
+  "examples": [
+    {
+      "id": "reading",
+      "label": "Reading",
+      "kind": "use",
+      "props": {
+        "id": "docs"
+      },
+      "when": "Someone wants to know how to do something in Flipbook."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Get started",
+      "via": {
+        "props": {
+          "id": "docs"
+        }
+      }
+    },
+    {
+      "id": "review",
+      "label": "Review and approve",
+      "via": {
+        "props": {
+          "id": "docsReview"
+        }
+      }
+    },
+    {
+      "id": "help",
+      "label": "Updates, privacy and help",
+      "via": {
+        "props": {
+          "id": "docsHelp"
+        }
+      }
+    }
+  ],
+  "transitions": [],
+  "specDirty": false,
+  "uses": {
+    "components": [
+      "Page",
+      "Body",
+      "Options",
+      "Turn"
+    ]
+  },
+  "link": {
+    "file": "site/docs/Docs.tsx",
+    "export": "Docs",
+    "hash": "lgQASk2RZ8Em"
+  }
+}

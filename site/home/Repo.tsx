@@ -9,10 +9,11 @@ const FROM = [[-90, 520, 60], [120, 460, -70], [-140, 560, 90], [90, 620, -60]];
 const SWATCHES = ['#2f5bd8', '#1c2430', '#525c69', '#e3e6ea', '#f3f5f7'];
 const Piece = ({ file, icon, children }: { file: string; icon: ReactNode; children: ReactNode }) => <div className="site-piece"><p>{icon}{file}<span><Link2 />Linked</span></p><div>{children}</div></div>;
 
-export function Repo({ box }: { box: Ref<HTMLElement> }) {
+export function Repo({ still, box }: { still: boolean; box: Ref<HTMLElement> }) {
   const room = useRef<HTMLDivElement>(null);
   const floats = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (still) return;
     const view = room.current!.ownerDocument.defaultView!;
     const move = () => {
       const r = room.current!.getBoundingClientRect();
@@ -33,9 +34,9 @@ export function Repo({ box }: { box: Ref<HTMLElement> }) {
       view.removeEventListener('scroll', move, { capture: true });
       view.removeEventListener('resize', move);
     };
-  }, []);
+  }, [still]);
   return (
-    <section className="site-repo" data-part="repo" ref={box}>
+    <section className="site-repo" data-still={still || undefined} data-part="repo" ref={box}>
       <div ref={room}>
         <div className="site-repo-view">
           <div className="site-floats" ref={floats} inert aria-hidden="true">

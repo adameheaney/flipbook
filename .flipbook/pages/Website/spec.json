@@ -1,0 +1,124 @@
+{
+  "name": "Website",
+  "kind": "page",
+  "status": "approved",
+  "description": "The home page of Flipbook's website in the style of lassie.ai: a full-screen picture, a walkthrough that scrolling moves, and the facts.",
+  "props": [
+    {
+      "name": "at",
+      "type": "number",
+      "description": "Holds the walkthrough at one moment, 0 to 8, instead of following the scroll."
+    }
+  ],
+  "examples": [
+    {
+      "id": "arriving",
+      "label": "Arriving",
+      "kind": "use",
+      "props": {},
+      "when": "Someone opens the site for the first time."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {
+        "props": {
+          "opening": false
+        }
+      }
+    },
+    {
+      "id": "direction",
+      "label": "Walkthrough: direction",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 1.55
+        }
+      }
+    },
+    {
+      "id": "colors",
+      "label": "Walkthrough: colors",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 2.85
+        }
+      }
+    },
+    {
+      "id": "ask",
+      "label": "Walkthrough: ask your agent",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 3.86
+        }
+      }
+    },
+    {
+      "id": "designing",
+      "label": "Walkthrough: designing",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 4.5
+        }
+      }
+    },
+    {
+      "id": "compare",
+      "label": "Walkthrough: compare",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 5.2
+        }
+      }
+    },
+    {
+      "id": "comment",
+      "label": "Walkthrough: comment",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 6.56
+        }
+      }
+    },
+    {
+      "id": "approved",
+      "label": "Walkthrough: approved",
+      "via": {
+        "props": {
+          "opening": false,
+          "at": 7.9
+        }
+      }
+    }
+  ],
+  "transitions": [],
+  "specDirty": false,
+  "uses": {
+    "components": [
+      "Back",
+      "Facts",
+      "SiteFlippy",
+      "Get",
+      "Page",
+      "Paint",
+      "Repo",
+      "HomeAsked",
+      "Have",
+      "Tour"
+    ]
+  },
+  "link": {
+    "file": "site/home/Home.tsx",
+    "export": "Home",
+    "hash": "LFq-aKNxPaNK"
+  }
+}

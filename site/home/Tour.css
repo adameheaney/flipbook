@@ -316,6 +316,7 @@
   padding-block-end: clamp(3rem, 6cqi, 6rem);
 
   & > * { grid-area: 1 / 1; }
+  &[data-still] { align-items: center; }
 }
 .site-steps {
   margin: 0;
@@ -335,6 +336,7 @@
   min-inline-size: 0;
   margin-inline: calc(var(--ds-aside) + clamp(1.5rem, 2.4cqi, 3rem));
 
+  [data-still] > & { position: static; }
 }
 .site-room { position: relative; display: grid; place-content: center; block-size: var(--ds-high); }
 .site-room > .site-desk { z-index: 1; }

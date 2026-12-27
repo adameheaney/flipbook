@@ -1,14 +1,14 @@
 import { Back } from '../shared/Back';
 import { Flippy } from '../shared/Flippy';
 import { Get, Page } from '../shared/Page';
-import { Plans, Same } from './Plans';
+import { Plans, Same, type Plan } from './Plans';
 import { Asked, Why } from './Rest';
 import './pricing.css';
 
-export function Pricing() {
+export function Pricing({ plan, chosen }: { plan?: Plan; chosen?: Plan }) {
   return (
     <Page now="pricing">
-      <Plans />
+      <Plans plan={plan} chosen={chosen} />
       <Same />
       <Why />
       <Asked />

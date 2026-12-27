@@ -35,6 +35,7 @@
   --ds-ex-round: 0.5rem;
 
   & > div { block-size: 210vh; }
+  &[data-still] > div { block-size: auto; }
 }
 .site-repo-view { position: sticky; inset-block-start: 0; display: grid; place-items: center; block-size: var(--ds-view); overflow: clip; }
 .site-said {

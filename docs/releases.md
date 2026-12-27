@@ -23,7 +23,7 @@ Once, in `site/changelog/versions.ts`, newest first. The website's Changelog sho
 ## Make a release
 
 1. On a branch, add the new version as the first entry in `site/changelog/versions.ts`.
-2. Run `npm run release -- 0.2.0`. It writes the version to both `package.json` files and their lock files, and stops if the number is not newer or has no finished entry. The website and the app read it from there.
+2. Run `npm run release -- 0.2.0`. It writes the version to both `package.json` files, their lock files and `.flipbook/app/config.json`, and stops if the number is not newer or has no finished entry. The website and the app read it from there.
 3. Merge that into `main`, then push the tag on the merged commit: `git tag v0.2.0 origin/main`, then `git push origin v0.2.0`.
 4. GitHub builds and tries all four installers, then drafts the release ([The installers](desktop-app.md#the-installers)). If one fails for no reason of ours, run the failed job again.
 5. Install one from the draft and try it.

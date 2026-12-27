@@ -15,8 +15,8 @@ const TOOLS = [
   ['Claude Code', 'Claude Code', ['Changing your app’s code, with /design to look at options first', 'Ask it, or type /design', 'You guide it, and it does the work', 'None when you just ask. With /design, options on a canvas that you can also edit by hand.', 'In your code. For /design, a copy of your React components can be sent to claude.ai.', 'Code in your app. With /design, you pick an option first.', 'On your computer, but /design keeps its designs on claude.ai', 'A Claude account', 'Your Claude plan. /design is a preview for paid plans.'], 'it’s one small fix, or you only use Claude and don’t mind your designs living on claude.ai.'],
 ] as const;
 
-export function Tools() {
-  const [at, setAt] = useState(0);
+export function Tools({ tool = 0 }: { tool?: number }) {
+  const [at, setAt] = useState(tool);
   const [logo, name, theirs, instead] = TOOLS[at];
   return (
     <section className="site-in site-tools" data-part="tools">

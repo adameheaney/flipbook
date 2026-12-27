@@ -5,9 +5,9 @@ import { yours, type System } from './Systems';
 import { Steps, Ways } from './Ways';
 import './download.css';
 
-export function Download() {
-  const [system, setSystem] = useState<System>('windows');
-  useEffect(() => setSystem(yours()), []);
+export function Download({ system: first }: { system?: System }) {
+  const [system, setSystem] = useState<System>(first ?? 'windows');
+  useEffect(() => setSystem(first ?? yours()), [first]);
   return (
     <Page now="download">
       <Ways system={system} onSystem={setSystem} />

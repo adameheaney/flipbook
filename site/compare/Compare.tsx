@@ -5,7 +5,7 @@ import { Get, Page } from '../shared/Page';
 import { Tools } from './Tools';
 import './compare.css';
 
-export function Compare() {
+export function Compare({ accent, tool }: { accent?: number; tool?: number }) {
   return (
     <Page now="compare">
       <section className="site-open" data-part="opening">
@@ -28,8 +28,8 @@ export function Compare() {
         </div>
       </section>
       <Kept />
-      <Tools />
-      <Match />
+      <Tools tool={tool} />
+      <Match accent={accent} />
       <section className="site-in site-limits" data-part="limits">
         <h2>What Flipbook can’t do</h2>
         <ul>

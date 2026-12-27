@@ -10,7 +10,7 @@ import { Asked, Have } from './Rest';
 import { Tour } from './Tour';
 import './home.css';
 
-export function Home() {
+export function Home({ at }: { at?: number }) {
   const flippy = useRef<FlippyHandle>(null);
   const repo = useRef<HTMLElement>(null);
   return (
@@ -30,8 +30,8 @@ export function Home() {
         <p>You’ll go from a look to finished code, the way it works in the app.</p>
         <button type="button" onClick={() => repo.current!.scrollIntoView()}><ArrowDown aria-hidden />Skip this</button>
       </section>
-      <Tour flippy={flippy} />
-      <Repo box={repo} />
+      <Tour at={at} flippy={flippy} />
+      <Repo still={at !== undefined} box={repo} />
       <Have />
       <Asked />
       <section className="site-close" data-part="close">

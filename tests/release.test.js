@@ -6,21 +6,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { FLIPBOOK_DIR } from './setup.js';
 import { isNewer } from '../desktop/update.js';
-import { FILES, notesFor, setVersion } from '../scripts/release.mjs';
+import { FILES, PREVIEW, notesFor, setVersion } from '../scripts/release.mjs';
 import { VERSIONS } from '../site/changelog/versions.ts';
 import { LINKS, PROMPT } from '../site/release.ts';
 
 const read = (root, file) => fs.readFileSync(path.join(root, file), 'utf8');
-const named = (root) => FILES.flatMap((file) => {
+const previewed = (root) => JSON.parse(read(root, PREVIEW)).define['import.meta.env.FLIPBOOK_VERSION'];
+const named = (root) => [previewed(root), ...FILES.flatMap((file) => {
   const about = JSON.parse(read(root, file));
   return about.packages ? [about.version, about.packages[''].version] : [about.version];
-});
+})];
 const entry = { id: '0.2.0', date: 'May 2030', about: 'Two things.', groups: [{ title: 'New', items: ['One $& thing.'] }, { title: 'Fixed', items: ['Another.'] }] };
 
 function copy(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flipbook-release-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'desktop'));
+  fs.mkdirSync(path.dirname(path.join(root, PREVIEW)), { recursive: true });
+  fs.writeFileSync(path.join(root, PREVIEW), `${JSON.stringify({ define: { 'import.meta.env.FLIPBOOK_VERSION': '0.1.0' } }, null, 2)}\n`);
   for (const file of FILES) {
     const about = JSON.parse(read(FLIPBOOK_DIR, file));
     about.version = '0.1.0';

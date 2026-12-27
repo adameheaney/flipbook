@@ -1,0 +1,91 @@
+{
+  "name": "WebsiteCompare",
+  "kind": "page",
+  "status": "approved",
+  "description": "The page of Flipbook's website that says what makes it different from Figma, Subframe, Onlook, Lovable, v0, 21st, Storybook and Claude Code.",
+  "props": [
+    {
+      "name": "accent",
+      "type": "number",
+      "description": "Which main color the two example screens start with, 0 to 4."
+    },
+    {
+      "name": "tool",
+      "type": "number",
+      "description": "Which tool is compared first, 0 to 7."
+    }
+  ],
+  "examples": [
+    {
+      "id": "reading",
+      "label": "Reading",
+      "kind": "use",
+      "props": {},
+      "when": "Someone who knows other design tools wants to know why they would use this one."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "label": "Default",
+      "via": {
+        "props": {}
+      }
+    },
+    {
+      "id": "green",
+      "label": "Main color changed",
+      "via": {
+        "props": {
+          "accent": 1
+        }
+      }
+    },
+    {
+      "id": "lovable",
+      "label": "Compared with Lovable",
+      "via": {
+        "props": {
+          "tool": 3
+        }
+      }
+    },
+    {
+      "id": "21st",
+      "label": "Compared with 21st",
+      "via": {
+        "props": {
+          "tool": 5
+        }
+      }
+    },
+    {
+      "id": "alone",
+      "label": "Compared with Claude Code",
+      "via": {
+        "props": {
+          "tool": 7
+        }
+      }
+    }
+  ],
+  "transitions": [],
+  "specDirty": false,
+  "uses": {
+    "components": [
+      "Back",
+      "SiteFlippy",
+      "Flips",
+      "Kept",
+      "Match",
+      "Get",
+      "Page",
+      "Tools"
+    ]
+  },
+  "link": {
+    "file": "site/compare/Compare.tsx",
+    "export": "Compare",
+    "hash": "qlK9mSUwd-pw"
+  }
+}

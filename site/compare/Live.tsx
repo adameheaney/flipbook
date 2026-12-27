@@ -20,8 +20,8 @@ export function Flips() {
   );
 }
 
-export function Match() {
-  const [at, setAt] = useState(0);
+export function Match({ accent = 0 }: { accent?: number }) {
+  const [at, setAt] = useState(accent);
   return (
     <section className="site-in site-match" data-part="match">
       <div>

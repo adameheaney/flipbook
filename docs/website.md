@@ -33,7 +33,13 @@ The documentation is for people using Flipbook, and says only what they need. Ea
 
 The colors come from `src/flipbook/tokens.generated.css` and the version from `package.json`. Light or dark follows the visitor's computer.
 
-The pages were designed in Flipbook, and their designs are not in this repository: `site/` is the only copy of the code here. The Flipbook symbol is read from `.flipbook/components/FlipbookSymbol/`, so a newly approved symbol reaches the site by itself.
+The pages were designed in Flipbook, and each has a scene in `.flipbook/pages/` that is linked to its code here: `Website` to `home/Home.tsx`, and `WebsiteCompare`, `WebsitePricing`, `WebsiteDownload`, `WebsiteChangelog` and `WebsiteDocs` to the page of that name. Open this repository in Flipbook to see them. `site/` is the only copy of the code, so a change there shows in the scene. The page for an address that does not exist has no scene.
+
+- Some pages take optional props that only the scenes use, to start at one moment: `at` on Home, `accent` and `tool` on Compare, `plan` and `chosen` on Pricing, `system` on Download and `versions` on Changelog. The site itself passes none of them.
+- `.flipbook/app/preview.tsx` sets the theme and skips the opening animation, except in the scene of Home that shows it. `.flipbook/app/config.json` holds the version the scenes show, which `npm run release` writes.
+- The earlier versions of the designs (`.flipbook/versions/`) and the activity log (`.flipbook/decisions.jsonl`) are gitignored, because this repository is public. **Compare with the design** therefore works only on a computer that has those versions.
+
+The Flipbook symbol is read from `.flipbook/components/FlipbookSymbol/`, so a newly approved symbol reaches the site by itself.
 
 The opening animation plays when the site is opened or refreshed, on whichever page that is. It does not play when moving between its pages, or going back and forward, and never for someone who asked their computer for less motion. If the scripts do not load, its cover goes away by itself after five seconds; with scripts turned off it never shows.
 

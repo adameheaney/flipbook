@@ -8,6 +8,7 @@ import { VERSIONS } from '../site/changelog/versions.ts';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SPOT = '<!-- changes -->';
 export const FILES = ['package.json', 'package-lock.json', 'desktop/package.json', 'desktop/package-lock.json'];
+export const PREVIEW = '.flipbook/app/config.json';
 
 const read = (root, file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 const filled = ({ about, date, groups }) => Boolean(about?.trim() && date?.trim() && groups?.length && groups.every((g) => g.items.length && g.items.every((x) => x.trim())));
@@ -37,6 +38,9 @@ export function setVersion(id, { root = ROOT, versions = VERSIONS } = {}) {
     if (about.packages) about.packages[''].version = id;
     fs.writeFileSync(path.join(root, file), `${JSON.stringify(about, null, 2)}\n`);
   }
+  const preview = read(root, PREVIEW);
+  preview.define['import.meta.env.FLIPBOOK_VERSION'] = id;
+  fs.writeFileSync(path.join(root, PREVIEW), `${JSON.stringify(preview, null, 2)}\n`);
   return now;
 }
 

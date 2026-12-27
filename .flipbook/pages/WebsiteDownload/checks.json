@@ -1,0 +1,11 @@
+{
+  "code": "52905cf1d7",
+  "against": {
+    "tokens": "d3685a8abf",
+    "packages": "994adb551b",
+    "app": "f844dbf9f0",
+    "source": "be2f2aa108"
+  },
+  "at": "2026-12-27T05:40:03.074Z",
+  "findings": []
+}

@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Back } from '../shared/Back';
 import { Pile, beside, byArrows } from '../shared/Pile';
 
-type Plan = 'free' | 'pro' | 'business' | 'enterprise';
+export type Plan = 'free' | 'pro' | 'business' | 'enterprise';
 const IDS: Plan[] = ['free', 'pro', 'business', 'enterprise'];
 const PLANS: Record<Plan, { name: string; about: string }> = {
   free: { name: 'Free', about: 'All of Flipbook. There is only one version, and this is it.' },
@@ -13,9 +13,9 @@ const PLANS: Record<Plan, { name: string; about: string }> = {
 };
 const HAS = ['Up to four designs each time you ask', 'Every version kept', 'Your app’s own components', 'Your own agent, skills and MCP servers', 'No account'];
 
-export function Plans() {
-  const [at, setAt] = useState<Plan>('free');
-  const [chosen, setChosen] = useState<Plan>();
+export function Plans({ plan = 'free', chosen: first }: { plan?: Plan; chosen?: Plan }) {
+  const [at, setAt] = useState<Plan>(first ?? plan);
+  const [chosen, setChosen] = useState<Plan | undefined>(first);
   return (
     <section className="site-open" data-part="plans">
       <Back of="price" />

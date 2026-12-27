@@ -1,6 +1,7 @@
 {
   "name": "WebsiteChangelog",
   "kind": "page",
+  "shell": "none",
   "status": "approved",
   "description": "The changelog of Flipbook's website: what changed in each version, newest first.",
   "props": [

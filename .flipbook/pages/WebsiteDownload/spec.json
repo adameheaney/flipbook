@@ -1,6 +1,7 @@
 {
   "name": "WebsiteDownload",
   "kind": "page",
+  "shell": "none",
   "status": "approved",
   "description": "The download page of Flipbook's website: get the app, open it and connect your agent.",
   "props": [

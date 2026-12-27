@@ -1,6 +1,7 @@
 {
   "name": "Website",
   "kind": "page",
+  "shell": "none",
   "status": "approved",
   "description": "The home page of Flipbook's website in the style of lassie.ai: a full-screen picture, a walkthrough that scrolling moves, and the facts.",
   "props": [

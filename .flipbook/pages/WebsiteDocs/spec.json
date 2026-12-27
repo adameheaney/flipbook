@@ -1,6 +1,7 @@
 {
   "name": "WebsiteDocs",
   "kind": "page",
+  "shell": "none",
   "status": "approved",
   "description": "The documentation of Flipbook's website: six short pages for people who use it, with a list of them always at hand.",
   "props": [],

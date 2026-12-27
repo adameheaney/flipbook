@@ -10,7 +10,7 @@ import { addComment } from '../server/agents/comment.js';
 import { setSelection } from '../server/mcp/agentState.js';
 import { dismissRun } from '../server/rounds/generate.js';
 import { openWorkspace } from '../server/workspace.js';
-import { noAgent, rowOf } from '../src/flipbook/agents/connect.ts';
+import { noAgent, rowOf, whyAlone } from '../src/flipbook/agents/connect.ts';
 import { canCombine, combinedInto, whyCopied } from '../src/flipbook/flip/picks.ts';
 import { roundLine } from '../src/flipbook/shell/places.ts';
 
@@ -201,12 +201,18 @@ describe('combining picks', () => {
 
   test('a missing agent is said, and only then', () => {
     const row = { id: 'claude-code', name: 'Claude Code', installed: true, connected: false, heard: 0 };
-    const now = (agent, heard = 0) => ({ agents: [{ ...row, ...agent }], status: { client: null, heard, connected: false } });
+    const now = (agent, ...reached) => ({ agents: [{ ...row, ...agent }], status: { client: null, heard: reached.length, connected: false, reached } });
     assert.equal(noAgent(null), false);
     assert.equal(noAgent(now({})), true);
-    assert.equal(noAgent(now({}, 5)), false);
+    assert.equal(noAgent(now({}, 'claude-code')), false);
+    assert.equal(noAgent(now({}, 'other')), false);
     assert.equal(noAgent(now({ connected: true })), false);
-    assert.equal(noAgent(now({ comments: true })), false);
+    assert.equal(noAgent(now({ connected: true, comments: true })), false);
+    assert.equal(noAgent(now({ comments: true })), true);
+    assert.equal(noAgent(now({ comments: true }, 'claude-code')), true);
+    assert.equal(noAgent(now({ comments: true }, 'claude-code', 'other')), false);
+    assert.match(whyAlone(now({ comments: true })), /^Claude Code is connected to another copy of Flipbook/);
+    assert.match(whyAlone(now({})), /^No agent is connected/);
     assert.match(rowOf({ ...row, comments: true }, undefined, false).line, /another copy of Flipbook/);
     assert.equal(whyCopied(source(), true), '');
     assert.equal(whyCopied(source(), false), 'agent');

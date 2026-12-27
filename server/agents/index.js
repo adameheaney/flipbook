@@ -1,7 +1,7 @@
 import os from 'node:os';
 import * as S from '../store.js';
 import { viewOrigin } from '../viewAddress.js';
-import { agentCalls } from '../mcp/agentState.js';
+import { agentCalls, dropAgent } from '../mcp/agentState.js';
 import { AGENT_IDS, serverName } from './clients.js';
 import { diskFor, findAgent, programOf } from './find.js';
 import { codexIsFine, isFlipbookEntry, readEntry, safeAddress, sameAddress, sameConnector } from './config.js';
@@ -151,5 +151,6 @@ export const disconnectAgent = (id, given) =>
     if (!entry) return agent;
     if (!here) throw new S.HttpError(409, `The "${place.name}" entry in ${NAMES[id]} is not for this Flipbook, so it was left alone. To remove it anyway, run this in a terminal: ${agent.removeCommand}`);
     await run(id, place, found, REMOVE[id](place.name), agent.removeCommand);
+    dropAgent(id);
     return look(id, place).agent;
   });

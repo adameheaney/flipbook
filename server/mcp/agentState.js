@@ -97,7 +97,9 @@ export function setSelection(body = {}) {
 
 export const getSelection = () => selection;
 
-let agent = { client: null, heard: 0 };
+const OTHER = 'other';
+const spoke = new Map();
+const dropped = new Set();
 let told = 0;
 
 export const CONNECTED_MS = 5 * 60 * 1000;
@@ -177,26 +179,39 @@ function tellStatus(now) {
 
 export function noteAgentHello(clientInfo, session = null, now = Date.now()) {
   const name = text(clientInfo?.title, 60) || text(clientInfo?.name, 60);
-  const client = name ? { name, version: text(clientInfo?.version, 30) } : agent.client;
-  agent = { client, heard: now };
   const id = agentOfClient(clientInfo) ?? (name ? null : agentOfSession(session));
+  const by = id ?? OTHER;
+  dropped.delete(by);
+  spoke.set(by, { client: name ? { name, version: text(clientInfo?.version, 30) } : (spoke.get(by)?.client ?? null), heard: now });
   if (session) keepSession(session, id);
   noteCallOf(id, now);
   tellStatus(now);
 }
 
 export function noteAgentCall(now = Date.now(), session = null) {
-  const tell = !agent.heard || now - told > RETELL_MS;
-  agent = { ...agent, heard: now };
-  if (noteCallOf(session ? agentOfSession(session) : null, now) || tell) tellStatus(now);
+  const id = session ? agentOfSession(session) : null;
+  const by = id ?? OTHER;
+  const tell = !spoke.size || now - told > RETELL_MS;
+  if (!dropped.has(by)) spoke.set(by, { client: spoke.get(by)?.client ?? null, heard: now });
+  if (noteCallOf(id, now) || tell) tellStatus(now);
+}
+
+export function dropAgent(id) {
+  dropped.add(id);
+  spoke.delete(id);
 }
 
 export const agentEvents = () => events;
 
-export const getAgentStatus = (now = Date.now()) => ({ client: agent.client, heard: agent.heard, connected: Boolean(agent.heard) && now - agent.heard <= CONNECTED_MS });
+export function getAgentStatus(now = Date.now()) {
+  const latest = [...spoke.values()].sort((a, b) => b.heard - a.heard);
+  const heard = latest[0]?.heard ?? 0;
+  return { client: latest.find((s) => s.client)?.client ?? null, heard, connected: Boolean(heard) && now - heard <= CONNECTED_MS, reached: [...spoke.keys()] };
+}
 
 export function resetAgentStatus() {
-  agent = { client: null, heard: 0 };
+  spoke.clear();
+  dropped.clear();
   told = 0;
   calls = null;
   sessionAgents.clear();

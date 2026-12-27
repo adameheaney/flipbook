@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAgents } from '../agents/Agents';
-import { noAgent } from '../agents/connect';
+import { noAgent, whyAlone } from '../agents/connect';
 import { FolderDialog } from '../setup/FolderDialog';
 import { useSpaces } from '../setup/useSetup';
 import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plug, Plus, Search, Settings, SwatchBook } from '../icons';
@@ -57,7 +57,8 @@ type RailProps = { room: Room; hrefOf: (room: Room) => string; onSame: () => voi
 
 export function Rail({ room, hrefOf, onSame, onSearch }: RailProps) {
   const { runs, phase } = useLive();
-  const alone = noAgent(useAgents(true, false).data);
+  const agents = useAgents(true, false).data;
+  const alone = agents && noAgent(agents) ? whyAlone(agents) : '';
   const waiting = phase === 'ready' ? waitingRounds(runs).length : 0;
   const link = ([id, Face]: [Room, Icon]) => (
     <a
@@ -85,7 +86,7 @@ export function Rail({ room, hrefOf, onSame, onSearch }: RailProps) {
       {MAIN.map(link)}
       <span />
       {alone && (
-        <a className="fb-rail-alone" href={addressOf(placeOf('settings', { tab: 'agent' }))} title="No agent is connected, so nothing new can be designed" aria-label="Connect your agent. None is connected">
+        <a className="fb-rail-alone" href={addressOf(placeOf('settings', { tab: 'agent' }))} title={alone} aria-label={`Connect your agent. ${alone}`}>
           <Plug aria-hidden />
           Connect
           <i className="fb-dot" aria-hidden="true" />

@@ -22,7 +22,7 @@ export function Tiles({ items, current, onOpen }: { items: Artifact[]; current: 
     if (now) return { ...now, mark: itemDrawKey(a.spec, shellPreviewKey(a.spec, artifacts, a.kind)) };
     const cards = cardsOf(run, a);
     const card = cards.find((c) => c.id === firstCard(cards, run));
-    return card ? { ...card, mark: `${card.mark}-${shellsStamp(artifacts)}` } : EMPTY;
+    return card ? { ...card, mark: `${card.mark}-${shellsStamp(artifacts, a)}` } : EMPTY;
   };
   return (
     <div className="fb-tiles" data-kind={items.every((a) => a.kind === items[0].kind) ? items[0]?.kind : undefined}>

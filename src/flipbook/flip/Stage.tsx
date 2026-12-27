@@ -4,12 +4,14 @@ import { flushSync } from 'react-dom';
 import { DEVICES, deviceOf } from '../../devices';
 import { isWide } from '../../kinds';
 import { TokensAtContext } from '../../preview/Preview';
-import type { Kind } from '../../types';
+import { shellOf } from '../../shells';
+import { useShellHidden } from '../../shellView';
+import type { Kind, Spec } from '../../types';
 import { Columns2, Laptop, LayoutGrid, Maximize, Monitor, Moon, PanelRightOpen, Smartphone, Sun, Tablet } from '../icons';
 import type { Played } from '../item/play';
 import { useLive, useTools } from '../shell/context';
 import { darkNote } from '../tokens/contrast';
-import { IconButton, Popover, Segments } from '../ui';
+import { IconButton, Popover, Segments, Switch } from '../ui';
 import { NOW, type Ask, type Card } from './cards';
 import { Deck } from './Deck';
 import { Held, Sheet } from './Design';
@@ -50,13 +52,17 @@ export function Room({ children, side }: { children: ReactNode; side: (hide: () 
 
 type ViewProps = {
   kind: Kind;
+  spec?: Spec;
   board?: boolean;
   one?: boolean;
   setBoard?: (on: boolean) => void;
 };
 
-export function ViewMenu({ kind, board = false, one = board, setBoard }: ViewProps) {
+export function ViewMenu({ kind, spec, board = false, one = board, setBoard }: ViewProps) {
   const { look: looks } = useTools();
+  const { project } = useLive();
+  const [shellOff, setShellOff] = useShellHidden();
+  const framed = kind === 'page' && spec && shellOf(spec, project?.artifacts ?? []);
   const look = useSyncExternalStore(looks.subscribe, looks.get);
   const part = kind === 'component';
   const width = part ? look.part : look.scene;
@@ -76,6 +82,12 @@ export function ViewMenu({ kind, board = false, one = board, setBoard }: ViewPro
             </div>
           )}
           <ThemeRow value={paperDrawn(look.paper, one)} set={(paper) => looks.set({ paper })} both={!one} />
+          {framed && (
+            <div className="fb-view-row">
+              <span>App shell</span>
+              <Switch label="Show the app shell" on={!shellOff} onChange={(on) => setShellOff(!on)} />
+            </div>
+          )}
           {!board && (
             <>
               <hr />

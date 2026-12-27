@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { shellPreviewKey, shellsStamp } from '../../shells';
+import { drawnSpec, shellPreviewKey, shellsStamp } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import type { Artifact, Kind, Run, Spec, StaleReason } from '../../types';
 import { viewPath } from '../../viewAddress';
@@ -156,7 +156,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const past = useAside(run, story.past);
   const artifacts = project!.artifacts;
   const cards = useMemo(() => {
-    const shell = shellsStamp(artifacts);
+    const shell = shellsStamp(artifacts, artifact);
     return cardsOf(run, artifact, past).map((c) => ({ ...c, mark: c.id === NOW ? itemDrawKey(artifact!.spec, shellPreviewKey(artifact!.spec, artifacts, kind)) : `${c.mark}-${shell}` }));
   }, [run, artifact, artifacts, past, kind]);
   const specOf = useSpecs(cards, artifact);
@@ -381,7 +381,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           {now && drawn && !done && <ExampleTools artifact={artifact!} example={example} again={story.again} />}
           {open && !combining && card?.state === 'ready' && at !== NOW && !card.away && (!question || act.picked(question.n) === at) && <Change key={`${run!.id}/${at}`} tag={card.tag} note={act.noteOf(at)} unsaved={act.unsaved(at)} save={(note) => act.note(at, note)} send={questions.length ? undefined : (text) => act.copyNotes(at, text)} />}
           {open && <Coming coming={coming} quiet={quiet} run={run!} cards={cards} />}
-          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} design={story.versions?.design} again={story.again} />}
+          {card && !done && <ItemDetails artifact={artifact} spec={specOf(card)} now={isCurrent(card, artifact, run?.id)} round={open} design={story.versions?.design} again={story.again} />}
         </About>,
         details,
       )}
@@ -407,7 +407,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         tools={card && (
           <>
             {parts && <IconButton label={spotOn ? 'Turn off Spotlight' : 'Spotlight the part in question'} icon={Focus} pressed={spotOn} onClick={() => setSpot(!spotOn)} />}
-            <ViewMenu kind={kind} board={board} setBoard={several ? (on) => {
+            <ViewMenu kind={kind} spec={artifact && (now ? artifact.spec : drawnSpec(artifact.spec, specOf(card)))} board={board} setBoard={several ? (on) => {
               setAim(null);
               setWide(on);
             } : undefined} />

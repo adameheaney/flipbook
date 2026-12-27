@@ -29,4 +29,11 @@ export function shellPreviewKey(spec: Spec, artifacts: Artifact[], kind: string)
   return `-s${shortHash(JSON.stringify([sh, s?.hasCode, s?.spec.approvedFrom, s?.spec.builtAgainst?.at]))}`;
 }
 
-export const shellsStamp = (artifacts: Artifact[]) => shortHash(JSON.stringify(shellsOf(artifacts).map((s) => [s.name, s.hasCode, s.spec.default, s.spec.approvedFrom, s.spec.builtAgainst?.at])));
+export const shellsStamp = (artifacts: Artifact[], scene?: Artifact) => shortHash(JSON.stringify([scene?.kind === 'page' ? [scene.spec.status, scene.spec.shell] : null, ...shellsOf(artifacts).map((s) => [s.name, s.hasCode, s.spec.default, s.spec.approvedFrom, s.spec.builtAgainst?.at])]));
+
+export function leavesShellOut(own: Spec, designed?: Spec | null): boolean {
+  const named = own.shell && typeof own.shell === 'object' && typeof own.shell.name === 'string';
+  return designed?.shell === 'none' && own.status === 'draft' && own.shell !== 'none' && !named;
+}
+
+export const drawnSpec = (own: Spec, designed?: Spec | null): Spec => (leavesShellOut(own, designed) ? { ...own, shell: 'none' } : own);

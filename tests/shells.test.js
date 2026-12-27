@@ -9,7 +9,7 @@ import * as K from '../server/kinds.js';
 import { shellSection, buildPrompt } from '../server/rounds/context.js';
 import { recordChecks } from '../server/rounds/generate.js';
 import * as AppKinds from '../src/kinds.ts';
-import { shellOf, defaultShellName } from '../src/shells.ts';
+import { shellOf, defaultShellName, drawnSpec, shellsStamp } from '../src/shells.ts';
 
 function shell(name, { code = `export const ${name} = ({ children }) => children;\n`, slots = [{ prop: 'current', options: ['home', 'settings'] }, { prop: 'title' }] } = {}) {
   S.createArtifact('shell', name);
@@ -77,6 +77,28 @@ describe('app shells in the store', () => {
     assert.equal(shellOf({ shell: 'none' }, artifacts), null);
     assert.deepEqual(shellOf({ shell: { name: 'BareShell', props: { title: 'X' } } }, artifacts), { name: 'BareShell', props: { title: 'X' }, chosen: true });
     assert.equal(shellOf({}, artifacts).chosen, false);
+  });
+
+  test('the app and the server agree on when an option is drawn with no shell', () => {
+    for (const status of ['draft', 'approved']) {
+      for (const own of [undefined, 'none', { props: { title: 'X' } }, { name: 'MainShell', props: {} }]) {
+        for (const designed of [undefined, 'none', { props: { title: 'Y' } }]) {
+          const app = drawnSpec({ status, shell: own }, { shell: designed }).shell === 'none';
+          assert.equal(app, S.keptShell(own, designed, status === 'draft') === 'none', JSON.stringify([status, own, designed]));
+        }
+      }
+    }
+  });
+
+  test('choosing another shell for a scene, or none, draws its options again', () => {
+    shell('MainShell');
+    scene('Settings');
+    const artifacts = S.listArtifacts();
+    const settings = artifacts.find((a) => a.name === 'Settings');
+    const stamp = (shellNow) => shellsStamp(artifacts, { ...settings, spec: { ...settings.spec, shell: shellNow } });
+    assert.notEqual(stamp(undefined), stamp('none'));
+    assert.notEqual(stamp('none'), stamp({ name: 'MainShell' }));
+    assert.equal(stamp('none'), stamp('none'));
   });
 
   test('a mockup of a scene is told its shell only once the shell has a design', () => {

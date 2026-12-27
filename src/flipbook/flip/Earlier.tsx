@@ -40,7 +40,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
   const list = story.versions?.versions;
   const artifacts = project!.artifacts;
   const cards = useMemo(() => {
-    const shell = shellsStamp(artifacts);
+    const shell = shellsStamp(artifacts, artifact);
     return versionCards(list ?? [], artifact, kind, name).map((c) => ({ ...c, mark: c.id === NOW ? itemDrawKey(artifact!.spec, shellPreviewKey(artifact!.spec, artifacts, kind)) : `${c.mark}-${shell}` }));
   }, [list, artifact, artifacts, kind, name]);
   const version = list?.find((v) => v.id === place.version);
@@ -118,7 +118,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
         </VersionDetails>,
         details,
       )}
-      <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
+      <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} spec={artifact?.spec} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
       <div className="fb-solo">
         <Pile {...shown} cards={cards} at={at} example={example} epoch={epoch} tokensOf={(c) => tokensOf(c.id)} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} />
         {part && (

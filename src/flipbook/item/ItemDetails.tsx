@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
-import { shellOf } from '../../shells';
+import { drawnSpec, leavesShellOut, shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
 import { whatChanged } from '../whatChanged';
 import { ChangeLines, Exact } from '../shell/PlainLines';
@@ -18,9 +18,9 @@ import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
-type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; design?: string; again: () => Promise<void> };
+type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; round?: boolean; design?: string; again: () => Promise<void> };
 
-export function ItemDetails({ artifact, spec, now, design, again }: Props) {
+export function ItemDetails({ artifact, spec, now, round = false, design, again }: Props) {
   const { api, live } = useTools();
   const { project } = useLive();
   const toAgent = useToAgent();
@@ -30,10 +30,11 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
   const uses = (spec?.uses?.components ?? []).filter((name) => artifacts.some((a) => a.kind === 'component' && a.name === name));
   if (!artifact) return <AboutIt noun="design" filled={uses.length > 0}><Uses names={uses} /></AboutIt>;
   const { kind, name } = artifact;
-  const rows = kind === 'page' ? shellRows(artifact.spec, artifacts) : [];
-  const shell = kind === 'page' ? shellOf(artifact.spec, artifacts) : null;
+  const seen = now ? artifact.spec : drawnSpec(artifact.spec, spec);
+  const rows = kind === 'page' ? shellRows(seen, artifacts).filter((r) => !r.follows || now || !leavesShellOut(artifact.spec, spec)) : [];
+  const shell = kind === 'page' ? shellOf(seen, artifacts) : null;
   const within = kind === 'component' ? usersOf(artifact, artifacts).filter((a) => a.kind === 'component') : kind === 'shell' ? usersOf(artifact, artifacts) : [];
-  const filled = Boolean((now && artifact.inApp) || (rows.length && (now || shell)) || uses.length || within.length);
+  const filled = Boolean((now && artifact.inApp) || (rows.length && !round && (now || shell)) || uses.length || within.length);
   const move = (row: ShellRow) =>
     doing('shell', async () => {
       const { step } = await api.put<{ step?: string }>('spec', { kind, name, spec: { shell: row.shell } });
@@ -46,8 +47,24 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
       await live.retry();
       back('Marked as fine', undoStep(step));
     });
+  const frame = rows.length > 0 && (now || round || shell) && (
+    <section>
+      <h3>App shell</h3>
+      {(now || round) && (
+        <Menu label="App shell" text={shell ? spoken(shell.name) : 'None'} disabled={busy === 'shell'} items={rows.map((r) => ({ id: r.id, label: r.id === 'none' ? 'None' : spoken(r.name), sub: r.id === 'none' ? 'A page with no frame' : r.follows ? 'The default. Follows it if you change it' : rows.some((o) => o.follows && o.name === r.name) ? 'Always this one, whatever the default is' : undefined, checked: r.on, run: () => !r.on && void move(r) }))} />
+      )}
+      {round && <p>For the whole scene: every option in this round, and the design you approve.</p>}
+      {shell && (
+        <div className="fb-side-switch">
+          <span>Hide it while I look</span>
+          <Switch label="Hide the app shell while I look" on={hidden} onChange={setHidden} />
+        </div>
+      )}
+    </section>
+  );
   return (
     <>
+      {round && frame}
       {now && artifact.stale.length > 0 && (
         <section>
           <h3>Worth another look</h3>
@@ -71,20 +88,7 @@ export function ItemDetails({ artifact, spec, now, design, again }: Props) {
             )}
           </section>
         )}
-        {rows.length > 0 && (now || shell) && (
-          <section>
-            <h3>App shell</h3>
-            {now && (
-              <Menu label="App shell" text={shell ? spoken(shell.name) : 'None'} disabled={busy === 'shell'} items={rows.map((r) => ({ id: r.id, label: r.id === 'none' ? 'None' : spoken(r.name), sub: r.id === 'none' ? 'A page with no frame' : r.follows ? 'The default. Follows it if you change it' : rows.some((o) => o.follows && o.name === r.name) ? 'Always this one, whatever the default is' : undefined, checked: r.on, run: () => !r.on && void move(r) }))} />
-            )}
-            {shell && (
-              <div className="fb-side-switch">
-                <span>Hide it while I look</span>
-                <Switch label="Hide the app shell while I look" on={hidden} onChange={setHidden} />
-              </div>
-            )}
-          </section>
-        )}
+        {!round && frame}
         <Uses names={uses} />
         <Links title={kind === 'shell' ? 'Scenes in it' : 'Used inside'} items={within} />
       </AboutIt>

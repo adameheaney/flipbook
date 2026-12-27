@@ -35,7 +35,7 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
   const design = story.versions?.design;
   const list = story.versions?.versions;
   const cards = useMemo(() => {
-    const shell = shellsStamp(artifacts);
+    const shell = shellsStamp(artifacts, artifact);
     return comparedCards(list ?? [], design, artifact, kind, name).map((c) => ({ ...c, mark: c.id === NOW ? itemDrawKey(artifact!.spec, shellPreviewKey(artifact!.spec, artifacts, kind)) : `${c.mark}-${shell}` }));
   }, [list, design, artifact, artifacts, kind, name]);
   const specOf = useSpecs(cards, artifact);
@@ -89,7 +89,7 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
       <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past('History')} about="Compared with its design" menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} onList={onList} tools={
         <>
           <Segments label="How to compare" value={way} onChange={(to: Way) => setWay(to)} options={[{ id: 'flip', label: 'Flip between them', icon: GalleryHorizontal }, { id: 'side', label: 'Side by side', icon: LayoutGrid }, { id: 'differences', label: 'Only the differences', icon: Blend }]} />
-          <ViewMenu kind={kind} one />
+          <ViewMenu kind={kind} spec={artifact?.spec} one />
         </>
       } />
       <div className="fb-solo">

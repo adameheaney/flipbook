@@ -61,6 +61,7 @@ Turn off **Single-key shortcuts** in **Settings**, **App**, and every key that w
 - In a high contrast (forced colors) theme, controls get outlines and what is selected gets the theme's highlight color. Color swatches keep their own colors.
 - When the computer asks for more contrast without such a theme, a ring marks the current room in the bar and the picked part of a control such as **Theme**. In light, the knob of a switch that is off gets one too.
 - In a very low window, such as at 400% zoom, a round scrolls as one page.
+- A click anywhere outside an open menu or box closes it, also on a design. That click does nothing else in the design.
 - The small label of a button stays while the pointer rests on it. Esc closes it. Until it closes, a design does not notice the pointer, so that Flipbook hears when it moves away.
 
 ## Setup

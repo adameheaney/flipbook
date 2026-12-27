@@ -55,7 +55,7 @@ function packageFolders(from) {
   }
 }
 
-async function styles({ file, app, flipbook, sassBefore, sassAliases }) {
+async function styles({ file, app, flipbook, sassBefore, sassAliases, postcssAt }) {
   const fromFile = locate(file);
   const fromApp = locate(path.join(app, 'package.json'));
   const firstOf = (names) => names.map((n) => path.join(app, n)).find((p) => fs.existsSync(p));
@@ -86,20 +86,31 @@ async function styles({ file, app, flipbook, sassBefore, sassAliases }) {
     return out.css;
   };
 
-  const tailwind3 = async (plugin) => {
-    const at = firstOf(['tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts']);
+  const tailwind3 = async (plugin, options) => {
+    const places = [app, ...(postcssAt ? [path.dirname(postcssAt)] : [])];
+    const names = typeof options?.config === 'string' ? [options.config] : ['tailwind.config.js', 'tailwind.config.cjs', 'tailwind.config.mjs', 'tailwind.config.ts'];
+    const looked = places.flatMap((dir) => names.map((name) => path.resolve(dir, name)));
+    for (const place of looked) deps.add(place);
+    const at = looked.find((place) => fs.existsSync(place));
     if (!at) return plugin();
-    deps.add(at);
+    const bases = [...new Set([app, ...(postcssAt && path.dirname(at) === path.dirname(postcssAt) ? [path.dirname(at)] : [])].map((dir) => path.normalize(dir)))];
     const loaded = (await loadPackage(fromApp('tailwindcss/loadConfig')))(at);
     const config = loaded.default ?? loaded;
     const listed = Array.isArray(config.content) ? config.content : (config.content?.files ?? []);
-    return plugin({ ...config, content: [...listed.map((c) => (typeof c === 'string' ? slash(path.resolve(app, c)) : c)), `${slash(flipbook)}/**/*.{tsx,jsx}`] });
+    return plugin({ ...config, content: [...new Set(listed.flatMap((c) => (typeof c === 'string' ? bases.map((dir) => slash(path.resolve(dir, c))) : [c]))), `${slash(flipbook)}/**/*.{tsx,jsx}`] });
   };
 
   const throughPostcss = async (css) => {
-    const at = firstOf(['postcss.config.js', 'postcss.config.mjs', 'postcss.config.cjs']);
+    const at = postcssAt;
     if (!at) return css;
     deps.add(at);
+    const fromConfig = (name) => {
+      try {
+        return locate(at)(name);
+      } catch {
+        return fromApp(name);
+      }
+    };
     const config = await load(at);
     const listed = Array.isArray(config.plugins) ? config.plugins.map((p) => (Array.isArray(p) ? p : [p, {}])) : Object.entries(config.plugins ?? {});
     const plugins = [];
@@ -109,8 +120,8 @@ async function styles({ file, app, flipbook, sassBefore, sassAliases }) {
         plugins.push(name);
         continue;
       }
-      const plugin = await loadPackage(fromApp(name));
-      if (name === 'tailwindcss') plugins.push(await tailwind3(plugin));
+      const plugin = await loadPackage(fromConfig(name));
+      if (name === 'tailwindcss') plugins.push(await tailwind3(plugin, options));
       else if (name === '@tailwindcss/postcss') {
         plugins.push(plugin({ base: app, ...options }));
         if (/@import\s+["']tailwindcss/.test(text)) text += `\n@source "${slash(path.relative(path.dirname(file), flipbook))}/**/*.tsx";\n`;
@@ -118,7 +129,7 @@ async function styles({ file, app, flipbook, sassBefore, sassAliases }) {
     }
     let postcss;
     try {
-      postcss = await loadPackage(fromApp('postcss'));
+      postcss = await loadPackage(fromConfig('postcss'));
     } catch {
       postcss = await loadPackage(locate(import.meta.filename)('postcss'));
     }
@@ -143,8 +154,10 @@ async function styles({ file, app, flipbook, sassBefore, sassAliases }) {
     return out;
   };
 
-  const viaVite = !firstOf(['postcss.config.js', 'postcss.config.mjs', 'postcss.config.cjs']) && TAILWIND4.test(fs.readFileSync(file, 'utf8')) && uses('@tailwindcss/vite');
-  const css = await (viaVite ? throughTailwindVite : throughPostcss)(/\.s[ac]ss$/i.test(file) ? await sassText() : fs.readFileSync(file, 'utf8'));
+  const inApp = postcssAt && path.dirname(postcssAt) === path.normalize(app);
+  const viaVite = !inApp && TAILWIND4.test(fs.readFileSync(file, 'utf8')) && uses('@tailwindcss/vite');
+  const text = /\.s[ac]ss$/i.test(file) ? await sassText() : fs.readFileSync(file, 'utf8');
+  const css = await throughPostcss(viaVite ? await throughTailwindVite(text) : text);
   return { css, deps: [...deps], dirs: [...dirs] };
 }
 

@@ -3,10 +3,11 @@ import path from 'node:path';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
-import { onceEach, readStamped, stampOf, stampRead, underFolder } from '../fileStamp.js';
+import { inFolder, onceEach, readStamped, stampOf, stampRead, underFolder } from '../fileStamp.js';
 import { scanForImports } from '../scan/scan.js';
 import { same, APP_ENV, appSetup } from './files.js';
-import { checkOwnSheet } from './ownFiles.js';
+import { checkOwnSheet, tailwindRuleIn } from './ownFiles.js';
+import { frontendFolders, frontendHome, reactFolders } from '../compile/packages.js';
 import { jsonIn, realPath, slash, within } from '../paths.js';
 
 export const STYLE = /\.(?:css|s[ac]ss)$/i;
@@ -44,9 +45,14 @@ function dirStamp(dir) {
 }
 
 const isOwn = (file, root) => Boolean(root) && (within(root, file) || within(realPath(root) ?? root, realPath(file) ?? file));
-export const packageRoot = (file, app, root) => {
-  if (isOwn(file, root) && !within(app, root)) return app;
-  for (let dir = path.dirname(isOwn(file, root) ? root : file); ; dir = path.dirname(dir)) {
+function throughOwn(dir, app, root) {
+  for (let at = dir; !same(at, app) && path.dirname(at) !== at; at = path.dirname(at)) if (isOwn(at, root)) return true;
+  return false;
+}
+const realStyle = (file, app, root) => (root && !isOwn(file, root) && within(app, root) && throughOwn(path.dirname(file), app, root) ? (realPath(file) ?? file) : file);
+export const packageRoot = (file, app, root, once = onceEach()) => {
+  if (isOwn(file, root)) return within(app, root) ? once(`style folder ${app}`, () => styleFolder(app, root, once)) : app;
+  for (let dir = path.dirname(realStyle(file, app, root)); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
     if (same(dir, app) || path.dirname(dir) === dir) return app;
   }
@@ -56,6 +62,114 @@ const hasTailwindVite = (dir) => {
   const { dependencies, devDependencies } = jsonIn(path.join(dir, 'package.json'));
   return '@tailwindcss/vite' in { ...dependencies, ...devDependencies };
 };
+
+const OTHER_POSTCSS = ['postcss.config.ts', 'postcss.config.mts', 'postcss.config.cts', 'postcss.config.json', ...['', '.json', '.yaml', '.yml', '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts'].map((end) => `.postcssrc${end}`)];
+const WORKSPACE_FILES = ['pnpm-workspace.yaml', 'lerna.json'];
+const has = (dir, name) => fs.existsSync(path.join(dir, name));
+const otherPostcss = (dir) => OTHER_POSTCSS.find((name) => has(dir, name)) ?? ('postcss' in jsonIn(path.join(dir, 'package.json')) ? 'postcss in package.json' : null);
+
+function foldersUp(from) {
+  const out = [from];
+  for (let dir = from; path.dirname(dir) !== dir; ) out.push((dir = path.dirname(dir)));
+  return out;
+}
+
+const VITE_CONFIGS = BUNDLER.filter((name) => name.startsWith('vite.'));
+const keyOf = (p) => p.key?.name ?? p.key?.value;
+function setsPostcss(file) {
+  let program;
+  try {
+    program = parseSync(file, fs.readFileSync(file, 'utf8')).program;
+  } catch {
+    return false;
+  }
+  const named = new Map();
+  const given = [];
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node.type === 'VariableDeclarator' && node.id?.name) named.set(node.id.name, node.init);
+    if (node.type === 'Property' && keyOf(node) === 'css') given.push(node.value);
+    for (const [key, value] of Object.entries(node)) if (key !== 'type') walk(value);
+  };
+  walk(program.body);
+  const plain = (node, left = 9) => {
+    if (!node || !left) return null;
+    if (node.type === 'Identifier') return plain(named.get(node.name), left - 1);
+    return node.expression ? plain(node.expression, left - 1) : node;
+  };
+  const textOf = (node) => (node?.type === 'TemplateLiteral' && !node.expressions.length ? node.quasis[0].value.cooked : node?.value);
+  const propsOf = (node, left = 9) => (left ? (plain(node)?.properties ?? []).flatMap((p) => (p.type === 'SpreadElement' ? propsOf(p.argument, left - 1) : [p])) : []);
+  return given.some((css) => propsOf(css).some((p) => keyOf(p) === 'postcss' || (keyOf(p) === 'transformer' && textOf(plain(p.value)) === 'lightningcss')));
+}
+const keepsToItself = (dir) => {
+  const { dependencies, devDependencies } = jsonIn(path.join(dir, 'package.json'));
+  if ('react-scripts' in { ...dependencies, ...devDependencies }) return true;
+  const config = VITE_CONFIGS.find((name) => has(dir, name));
+  return Boolean(config) && readStamped(path.join(dir, config), (file) => (setsPostcss(file) ? 'yes' : 'no'), 'sets css.postcss').value === 'yes';
+};
+
+function searchedFolders(from, app, root) {
+  if (keepsToItself(from)) return [from];
+  const up = foldersUp(from);
+  const { dependencies, devDependencies } = jsonIn(path.join(from, 'package.json'));
+  const git = up.findIndex((dir) => has(dir, '.git'));
+  const workspace = up.findIndex((dir) => WORKSPACE_FILES.some((name) => has(dir, name)) || Boolean(jsonIn(path.join(dir, 'package.json')).workspaces));
+  const around = Math.max(0, git < 0 ? workspace : workspace < 0 ? 0 : Math.min(workspace, git));
+  const top = 'vite' in { ...dependencies, ...devDependencies } ? around : Math.max(git < 0 ? around : git, up.findIndex((dir) => same(dir, app)));
+  const own = up.findIndex((dir, i) => i > 0 && isOwn(dir, root));
+  return up.slice(0, own < 0 ? top + 1 : Math.min(top + 1, own));
+}
+
+function postcssSearch(from, app, root) {
+  const folders = searchedFolders(from, app, root);
+  for (const dir of folders) {
+    const name = POSTCSS.find((n) => has(dir, n));
+    if (name) {
+      const file = path.join(dir, name);
+      const top = folders.at(-1);
+      const safe = !isOwn(file, root) && (same(dir, app) || within(realPath(top) ?? top, realPath(file) ?? file));
+      return { file: safe ? file : null };
+    }
+    const other = otherPostcss(dir);
+    if (other) return { file: null, other };
+  }
+  return { file: null };
+}
+export const postcssFor = (from, app, root) => postcssSearch(from, app, root).file;
+
+const readsStyles = (dir, app, root) => hasTailwindVite(dir) || postcssFor(dir, app, root) !== null;
+const ownSettings = (dir) => POSTCSS.some((name) => has(dir, name)) || hasTailwindVite(dir);
+const isFolder = (dir) => {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+};
+const inFront = (dir, app, root) => isFolder(dir) && within(realPath(app) ?? app, realPath(dir) ?? dir) && !throughOwn(dir, app, root);
+const homeOf = (root, once) => once(`frontend home ${root}`, () => frontendHome(root));
+const reactOf = (root, once) => once(`react folders ${root}`, () => reactFolders(root, () => true));
+function styleFolder(app, root, once = onceEach()) {
+  const home = homeOf(root, once);
+  if (home && inFront(home, app, root)) return readsStyles(home, app, root) ? home : app;
+  if (ownSettings(app)) return app;
+  return reactOf(root, once).find((dir) => ownSettings(dir) && inFront(dir, app, root)) ?? app;
+}
+
+const placesIn = (dir) => [...POSTCSS, ...OTHER_POSTCSS, ...VITE_CONFIGS, 'package.json', ...WORKSPACE_FILES].map((name) => path.join(dir, name));
+export const styleSettings = (app, root, home) => [...new Set([...[app, ...frontendFolders(root), ...(home ? [home] : [])].flatMap(appSettings), ...searchedFolders(app, app, root).flatMap(placesIn)])];
+
+function stampsAround(file, app, root, once) {
+  const used = once(`root ${path.dirname(file)}`, () => packageRoot(file, app, root, once));
+  const inside = isOwn(file, root) && within(app, root);
+  return once(`style places ${used} ${inside}`, () => {
+    const home = inside ? homeOf(root, once) : null;
+    const dirs = [...searchedFolders(used, app, root), ...(inside ? [app] : []), ...(home ? searchedFolders(home, app, root) : [])];
+    const others = inside && !home && !ownSettings(app) ? reactOf(root, once).flatMap((dir) => [inFolder(dir), path.join(dir, 'package.json')]) : [];
+    return [...new Set([...[...new Set(dirs)].flatMap(placesIn), ...others])].map((at) => [at, stampOf(at)]);
+  });
+}
 
 const helpers = new Map();
 let asked = 0;
@@ -119,11 +233,14 @@ function helper(cwd) {
     else w?.resolve(value);
     rest();
   });
-  child.on('exit', () => {
+  child.on('error', (err) => ended(err.message));
+  child.on('exit', () => ended(heard.split('\n').find((l) => /Error/.test(l)) || 'the style helper stopped'));
+  function ended(why) {
+    clearTimeout(made.idle);
     if (helpers.get(cwd) === made) helpers.delete(cwd);
-    for (const w of waiting.values()) w.reject(new Error(heard.split('\n').find((l) => /Error/.test(l)) || 'the style helper stopped'));
+    for (const w of waiting.values()) w.reject(new Error(why));
     waiting.clear();
-  });
+  }
   helpers.set(cwd, made);
   return made;
 }
@@ -151,8 +268,9 @@ export function appSettings(dir) {
   return [...out];
 }
 
-export function warmStyles(cwd) {
-  if (readsStyles(cwd)) helper(cwd).ask('warm', { app: cwd }).catch(() => {});
+export function warmStyles(app, root) {
+  const cwd = styleFolder(app, root);
+  if (readsStyles(cwd, app, root)) helper(cwd).ask('warm', { app: cwd }).catch(() => {});
 }
 
 const GLOB = /import\.meta\.glob\s*(?:<[^>]*>)?\(\s*(\[[^\]]*\]|['"`][^'"`]+['"`])/g;
@@ -229,21 +347,22 @@ function sassSetup(file, app, root) {
 const SETTINGS = /(?:config|preset|plugin|theme)[\w.-]*\.[cm]?[jt]s$/i;
 const made = new Map();
 const MOST_MADE = 600;
-export function compiled(job, file, { app, root, limit, once = onceEach() }) {
+export function compiled(job, named, { app, root, limit, once = onceEach() }) {
+  const file = realStyle(named, app, root);
   if (isOwn(file, root)) {
     if (job !== 'styles') throw new Error(`${slash(path.relative(root, file))} is styles written as code, which only the app's own files can be.`);
     checkOwnSheet(file, { app, root });
   }
   const dirAt = (dir) => once(`dir ${dir}`, () => dirStamp(dir));
-  const extra = job === 'styles' ? sassSetup(file, app, root) : {};
-  const key = JSON.stringify([job, file, root, extra]);
+  const cwd = packageRoot(file, app, root, once);
+  const extra = job === 'styles' ? { ...sassSetup(file, app, root), postcssAt: once(`postcss ${cwd}`, () => postcssFor(cwd, app, root)) } : {};
+  const key = JSON.stringify([job, file, root, cwd, extra]);
   const had = made.get(key);
   if (had && [...had.stamps].every(([f, at]) => stampOf(f) === at) && [...had.dirs].every(([d, at]) => dirAt(d) === at)) return had.job;
   const began = Date.now();
-  const cwd = packageRoot(file, app, root);
   if (had && [...had.stamps].some(([f, at]) => f !== file && SETTINGS.test(path.basename(f)) && stampOf(f) !== at)) retire(cwd);
   const entry = { stamps: new Map([[file, stampOf(file)]]), dirs: new Map() };
-  const before = new Map(job === 'styles' && readsStyles(cwd) ? [...new Set([app, cwd, root])].map((d) => [d, dirAt(d)]) : []);
+  const before = new Map(job === 'styles' && readsStyles(cwd, app, root) ? [...new Set([app, cwd, root])].map((d) => [d, dirAt(d)]) : []);
   entry.job = helper(cwd)
     .ask(job, { file, app: cwd, flipbook: root, ...extra }, limit)
     .then(
@@ -262,17 +381,27 @@ export function compiled(job, file, { app, root, limit, once = onceEach() }) {
   return entry.job;
 }
 
-const readsStyles = (dir) => POSTCSS.some((n) => fs.existsSync(path.join(dir, n))) || hasTailwindVite(dir);
 const needsHelper = (file, app, root, once) => {
   if (/\.s[ac]ss$/i.test(file)) return true;
-  const cwd = once(`root ${path.dirname(file)}`, () => packageRoot(file, app, root));
-  return once(`styles ${cwd}`, () => readsStyles(cwd));
+  const cwd = once(`root ${path.dirname(file)}`, () => packageRoot(file, app, root, once));
+  return once(`styles ${cwd}`, () => readsStyles(cwd, app, root));
 };
 
 export const isAppStyle = (file) => STYLE.test(file) && !MODULE_STYLE.test(file);
 
 export async function appStyleText(file, { app, root, limit, once = onceEach() }) {
-  if (needsHelper(file, app, root, once)) return compiled('styles', file, { app, root, limit, once });
+  const around = stampsAround(file, app, root, once);
+  if (needsHelper(file, app, root, once)) {
+    const got = await compiled('styles', file, { app, root, limit, once });
+    return { ...got, stamps: new Map([...around, ...got.stamps]) };
+  }
   const { value, stamp } = readStamped(file);
-  return { css: value, stamps: new Map([[file, stamp]]) };
+  const rule = isOwn(file, root) ? tailwindRuleIn(value) : null;
+  if (rule) {
+    const home = within(app, root) ? homeOf(root, once) : null;
+    const other = [...(home && inFront(home, app, root) ? [home] : []), packageRoot(file, app, root, once)].map((dir) => postcssSearch(dir, app, root).other).find(Boolean);
+    const why = other ? `the app's PostCSS settings (${other}) are in a form Flipbook does not read` : "there is no @tailwindcss/vite, and no postcss.config.js, .mjs or .cjs where the app's build tool looks for one";
+    throw new Error(`${slash(path.relative(root, file))} uses ${rule}, which the app's own Tailwind has to make, and Flipbook found no setup for it: ${why}. Write plain CSS. When the React app is in a folder inside this one, name that folder as "package" in the workspace's app/config.json.`);
+  }
+  return { css: value, stamps: new Map([...around, [file, stamp]]) };
 }

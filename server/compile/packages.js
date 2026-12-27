@@ -42,7 +42,9 @@ const foldersIn = (dir) => {
 const USUAL = ['frontend', 'client', 'web', 'app', 'ui'];
 const usual = (dir) => (USUAL.includes(path.basename(dir)) ? USUAL.indexOf(path.basename(dir)) : USUAL.length);
 
-export function frontendFolders(root) {
+export const frontendFolders = (root) => reactFolders(root, (dir) => fs.existsSync(path.join(dir, 'node_modules')));
+
+export function reactFolders(root, wanted) {
   const at = path.resolve(root);
   if (path.basename(at) !== DS_DIR) return [];
   const app = path.dirname(at);
@@ -53,7 +55,7 @@ export function frontendFolders(root) {
   }
   if (usesReact(app)) return [];
   const near = foldersIn(app);
-  const found = [...near, ...near.flatMap(foldersIn)].filter((dir) => fs.existsSync(path.join(dir, 'node_modules')) && usesReact(dir));
+  const found = [...near, ...near.flatMap(foldersIn)].filter((dir) => wanted(dir) && usesReact(dir));
   return found.sort((a, b) => usual(a) - usual(b) || a.localeCompare(b));
 }
 

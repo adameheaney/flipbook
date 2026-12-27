@@ -92,6 +92,16 @@ function sheetsNamed(name, dir, { app, root, resolver }) {
   return { beside, packed };
 }
 
+const NEEDS_TAILWIND = new Set(['apply', 'tailwind', 'theme', 'utility', 'variant', 'custom-variant']);
+export function tailwindRuleIn(text) {
+  try {
+    const name = readSheet(text).rules.find((rule) => NEEDS_TAILWIND.has(rule.name))?.name;
+    return name ? `@${name}` : null;
+  } catch {
+    return null;
+  }
+}
+
 const isFile = (at) => {
   try {
     return fs.statSync(at).isFile();

@@ -36,5 +36,5 @@ export function createAgentApp(store: Store) {
 }
 export type AgentAppStore = ReturnType<typeof createAgentApp>;
 
-export const agentLabel = (app: AgentApp | null) => (app ? `Open in ${app.name}` : 'Copy for your agent');
+export const agentLabel = (app: AgentApp | null) => (app ? `Copy and open in ${app.name}` : 'Copy for your agent');
 export const copiedLine = (app: AgentApp | null, then = '') => `Copied. Paste it in ${app ? app.name : 'your agent’s chat'}${then}`;

@@ -143,7 +143,7 @@ for (const [kind, section] of [['component', 'components'], ['page', 'pages'], [
     assert.equal(H.undo().did, 'Changed the product');
     assert.match(fs.readFileSync(path.join(theirs, 'Card.tsx'), 'utf8'), /theirs/);
     assert.equal(fs.existsSync(path.join(theirs, 'checks.json')), false);
-    fs.rmdirSync(inside(`${section}/Card`));
+    fs.unlinkSync(inside(`${section}/Card`));
     item(inside(`${section}/Card`), kind, 'Card');
     S.forget();
     assert.equal(S.getArtifact(kind, 'Card').name, 'Card');
@@ -159,7 +159,7 @@ test('a whole section that is a link to somewhere outside is named, and the rest
   assert.throws(() => S.createArtifact('component', 'New', ''), /components is a link to/);
   assert.deepEqual(fs.readdirSync(path.join(outside, 'components')), ['Card']);
   await H.track('Changed the product', () => S.saveProduct('# New\n'));
-  fs.rmdirSync(inside('components'));
+  fs.unlinkSync(inside('components'));
 });
 
 test('a round or an option of one that is a link to somewhere outside is not read or written', () => {

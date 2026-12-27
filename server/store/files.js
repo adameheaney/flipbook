@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { HttpError } from './root.js';
+import { HttpError, getRoot } from './root.js';
+import { writeWhole } from '../writeWhole.js';
 
 export const hash = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 10);
 
@@ -48,7 +49,7 @@ export function watchingFromNow(root) {
   watching(root, true);
 }
 
-const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history)|versions[\\/]+blobs)[\\/]+[^\\/]+$/;
+const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history|writing)|versions[\\/]+blobs)[\\/]+[^\\/]+$/;
 
 export function changed(root, rel, event = 'rename') {
   edits += 1;
@@ -220,7 +221,7 @@ export const wroteSince = (file, mark) => mark < writesFrom || (wrote.get(file) 
 
 export function writeText(file, text) {
   try {
-    fs.writeFileSync(file, text);
+    writeWhole(file, text, { root: getRoot() });
   } finally {
     if (wrote.size >= MAX_CACHED) {
       wrote.clear();
@@ -261,7 +262,8 @@ export function writeJson(file, value, { compact = false } = {}) {
 
 export function writeIfChanged(file, text) {
   if (readText(file) === text) return false;
-  writeText(file, text);
+  fs.writeFileSync(file, text);
+  forget(file);
   return true;
 }
 

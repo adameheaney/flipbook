@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appPublicFile, workspaceAsset } from '../compile/routes.js';
 import { dataUrlOf } from '../compile/css.js';
-import { fontFile } from '../fonts.js';
+import { fontBeside, fontFile, fontPlace } from '../fonts.js';
 
 export const MOST_FILE_BYTES = 20 * 1024 * 1024;
 const FILE = String.raw`\.(?:svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp4|webm)`;
@@ -66,13 +66,14 @@ export const neededFaces = (css, letters) => css.replace(FACE, (face) => {
 });
 
 export function inlineFonts(css, where, letters) {
-  const at = (url) => fontFile(url.slice('/api/fonts/'.length), where);
+  const under = (url) => url.slice('/api/fonts/'.length);
+  const at = (url) => fontFile(under(url), where);
   const imported = (url) => {
-    const file = at(url);
-    if (!file) return '';
-    return neededFaces(fs.readFileSync(file, 'utf8'), letters).replace(CSS_URL, (whole, _quote, rel) => {
-      const font = path.resolve(path.dirname(file), rel.replace(/[?#].*$/, ''));
-      return fs.existsSync(font) ? `url("${dataUrlOf(font)}")` : whole;
+    const place = fontPlace(under(url), where);
+    if (!place) return '';
+    return neededFaces(fs.readFileSync(place.file, 'utf8'), letters).replace(CSS_URL, (whole, _quote, rel) => {
+      const font = fontBeside(place, rel.trim().replace(/[?#].*$/, ''));
+      return font ? `url("${dataUrlOf(font)}")` : whole;
     });
   };
   return css.replace(FONT_IMPORT, (_whole, url) => imported(url)).replace(FONT_URL, (whole, url) => {

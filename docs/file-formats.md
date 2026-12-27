@@ -217,7 +217,7 @@ A round keeps each variant in `runs/<round>/<variant>/`, which Flipbook creates 
 
 ### app/, the connected app's setup
 
-With a folder connected, a design can import any of the app's own files as `"@app/<path from the app's folder>"`. `app/` in the workspace says how to draw them. `flipbook_guide` topic `"app"` explains each file with an example.
+With a folder connected, a design can import the app's own files as `"@app/<path from the app's folder>"`, except files that usually hold secrets (`.env`, keys, anything in `.git`), which nothing in a design can import, its packages included. In a design's own CSS modules `@plugin` and `@config` are refused, and so are `@import`, `@reference` and `@source` that lead outside the app or to such a file (a package goes by its name, without `..`). A `@source` or `source()` names a folder, or a pattern that ends with the kind of file, such as `src/**/*.tsx`; one that could match such a file, such as `src/*`, is refused. So is a `sourceMappingURL` comment that is not a `data:` one. When the app's own style tools make them, write `@import "path"` or `@import url(path)`, and after it only `layer`, `supports`, `source`, `theme`, `prefix` or a media query: other forms, `data:` addresses and a sheet with an unclosed quote, comment or bracket are refused. A design imports only code, `.css`, `.json`, `.txt`, pictures, fonts and videos, and `import.meta.glob` in a design lists only files of the workspace. `app/` in the workspace says how to draw them. `flipbook_guide` topic `"app"` explains each file with an example.
 
 | File | Meaning |
 | --- | --- |

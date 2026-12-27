@@ -7,6 +7,7 @@ import * as H from './history/history.js';
 import * as V from './versions.js';
 import { ITEM_KINDS, dirOf } from './kinds.js';
 import { removeInside, staysIn } from './paths.js';
+import { clearParts } from './writeWhole.js';
 import { cleanable, removeRound, removeVariants } from './rounds/dropped.js';
 import { unusedImages } from './board.js';
 
@@ -168,7 +169,8 @@ export async function usage() {
     else if (r.startsWith('runs/.blobs/')) {
       const hash = /^([0-9a-f]{64})\.gz$/.exec(name)?.[1];
       add(hash && historyBlobs.has(hash) ? 'history' : 'scratch', bytes);
-    } else if (r.startsWith('runs/')) add(LEFTOVER_FILES.includes(name) || r.split('/')[2] === 'images' ? 'scratch' : 'rounds', bytes);
+    } else if (r.startsWith('runs/.writing/')) add('scratch', bytes);
+    else if (r.startsWith('runs/')) add(LEFTOVER_FILES.includes(name) || r.split('/')[2] === 'images' ? 'scratch' : 'rounds', bytes);
     else add('system', bytes);
   }
   const plan = cleanupPlan(sizes);
@@ -250,6 +252,7 @@ export async function cleanup() {
   }
   for (const name of plan.act.blobs) B.removeBlob(name);
   V.sweep();
+  clearParts(S.getRoot());
   for (const dir of plan.act.views) {
     removeInside(S.getRoot(), dir);
     S.forget();

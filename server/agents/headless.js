@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { HttpError } from '../store.js';
+import { SECRET_FOLDERS, SECRET_NAMES } from '../scan/safeRead.js';
 
 const LINE_MAX = 4 * 1024 * 1024;
 
-export const SECRETS = ['**/.env', '**/.env.*', '**/*.pem', '**/*.key'];
+export const SECRETS = SECRET_NAMES.map((name) => `**/${name}`);
+export const claudeKeepsFrom = [...SECRETS, ...SECRET_FOLDERS.map((name) => `**/${name}/**`)].map((p) => `Read(${p})`).join(',');
 
 export function agentEnv(env) {
   if (!env.CLAUDECODE) return env;
@@ -48,7 +50,7 @@ const CLAUDE = {
     '--tools', 'Read,Glob,Grep,Edit,Write',
     '--permission-mode', 'dontAsk',
     '--allowedTools', `Read,Glob,Grep,Edit(${folder}/**),Write(${folder}/**)`,
-    '--disallowedTools', SECRETS.map((s) => `Read(${s})`).join(','),
+    '--disallowedTools', claudeKeepsFrom,
     '--model', model,
     ...(session ? ['--resume', session] : []),
   ],

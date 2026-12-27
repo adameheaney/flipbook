@@ -54,6 +54,7 @@ describe('topicOf', () => {
   test('ignores the undo log under runs/.history, which every edit in the app writes', () => {
     assert.equal(topicOf('runs/.history/index.json'), null);
     assert.equal(topicOf('runs\\.history\\abc.json'), null);
+    assert.equal(topicOf('runs\\.writing\\1.a.part'), null);
     assert.equal(topicOf('runs/r1/run.json'), 'runs');
   });
 });
@@ -151,6 +152,30 @@ for (const forcePoll of [false, true]) {
       await wait(500);
       assert.deepEqual(rec.events, []);
       S.compileTokens();
+    });
+
+    test('a file Flipbook replaces sends its own topic, once', async () => {
+      S.init();
+      S.createArtifact('component', 'Whole');
+      put('components/Whole/Whole.css', '.a {}');
+      put('components/Whole/checks.json', {});
+      await rec.next();
+      const raw = structuredClone(TOKENS);
+      raw.color.bg.$value = forcePoll ? '#0000cc' : '#0000dd';
+      const file = (name) => path.join(ROOT, 'components/Whole', name);
+      for (const [topic, change] of [
+        ['tokens', () => S.saveTokens(raw)],
+        ['artifacts', () => S.writeText(file('Whole.css'), '.b {}')],
+        ['artifacts', () => S.saveSpec('component', 'Whole', { ...S.getArtifact('component', 'Whole').spec, description: 'New words' })],
+        ['checks', () => S.writeText(file('checks.json'), '{"at":1}')],
+        ['standards', () => S.saveStandards([])],
+      ]) {
+        const from = rec.events.length;
+        change();
+        await rec.next();
+        assert.deepEqual(rec.events.slice(from), [[topic]]);
+      }
+      assert.equal(S.readText(file('Whole.css')), '.b {}');
     });
 
     test('a burst of changes becomes one event', async () => {

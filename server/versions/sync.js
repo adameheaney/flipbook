@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
 import { ITEM_KINDS } from '../kinds.js';
-import { damaged, DIRS, FOUNDATIONS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, sweep, parse, readIndex, writeIndex, byId } from './files.js';
+import { damaged, DIRS, FOUNDATIONS, SINGLE_FILE, NAME_RE, recentDecisions, isItem, checkKind, base, kindDir, itemDir, indexFile, exists, current, bookkeeping, hashFiles, store, filesOf, wholeFilesOf, heldIn, refuseHeld, sweep, parse, readIndex, writeIndex, byId } from './files.js';
 import { clip, changesBetween, tokensUnder, inWords, summarize } from './changes.js';
 import { kebab } from '../text.js';
 import { besideAppImports } from '../appImports.js';
@@ -206,28 +206,35 @@ function moveVersions(kind, from, to, rewrite) {
   const src = itemDir(kind, from);
   const dest = itemDir(kind, to);
   if (!exists(src) || exists(dest)) return false;
+  refuseHeld(kind, from);
   const index = readIndex(kind, from);
+  const called = (f) => (f.startsWith(`${from}.`) ? `${to}${f.slice(from.length)}` : f);
+  for (const v of index?.versions ?? []) {
+    const { files, lost } = wholeFilesOf(v);
+    const next = {};
+    for (const [f, text] of Object.entries(files)) {
+      if (f === 'spec.json') next[f] = JSON.stringify({ ...parse(text, {}), name: to }, null, 2) + '\n';
+      else next[called(f)] = /\.(tsx?|jsx?|css)$/.test(f) ? rewrite(text, from, to) : text;
+    }
+    v.files = { ...store(next), ...Object.fromEntries(Object.entries(lost).map(([f, hash]) => [called(f), hash])) };
+    v.hash = hashFiles(kind, next);
+    v.changes = (v.changes || []).map((c) => c.replace(new RegExp(` (to|in|from) ${from}$`), ` $1 ${to}`));
+  }
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.renameSync(src, dest);
   for (const dir of [src, dest]) S.forgetTree(dir);
   if (!index) return true;
+  index.names = [...new Set([...(index.names || [from]), from, to])];
+  try {
+    writeIndex(kind, to, index);
+  } catch (e) {
+    fs.renameSync(dest, src);
+    for (const dir of [src, dest]) S.forgetTree(dir);
+    throw e;
+  }
   const shown = path.join(base(), '.view', DIRS[kind], from);
   removeInside(S.getRoot(), shown);
   S.forgetTree(shown);
-  for (const v of index.versions) {
-    const files = filesOf(v);
-    const next = {};
-    for (const [f, text] of Object.entries(files)) {
-      const file = f.startsWith(`${from}.`) ? `${to}${f.slice(from.length)}` : f;
-      if (f === 'spec.json') next[file] = JSON.stringify({ ...parse(text, {}), name: to }, null, 2) + '\n';
-      else next[file] = /\.(tsx?|jsx?|css)$/.test(f) ? rewrite(text, from, to) : text;
-    }
-    v.files = store(next);
-    v.hash = hashFiles(kind, next);
-    v.changes = (v.changes || []).map((c) => c.replace(new RegExp(` (to|in|from) ${from}$`), ` $1 ${to}`));
-  }
-  index.names = [...new Set([...(index.names || [from]), from, to])];
-  writeIndex(kind, to, index);
   sweep();
   return true;
 }
@@ -274,7 +281,7 @@ export function maybeKept(kind, name) {
 }
 
 function adopt(kind, name, files) {
-  if (!isItem(kind) || exists(itemDir(kind, name))) return;
+  if (!isItem(kind) || exists(itemDir(kind, name))) return true;
   let siblings = [];
   try {
     siblings = fs.readdirSync(kindDir(kind));
@@ -285,7 +292,8 @@ function adopt(kind, name, files) {
     const index = readIndex(kind, other);
     if (!index || !(index.names || []).includes(name)) continue;
     if (exists(path.join(S.artifactDir(kind, other), 'spec.json'))) continue;
-    if (moveVersions(kind, other, name, renameInCode)) return;
+    if (heldIn(index)) return false;
+    if (moveVersions(kind, other, name, renameInCode)) return true;
   }
   const trashed = trashDir(kind, name);
   const index = S.readJson(path.join(trashed, 'index.json'), null);
@@ -294,6 +302,7 @@ function adopt(kind, name, files) {
     fs.renameSync(trashed, itemDir(kind, name));
     for (const dir of [trashed, itemDir(kind, name)]) S.forgetTree(dir);
   }
+  return true;
 }
 
 const isVersionOf = (kind, version, hash) => version.hash === hash || hashFiles(kind, filesOf(version)) === hash;
@@ -359,7 +368,7 @@ function syncNow(kind, name) {
   const files = current(kind, name);
   if (!files) return readIndex(kind, name);
   if (maybeKept(kind, name)) return null;
-  adopt(kind, name, files);
+  if (!adopt(kind, name, files)) return null;
   let index = readIndex(kind, name);
   if (!index && exists(indexFile(kind, name))) return null;
   if (!index) {

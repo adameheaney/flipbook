@@ -441,7 +441,7 @@ function write(changes, side, { stop = true } = {}) {
       if (folder !== root && fs.existsSync(folder) && !fs.readdirSync(folder).length) fs.rmdirSync(folder);
     } else {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, text.startsWith(BINARY) ? Buffer.from(text.slice(BINARY.length), 'base64') : text);
+      S.writeText(file, text.startsWith(BINARY) ? Buffer.from(text.slice(BINARY.length), 'base64') : text);
     }
     if (rel === 'product.md' || rel === 'design-brief.md' || rel === 'design-guide.md') S.noteMarkdown(file);
   }

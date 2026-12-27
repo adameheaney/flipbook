@@ -97,6 +97,7 @@ describe('a comment on an element', () => {
     assert.equal(only().state, 'working');
     assert.deepEqual(flag(args, '--allowedTools').split(',').slice(3), [`Edit(runs/${RUN}/a/**)`, `Write(runs/${RUN}/a/**)`]);
     assert.equal(flag(args, '--tools'), 'Read,Glob,Grep,Edit,Write');
+    for (const secret of ['.env', '.npmrc', '.git-credentials', 'id_ed25519', '.git/**']) assert.ok(flag(args, '--disallowedTools').split(',').includes(`Read(**/${secret})`), secret);
     assert.equal(flag(args, '--model'), 'sonnet');
     for (const name of ['--restricted', '--strict-mcp-config']) assert.ok(args.includes(name));
     assert.match(options.input, /Say Add to cart/);
@@ -377,7 +378,7 @@ describe('which agent and model', () => {
     const limits = args.find((a) => a.startsWith('permissions.flipbook.filesystem='));
     assert.match(limits, /':root'='read'/);
     assert.deepEqual([...limits.matchAll(/'([^']+)'='write'/g)].map((m) => path.resolve(options.cwd, m[1])), [path.resolve(S.variantDir(RUN, 'a'))]);
-    assert.match(limits, /'\*\*\/\.env'='deny'/);
+    for (const secret of ['.env', '.npmrc', '.git-credentials', 'id_ed25519']) assert.ok(limits.includes(`'**/${secret}'='deny'`), secret);
     assert.equal(path.resolve(flag(args, '-C')), path.resolve(options.cwd));
     for (const word of ['web_search=disabled', 'approval_policy=never', 'permissions.flipbook.network.enabled=false', '--ignore-user-config']) assert.ok(args.includes(word), word);
     assert.ok(canPass(args));

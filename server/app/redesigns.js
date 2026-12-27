@@ -19,8 +19,8 @@ export function replacedFrom(text, name, { app, root }) {
   const file = given ? resolveFile(path.join(app, ...slash(given).split('/'))) : null;
   const rel = file ? slash(path.relative(app, file)) : '';
   const standIn = file && !rel.startsWith('..') ? standInFor(file, { app, root }) : null;
-  if (file && !standIn && !rel.startsWith('..') && !isSecret(file) && !/\.[cm]?[jt]sx?$/.test(file)) return { error: `${rel} is not a React file, so there is no code to start from. Give it a stand-in first (flipbook_guide topic "app"), then start this round again.` };
-  if (!file || rel.startsWith('..') || isSecret(file)) return { error: `"${given}" is not a component file in the connected app. Give its path from the app's folder, such as src/ui/Button.tsx, and #ExportName when the export is not called ${name}.` };
+  if (file && !standIn && !rel.startsWith('..') && !isSecret(file, app) && !/\.[cm]?[jt]sx?$/.test(file)) return { error: `${rel} is not a React file, so there is no code to start from. Give it a stand-in first (flipbook_guide topic "app"), then start this round again.` };
+  if (!file || rel.startsWith('..') || isSecret(file, app)) return { error: `"${given}" is not a component file in the connected app. Give its path from the app's folder, such as src/ui/Button.tsx, and #ExportName when the export is not called ${name}.` };
   const code = fs.readFileSync(standIn ?? file, 'utf8');
   const has = (n) => (n === 'default' ? /\bexport\s+default\b|\bas\s+default\b/.test(code) : namedExport(code, n));
   const name1 = wanted || (has(name) ? name : has('default') ? 'default' : '');

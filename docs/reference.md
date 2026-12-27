@@ -66,7 +66,9 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         anew if its module address changed, and the CSS each preview needs is asked again.
                         Thumbnails draw nearest to the view first (src/preview/drawQueue.ts), one after another for up to 8 ms of
                         an animation frame and then on in the next, all at once while the tab is hidden; rendered-check frames and a preview you work in draw at once.
-                        A thumbnail in view starts at once. One up to 320 px outside its list (nearOptions in
+                        While a design you opened is loading, thumbnails wait to load theirs, up to 1.5 s
+                        (src/preview/openedFirst.ts), so it does not share the server and the browser's connections with them.
+                        Otherwise a thumbnail in view starts at once. One up to 320 px outside its list (nearOptions in
                         src/nearView.ts) starts as soon as none in view is waiting (src/ahead.ts), so it is ready when
                         it is scrolled to.
                         A thumbnail tells its design the person asked for less motion (src/preview/stillMotion.ts), so an
@@ -203,7 +205,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         origin the views are served at. It needs no Vite: /api/compiled and /api/load-problem answer
                         from its compiler, and when the compiler finds that changed files touch designs it compiled,
                         the events stream sends {"compiled":{"files":[...]}} with the workspace paths of those
-                        designs' entries.
+                        designs' entries. At start, and when another workspace opens, it also begins the scan of the app's
+                        code (libraryReady in app/library.js), so the first screen that lists the app's components has less to wait for.
   viteFlipbook.js         The Vite plugin that mounts createFlipbook in the dev server. workspacePlugin.js stays a plugin
                         of its own.
   api.js                Routes under /api, including the /api/events stream and /api/compiled?entry=<workspace path or
@@ -462,7 +465,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     library.js          The app's components on the Components page: which there are, linking them, and going back to
                         the app's own after a redesign.
   scan/                 Reading the app's code.
-    scan.js             scanRepo(repo): what the app's code is made of, without running it. It reads as the list of
+    scan.js             scanRepo(repo): what the app's code is made of, without running it. scanSoon(repo) makes the
+                        first scan in a worker (scanWorker.js), so previews are answered meanwhile; if the worker fails,
+                        scanRepo scans directly. It reads as the list of
                         steps, each in a file: walk.js the files, resolve.js import paths, entryStyles.js the stylesheets
                         the entry files import, readModules.js and
                         analyze.js each file (candidates.js, routeSpecs.js, switches.js, shadows.js and tops.js are

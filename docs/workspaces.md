@@ -100,6 +100,6 @@ About a third of a second after the last change, the open tabs hear of it once, 
 
 - An open design that reads a changed file is compiled again, and it redraws only when what it compiles to is different. A design that does not compile is tried again after any change. Other designs are left alone.
 - The items are read again, so a redesign whose original changed in the app is marked, and Flipbook looks for checks that are due, in the [background checker](briefs-and-checks.md#background-checks).
-- The app's component list is scanned again the next time something asks for it, such as the Components list or your agent. A scan of a large app takes a few seconds.
+- The app's component list is scanned again the next time something asks for it, such as the Components list or your agent. A scan of a large app takes a few seconds. The scan at start runs beside the server, so designs draw meanwhile.
 
 On Windows and macOS one system watcher covers the whole folder. On Linux Flipbook watches each folder that is not left out, up to 5,000. Every three seconds it checks that the folder is still the one it is watching: when the folder is gone it waits, and when it is back it watches again and tells the open tabs that anything may have changed.

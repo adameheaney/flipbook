@@ -25,7 +25,6 @@ function Designs({ shown, data, wall, kind, find = '' }: ListProps & { wall: Wal
   const { failures } = useTools();
   const failed = useSyncExternalStore(failures.subscribe, failures.all);
   const all = itemsOf(data, kind);
-  const scenes = kind === 'page';
   const has = (a: Artifact) => spoken(a.name).toLowerCase().includes(find.trim().toLowerCase());
   const torn = [...all.waiting, ...all.rest].filter((a) => a.hasCode && isBroken(failed.get(a.dir)) && has(a)).sort((a, b) => a.name.localeCompare(b.name));
   const waiting = all.waiting.filter((a) => has(a) && !torn.includes(a));
@@ -35,9 +34,9 @@ function Designs({ shown, data, wall, kind, find = '' }: ListProps & { wall: Wal
   return (
     <>
       {torn.length > 0 && <Group title="Needs fixing" count={torn.length}>{tiles(torn)}</Group>}
-      {waiting.length > 0 && <Group title={scenes ? 'In play' : 'Waiting for you'} count={waiting.length}>{tiles(waiting)}</Group>}
+      {waiting.length > 0 && <Group title="Waiting for you" count={waiting.length}>{tiles(waiting)}</Group>}
       {librarySections(rest).filter((s) => s.items.length).map(({ id, label, items }) => {
-        const title = label || (scenes ? 'Resting' : waiting.length || torn.length ? 'Everything else' : undefined);
+        const title = label || (waiting.length || torn.length ? 'Everything else' : undefined);
         return <Group key={id} title={title} count={title ? items.length : undefined}>{tiles(items)}</Group>;
       })}
     </>

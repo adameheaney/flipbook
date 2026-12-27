@@ -279,7 +279,11 @@ test('an approved design waits until the app has it, and only when an app is con
   assert.equal(builtState(item(from), null), null);
   assert.equal(builtState(item(from, 'page'), APP), 'waiting');
   assert.equal(builtState(item({ ...from, builtInApp: { file: 'src/App.jsx', why: 'x' } }, 'page'), APP), 'built');
-  assert.equal(builtState(item({}), APP), null, 'a shell written from the app\'s parts');
+  assert.equal(builtState(item({}, 'shell'), APP), 'parts', 'a shell written from the app\'s parts');
+  assert.equal(builtState(item(from, 'shell'), APP), 'waiting');
+  assert.equal(builtState(item({}, 'page'), APP), null, 'an approved design with no record of where it came from');
+  assert.equal(builtState(item({ ...from, replaces: { file: 'src/App.jsx', export: 'App' } }), APP), 'waiting', 'an approved redesign');
+  assert.equal(builtState(item({ status: 'draft' }), APP), null);
   const linked = (file) => builtState(item({ link: { file, export: 'A' } }), APP);
   put('src/A.vue', '<template><b /></template>\n');
   assert.deepEqual([linked('src/App.jsx'), linked('src/A.vue'), linked('src/No.jsx')], ['live', 'standIn', 'gone']);

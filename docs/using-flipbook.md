@@ -122,7 +122,9 @@ Without Claude Code or Codex connected, or when a pick is a **layout** to design
 
 ## Scenes
 
-A scene is a whole page of your product with real content. The list shows a live picture of each: **Needs fixing** for those that cannot be drawn, **In play** for those with a round waiting, then the rest, under your groups if you made any.
+A scene is a whole page of your product with real content. The list shows a live picture of each: **Needs fixing** for those that cannot be drawn, **Waiting for you** for those with a round waiting, then the rest, under your groups if you made any.
+
+Beside each name is its [stage](#the-stage-of-a-design).
 
 - **Show them all** spreads the pictures over the window.
 - **New scene** takes what you need in words and copies it for your agent as a request to design a new scene in Flipbook.
@@ -131,7 +133,7 @@ A scene is a whole page of your product with real content. The list shows a live
 
 System has three tabs: **Components**, **App shells** and [**Tokens**](#system-tokens). A component is a piece you use again, such as a button. An app shell is the frame around your scenes, such as the header and the menu.
 
-Both lists work like Scenes, with **Waiting for you** in place of **In play**. Components also has **New component** and **Find a component**. When something changed in a linked app, a notice at the top says so. **Bring up to date** updates the components that changed. When components are only new in the app or gone from it, the notice has **Sync with your app** instead, which opens the same window as the round arrows.
+Both lists work like Scenes, except that a [stage](#the-stage-of-a-design) shows only for a design that is **Designing** or **Not built**, since most of a linked app’s components are in it already. Components also has **New component** and **Find a component**. When something changed in a linked app, a notice at the top says so. **Bring up to date** updates the components that changed. When components are only new in the app or gone from it, the notice has **Sync with your app** instead, which opens the same window as the round arrows.
 
 **Sync with your app**, the round arrows at the top of System, brings in what your app has and Flipbook lacks. It is also in **Settings**, **Workspace** and in Search, whenever the workspace is an app's folder.
 
@@ -157,6 +159,18 @@ Both lists work like Scenes, with **Waiting for you** in place of **In play**. C
 It changes that option only. When what you ask for sits in an approved component, the option is styled around it, or the agent says so. Several comments can wait at once: those on one option run one after another, those on different options up to three at a time. The pictures at the bottom show how many comments each option has. **Approve** waits until every change in the round is finished, and approving deletes the comments left in the round. When an element is gone, or the option cannot be drawn, its pin waits in the top left corner.
 
 Without Claude Code or Codex connected, the card has **Copy for your agent** instead (or **Open in** and your agent's app), to paste in your agent's chat. The agent and its model are in [Settings](#settings), and what a run may do is in [Use your own agent](use-your-own-agent.md#comments-on-an-element).
+
+## The stage of a design
+
+A small chip says how far a scene, a component or an app shell is. It is beside the name in the lists and wherever else its picture stands with its name, and next to the title on its own page, also while you look at one of its rounds or earlier versions. Point at it to read why:
+
+- **Designing**: it has a round that is not approved or dismissed yet. The chip says whether the round is waiting for you or still being drawn. This comes first, also when your app already has an earlier design of it.
+- **Not built**: you approved it, and your app doesn’t have it yet. A new look you approved for one of your app’s own components is **Not built** until your agent builds it. It also says this when your app no longer has the file.
+- **In the app**: your app has it. It is drawn from the app’s own file or its stand-in, your agent recorded it as built, or it is an app shell written from the app’s own parts.
+
+Where there is little room, as beside a component’s small picture or in a narrow window, only the icon shows: a pencil, a hammer or a check mark. When no app is linked, only **Designing** shows. A design has no stage when it has no round and nothing approved, or when nothing says where its approved design came from, such as files you wrote by hand.
+
+Flipbook looks at whether the app’s file is there, not at what is in it. A design you built yourself stays **Not built** until your agent records it as built.
 
 ## Looking at a design
 
@@ -188,7 +202,7 @@ The side panel has what applies to the design in view, with the controls first:
 **About this scene** (or component, or app shell), at the end, is folded until you open it:
 
 - **App shell** chooses which shell a scene sits in. **Hide it while I look** hides the shell for now.
-- **In your app** says whether an approved design is **Live from your app**, and from which file, or **Not built yet**. It also says when your app no longer has the file, when a component that is not React is drawn from its stand-in, and when a scene is **Built in your app** but stays as it was designed, because its page could not be split into a part Flipbook can draw. It shows only when an app is connected. Older designs that you already built say **Not built yet** until your agent links them. **Compare with the design** opens the [comparison](#compare-with-the-design).
+- **In your app** says whether an approved design is **Live from your app**, and from which file, or **Not built yet**. It also says when your app no longer has the file, when a component that is not React is drawn from its stand-in, and when a scene is **Built in your app** but stays as it was designed, because its page could not be split into a part Flipbook can draw. An app shell your agent wrote for the app says **Written from your app’s own parts**. It shows only when an app is connected. Older approved designs that you already built say **Not built yet** until your agent links them. **Compare with the design** opens the [comparison](#compare-with-the-design).
 - **Built from**, **Used inside** and **Scenes in it** link to related designs.
 
 **Hide panel** closes the side panel, and **Show panel** brings it back.

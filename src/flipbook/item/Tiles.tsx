@@ -7,7 +7,7 @@ import { itemDrawKey } from '../../tokenShowcase';
 import { addressOf, itemPlace } from '../shell/address';
 import { useLive, useTools } from '../shell/context';
 import { spoken, waitingRounds } from '../shell/places';
-import { Dot } from '../ui';
+import { StageChip } from './StageChip';
 
 const EMPTY: Card = { id: '', tag: '', name: '', idea: '', state: 'cut', dir: '', mark: '', away: '', error: '' };
 
@@ -33,7 +33,7 @@ export function Tiles({ items, current, onOpen }: { items: Artifact[]; current: 
             <Thumb card={faceOf(a, run)} kind={a.kind} name={a.name} tokens={tokens.hash} example={examplesOf(a.spec)[0]?.id ?? ''} paper={paper === 'dark' ? 'dark' : 'light'} />
             <span>
               <b>{spoken(a.name)}</b>
-              {run && <Dot label="Waiting for you" />}
+              <StageChip artifact={a} inList />
             </span>
           </a>
         );

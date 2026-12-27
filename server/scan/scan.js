@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { safeRead } from './safeRead.js';
 import { readModules } from './readModules.js';
 import { moduleLinks } from './links.js';
@@ -35,10 +36,54 @@ function ofTheApp(mod, cands, props) {
 }
 
 const cache = new Map();
+const scanning = new Map();
 
 export function clearScanCache() {
+  for (const { stop } of scanning.values()) stop();
   cache.clear();
+  scanning.clear();
   statCache.clear();
+}
+
+export function scanFresh(key) {
+  const { stamp, places } = treeStamps(key);
+  return { value: computeScan(key), stamp, places };
+}
+
+const keep = (key, { value, stamp, places }) => cache.set(key, { at: Date.now(), placesAt: Date.now(), value, stamp, places });
+
+function inWorker(key) {
+  const worker = new Worker(new URL('./scanWorker.js', import.meta.url), { workerData: key });
+  worker.unref();
+  const stop = () => void worker.terminate();
+  const done = new Promise((resolve) => {
+    worker.once('message', (made) => {
+      stop();
+      resolve(made);
+    });
+    worker.once('error', () => resolve(null));
+    worker.once('exit', () => resolve(null));
+  });
+  return { done, stop };
+}
+
+export function scanSoon(repo, begin = inWorker) {
+  if (!repo) return Promise.resolve();
+  const key = path.resolve(repo);
+  if (cache.has(key)) return Promise.resolve();
+  const had = scanning.get(key);
+  if (had) return had.kept;
+  const { done, stop } = begin(key);
+  const mine = { stop };
+  mine.kept = done.then((made) => {
+    if (scanning.get(key) !== mine) return;
+    scanning.delete(key);
+    if (!made || cache.has(key)) return;
+    statCache.clear();
+    keep(key, made);
+  });
+  scanning.set(key, mine);
+  return mine.kept;
 }
 
 export function scanRepo(repo) {
@@ -52,7 +97,7 @@ export function scanRepo(repo) {
     return hit.value;
   }
   const value = computeScan(key);
-  cache.set(key, { at: Date.now(), placesAt: Date.now(), value, stamp, places });
+  keep(key, { value, stamp, places });
   return value;
 }
 

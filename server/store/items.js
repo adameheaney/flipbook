@@ -5,7 +5,7 @@ import { redesigns } from '../app/redesigns.js';
 import { getRoot, repoRoot, HttpError } from './root.js';
 import { getTokens, resolvedTokens, assertTokensReadable, usedTokenNames } from './tokens.js';
 import { KIND_DIR, NAME_RE, checkName, checkNewName, checkKind, artifactDir } from './names.js';
-import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, earlierCodeHashes } from './files.js';
+import { hash, readText, jsonEntry, readJsonShared, readJson, writeJson, listDir, readCode, codeHash, earlierCodeHashes, refuseOutside, checkFoldersIn } from './files.js';
 import { isObject, refuseUnreadable, specRel } from './unreadable.js';
 import { standardsFor, standardHash } from './rules.js';
 import { approvedWith, componentHashes, dependenciesOf, drawnRecord, partsChangedUnder, partsOf } from './drawn.js';
@@ -192,6 +192,7 @@ export function getArtifact(kind, name, shells, { shared = false } = {}) {
 
 export function listArtifacts() {
   const out = [];
+  for (const kind of Object.keys(KIND_DIR)) checkFoldersIn(path.join(getRoot(), KIND_DIR[kind]));
   const shells = shellIndex();
   for (const kind of Object.keys(KIND_DIR)) {
     const base = path.join(getRoot(), KIND_DIR[kind]);
@@ -238,6 +239,7 @@ export function setGroup(kind, name, value) {
 export function createArtifact(kind, name, description) {
   checkNewName(name);
   const dir = artifactDir(kind, name);
+  refuseOutside(dir);
   if (fs.existsSync(path.join(dir, 'spec.json'))) throw new HttpError(409, `${name} already exists.`);
   saveSpec(kind, name, {
     status: 'draft',

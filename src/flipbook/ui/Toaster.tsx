@@ -31,6 +31,13 @@ export function Toaster({ toasts }: { toasts: Toasts }) {
   const [last, setLast] = useState(t);
   if (t && t !== last) setLast(t);
   const seen = t ?? last;
+  const words = useRef<HTMLSpanElement>(null);
+  const [long, setLong] = useState(0);
+  const key = seen?.key;
+  useLayoutEffect(() => {
+    const el = words.current;
+    if (el && key && el.offsetHeight > 2.5 * parseFloat(getComputedStyle(el).lineHeight)) setLong(key);
+  }, [key]);
   const dialog = useSyncExternalStore(topDialog.subscribe, topDialog.get);
   const [all, setAll] = useState('');
   const cameFrom = useRef<HTMLElement | null>(null);
@@ -59,7 +66,7 @@ export function Toaster({ toasts }: { toasts: Toasts }) {
         >
           <div className="fb-toast-heard" role="status">{t && <span key={t.key}>{heardOf(t)}</span>}</div>
           {seen && (
-            <div key={seen.key} className="fb-toast" data-bad={seen.bad || undefined} data-detail={Boolean(seen.detail) || undefined} data-gone={!t || undefined} inert={!t} onTransitionEnd={(e) => !t && e.target === e.currentTarget && setLast(null)}>
+            <div key={seen.key} className="fb-toast" data-bad={seen.bad || undefined} data-detail={Boolean(seen.detail) || undefined} data-long={(!seen.detail && Boolean(seen.action) && long === seen.key) || undefined} data-gone={!t || undefined} inert={!t} onTransitionEnd={(e) => !t && e.target === e.currentTarget && setLast(null)}>
               {seen.bad && <TriangleAlert aria-hidden />}
               {seen.detail ? (
                 <div className="fb-toast-words">
@@ -67,7 +74,7 @@ export function Toaster({ toasts }: { toasts: Toasts }) {
                   <Detail text={seen.detail} seeAll={() => seeAll(seen.detail!)} />
                 </div>
               ) : (
-                <span>{seen.text}</span>
+                <span ref={words}>{seen.text}</span>
               )}
               {seen.action && (
                 <button

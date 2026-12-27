@@ -42,7 +42,7 @@ export function CleanUp({ open, usage, load, onClose }: { open: boolean; usage: 
         </>
       }
     >
-      <p>{some ? 'These go for good. Approved designs, their versions and anything Undo needs stay.' : 'Options you don’t pick and rounds you dismiss show up here once Undo doesn’t need them any more.'}</p>
+      <p>{some ? 'These go for good. Approved designs, their versions and anything Undo needs stay.' : 'Options you don’t pick, rounds you dismiss and the versions of designs you delete show up here once Undo doesn’t need them any more.'}</p>
       {some && <Sizes rows={usage.cleanup.items} />}
       <details className="fb-sizes-all">
         <summary>All {sizeOf(usage.total)} on this computer</summary>

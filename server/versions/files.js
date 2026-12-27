@@ -180,10 +180,13 @@ const isGone = (file) => {
 export const damaged = (kind, name) => S.problemIn(S.versionsRel(checkKind(kind), name), S.isVersions);
 export const refuseDamaged = (kind, name) => S.refuseUnreadable(S.versionsRel(checkKind(kind), name), S.isVersions);
 
-function allIndexes() {
+export const trashDir = (kind, folder) => path.join(base(), '.trash', DIRS[checkKind(kind)], S.checkName(folder));
+
+function allIndexes(without = []) {
   const out = [];
   let whole = true;
   const take = (file) => {
+    if (without.includes(path.dirname(file))) return;
     const entry = S.jsonEntry(file);
     if (entry?.ok && S.isVersions(entry.value)) out.push(entry.value);
     else if (entry || !isGone(file)) whole = false;
@@ -201,8 +204,18 @@ function allIndexes() {
   return whole ? out : null;
 }
 
-export function sweep({ dryRun = false } = {}) {
-  const indexes = allIndexes();
+export function deletedLists() {
+  if (!allIndexes()) return [];
+  return ITEM_KINDS.flatMap((kind) =>
+    (namesIn(path.join(base(), '.trash', DIRS[kind])) ?? []).map((folder) => {
+      const dir = trashDir(kind, folder);
+      return { dir, items: [S.deletedName(folder), ...(S.readJson(path.join(dir, 'index.json'), null)?.names || [])].map((name) => `${DIRS[kind]}/${name}`) };
+    }),
+  ).filter(({ dir }) => staysIn(S.getRoot(), dir));
+}
+
+export function sweep({ dryRun = false, without = [] } = {}) {
+  const indexes = allIndexes(without);
   if (!indexes) return { removed: 0, bytes: 0 };
   const used = new Set();
   for (const index of indexes) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));

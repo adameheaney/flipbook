@@ -530,6 +530,7 @@ const folderEmpty = (dir) => !fs.existsSync(dir) || !fs.readdirSync(dir).some((n
 export function finishAgentVariant(runId, variantId, { notes } = {}) {
   const { run, v } = writableVariant(runId, variantId);
   const dir = S.variantDir(run.id, v.id);
+  S.refuseOutside(dir);
   const folder = dir.split(path.sep).join('/');
   if (folderEmpty(dir)) throw new S.HttpError(400, `The folder ${folder} is empty. Nothing was saved: write ${run.name}.tsx, ${run.name}.demo.tsx, ${run.name}.css and spec.json there, then call flipbook_write_variant again.`);
   const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !IGNORED_ENTRY.test(e.name));

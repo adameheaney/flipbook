@@ -34,6 +34,7 @@ export function putText(text, root = S.getRoot()) {
   const value = String(text);
   const hash = sha(value);
   const file = textFile(hash, root);
+  S.refuseOutside(file);
   if (!fs.existsSync(file)) writeAtomic(file, zlib.gzipSync(value));
   keep(hash, value);
   return hash;
@@ -41,6 +42,7 @@ export function putText(text, root = S.getRoot()) {
 
 export function getText(hash, root = S.getRoot()) {
   if (!HASH_RE.test(String(hash || ''))) return null;
+  if (S.linkOutside(textFile(hash, root))) return null;
   if (texts.has(hash)) return texts.get(hash);
   try {
     return keep(hash, zlib.gunzipSync(fs.readFileSync(textFile(hash, root))).toString('utf8'));
@@ -50,6 +52,7 @@ export function getText(hash, root = S.getRoot()) {
 }
 
 export function listBlobs(root = S.getRoot()) {
+  if (S.linkOutside(blobDir(root))) return [];
   let names = [];
   try {
     names = fs.readdirSync(blobDir(root));
@@ -71,7 +74,7 @@ export function listBlobs(root = S.getRoot()) {
 }
 
 export function removeBlob(name, root = S.getRoot()) {
-  if (!/^[0-9a-f]{64}\.[a-z]+(\.[\w.]+\.tmp)?$/.test(name)) return false;
+  if (!/^[0-9a-f]{64}\.[a-z]+(\.[\w.]+\.tmp)?$/.test(name) || S.linkOutside(blobDir(root), { fresh: true })) return false;
   fs.rmSync(path.join(blobDir(root), name), { force: true });
   texts.delete(name.slice(0, 64));
   return true;

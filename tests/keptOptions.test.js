@@ -474,7 +474,7 @@ describe('Clean up', () => {
 });
 
 describe('what the agent did in between is never undone or erased', () => {
-  const outside = refusal(/changed since, outside the undo history/);
+  const outside = refusal(/ changed (?:after it|since), so nothing was changed/);
 
   test('Undo of a restore, and of a dismissal, is refused once the round was decided', async () => {
     round('r1');

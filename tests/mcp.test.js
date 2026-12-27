@@ -14,6 +14,7 @@ import { answer, mcpMiddleware } from '../server/mcp/server.js';
 import { TOOLS } from '../server/mcp/tools.js';
 import * as V from '../server/versions.js';
 import { HEADLESS_SHOT } from '../server/mcp/guide.js';
+import { setHost } from '../server/host.js';
 import { setSelection, getSelection, setAgentEvents, openInAppConfirmed, setChecker } from '../server/mcp/agentState.js';
 
 before(async () => {
@@ -125,7 +126,12 @@ describe('the tools', () => {
     const said = textOf(stub);
     assert.match(said, /inside these approved scenes that use Stub[^"]*: Door\. Start no scene round/);
     assert.doesNotMatch(textOf(door), /inScenes/);
-    for (const r of [stub, door]) fs.rmSync(path.join(ROOT, 'runs', jsonOf(r).runId), { recursive: true });
+    assert.doesNotMatch(said, /flipbook_screenshot in:/, 'only where Flipbook can take pictures');
+    const off = setHost({ shoot: async () => ({}) });
+    const again = await call('flipbook_start_round', { kind: 'component', name: 'Stub', brief: 'Smaller.', count: 1, fromCurrent: true });
+    off();
+    assert.match(jsonOf(again).inScenes, /To see one yourself, give flipbook_screenshot in: "Door"\.$/);
+    for (const r of [stub, door, again]) fs.rmSync(path.join(ROOT, 'runs', jsonOf(r).runId), { recursive: true });
     for (const d of ['components/Stub', 'pages/Door']) fs.rmSync(path.join(ROOT, d), { recursive: true });
   });
 

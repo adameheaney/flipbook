@@ -2,8 +2,8 @@ import path from 'node:path';
 import { nounOf } from '../kinds.js';
 import { isPlainName } from '../paths.js';
 import { getRoot, HttpError } from './root.js';
-import { forget, heldShut, jsonEntry, listDir, readText } from './files.js';
-import { KIND_DIR, NAME_RE, RUN_RE } from './names.js';
+import { forget, heldShut, jsonEntry, linkOutside, linkSaid, listDir, readText } from './files.js';
+import { KIND_DIR, NAME_RE, RUN_RE, VARIANT_ID_RE } from './names.js';
 
 export const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
@@ -50,6 +50,8 @@ function readsNow(text, sound) {
 
 export function problemIn(rel, sound = isObject) {
   const file = path.join(getRoot(), ...rel.split('/'));
+  const link = linkOutside(file);
+  if (link) return { file: rel, error: linkSaid(link), link: true };
   const entry = jsonEntry(file);
   if (!entry || (entry.ok && sound(entry.value))) return null;
   const text = readText(file);
@@ -70,7 +72,9 @@ export const specRel = (kind, name) => `${KIND_DIR[kind]}/${name}/spec.json`;
 export const runRel = (id) => `runs/${id}/run.json`;
 
 export const versionsRel = (kind, name) => `versions/${KIND_DIR[kind] ? `${KIND_DIR[kind]}/${name}` : kind}/index.json`;
-export const trashedRel = (kind, name) => `versions/.trash/${KIND_DIR[kind]}/${name}/index.json`;
+export const trashedRel = (kind, folder) => `versions/.trash/${KIND_DIR[kind]}/${folder}/index.json`;
+const SET_ASIDE = /Deleted\d{17,}$/;
+export const deletedName = (folder) => folder.replace(SET_ASIDE, '');
 export const UNDO_REL = 'runs/.history/index.json';
 export const VERSION_ID = /^v[1-9][0-9]{0,5}$/;
 const HASH = /^[0-9a-f]{64}$/;
@@ -86,16 +90,27 @@ export function unreadableFiles() {
     const problem = problemIn(rel, sound);
     if (problem && !(mayBeEmpty && !readText(path.join(getRoot(), rel))?.trim())) out.push({ ...problem, what });
   };
+  const lookAtFolder = (rel, what) => {
+    const link = linkOutside(path.join(getRoot(), ...rel.split('/')));
+    if (link) out.push({ file: rel, error: linkSaid(link), link: true, what });
+  };
   look('tokens.json', 'the tokens', isObject, true);
   look('standards.json', 'the rules', Array.isArray, true);
   look('board.json', 'the mood board', (x) => Array.isArray(x?.pins), true);
   for (const kind of Object.keys(KIND_DIR)) {
+    lookAtFolder(KIND_DIR[kind], `the ${KIND_DIR[kind]} folder`);
     for (const name of listDir(path.join(getRoot(), KIND_DIR[kind]))) if (NAME_RE.test(name)) look(specRel(kind, name), `the ${nounOf(kind)} ${name}`);
     for (const name of listDir(path.join(getRoot(), 'versions', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(versionsRel(kind, name), `the list of versions of the ${nounOf(kind)} ${name}`, isVersions);
-    for (const name of listDir(path.join(getRoot(), 'versions', '.trash', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(trashedRel(kind, name), `the list of versions of the deleted ${nounOf(kind)} ${name}`, isVersions);
+    for (const name of listDir(path.join(getRoot(), 'versions', '.trash', KIND_DIR[kind]))) if (NAME_RE.test(name)) look(trashedRel(kind, name), `the list of versions of the deleted ${nounOf(kind)} ${deletedName(name)}`, isVersions);
   }
   for (const kind of ['tokens', 'rules', 'product', 'design-brief']) look(versionsRel(kind), `the list of versions of the ${kind.replace('-', ' ')}`, isVersions);
   look(UNDO_REL, 'the Undo history', isUndo);
-  for (const id of listDir(path.join(getRoot(), 'runs'))) if (RUN_RE.test(id)) look(runRel(id), 'a round', isRound);
+  lookAtFolder('runs', 'the runs folder');
+  for (const id of listDir(path.join(getRoot(), 'runs'))) {
+    if (!RUN_RE.test(id)) continue;
+    look(runRel(id), 'a round', isRound);
+    const run = jsonEntry(path.join(getRoot(), 'runs', id, 'run.json'))?.value;
+    if (isRound(run)) for (const v of run.variants ?? []) if (VARIANT_ID_RE.test(v.id)) lookAtFolder(`runs/${id}/${v.id}`, 'an option of a round');
+  }
   return out;
 }

@@ -20,7 +20,7 @@ import { cleanFlavors, findDirection, variantCount, allDirections, MAX_FLAVORS }
 import { cleanDecisions, decisionsSummary, isDecisionRound, approveRefusal } from '../rounds/decisions.js';
 import { ANSWER_LIMIT, sizeOf, fitParts, joinParts } from './answerSize.js';
 import { entryLine, tokenManual, manual } from './guide.js';
-import { inApp } from '../host.js';
+import { canShoot, inApp } from '../host.js';
 import { scenesWith } from '../versions/tried.js';
 import { notDrawing, notOpen, openFlipbook, reloadIt, viewUrl, kindOf, ok, fail, folderWord } from './kit.js';
 import { tunedFor, withNote, withTuning } from './selection.js';
@@ -197,7 +197,7 @@ function inScenes(name) {
   const scenes = scenesWith(name);
   if (!scenes.length) return {};
   const said = scenes.length > 6 ? `${scenes.slice(0, 6).join(', ')} and ${scenes.length - 6} more` : scenes.join(', ');
-  return { inScenes: `This round's page shows the person each ready option inside these approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.` };
+  return { inScenes: `This round's page shows the person each ready option inside these approved scenes that use ${name}, next to how they look now, and changes nothing: ${said}. Start no scene round just to preview it there.${canShoot() ? ` To see one yourself, give flipbook_screenshot in: "${scenes[0]}".` : ''}` };
 }
 
 const roundViews = (run) => run.variants.filter((v) => v.status === 'ready').map((v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.id }));

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getRoot, HttpError } from './root.js';
 import { checkRunId } from './names.js';
-import { hash, listDir, readJson, writeJson, writeText } from './files.js';
+import { hash, listDir, readJson, refuseOutside, writeJson, writeText } from './files.js';
 
 const folder = () => path.join(getRoot(), 'runs', '.comments');
 const fileOf = (runId) => path.join(folder(), `${checkRunId(runId)}.json`);
@@ -25,6 +25,7 @@ function dropOrphans() {
 
 export function saveComments(runId, comments) {
   const file = fileOf(runId);
+  refuseOutside(file);
   if (comments.length) writeJson(file, { comments }, { compact: true });
   else fs.rmSync(file, { force: true });
   dropOrphans();
@@ -34,11 +35,13 @@ const HIDDEN = /^\./;
 const filesIn = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && !HIDDEN.test(e.name)).map((e) => e.name).sort();
 
 export function readFolderWhole(dir) {
+  refuseOutside(dir);
   return Object.fromEntries(filesIn(dir).map((name) => [name, fs.readFileSync(path.join(dir, name), 'utf8')]));
 }
 
 export function writeFolderWhole(dir, files) {
   if (!fs.existsSync(dir)) return;
+  refuseOutside(dir);
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) if (!Object.hasOwn(files, e.name)) fs.rmSync(path.join(dir, e.name), { recursive: true, force: true });
   for (const [name, text] of Object.entries(files)) writeText(path.join(dir, name), text);
 }

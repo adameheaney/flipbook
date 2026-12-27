@@ -40,8 +40,8 @@ test('the spec is read from the same place the preview reads it', () => {
 });
 
 test('only a picked version\'s own folder is kept from ?dir=', () => {
-  for (const dir of ['versions/.view/components/Button/v3', 'versions/.view/pages/Checkout/v12', 'versions/.view/shells/AppFrame/v1']) assert.equal(keptDir(dir), dir);
-  for (const dir of ['', null, undefined, 'versions/components/Button/.view/v3', 'versions/.view/tokens/v3', 'versions/.view/components/button/v3', 'versions/.view/components/Button/v3/../../x', 'runs/r1/a', 'versions/.view/components/Button/latest']) assert.equal(keptDir(dir), '', String(dir));
+  for (const dir of ['versions/.view/components/Button/v3', 'versions/.view/pages/Checkout/v12', 'versions/.view/shells/AppFrame/v1', 'versions/.view/tried/20261226120000-card/1a/pages/Home']) assert.equal(keptDir(dir), dir);
+  for (const dir of ['', null, undefined, 'versions/components/Button/.view/v3', 'versions/.view/tokens/v3', 'versions/.view/components/button/v3', 'versions/.view/components/Button/v3/../../x', 'runs/r1/a', 'versions/.view/components/Button/latest', 'versions/.view/tried/r1/a/components/Card', 'versions/.view/tried/r1/a/pages/../x', 'versions/.view/tried/../a/pages/Home']) assert.equal(keptDir(dir), '', String(dir));
 });
 
 test('the components a design uses are read from its imports', () => {

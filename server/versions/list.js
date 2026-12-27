@@ -204,6 +204,7 @@ export function restore(kind, name, id, { part = 'all' } = {}) {
   else if (kind === 'design-brief') S.saveDesignBrief(files['design-brief.md'] ?? '');
   else {
     const dest = S.artifactDir(kind, name);
+    S.refuseOutside(dest);
     const now = S.readJson(path.join(dest, 'spec.json'), null);
     if (!now) throw new S.HttpError(404, `${name} not found.`);
     const { 'spec.json': _spec, ...code } = files;
@@ -226,6 +227,7 @@ function restoreLook(kind, name, index, version) {
   if (!lookRestorable(version, byId(index, index.head))) throw new S.HttpError(400, `Only the look of version ${version.n} cannot be restored: it takes other props than the current design, or its look is already the current one.`);
   const files = filesOf(version);
   const dest = S.artifactDir(kind, name);
+  S.refuseOutside(dest);
   const now = S.readJson(path.join(dest, 'spec.json'), null);
   if (!now) throw new S.HttpError(404, `${name} not found.`);
   const { 'spec.json': _spec, ...code } = files;

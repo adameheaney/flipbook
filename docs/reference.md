@@ -322,7 +322,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     files.js            The index and blobs of each item's versions.
     tried.js            An option of a component laid out inside the approved scenes that use it.
     changes.js          What changed between two versions, in words.
-    sync.js             Comparing the files with the last version and adding one; renaming and removing.
+    sync.js             Comparing the files with the last version and adding one; renaming and removing,
+                        with the history of every deleted item set aside in versions/.trash/.
     list.js             Listing, naming, comparing and restoring versions.
   history/              Undo and Redo.
     history.js          The undo history: one labeled step per change you make in Flipbook (never your agent's), the
@@ -501,7 +502,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `state=<id>` | Only that example or state, by its id in `spec.json`. By default every one. |
 | `shell=0` | A scene without its app shell. |
 | `tune=<knob>:<value>;...` | Draw with those knobs tuned, by knob id (as **Tune** sets them). |
-| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. |
+| `dir=versions/.view/<components\|pages\|shells>/<Name>/<version id>` | That version instead of the approved design. Not with a round. `flipbook_library` with `built` gives it for the design an item was built from, when Flipbook runs in a browser. For a scene it can also be `versions/.view/tried/<round>/<variant>/pages/<Name>`: the scene with that variant of a component in it, which `flipbook_screenshot` draws with `in`. |
 | `state=<n>` or `state=sample` | A variant of a tokens round: only that entry of the showcase, by its number, or only the sample sheet. By default the whole showcase, then the sheet. Of the other options, a tokens round takes `theme`, `width` and `live=0`. |
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 

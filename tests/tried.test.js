@@ -6,6 +6,9 @@ import path from 'node:path';
 import * as S from '../server/store.js';
 import * as St from '../server/storage.js';
 import { inScenesSaid } from '../src/flipbook/flip/found.ts';
+import { setHost } from '../server/host.js';
+import { callTool } from '../server/mcp/tools.js';
+import { setSelection } from '../server/mcp/agentState.js';
 import { scenesWith, triedFilesAt, triedScenes } from '../server/versions/tried.js';
 
 const uses = (names) => names.map((n) => `import { ${n} } from '@ds/${n}/${n}';\n`).join('');
@@ -118,6 +121,51 @@ describe('an option of a component inside the approved scenes that use it', () =
     assert.deepEqual(scenesWith('Card'), ['Week']);
     put('components/Card/spec.json', { name: 'Card', kind: 'component', status: 'approved', replaces: { file: 'src/Card.tsx', export: 'Card' } });
     assert.deepEqual(scenesWith('Card'), []);
+  });
+
+  test('flipbook_screenshot draws an option inside a scene, with the scene\'s examples', async () => {
+    put('pages/Home/spec.json', { name: 'Home', kind: 'page', status: 'approved', examples: [{ id: 'empty', label: 'Empty' }] });
+    const asked = [];
+    const off = setHost({ shoot: async (what) => (asked.push(what), what.shots ? { heights: [500], errors: [''], images: ['AA'], places: [[0]] } : { height: 900, images: ['AA'] }) });
+    const send = async (args) => {
+      const out = await callTool('flipbook_screenshot', { kind: 'component', name: 'Card', runId: RUN, variant: 'a', in: 'Home', ...args });
+      return { text: out.content[0].text, error: Boolean(out.isError) };
+    };
+    try {
+      const dir = `versions/.view/tried/${RUN}/a/pages/Home`;
+      const drawn = await send({ theme: 'dark', state: 'empty' });
+      assert.match(drawn.text, /^Card, variant a, in the scene Home, dark, 1440px wide\./);
+      assert.equal(asked[0].path, `/view/scenes/Home?theme=dark&width=1440&state=empty&live=0&dir=${encodeURIComponent(dir)}`);
+      assert.match(file(`${dir}/../../components/Card`, 'Card.tsx'), /option/);
+      assert.match((await send({ shots: [{ state: 'empty', width: 390 }] })).text, /^Card, variant a, in the scene Home\. Picture 1/);
+      assert.equal(asked[1].shots[0].path, `/view/scenes/Home?width=390&state=empty&live=0&dir=${encodeURIComponent(dir)}`);
+      put(`runs/${RUN}/a/spec.json`, { name: 'Card', kind: 'component', knobs: [{ id: 'gap', label: 'Gap', type: 'range', min: 0, max: 40, step: 1, default: 8, unit: 'px' }] });
+      setSelection({ tuned: [{ runId: RUN, variant: 'a', knobs: { gap: 12 } }] });
+      assert.match((await send({})).text, /^Card, variant a \(without the person's tuning, which approving keeps\), in the scene Home/);
+      setSelection({ tuned: [{ runId: RUN, variant: 'a', knobs: { gap: 8 } }] });
+      assert.match((await send({})).text, /^Card, variant a, in/);
+      setSelection({});
+      const drawings = asked.length;
+      for (const [args, said] of [
+        [{ in: 'Plain' }, /Plain is not an approved scene that can show Card\. These can: Home, Week\./],
+        [{ in: 'Draft' }, /Draft is not an approved scene/],
+        [{ state: 'open' }, /Home has no example or state open\. It has default, empty\./],
+        [{ runId: undefined, variant: undefined }, /in is for a variant of a component round/],
+        [{ kind: 'scene', name: 'Home' }, /in is for a variant of a component round/],
+        [{ kind: 'tokens' }, /in is for a variant of a component, not for tokens/],
+        [{ variant: 'b' }, /no variant b/],
+      ]) {
+        const out = await send(args);
+        assert.ok(out.error);
+        assert.match(out.text, said);
+      }
+      option('x', 'generating');
+      assert.match((await send({})).text, /not finished yet/);
+      assert.equal(asked.length, drawings);
+    } finally {
+      off();
+      setSelection({});
+    }
   });
 
   test('Clean up removes it once the round is decided', async () => {

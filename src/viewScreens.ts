@@ -41,7 +41,7 @@ export function filesUrl(dir: string, name: string): string {
   return `/api/files?kind=${kindOfDirPath(dir) || 'component'}&name=${encodeURIComponent(name)}`;
 }
 
-const PICKED_DIR = /^versions\/\.view\/(components|pages|shells)\/[A-Z][A-Za-z0-9]*\/v[0-9]+$/;
+const PICKED_DIR = /^versions\/\.view\/(?:(?:components|pages|shells)\/[A-Z][A-Za-z0-9]*\/v[0-9]+|tried\/[a-z0-9-]+\/[a-z0-9]+\/pages\/[A-Z][A-Za-z0-9]*)$/;
 
 export function keptDir(value: string | null | undefined): string {
   const dir = String(value || '');

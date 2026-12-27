@@ -229,7 +229,7 @@ function renameVariants(run, name, to, others) {
     } catch {
       continue;
     }
-    if (!fs.existsSync(dir)) continue;
+    if (!fs.existsSync(dir) || S.linkOutside(dir)) continue;
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!e.isFile()) continue;
       const full = path.join(dir, e.name);
@@ -271,7 +271,7 @@ function variantDirsOf(run) {
     if (!v) continue;
     try {
       const dir = S.variantDir(run.id, v.id);
-      if (fs.existsSync(dir)) out.push(dir);
+      if (fs.existsSync(dir) && !S.linkOutside(dir)) out.push(dir);
     } catch {
     }
   }

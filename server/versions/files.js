@@ -104,11 +104,39 @@ export function filesOf(version) {
   return out;
 }
 
+export function wholeFilesOf(version) {
+  const files = {};
+  const lost = {};
+  let held = null;
+  for (const [f, hash] of Object.entries(version?.files || {})) {
+    const file = blobFile(hash, f);
+    let text = S.readText(file);
+    if (text === null && !isGone(file)) {
+      S.heldShut(file);
+      S.forget(file);
+      text = S.readText(file);
+      if (text === null && !isGone(file)) held ??= file;
+    }
+    if (text !== null) files[f] = text;
+    else lost[f] = hash;
+  }
+  return { files, lost, held };
+}
+
+export const heldIn = (index) => index?.versions.map((v) => wholeFilesOf(v).held).find(Boolean) ?? null;
+
+export function refuseHeld(kind, name) {
+  refuseDamaged(kind, name);
+  const index = readIndex(kind, name);
+  const held = index ? heldIn(index) : exists(indexFile(kind, name)) ? indexFile(kind, name) : null;
+  if (held) throw new S.HttpError(409, `${path.relative(S.getRoot(), held).replaceAll('\\', '/')} cannot be opened right now, and it belongs to a version of ${name}. Nothing was renamed. Close the program that uses the file, then try again.`);
+}
+
 export function ignoreViews() {
   const ignore = path.join(base(), '.gitignore');
   if (exists(ignore)) return;
   fs.mkdirSync(base(), { recursive: true });
-  fs.writeFileSync(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
+  S.writeText(ignore, '# Versions laid out as folders for the mockups. Rebuilt from blobs/ when needed.\n.view/\n');
 }
 
 export function materialize(kind, name, version) {

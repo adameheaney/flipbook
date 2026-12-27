@@ -4,6 +4,7 @@ import { ITEM_KINDS, dirOf } from '../kinds.js';
 import { DATA_DIR, EARLIER_DATA_DIR, configDir } from '../brand.js';
 import { PROJECT } from '../packagePaths.js';
 import { samePath, within } from '../paths.js';
+import { clearParts, partsFolder, writeWhole } from '../writeWhole.js';
 
 export const DEFAULT_ROOT = path.resolve(PROJECT, process.env.FLIPBOOK_WORKSPACE || 'workspace');
 export const DS_DIR = DATA_DIR;
@@ -71,8 +72,7 @@ export function readConfig() {
 }
 
 export function saveConfig(config) {
-  fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2) + '\n');
+  writeWhole(CONFIG_FILE, JSON.stringify(config, null, 2) + '\n');
 }
 
 export function rememberWorkspace(repo) {
@@ -165,6 +165,8 @@ export function prepareRoot(root, { connected }) {
   const fresh = !fs.existsSync(path.join(root, 'tokens.json'));
   if (created && !fs.existsSync(path.join(root, 'standards.json'))) fs.copyFileSync(path.join(STARTER_DIR, 'standards.json'), path.join(root, 'standards.json'));
   for (const d of [...ITEM_KINDS.map(dirOf), 'runs']) fs.mkdirSync(path.join(root, d), { recursive: true });
+  fs.mkdirSync(partsFolder(root), { recursive: true });
+  clearParts(root);
   if (connected && fresh && !fs.existsSync(path.join(root, '.gitignore'))) fs.writeFileSync(path.join(root, '.gitignore'), 'runs/\nnode_modules/\n');
   if (fresh) fs.writeFileSync(path.join(root, 'tokens.json'), '{}\n');
 }

@@ -11,6 +11,8 @@ import { openWorkspace } from '../server/workspace.js';
 import { codexIsFine, configFile } from '../server/agents/config.js';
 import { listAgents } from '../server/agents/index.js';
 import { fileOfCall, forgetLink, linkArgs, linkEnv, linkJob, startLink, stepOfCall, stopLink } from '../server/agents/link.js';
+import { SECRETS, claudeKeepsFrom } from '../server/agents/headless.js';
+import { isSecret } from '../server/app/files.js';
 import { setHost } from '../server/host.js';
 import { canPass, startAgent } from '../server/agents/run.js';
 import { chooseAgent } from '../server/agents/models.js';
@@ -73,7 +75,7 @@ describe('starting a link', () => {
     for (const flag of ['--restricted', '--strict-mcp-config']) assert.ok(args.includes(flag), flag);
     assert.equal(after('--tools'), 'Read,Glob,Grep,Edit,Write');
     assert.equal(after('--permission-mode'), 'dontAsk');
-    assert.match(after('--disallowedTools'), /\.env/);
+    for (const secret of ['.env', '.npmrc', '.git-credentials', 'id_ed25519', '.htpasswd', '*.tfstate', 'id_ecdsa', '.docker/**', '.git/**']) assert.ok(after('--disallowedTools').split(',').includes(`Read(**/${secret})`), secret);
     const allowed = after('--allowedTools').split(',');
     assert.deepEqual(allowed.filter((t) => /^(?:Edit|Write)/.test(t)), ['Edit(.flipbook/**)', 'Write(.flipbook/**)']);
     for (const tool of ['approve', 'open_workspace', 'rules', 'start_round', 'rename']) assert.ok(!allowed.includes(`mcp__flipbook__flipbook_${tool}`), tool);
@@ -320,4 +322,16 @@ test('stopping a real program ends it', async () => {
   stop();
   assert.deepEqual(await done, { ok: false, timedOut: false });
   stop();
+});
+
+test('what a design may not import, a started agent may not read', () => {
+  for (const name of ['.env', '.env.local', '.envrc', '.npmrc', '.netrc', '.pypirc', '.git-credentials', '.htpasswd', '.dockercfg', 'prod.tfstate', 'prod.tfvars', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519.pub', 'a.pem', 'a.key', 'a.p12', 'a.pfx', 'a.crt', 'a.cer', 'a.keystore', 'a.jks']) {
+    assert.ok(isSecret(path.join(app, name), app), name);
+    assert.ok(SECRETS.some((p) => path.matchesGlob(name, p.slice(3))), name);
+  }
+  for (const name of ['env.ts', 'keys.ts', 'id_rsa.ts', 'tfstate.json']) assert.ok(!isSecret(path.join(app, name), app), name);
+  for (const folder of ['.git', '.svn', '.hg', '.ssh', '.aws', '.azure', '.gnupg', '.kube', '.docker']) {
+    assert.ok(isSecret(path.join(app, folder, 'config'), app), folder);
+    assert.ok(claudeKeepsFrom.split(',').includes(`Read(**/${folder}/**)`), folder);
+  }
 });

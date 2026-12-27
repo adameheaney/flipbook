@@ -290,6 +290,13 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         spec.json and .tsx as Flipbook starts (`GET /api/project` waits for them), the rest a second later,
                         so nothing else in a large workspace waits for them. The background checker first looks for work once they are
                         read, or after 15 seconds. A file that changes while it is read is not kept.
+  writeWhole.js         Replaces a file in one step, so a crash leaves the old one or the new one, not half of it:
+                        every workspace file saved with S.writeText or S.writeJson, and the settings. The new text is
+                        written in runs/.writing/ and flushed to the disk first. A file another program holds
+                        open is tried for about 0.2 seconds and then written in place, as is one with a second name (a hard link) or on another disk: a
+                        crash during such a write can leave half a file.
+                        tokens.css and tokens.ts are always written in place: opening the workspace makes them again, and
+                        a replaced file would make every design beside them compile again.
   text.js, paths.js, mediaTypes.js, fileStamp.js, resolveFile.js  Small helpers several folders share. They import
                         nothing of Flipbook but each other.
   useCases.js, viewAddress.js, tokenRoles.js, contrastPairs.js  Plain modules the app imports too, each with a .d.ts
@@ -442,6 +449,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     files.js            The connected app's files: @app/... addresses, stand-ins, its setup in app/config.json.
     redesigns.js        Putting an approved redesign in the place of the app's own component.
     styles.js, appStyles.mjs  The app's styles, made by its own Tailwind, PostCSS or Sass in a process of their own.
+    ownFiles.js         What a design's own stylesheets and import.meta.glob may ask for in a linked app.
+    readSheet.js        Reads those stylesheets strictly: text that style tools could read in different ways is refused.
     load.js             The modules the compiler makes for the app's files: the preview around a demo, CSS modules,
                         svg components, older React.
     candidates.js       Ranks the app's components for the agent to pick from, and the Left out list

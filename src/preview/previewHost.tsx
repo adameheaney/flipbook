@@ -9,6 +9,7 @@ import { layerProps, stageClasses, focusWanted, changedFromOutside, echoedProp, 
 import { harnessTheme } from './previewTheme';
 import { copyRule, hearRules, holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
 import { createDrawQueue } from './drawQueue';
+import { createOpenedFirst } from './openedFirst';
 import { isWide, kindOfDirPath, layoutKind } from '../kinds';
 import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
 import { createThumbCache, looseKey, sameRoom, thumbKey, type Room } from './thumbCache';
@@ -197,6 +198,8 @@ const draws = createDrawQueue<MountHost>({
   all: () => document.hidden,
   spend: DRAW_SPEND_MS,
 });
+
+const openedFirst = createOpenedFirst();
 
 const pseudoOff = new WeakMap<Document, () => void>();
 const forcePseudo = (doc: Document) => {
@@ -597,7 +600,10 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     liveGen = stills.generation();
     let finished = () => {};
     const turn = new Promise<void>((done) => (finished = done));
+    const opened = opts.thumb || opts.probe ? () => {} : openedFirst.opens();
     try {
+      if (opts.thumb) await openedFirst.turn();
+      if (stale()) return;
       const { dir, name, version } = opts;
       const { spec, workspace, url, shell, base } = await loadSource(dir, name, version);
       moduleUrl = url;
@@ -661,6 +667,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       if (!stale()) fail(describeLoadFailure(opts.name, raw, problem, opts.dir));
     } finally {
       finished();
+      opened();
     }
   };
 

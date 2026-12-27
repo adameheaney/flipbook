@@ -93,7 +93,15 @@ export function candidateList(now, from = 0) {
   };
 }
 
-export const leftOutList = (now) =>
-  rankedCandidates(now)
+export function hasPicked({ entries }) {
+  const own = entries.filter((e) => e.kind === 'component' || e.kind === 'shell');
+  const settled = own.filter((e) => e.item || (e.passedOver && !e.why)).length;
+  return settled >= own.filter((e) => e.state === 'new').length;
+}
+
+export function leftOutList(now) {
+  const picked = hasPicked(now);
+  return rankedCandidates(now)
     .filter((c) => !c.entry.needsStandIn)
-    .map(({ entry, hint, places }) => ({ id: entry.component.id, name: entry.component.name, file: entry.component.file, hint, places, fresh: !entry.passedOver }));
+    .map(({ entry, hint, places }) => ({ id: entry.component.id, name: entry.component.name, file: entry.component.file, hint, places, fresh: picked && !entry.passedOver }));
+}

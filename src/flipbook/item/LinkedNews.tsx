@@ -2,13 +2,13 @@ import { RefreshCw } from '../icons';
 import { useTools } from '../shell/context';
 import { SyncNow } from '../sync/Sync';
 import { Button } from '../ui';
-import { newsOf, type Linked } from './linked';
+import { newsOf, waitsForPick, type Linked } from './linked';
 import { useDoing } from './useDoing';
 
 export function LinkedNews({ linked, again }: { linked: Linked | null; again: () => Promise<void> }) {
   const { api, live } = useTools();
   const { busy, doing, back, undoStep } = useDoing(again);
-  const news = newsOf(linked?.library, linked?.ready ?? false);
+  const news = newsOf(linked?.library, linked?.ready ?? false, waitsForPick(linked));
   if (!news) return null;
   const update = () =>
     doing('update', async () => {

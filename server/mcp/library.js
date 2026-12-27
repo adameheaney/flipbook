@@ -1,8 +1,9 @@
 import * as S from '../store.js';
 import { backToTheApp, hasShell, isFromTheApp, keepAsDesigned, libraryNow, libraryProblems, madeUp, planLibrary, searchLibrary, writeLibrary } from '../app/library.js';
-import { candidateList } from '../app/candidates.js';
+import { candidateList, hasPicked } from '../app/candidates.js';
 import { acceptShell, writtenShell } from '../app/ownShell.js';
 import { appReady } from '../app/guide.js';
+import { stylesNotLoaded } from '../app/globalStyles.js';
 import { nextInUse } from '../app/next.js';
 import { appSetup } from '../app/files.js';
 import { JOB_OVER } from './jobs.js';
@@ -51,7 +52,7 @@ export function librarySummary() {
   if (!now) return null;
   const count = (state) => now.entries.filter((e) => e.state === state && (e.item || e.kind !== 'page')).length;
   const scenes = scenesIn(now).length;
-  return { shown: onThePage(now).length, ...(scenes ? { scenes } : {}), new: count('new'), changed: count('changed'), gone: now.gone.length, goneNames: now.gone.map((g) => g.name) };
+  return { picked: hasPicked(now), shown: onThePage(now).length, ...(scenes ? { scenes } : {}), new: count('new'), changed: count('changed'), gone: now.gone.length, goneNames: now.gone.map((g) => g.name) };
 }
 
 export function libraryLine() {
@@ -150,10 +151,12 @@ async function statusOf(seconds) {
   const split = shared || seen.waiting ? null : splitWork(leftToFix(seen, filler.map((m) => m.name)), S.getRoot());
   const pages = now.entries.filter((e) => e.kind === 'page');
   const frame = seen.linked ? shellToAdd(now) : {};
+  const sheets = seen.linked && appReady() ? stylesNotLoaded({ app: now.repo, root: S.getRoot(), scan: now.scan }) : [];
   return {
     ...summary(now),
     ...frame,
     ...(seen.linked ? nextParts(now) : {}),
+    ...(sheets.length ? { stylesNotLoaded: `app/preview.tsx loads none of the global stylesheets that the app's entry file imports (${some(sheets, 10).join(', ')}). Import them there through "@app/..." (flipbook_guide topic "app"), unless the components need none of them.` } : {}),
     ...(left.length ? { leftOut: `${left.length} of the app's components are not on the page. Designs can still import them, and flipbook_find_component finds them.` } : {}),
     ...(pages.length ? { pages: some(pages.map((e) => `${e.component.name} (${e.component.file})`), 20) } : {}),
     ...(seen.causes.length ? { doNotDraw: doNotDraw(seen.causes) } : {}),

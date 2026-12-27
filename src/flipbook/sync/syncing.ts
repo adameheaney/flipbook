@@ -10,7 +10,7 @@ export function syncView({ link, library, ready, known, seen }: At): SyncView {
   if (link?.state === 'working') return 'run';
   if (link && link.startedAt > seen) return 'ended';
   if (!known) return 'wait';
-  return ready && (library?.shown ?? 0) + (library?.scenes ?? 0) > 0 ? 'quick' : 'first';
+  return ready && library?.picked !== false && (library?.shown ?? 0) + (library?.scenes ?? 0) > 0 ? 'quick' : 'first';
 }
 
 const some = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

@@ -184,7 +184,9 @@ body:has(.fb-shell) { height: 100dvh; overflow: hidden; }
   & summary { width: max-content; max-width: 100%; padding-block: var(--gap-tight); border-radius: var(--control-radius-inner); color: var(--color-text-muted); font-size: var(--text-caption-size); cursor: pointer; }
   & summary:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); }
   & summary > span { margin-inline-start: var(--gap-tight); font-variant-numeric: tabular-nums; }
-  & section { margin-block-start: var(--gap-related); }
+  & h3 { justify-content: start; gap: var(--gap-tight); margin-block: var(--gap-tight); }
+  & section, & details { margin-block-start: var(--gap-related); }
+  & details { margin-inline-start: var(--inset-sm); }
 }
 .fb-left-row { display: flex; align-items: center; gap: var(--gap-related); padding: var(--gap-tight) var(--inset-sm); }
 

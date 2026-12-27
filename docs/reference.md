@@ -112,7 +112,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         the example, state and options on show and how an example is saved, usePlay.ts keeps them, PartPage its
                         page (the bench, its examples, every state, where it is used) and PlayPanel the controls beside it;
                         linked.ts, useLinked.ts and LinkedNews say what is new, changed or missing in the linked app, and
-                        shell/LeftOut.tsx lists what was not linked. reacts.ts keeps which states a design's styles react to. activity/ is the Activity
+                        shell/LeftOut.tsx lists what was not linked, by kind. reacts.ts keeps which states a design's styles react to. activity/ is the Activity
                         list: rounds.ts its lines and which designs are worth another look, RoundThumb a round's picture,
                         CaughtUp the page Activity opens when nothing waits, FirstAsk the page an empty Activity, Scenes, Components or App shells opens, asked.ts what was asked there and
                         whether a round has come of it, and steps.ts with FirstSteps the first steps in a linked app, and missing.ts with NextSteps what the design system still
@@ -454,7 +454,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     readSheet.js        Reads those stylesheets strictly: text that style tools could read in different ways is refused.
     load.js             The modules the compiler makes for the app's files: the preview around a demo, CSS modules,
                         svg components, older React.
-    candidates.js       Ranks the app's components for the agent to pick from, and the Left out list
+    candidates.js       Ranks the app's components for the agent to pick from, the Left out list, and whether the agent has picked
+    globalStyles.js     Whether app/preview.tsx, or the component, loads any of the app's global stylesheets
     merge.js            What a sync leaves alone: the files the agent may not edit, the tokens it may not change, and
                         the tokens that differ from the app
     ownShell.js         Accepts an app shell the agent wrote from the app's parts, without a round
@@ -462,7 +463,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         the app's own after a redesign.
   scan/                 Reading the app's code.
     scan.js             scanRepo(repo): what the app's code is made of, without running it. It reads as the list of
-                        steps, each in a file: walk.js the files, resolve.js import paths, readModules.js and
+                        steps, each in a file: walk.js the files, resolve.js import paths, entryStyles.js the stylesheets
+                        the entry files import, readModules.js and
                         analyze.js each file (candidates.js, routeSpecs.js, switches.js, shadows.js and tops.js are
                         its parts), links.js what an import leads to, items.js and compounds.js the components and
                         their names, usage.js who uses what, and routes.js, shell.js and appItems.js the pages, the

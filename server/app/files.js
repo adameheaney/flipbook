@@ -45,27 +45,38 @@ export function standInEntries(app, root, setup = appSetup(root)) {
 export const standInFor = (file, { app, root }) => standInEntries(app, root).get(relKey(app, file))?.file ?? null;
 
 const MOST_READ = 3000;
-export function standInsUsed(files, { app, root }) {
+export function* appImports(starts, { app, root, resolve }) {
   const setup = appSetup(root);
   const standIns = standInEntries(app, root, setup);
-  const out = {};
-  if (!standIns.size) return out;
   const seen = new Set();
-  const left = Object.values(files).map((code) => ({ code }));
+  const left = [...starts];
   for (let read = 0; left.length && read < MOST_READ; read += 1) {
     const { code, from } = left.shift();
     for (const { spec, typeOnly } of moduleSpecifiers(code)) {
       if (typeOnly || !(from || spec.startsWith(APP_PREFIX))) continue;
-      const at = appResolve(spec, from ?? app, { app, root, setup });
-      if (!at || seen.has(at)) continue;
+      const found = appResolve(spec, from ?? app, { app, root, setup });
+      const hit = !found && from && resolve?.(slash(path.relative(app, from)), spec.split('?')[0]);
+      const at = found ?? (hit?.kind === 'file' ? path.join(app, hit.file) : null);
+      if (!at) {
+        yield { spec };
+        continue;
+      }
+      if (seen.has(at)) continue;
       seen.add(at);
       const rel = slash(path.relative(app, at));
       const standIn = standIns.get(rel.toLowerCase())?.file;
-      if (standIn) out[rel] = appHash(app, { file: rel });
-      const read = standIn ?? at;
-      if (/\.[cm]?[jt]sx?$/i.test(read)) left.push({ code: fs.readFileSync(read, 'utf8'), from: read });
+      const file = standIn ?? at;
+      yield { spec, rel, file, standIn };
+      if (/\.[cm]?[jt]sx?$/i.test(file)) left.push({ code: fs.readFileSync(file, 'utf8'), from: file });
     }
   }
+}
+
+export function standInsUsed(files, { app, root }) {
+  const out = {};
+  if (!standInEntries(app, root).size) return out;
+  const starts = Object.values(files).map((code) => ({ code }));
+  for (const { rel, standIn } of appImports(starts, { app, root })) if (standIn) out[rel] = appHash(app, { file: rel });
   return out;
 }
 

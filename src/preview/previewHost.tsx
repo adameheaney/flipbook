@@ -439,8 +439,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let drew = () => {};
   const drawnOnce = new Promise<void>((done) => (drew = done));
   Promise.all([tokensIn, drawnOnce, room.first]).then(() => {
-    const clock = entrance?.plays() ? window : win;
-    clock.requestAnimationFrame(() => clock.requestAnimationFrame(show));
+    window.requestAnimationFrame(() => window.requestAnimationFrame(show));
   });
   void drawnOnce.then(() => win.setTimeout(show, SHOW_MAX_MS));
 

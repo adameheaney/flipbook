@@ -149,7 +149,7 @@ describe('history: a file changed outside the undo history since the step', () =
     put('components/Chip/Chip.css', '.ds-chip { color: red; }\n');
     fs.writeFileSync(spec, ours.replace('Second', 'Third, from an editor'));
     S.forget(spec);
-    assert.throws(() => H.undo(), (e) => e.status === 409 && /Can't undo "Described Chip": components\/Chip\/spec\.json changed since/.test(e.message) && /nothing was changed/.test(e.message));
+    assert.throws(() => H.undo(), (e) => e.status === 409 && e.message === `Can't undo "Described Chip". Chip/spec.json was changed after it, so nothing was changed. Earlier versions are under Versions.`);
     assert.match(fs.readFileSync(spec, 'utf8'), /Third, from an editor/);
     assert.equal(H.history().canUndo, true, 'the step is still there');
     fs.writeFileSync(spec, ours);
@@ -163,7 +163,7 @@ describe('history: a file changed outside the undo history since the step', () =
     await H.track('Described Chip', () => describeAs('Second'));
     H.undo();
     describeAs('Typed by hand');
-    assert.throws(() => H.redo(), (e) => e.status === 409 && /Can't redo "Described Chip"/.test(e.message));
+    assert.throws(() => H.redo(), (e) => e.status === 409 && /Can't redo "Described Chip"\. Chip\/spec\.json was changed since, so/.test(e.message));
     assert.equal(S.getArtifact('component', 'Chip').spec.description, 'Typed by hand');
   });
 
@@ -182,7 +182,7 @@ describe('history: a file changed outside the undo history since the step', () =
     assert.equal(fs.readFileSync(css, 'utf8'), '.ds-chip {\n  color: red;\n}\n');
   });
 
-  test('more than three changed files are counted, and a spec that no longer parses refuses', async () => {
+  test('with several changed files the first is named and the others are counted, and a spec that no longer parses refuses', async () => {
     S.createArtifact('component', 'Chip', 'First');
     const files = ['A', 'B', 'C', 'D'].map((n) => `components/Chip/Part${n}.css`);
     await H.track('Added parts', () => {
@@ -190,10 +190,10 @@ describe('history: a file changed outside the undo history since the step', () =
       describeAs('Second');
     });
     for (const f of files) put(f, '.x { color: green; }\n');
-    assert.throws(() => H.undo(), /PartC\.css and 1 more changed since/);
+    assert.throws(() => H.undo(), /Added parts"\. PartA\.css and 3 more were changed after it, /);
     for (const f of files) put(f, '.x { color: red; }\n');
     fs.writeFileSync(path.join(ROOT, 'components', 'Chip', 'spec.json'), '{ not json');
-    assert.throws(() => H.undo(), /components\/Chip\/spec\.json changed since/);
+    assert.throws(() => H.undo(), /Chip\/spec\.json was changed after it/);
   });
 
   test('what Flipbook writes on its own without a step (checks, measured widths) does not block an undo', async () => {

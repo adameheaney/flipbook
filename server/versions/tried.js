@@ -92,6 +92,7 @@ function optionOf(runId, variant) {
   const run = S.getRun(S.checkRunId(runId));
   const v = run.variants.find((x) => x.id === variant);
   if (run.kind !== 'component' || !v) throw new S.HttpError(404, 'That is not an option of a component.');
+  S.refuseOutside(S.variantDir(run.id, v.id));
   const option = v.status === 'ready' ? read(S.variantDir(run.id, v.id)) : { code: {} };
   return { run, option: option.code[`${run.name}.tsx`] ? option : null };
 }
@@ -114,6 +115,8 @@ function lay(runId, variant, only) {
 }
 
 export const triedScenes = (runId, variant) => ({ scenes: lay(runId, variant) });
+
+export const triedScene = (runId, variant, scene) => lay(runId, variant, scene)[0] ?? null;
 
 export function triedFilesAt(dir) {
   const m = TRIED.exec(String(dir || ''));

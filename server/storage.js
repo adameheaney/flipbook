@@ -202,6 +202,9 @@ export function cleanupPlan(sizes = null) {
   const onDisk = sizes ? [...sizes].filter(([p]) => path.dirname(p) === blobDir).map(([p, st]) => ({ name: path.basename(p), hash: /^([0-9a-f]{64})\.[a-z]+$/.exec(path.basename(p))?.[1] || null, bytes: st.bytes })) : B.listBlobs();
   const blobs = onDisk.filter((b) => !b.hash || !used.has(b.hash));
   const versionBlobs = V.sweep({ dryRun: true });
+  const needed = H.recordedItems();
+  const deleted = V.deletedLists().filter(({ items }) => !items.some((item) => needed.has(item))).map(({ dir }) => dir);
+  const deletedBytes = deleted.length ? V.sweep({ dryRun: true, without: deleted }).bytes - versionBlobs.bytes : 0;
   const views = staleViews();
   const stray = H.strayHistoryFiles();
   const boardImages = unusedImages();
@@ -212,6 +215,7 @@ export function cleanupPlan(sizes = null) {
     { id: 'dismissedRounds', label: `${rounds.length} dismissed ${rounds.length === 1 ? 'round' : 'rounds'}`, count: rounds.length, bytes: rounds.reduce((n, id) => n + folderSize(roundDir(id), sizes), 0) },
     { id: 'blobs', label: 'Stored pieces nothing uses any more', count: blobs.length, bytes: blobs.reduce((n, b) => n + b.bytes, 0) },
     { id: 'versionBlobs', label: 'Version files no version uses', count: versionBlobs.removed, bytes: versionBlobs.bytes },
+    { id: 'deletedVersions', label: `Versions of ${deleted.length} ${deleted.length === 1 ? 'design' : 'designs'} you deleted`, count: deleted.length, bytes: deleted.reduce((n, dir) => n + folderSize(dir, sizes), deletedBytes) },
     { id: 'views', label: 'Outdated previews of versions and of options in scenes', count: views.length, bytes: views.reduce((n, v) => n + v.bytes, 0) },
     { id: 'history', label: 'Leftover undo steps', count: stray.length, bytes: stray.reduce((n, f) => n + sizeOf(f), 0) },
     { id: 'boardImages', label: 'Mood board images no pin uses', count: boardImages.length, bytes: boardImages.reduce((n, f) => n + sizeOf(f), 0) },
@@ -219,7 +223,7 @@ export function cleanupPlan(sizes = null) {
   return {
     bytes: items.reduce((n, i) => n + i.bytes, 0),
     items,
-    act: { leftovers: old.files, rounds, variants, blobs: blobs.map((b) => b.name), views: views.map((v) => v.dir), stray, boardImages },
+    act: { leftovers: old.files, rounds, variants, blobs: blobs.map((b) => b.name), views: views.map((v) => v.dir), deleted, stray, boardImages },
   };
 }
 
@@ -251,6 +255,10 @@ export async function cleanup() {
     }
   }
   for (const name of plan.act.blobs) B.removeBlob(name);
+  for (const dir of plan.act.deleted) {
+    removeInside(S.getRoot(), dir);
+    S.forgetTree(dir);
+  }
   V.sweep();
   clearParts(S.getRoot());
   for (const dir of plan.act.views) {

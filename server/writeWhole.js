@@ -79,7 +79,7 @@ export function writeWhole(file, data, { root } = {}) {
   const name = `${process.pid}.${Math.random().toString(36).slice(2, 10)}.part`;
   const base = root && realPath(root);
   const parts = base && within(base, to) ? partsFolder(base) : null;
-  const here = parts && samePath(realPath(parts) ?? parts, parts);
+  const here = parts && staysIn(base, parts) && samePath(realPath(parts) ?? parts, parts);
   const part = here ? path.join(parts, name) : `${to}.${name}`;
   if (!writePart(part, data, had, here || !root)) return fs.writeFileSync(to, data);
   try {

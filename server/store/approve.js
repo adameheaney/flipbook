@@ -8,7 +8,7 @@ import { assertTokensReadable } from './tokens.js';
 import { RENDERED, artifactDir, variantDir } from './names.js';
 import { keptGroup, keptShell, stampFor, saveSpec } from './items.js';
 import { refuseUnreadable, specRel } from './unreadable.js';
-import { readJson, readCode, replaceCode, isCodeOf } from './files.js';
+import { readJson, readCode, refuseOutside, replaceCode, isCodeOf } from './files.js';
 import { checkInputs, saveChecks, checkBasis } from './checks.js';
 import { isDismissed, isDropped, getStoredRun, getRun, saveStoredRun } from './runs.js';
 import { logDecision } from './log.js';
@@ -57,6 +57,7 @@ function approveFrom(run, variant, knobs, { again = false } = {}) {
   const taken = run.replaces ? alreadyReplaced(run.replaces, run.name, getRoot()) : null;
   if (taken) throw new HttpError(409, taken);
   const src = variantDir(runId, variant);
+  refuseOutside(src);
   const files = readCode(src);
   if (!files[`${run.name}.tsx`]) throw new HttpError(400, 'That variant has no code to approve.');
   const finished = run.variants.find((x) => x.id === variant)?.codeHash;

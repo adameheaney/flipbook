@@ -202,8 +202,8 @@ describe('replacing a file', () => {
     fs.rmSync(other);
   });
 
-  test('a folder that is a link is written through, and stays a link', () => {
-    const far = path.join(TMP, 'far-away');
+  test('a folder that is a link to one in the workspace is written through, and stays a link', () => {
+    const far = path.join(ROOT, 'far-away');
     fs.mkdirSync(far, { recursive: true });
     fs.writeFileSync(path.join(far, 'Far.tsx'), 'before');
     const link = path.join(ROOT, 'components', 'Far');
@@ -213,6 +213,7 @@ describe('replacing a file', () => {
     assert.equal(fs.readFileSync(path.join(far, 'Far.tsx'), 'utf8'), 'after');
     assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
     fs.unlinkSync(link);
+    fs.rmSync(far, { recursive: true });
   });
 
   test('a folder that is gone is not made again by a write into it', () => {

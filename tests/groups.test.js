@@ -136,7 +136,7 @@ describe('POST /api/group', () => {
     S.saveSpec('component', 'Button', S.withGroup(spec(), 'Actions'));
     const refused = await api('POST', '/api/history/undo');
     assert.equal(refused.status, 409);
-    assert.match(refused.body.error, /components\/Button\/spec\.json changed since/);
+    assert.match(refused.body.error, /Button\/spec\.json was changed after it/);
     S.forget();
     assert.equal(spec().group, 'Actions');
     assert.equal(spec().description, 'Presses things.');

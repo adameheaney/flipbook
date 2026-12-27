@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react';
 import { useTools } from '../shell/context';
-import { undoSaid } from '../shell/undoing';
 import { failed } from '../ui/failed';
 
 export type Undo = (() => Promise<unknown>) & { step?: string };
 export const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function useDoing(again: () => Promise<void>) {
-  const { api, live, toasts } = useTools();
+  const { api, live, toasts, undoing } = useTools();
   const [busy, setBusy] = useState('');
   const working = useRef(false);
   const doing = async (what: string, act: (from: string) => Promise<void>, from = window.location.hash): Promise<void> => {
@@ -35,7 +34,7 @@ export function useDoing(again: () => Promise<void>) {
           try {
             await undo();
           } catch (e) {
-            toasts.show({ text: undoSaid(e), bad: true });
+            toasts.show(undoing.refused(e));
             return false;
           }
           await live.retry();

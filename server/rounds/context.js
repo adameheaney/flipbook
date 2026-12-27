@@ -460,13 +460,16 @@ export function shellSection(spec = {}) {
   const sh = S.shellFor(spec, index);
   if (!sh) return '## App shell\nThis scene is drawn with no app shell (spec.json has "shell": "none"): it is a whole page of its own, such as a sign-in or print page. Draw everything it needs, and size it by its content: vh and dvh measure the Flipbook window, not the frame, so never min-block-size: 100dvh.';
   const info = index.byName.get(sh.name);
+  const mayDropShell = S.keptShell(spec.shell, 'none', !spec.status || spec.status === 'draft') === 'none';
   const slots = slotsOf(info.spec).map((s) => `- ${s.prop}${s.type ? ` (${s.type})` : ''}${Array.isArray(s.options) && s.options.length ? `, one of ${s.options.join(', ')}` : ''}${s.description ? `: ${s.description}` : ''}`);
   const w = info.spec.contentWidths || {};
   const widths = ['1920', '1440', '768', '390'].filter((vp) => w[vp]).map((vp) => `${w[vp]}px at a ${vp}px screen`);
   const lines = [
     `## App shell\nThis scene is drawn inside the app shell ${sh.name}${sh.chosen ? '' : ', the workspace default'}${info.spec.description ? `: ${info.spec.description}` : ''}. The tool draws the shell around every example and state; you write only the page that goes in its content region.`,
     '- Do not draw the app\'s navigation, top bar or header: the shell has them.',
-    '- A page that is not part of the app (a sign-in, a public or marketing page, a print page) is drawn alone: when the request asks for one, set "shell": "none" in its spec.json in place of the slots below and draw everything it needs, sized by its content (vh and dvh measure the Flipbook window, not the frame).',
+    mayDropShell
+      ? '- You choose whether this scene needs the shell. A page outside the app (a sign-in, a public or marketing page, a print page) or one that takes over the whole screen inside it (onboarding, a checkout, a focused editor, a presentation) is drawn alone: set "shell": "none" in its spec.json in place of the slots below, draw everything it needs, sized by its content (vh and dvh measure the Flipbook window, not the frame), and tell the person you left the shell out and why. Any other page keeps the shell.'
+      : '- Only the person changes which shell this scene sits in, so "shell": "none" in its spec.json does nothing here. If the page should be drawn without the shell, ask them to choose None for App shell in About this scene, and design it for the shell until they do.',
     `- Fill only these slots, through "shell": { "props": { ... } } in every new spec.json (a state can set "via": { "shell": { ... } }). Never name the shell: the person chooses it. Leave a slot out when none of its values fits this page, such as a page the navigation has no item for.${Object.keys(sh.props).length ? ` It fills in now: ${JSON.stringify(sh.props)}.` : ''}`,
     slots.length ? slots.join('\n') : '(The shell lists no slots: give it no props.)',
     `- ${widths.length ? `The page is ${widths.join(', ')}.` : 'The page is narrower than the screen by the shell\'s navigation.'} Design for that width.`,

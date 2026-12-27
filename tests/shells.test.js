@@ -178,7 +178,7 @@ describe('what the designer is told about shells', () => {
     const text = shellSection({});
     assert.match(text, /drawn inside the app shell MainShell, the workspace default/);
     assert.match(text, /Do not draw the app's navigation/);
-    assert.match(text, /a sign-in, a public or marketing page, a print page\) is drawn alone: when the request asks for one, set "shell": "none" in its spec\.json/);
+    assert.match(text, /You choose whether this scene needs the shell\.[^\n]*a focused editor[^\n]*set "shell": "none" in its spec\.json[^\n]*tell the person/);
     assert.match(text, /Leave a slot out when none of its values fits this page/);
     assert.match(text, /- current, one of home, settings/);
     assert.match(text, /1200px at a 1440px screen/);
@@ -191,6 +191,21 @@ describe('what the designer is told about shells', () => {
     S.createArtifact('shell', 'Frame');
     assert.match(buildPrompt({ kind: 'shell', name: 'Frame', brief: 'Regroup the nav', index: 0, count: 1 }), /## What the shell shows\nWhat Frame shows through its props, such as its navigation items[^]*is a change to Frame\.demo\.tsx/);
     assert.doesNotMatch(buildPrompt({ kind: 'page', name: 'Settings', brief: 'x', index: 0, count: 1 }), /What the shell shows/);
+  });
+
+  test('a scene is told it may leave the shell out only while Flipbook would follow that', () => {
+    shell('MainShell');
+    const may = /You choose whether this scene needs the shell/;
+    const ask = /Only the person changes which shell this scene sits in[^\n]*ask them to choose None/;
+    const told = () => buildPrompt({ kind: 'page', name: 'Checkout', brief: 'x', index: 0, count: 1 });
+    S.createArtifact('page', 'Checkout');
+    assert.match(told(), may);
+    assert.doesNotMatch(told(), ask);
+    S.saveSpec('page', 'Checkout', { ...S.getArtifact('page', 'Checkout').spec, shell: { name: 'MainShell' } });
+    assert.match(told(), ask, 'the person chose this shell for a draft');
+    S.saveSpec('page', 'Checkout', { ...S.getArtifact('page', 'Checkout').spec, shell: undefined, status: 'approved' });
+    assert.match(told(), ask);
+    assert.doesNotMatch(told(), may);
   });
 
   test('a slot written as a bare prop name is read with what the shell says about that prop', () => {

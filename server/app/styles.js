@@ -4,7 +4,7 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { inFolder, onceEach, readStamped, stampOf, stampRead, underFolder } from '../fileStamp.js';
-import { scanForImports } from '../scan/scan.js';
+import { scanForImports, scanReady } from '../scan/scan.js';
 import { same, APP_ENV, appSetup } from './files.js';
 import { checkOwnSheet, tailwindRuleIn } from './ownFiles.js';
 import { frontendFolders, frontendHome, reactFolders } from '../compile/packages.js';
@@ -333,23 +333,29 @@ function sassPrefix(file, text) {
 export const bundlerConfigs = (dir) => [...BUNDLER, ...NEXT].map((n) => path.join(dir, n));
 
 const LOADS_SASS = /@(?:use|import|forward)\b/;
-function bundlerSass(file, app, root) {
+function sassReads(file, app, root) {
   const dir = packageRoot(file, app, root);
   const config = BUNDLER.map((n) => path.join(dir, n)).find((f) => fs.existsSync(f));
   const text = config ? fs.readFileSync(config, 'utf8') : '';
   const given = text.includes('additionalData') ? sassPrefix(config, text) : null;
+  const own = fs.existsSync(file) ? readStamped(file).value : '';
+  return { given, loads: LOADS_SASS.test(`${given ?? ''}\n${own}`) };
+}
+
+function bundlerSass(file, app, root) {
+  const { given, loads } = sassReads(file, app, root);
   const rel = slash(path.relative(app, file));
   const aliases = {};
-  const own = fs.existsSync(file) ? readStamped(file).value : '';
-  const loads = LOADS_SASS.test(`${given ?? ''}\n${own}`);
   for (const s of (loads && scanForImports(app).shortcuts) || []) if (!s.scope || rel.startsWith(`${s.scope}/`)) aliases[s.find] = path.join(app, s.to);
   return { ...(given ? { sassBefore: given } : {}), sassAliases: aliases };
 }
 
+const sassGiven = (file, app, root) => Object.entries(appSetup(root).sass ?? {}).find(([dir]) => slash(path.relative(app, file)).startsWith(dir))?.[1];
+const sassNeedsScan = (file, app, root) => /\.s[ac]ss$/i.test(file) && !sassGiven(file, app, root) && sassReads(file, app, root).loads;
+
 function sassSetup(file, app, root) {
   if (!/\.s[ac]ss$/i.test(file)) return {};
-  const rel = slash(path.relative(app, file));
-  const at = Object.entries(appSetup(root).sass ?? {}).find(([dir]) => rel.startsWith(dir))?.[1];
+  const at = sassGiven(file, app, root);
   return at ? { sassBefore: at.before, sassAliases: Object.fromEntries(Object.entries(at.aliases ?? {}).map(([k, v]) => [k, path.join(app, v)])) } : bundlerSass(file, app, root);
 }
 
@@ -401,6 +407,8 @@ export const isAppStyle = (file) => STYLE.test(file) && !MODULE_STYLE.test(file)
 export async function appStyleText(file, { app, root, limit, once = onceEach() }) {
   const around = stampsAround(file, app, root, once);
   if (needsHelper(file, app, root, once)) {
+    const real = realStyle(file, app, root);
+    if (sassNeedsScan(real, app, root)) await scanReady(app);
     const got = await compiled('styles', file, { app, root, limit, once });
     return { ...got, stamps: new Map([...around, ...got.stamps]) };
   }

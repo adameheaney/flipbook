@@ -8,7 +8,7 @@ import * as S from '../store.js';
 import { moduleBase } from '../workspace.js';
 import { resolveFile } from '../resolveFile.js';
 import { ICON_PREFIX, lucideLoader, rewriteLucide } from './lucide.js';
-import { clearScanCache, scanForImports, scanRepo } from '../scan/scan.js';
+import { clearScanCache, scanForImports, scanReady, scanRepo } from '../scan/scan.js';
 import { resolverFor } from '../scan/resolve.js';
 import { missingParts, problemOf as loadProblemOf } from './loadProblem.js';
 import { onAppFiles, onWorkspaceFile } from '../watch.js';
@@ -448,13 +448,14 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       if (!styles.has(ref)) styles.set(ref, css);
       return { id: STYLE_UNIT_ID + encodeURIComponent(ref), external: true, moduleSideEffects: true };
     };
-    const byShortcut = (source, importer) => {
+    const byShortcut = async (source, importer) => {
       if (!appDir || !importer || !inApp(importer) || source.startsWith('\0') || path.isAbsolute(source)) return null;
       const [spec, query] = source.split('?');
       const findIn = (scan) => {
         const hit = resolverFor(scan)(slash(path.relative(appDir, importer)), spec);
         return hit?.kind === 'file' ? path.join(appDir, hit.file) : null;
       };
+      await scanReady(appDir);
       const kept = scanForImports(appDir);
       let file = findIn(kept);
       if (!file) {
@@ -467,8 +468,8 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
       }
       return file && !secretAt(file) && inApp(realAt(file)) ? settleApp(file, query, importer) : null;
     };
-    const missing = (source, importer, kind) => {
-      const shortcut = byShortcut(source, importer);
+    const missing = async (source, importer, kind) => {
+      const shortcut = await byShortcut(source, importer);
       if (shortcut) return shortcut;
       if (isBare(source)) stampWouldBe(inputs, packageNameOfSpec(source));
       if (kind === 'require-call' && importer && !ownFile(importer)) return { id: source, external: true };
@@ -556,7 +557,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
           if (source.startsWith('\0')) return source;
           if (source.startsWith(ICON_PREFIX)) return `\0${source}`;
           if (appDir && from && nextPart(source)) {
-            const own = byShortcut(source, from);
+            const own = await byShortcut(source, from);
             if (own) return own;
             const next = await readyMade(source, from, { designs: ownFile(from) ? rootOf() : null, resolve: () => this.resolve(source, from, { skipSelf: true }) });
             if (next) {

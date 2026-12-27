@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { clearScanCache, scanFresh, scanRepo, scanSoon } from '../server/scan/scan.js';
+import { clearScanCache, scanFresh, scanReady, scanRepo, scanSoon } from '../server/scan/scan.js';
 import { resolverFor } from '../server/scan/resolve.js';
 
 const APP = path.join(TMP, 'soon-scan');
@@ -71,4 +71,29 @@ test('when the scan beside the server fails, the direct scan answers', async () 
   await scanSoon(APP, () => ({ done: Promise.resolve(null), stop: () => {} }));
   assert.deepEqual(names(scanRepo(APP)), ['Card', 'Home']);
   await scanSoon(null);
+});
+
+test('whoever needs the scan waits for the next one when the first is stopped, but not after a failure', async () => {
+  const begun = [];
+  const begin = () => {
+    const one = {};
+    one.done = new Promise((done) => (one.finish = done));
+    one.stop = () => one.finish(null);
+    begun.push(one);
+    return one;
+  };
+  const ready = scanReady(APP, begin);
+  clearScanCache();
+  await new Promise((go) => setTimeout(go));
+  assert.equal(begun.length, 2);
+  begun[1].finish(scanFresh(APP));
+  await ready;
+  await scanSoon(APP, begin);
+  assert.equal(begun.length, 2);
+
+  clearScanCache();
+  const failed = scanReady(APP, begin);
+  begun[2].finish(null);
+  await failed;
+  assert.equal(begun.length, 3);
 });

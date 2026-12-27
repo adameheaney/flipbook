@@ -27,7 +27,7 @@ test('a chosen app names the button and the message, and is kept', () => {
   assert.equal(heard, 1);
   assert.equal(createAgentApp(box).get(), 'chatgpt');
   const app = appOf(store.get());
-  assert.equal(agentLabel(app), 'Open in ChatGPT');
+  assert.equal(agentLabel(app), 'Copy and open in ChatGPT');
   assert.equal(copiedLine(app, ', and it draws the next round'), 'Copied. Paste it in ChatGPT, and it draws the next round');
 });
 

@@ -12,6 +12,7 @@ import { ItemDetails } from '../item/ItemDetails';
 import { ItemHistory } from '../item/ItemHistory';
 import { PartPage, Situations } from '../item/PartPage';
 import { PlayPanel } from '../item/PlayPanel';
+import { StageChip } from '../item/StageChip';
 import { Tune } from '../item/Tune';
 import { canSave, savedProps } from '../item/play';
 import { putAwayRounds, roundPlace, standIn } from '../item/history';
@@ -386,6 +387,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
       )}
       <PageHead
         title={run ? roundName(run) : spoken(name)}
+        stage={artifact && <StageChip artifact={artifact} />}
         past={history(seen)}
         found={card && (
           <FoundMenu count={found.length} rules={rules.length > 0} title={at === NOW || !run ? `The checks found ${problems(found.length)}` : `${problems(found.length)} with ${card.tag}`}>

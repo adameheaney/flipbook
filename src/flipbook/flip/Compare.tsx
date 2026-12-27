@@ -5,6 +5,7 @@ import { itemDrawKey } from '../../tokenShowcase';
 import { Blend, GalleryHorizontal, LayoutGrid } from '../icons';
 import { comparedCards, inBoth, type Way } from '../item/compare';
 import { useLive, useShortcuts, useTools } from '../shell/context';
+import { StageChip } from '../item/StageChip';
 import { PageHead } from '../shell/Page';
 import { spoken } from '../shell/places';
 import { Trouble } from '../shell/States';
@@ -85,7 +86,7 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
         </>,
         details,
       )}
-      <PageHead title={spoken(name)} past={past('History')} about="Compared with its design" menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} onList={onList} tools={
+      <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past('History')} about="Compared with its design" menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} onList={onList} tools={
         <>
           <Segments label="How to compare" value={way} onChange={(to: Way) => setWay(to)} options={[{ id: 'flip', label: 'Flip between them', icon: GalleryHorizontal }, { id: 'side', label: 'Side by side', icon: LayoutGrid }, { id: 'differences', label: 'Only the differences', icon: Blend }]} />
           <ViewMenu kind={kind} one />

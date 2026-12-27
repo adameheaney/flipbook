@@ -37,6 +37,7 @@ export { default as Maximize2 } from 'lucide-react/icons/maximize-2';
 export { default as Menu } from 'lucide-react/icons/menu';
 export { default as MessageSquarePlus } from 'lucide-react/icons/message-square-plus';
 export { default as MessageSquareText } from 'lucide-react/icons/message-square-text';
+export { default as Hammer } from 'lucide-react/icons/hammer';
 export { default as Minus } from 'lucide-react/icons/minus';
 export { default as Monitor } from 'lucide-react/icons/monitor';
 export { default as Moon } from 'lucide-react/icons/moon';

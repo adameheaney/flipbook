@@ -12,6 +12,7 @@ import { usePlay } from '../item/usePlay';
 import { useDoing } from '../item/useDoing';
 import { RotateCcw } from '../icons';
 import { useLive, useShortcuts, useTools } from '../shell/context';
+import { StageChip } from '../item/StageChip';
 import { PageHead } from '../shell/Page';
 import { spoken, waitingRounds } from '../shell/places';
 import { Trouble } from '../shell/States';
@@ -117,7 +118,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
         </VersionDetails>,
         details,
       )}
-      <PageHead title={spoken(name)} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
+      <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
       <div className="fb-solo">
         <Pile {...shown} cards={cards} at={at} example={example} epoch={epoch} tokensOf={(c) => tokensOf(c.id)} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} />
         {part && (

@@ -13,6 +13,7 @@ import { setHost } from './host.js';
 import { packageVersion } from './about.js';
 import { onWorkspaceChange } from './workspace.js';
 import { readFirst, readingSoon } from './readAhead.js';
+import { libraryReady } from './app/library.js';
 
 
 export { packageVersion };
@@ -30,7 +31,10 @@ export function createFlipbook({ version = packageVersion(), browser, host = nul
   let itemsRead = readItems();
   const compiler = createCompiler({ follow: true, cache: compileCache(path.join(configDir(), 'cache', 'designs')), onInvalidate: ({ files }) => api.events.broadcast({ compiled: { files } }) });
   const forget = setActiveCompiler(compiler);
-  const warm = () => void compiler.warm().catch(() => {});
+  const warm = () => {
+    void compiler.warm().catch(() => {});
+    void libraryReady().catch(() => {});
+  };
   const first = setTimeout(warm, 0);
   const reading = readingSoon();
   const unfollow = onWorkspaceChange(() => {

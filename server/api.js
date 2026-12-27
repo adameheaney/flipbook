@@ -1,6 +1,6 @@
 import { appReady } from './app/guide.js';
 import { builtState } from './app/builtState.js';
-import { libraryNow, planLibrary, writeLibrary } from './app/library.js';
+import { libraryNow, libraryReady, planLibrary, writeLibrary } from './app/library.js';
 import { leftOutList } from './app/candidates.js';
 import { stylesNotLoaded } from './app/globalStyles.js';
 import { librarySummary } from './mcp/library.js';
@@ -349,6 +349,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
     case 'POST /api/workspace':
       return W.openWorkspace(body.path ?? null);
     case 'GET /api/library':
+      await libraryReady();
       return { library: S.repoRoot() ? librarySummary() : null, ready: appReady(), leftOut: S.repoRoot() ? leftOutList(libraryNow()) : [] };
     case 'POST /api/library/add':
     case 'POST /api/library/update': {

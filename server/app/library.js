@@ -8,7 +8,7 @@ import { appHash, standInFor } from './files.js';
 import { causeOf, sameCause } from './causes.js';
 import { otherComponents } from '../scan/otherComponents.js';
 import { buildIndex, searchIndex } from '../scan/search.js';
-import { scanRepo } from '../scan/scan.js';
+import { scanRepo, scanSoon } from '../scan/scan.js';
 import { flipbookPartName } from '../scan/compounds.js';
 import { forgetScans, sourceOf } from '../port/source.js';
 import { buildDemo, buildSpec, findUsages, forgetSources } from '../port/spec.js';
@@ -160,6 +160,13 @@ function withPageParts(scan) {
   const routed = scan.components.some((c) => c.role === 'page');
   const inside = new Set(scan.components.filter((c) => PAGES.test(c.file)).flatMap((c) => c.uses.filter((id) => id !== c.id)));
   return { ...scan, components: scan.components.map((c) => (PAGES.test(c.file) && c.role !== 'page' && (routed || inside.has(c.id)) ? { ...c, partOfPage: true } : c)) };
+}
+
+export async function libraryReady() {
+  for (let tries = 0; tries < 2; tries += 1) {
+    forgetOldScan();
+    await scanSoon(S.repoRoot());
+  }
 }
 
 let joined = null;

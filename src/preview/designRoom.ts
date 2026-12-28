@@ -1,5 +1,6 @@
 import type { MountHost, MountOptions } from './mountOptions';
 import type { Extent } from './frameFit';
+import { THUMB_SCREEN } from './frameFit';
 import { moving, reachOf, rectOf, restingRect } from './reachDom';
 import { untilPlayed } from './entrance';
 import { anyPast, beyond, unionRects } from './rects';
@@ -24,6 +25,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   let changedAt = 0;
   let soon = 0;
   let later = 0;
+  let placed = false;
   let measured = () => {};
   const entrance = untilPlayed(doc);
   const first = new Promise<void>((done) => (measured = done));
@@ -32,12 +34,21 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   const stages = () => Array.from(doc.querySelectorAll<HTMLElement>('.pv-stage'));
   const tell = (seen: Omit<Extent, 'draw' | 'view' | 'down' | 'used'>) => opts.onSize({ draw, view: { w: win.innerWidth, h: win.innerHeight }, down: win.scrollY, used, ...seen });
 
-  const readThumb = (stage: HTMLElement) => {
+  const readThumb = (stage: HTMLElement): boolean => {
+    if (fit.holds()) return true;
     fit.clear();
-    const { rect, whole } = reachOf(stage, win);
+    const { rect, whole, layers } = reachOf(stage, win);
     const rest = restingRect(stage, win);
     const onScreen = fit.onScreen();
-    if (!onScreen && (whole || stage.querySelector('dialog[open]') || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen();
+    const middle = layers.length > 0 && !layers.some((one) => one.backed);
+    if (!onScreen) placed = false;
+    else if (!placed && win.innerWidth === THUMB_SCREEN.w) {
+      placed = true;
+      const was = doc.documentElement.dataset.over;
+      fit.useScreen(middle);
+      if (doc.documentElement.dataset.over !== was) return readThumb(stage);
+    }
+    if (!onScreen && (whole || layers.length || stage.querySelector('dialog[open]') || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen(middle);
     tell({ flow: rest, all: rect || rest, whole: fit.onScreen() });
     if (fit.onScreen()) return onScreen;
     fit.frameThumb();
@@ -93,7 +104,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   const settle = () => {
     if (!reports) return;
     draw += 1;
-    settled = false;
+    placed = settled = false;
     win.clearTimeout(settling);
     const from = (changedAt = Date.now());
     const calm = () => ready() && Date.now() - changedAt >= CALM_MS && doc.fonts.status === 'loaded' && !moving(doc) && Array.from(doc.images).every((img) => img.complete || img.loading === 'lazy');

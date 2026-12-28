@@ -28,7 +28,7 @@ src/                    What the screens, the design pages and the checks share.
 src/hash.ts, src/colorMath.ts, src/anyColor.ts  One copy of the short hash, the color math and reading a color.
 src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx mounts a design in it (designLoader.ts loads it,
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
-                        reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
+                        reachDom.ts how far it reaches, openLayers.ts what is open over it (a dialog, a sheet or a popover), rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
                         and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
                         crashGuard.ts catches a design that stops with an error, reactErrors.ts puts React's shortened errors into words,
                         entrance.ts plays a design's entrance once it can be seen).
@@ -76,7 +76,9 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page
                         gives the same answer while a thumbnail draws, and only then: the design being looked at still
                         hears the person's own setting. So does Motion's useReducedMotion in a thumbnail, because Motion
-                        asks once for the whole page, and code that asks before its design draws. A thumbnail turns into a static copy about 1.5 s after it draws (src/preview/freezeDom.ts). That copy is
+                        asks once for the whole page, and code that asks before its design draws. A thumbnail turns into a static copy about 1.5 s after it draws (src/preview/freezeDom.ts). What the design attached to the page's
+                        body, such as an open popover, is copied with it, and such a thumbnail is not kept. One that has such a part, or is still moving,
+                        waits until it is on the screen, because a browser stops the animations of a frame nobody sees. Any other copy is
                         kept in memory (src/preview/thumbCache.ts: at most 150 thumbnails and 8 MB, a stylesheet they share counted once, least recently used goes
                         first), under the workspace, item folder, view, version (tokens and examples), tuned values,
                         theme and display flags, with the workspace CSS it used and its frame size. When a thumbnail

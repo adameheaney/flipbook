@@ -44,7 +44,7 @@ function copyCanvas(from: HTMLCanvasElement, to: HTMLCanvasElement) {
 }
 
 export type Snapshot = { html: string; shape: string[]; kept: [number, Kept][] };
-export type Frozen = { place: () => void; snapshot: () => Snapshot | null };
+export type Frozen = { place: () => void; lift: () => void; snapshot: () => Snapshot | null };
 
 const UNCOPIABLE = 'iframe, video, audio, object, embed';
 const flat = (nodes: Element[]) => nodes.flatMap((node) => [node, ...Array.from(node.querySelectorAll('*'))]);
@@ -84,8 +84,33 @@ function parsed(doc: Document, html: string): Element[] {
   return Array.from(holder.content.children);
 }
 
-export function freezeCopy(container: Element): Frozen | null {
-  const live = Array.from(container.children);
+const HIDDEN_MS = 250;
+
+export function whenShown(win: Pick<Window, 'requestAnimationFrame'>, then: (late: boolean) => void, now = Date.now): () => void {
+  let asked = 0;
+  return () => {
+    if (asked) return;
+    asked = now();
+    win.requestAnimationFrame(() => {
+      const late = now() - asked > HIDDEN_MS;
+      asked = 0;
+      then(late);
+    });
+  };
+}
+
+const holds = (el: Element, key: string) => Object.keys(el).some((name) => name.startsWith(key));
+
+export function drawnBeside(body: Element, root: Element): Element[] {
+  return Array.from(body.children).filter((node) => {
+    const all = node === root ? [] : flat([node]);
+    return all.some((el) => holds(el, '__reactFiber$') || holds(el, '_reactListening')) && !all.some((el) => holds(el, '__reactContainer$'));
+  });
+}
+
+export function freezeCopy(container: Element, beside: Element[] = []): Frozen | null {
+  const inside = container.children.length;
+  const live = [...Array.from(container.children), ...beside];
   const from = flat(live);
   if (from.some((el) => el.shadowRoot || matches(el, UNCOPIABLE))) return null;
   const copies = live.map((node) => node.cloneNode(true) as Element);
@@ -107,7 +132,7 @@ export function freezeCopy(container: Element): Frozen | null {
     if (kept.popover || kept.modal || kept.scroll) later.push([copy, kept]);
   });
   const snapshot = (): Snapshot | null => {
-    if (canvas) return null;
+    if (canvas || beside.length) return null;
     try {
       const html = copies.map((node) => node.outerHTML).join('');
       const shape = shapeOf(copies);
@@ -119,9 +144,11 @@ export function freezeCopy(container: Element): Frozen | null {
   };
   return {
     place: () => {
-      container.replaceChildren(...copies);
+      container.replaceChildren(...copies.slice(0, inside));
+      container.ownerDocument.body.append(...copies.slice(inside));
       settle(later);
     },
+    lift: () => copies.slice(inside).forEach((copy) => copy.remove()),
     snapshot,
   };
 }

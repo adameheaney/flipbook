@@ -102,6 +102,56 @@ describe('the list', () => {
   });
 });
 
+describe('the account', () => {
+  const write = (id, name, data) => {
+    const file = path.join(path.dirname(configFile(id, { home, env: {} })), name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data));
+  };
+  const token = (claims) => `${SECRET}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.${SECRET}`;
+  const codex = (data) => {
+    write('codex', 'auth.json', data);
+    return one('codex').account;
+  };
+  const claude = (data) => {
+    write('claude-code', '.claude.json', data);
+    return one('claude-code').account;
+  };
+
+  test('Claude Code: the email, and nothing else', () => {
+    assert.equal(one('claude-code').account, undefined);
+    assert.deepEqual(claude({ oauthAccount: { emailAddress: 'me@example.com', accountUuid: SECRET } }), { email: 'me@example.com' });
+    for (const odd of [{}, { oauthAccount: null }, { oauthAccount: { emailAddress: 5 } }, { oauthAccount: { emailAddress: SECRET } }, '{']) assert.equal(claude(odd), undefined);
+  });
+
+  test('Codex: the email in its sign-in, or an API key, never the key or a token', () => {
+    assert.deepEqual(codex({ auth_mode: 'chatgpt', OPENAI_API_KEY: null, tokens: { id_token: token({ email: 'me@example.com' }), access_token: SECRET } }), { email: 'me@example.com' });
+    assert.ok(!JSON.stringify(listAgents(place())).includes(SECRET));
+    assert.deepEqual(codex({ auth_mode: 'apikey', OPENAI_API_KEY: SECRET, tokens: { id_token: token({ email: 'old@example.com' }) } }), { key: true });
+    assert.deepEqual(codex({ OPENAI_API_KEY: SECRET }), { key: true });
+    assert.ok(!JSON.stringify(listAgents(place())).includes(SECRET));
+    for (const odd of [{}, 'null', { tokens: { id_token: SECRET } }, { tokens: { id_token: token({}) } }, '{']) assert.equal(codex(odd), undefined);
+  });
+
+  test('Codex: a sign-in file left behind after moving to the keyring is not believed', () => {
+    const auth = { auth_mode: 'chatgpt', tokens: { id_token: token({ email: 'old@example.com' }) } };
+    write('codex', 'config.toml', 'cli_auth_credentials_store = "file"\n');
+    assert.deepEqual(codex(auth), { email: 'old@example.com' });
+    write('codex', 'config.toml', 'model = "x"\ncli_auth_credentials_store = "keyring"\n');
+    assert.equal(codex(auth), undefined);
+  });
+
+  test('a file that starts with a byte order mark is read', () => {
+    assert.deepEqual(claude(`\uFEFF${JSON.stringify({ oauthAccount: { emailAddress: 'me@example.com' } })}`), { email: 'me@example.com' });
+  });
+
+  test('it follows a new sign-in, and one not on this computer has none', () => {
+    claude({ oauthAccount: { emailAddress: 'one@example.com' } });
+    assert.deepEqual(claude({ oauthAccount: { emailAddress: 'two@example.com' } }), { email: 'two@example.com' });
+    assert.equal(one('claude-code', { disk: { isFile: () => false, folders: () => [] } }).account, undefined);
+  });
+});
+
 describe('reading addresses', () => {
   test('the ways TOML can write the entry', () => {
     const url = (text) => tomlEntry(text, 'flipbook');

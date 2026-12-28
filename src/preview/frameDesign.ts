@@ -5,7 +5,7 @@ export const FRAME_NAMES = [
   'localStorage', 'sessionStorage', 'customElements',
   'fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket',
   'matchMedia', 'getComputedStyle', 'getSelection', 'addEventListener', 'removeEventListener', 'dispatchEvent', 'scrollTo', 'scrollBy', 'open',
-  'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
   'MutationObserver', 'ResizeObserver', 'IntersectionObserver', 'CSS', 'CSSStyleSheet', 'Image', 'DOMRect', 'Range', 'NodeFilter',
   'Node', 'Element', 'HTMLElement', 'SVGElement', 'ShadowRoot', 'DocumentFragment', 'HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement', 'HTMLButtonElement', 'HTMLAnchorElement', 'HTMLIFrameElement', 'HTMLFormElement',
   'Event', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'PointerEvent', 'FocusEvent', 'InputEvent',

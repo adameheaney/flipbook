@@ -1,7 +1,7 @@
 import './setup.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { anyConnected, anyInstalled, lastHeard, rowOf } from '../src/flipbook/agents/connect.ts';
+import { anyConnected, anyInstalled, lastHeard, rowOf, signedIn } from '../src/flipbook/agents/connect.ts';
 import { BEGIN, createSetup, firstStart, isMaking, lastOpen, staysOpen, stepOf } from '../src/flipbook/setup/begin.ts';
 import { foundLine, slugHint, trailOf, whyNotApp } from '../src/flipbook/setup/folders.ts';
 import { QUIET, askForLooks, linkAt, linkedLine, lookOf, lookRound, lookSettled, needsLook, phaseOf } from '../src/flipbook/setup/look.ts';
@@ -210,6 +210,16 @@ describe('connecting an agent', () => {
     assert.equal(of({ connected: true, heard: 5 }, { what: 'failed' }), 'hello disconnect');
     assert.match(rowOf(agent({}), undefined, true).line, /^Recommended/);
     assert.match(rowOf(agent({ otherAddress: 'http://127.0.0.1:5199/mcp' }), undefined, false).line, /5199/);
+  });
+
+  test('a row says which account the agent is signed in to, unless it is busy or failed', () => {
+    const of = (more, doing) => signedIn(agent(more), rowOf(agent(more), doing, false));
+    const account = { email: 'me@example.com' };
+    for (const more of [{}, { connected: true }, { connected: true, heard: 5 }]) assert.equal(of({ ...more, account }), 'Signed in as me@example.com');
+    assert.equal(of({ account: { key: true } }), 'Signed in with an API key');
+    assert.equal(of({}), '');
+    assert.equal(of({ account }, { what: 'adding' }), '');
+    assert.equal(of({ account }, { what: 'failed' }), '');
   });
 
   test('while an agent links your app, its row offers to stop it', () => {

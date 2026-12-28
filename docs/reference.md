@@ -252,6 +252,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         the change a comment asks for, or to combine picks.
     index.js            GET /api/agents, and POST /api/agents/connect { id, replace } and /disconnect { id }, one at a
                         time.
+    account.js          Which account Claude Code or Codex is signed in to, for GET /api/agents: the email, or that it is
+                        an API key.
     headless.js         How Claude Code and Codex are started without a window, with what limits, and how each one's
                         messages are read.
     models.js           GET /api/agents/jobs, and PUT { job, agent, model }: which agent and model for comments and picks,

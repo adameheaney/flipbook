@@ -1,5 +1,5 @@
 export type AgentId = 'claude-code' | 'codex' | 'antigravity';
-export type Agent = { id: AgentId; name: string; installed: boolean; connected: boolean; links?: boolean; comments?: boolean; turnedOff?: boolean; otherAddress?: string; replaces?: 'address' | 'program'; heard: number; active: boolean; command: string; removeCommand: string };
+export type Agent = { id: AgentId; name: string; installed: boolean; connected: boolean; account?: { email?: string; key?: boolean }; links?: boolean; comments?: boolean; turnedOff?: boolean; otherAddress?: string; replaces?: 'address' | 'program'; heard: number; active: boolean; command: string; removeCommand: string };
 export type Status = { client: { name: string; version: string } | null; heard: number; connected: boolean; reached: string[] };
 export type LinkStep = 'read' | 'setup' | 'tokens' | 'draw';
 export type Link = { agent: AgentId; name: string; state: 'working' | 'done' | 'failed' | 'stopped'; step: LinkStep; file: string; said: string; startedAt: number; sync: Synced };
@@ -12,6 +12,12 @@ export type Doing = { what: 'adding' | 'removing' | 'failed' | 'added'; said?: s
 export type AgentRow = { at: 'none' | 'ready' | 'busy' | 'failed' | 'added' | 'hello'; line: string; does: '' | 'get' | 'connect' | 'replace' | 'disconnect' | 'stop' };
 
 export const SITES: Record<AgentId, string> = { 'claude-code': 'https://claude.com/claude-code', codex: 'https://openai.com/codex', antigravity: 'https://antigravity.google' };
+
+export function signedIn({ account }: Agent, { at }: AgentRow) {
+  if (at !== 'hello' && at !== 'added' && at !== 'ready') return '';
+  if (account?.email) return `Signed in as ${account.email}`;
+  return account?.key ? 'Signed in with an API key' : '';
+}
 
 export function rowOf(a: Agent, doing: Doing | undefined, first: boolean, linking = false): AgentRow {
   if (linking) return { at: 'busy', line: 'Linking your app', does: 'stop' };

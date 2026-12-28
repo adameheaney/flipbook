@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { viewOrigin } from '../viewAddress.js';
 import { agentCalls, dropAgent } from '../mcp/agentState.js';
 import { AGENT_IDS, serverName } from './clients.js';
+import { accountOf } from './account.js';
 import { diskFor, findAgent, programOf } from './find.js';
 import { codexIsFine, isFlipbookEntry, readEntry, safeAddress, sameAddress, sameConnector } from './config.js';
 import { hostConnector } from '../host.js';
@@ -70,6 +71,7 @@ function look(id, place) {
   const other = entry?.url && !here ? safeAddress(entry.url) : null;
   const own = programText(id, found, place.platform);
   const { heard, active } = agentCalls()[id];
+  const account = found ? accountOf(id, place) : null;
   return {
     found,
     entry,
@@ -79,6 +81,7 @@ function look(id, place) {
       name: NAMES[id],
       installed: Boolean(found),
       connected,
+      ...(account ? { account } : {}),
       ...(connected && found && LINKS.has(id) && (id !== 'codex' || codexIsFine(place)) ? { links: true } : {}),
       ...(known && found && COMMENTS.has(id) ? { comments: true } : {}),
       ...(here && entry.off ? { turnedOff: true } : {}),

@@ -6,7 +6,7 @@ import { useCopy, useTools } from '../shell/context';
 import { TryAgain } from '../shell/States';
 import { Button, TextLink, type Icon } from '../ui';
 import { failed } from '../ui/failed';
-import { SITES, anyInstalled, connectorText, inOtherCopy, noAgent, rowOf, type Agent, type AgentId, type Doing } from './connect';
+import { SITES, anyInstalled, connectorText, inOtherCopy, noAgent, rowOf, signedIn, type Agent, type AgentId, type Doing } from './connect';
 
 const FACES: Record<AgentId, Icon> = { 'claude-code': Asterisk, codex: SquareTerminal, antigravity: Orbit };
 const EVERY = 4000;
@@ -106,7 +106,7 @@ export function Agents() {
               <span className="fb-agent-face"><Face aria-hidden /></span>
               <div role={row.at === 'failed' ? 'alert' : 'status'}>
                 <b>{a.name}</b>
-                <span>{row.line}</span>
+                <span>{[row.line, signedIn(a, row)].filter(Boolean).join(' · ')}</span>
               </div>
               {act(a, row)}
             </li>

@@ -11,7 +11,7 @@ import { copyRule, hearRules, holdStyles, RUNTIME_STYLES, sheetText, slashId, to
 import { createDrawQueue } from './drawQueue';
 import { createOpenedFirst } from './openedFirst';
 import { isWide, kindOfDirPath, layoutKind } from '../kinds';
-import { freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
+import { drawnBeside, whenShown, freezeCopy, placeSnapshot, snapshotBytes, type Frozen, type Snapshot } from './freezeDom';
 import { createThumbCache, looseKey, sameRoom, thumbKey, type Room } from './thumbCache';
 import { guardClipboard } from '../clipboardGuard';
 import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type Crash, type LoadFailure } from './loadProblem';
@@ -22,6 +22,7 @@ import { packedNow } from './packed';
 import { keepInside } from './keepInside';
 import type { Mounted, MountHost, MountOptions } from './mountOptions';
 import { spotlightIn } from './spotlight';
+import { moving } from './reachDom';
 import { thumbFit } from './thumbFit';
 import { CUE_MOST_MS, entranceIn } from './entrance';
 import { trackTimers } from './framePage';
@@ -464,20 +465,29 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let drawnAt = 0;
   let freezeTimer = 0;
   let heldStyles: HTMLStyleElement[] = [];
+  let liftCopies = () => {};
   const freezeSoon = () => {
     if (!opts.thumb || dead || !root || tree === null) return;
     win.clearTimeout(freezeTimer);
     const since = Date.now() - drawnAt;
-    freezeTimer = win.setTimeout(freeze, since >= FREEZE_MAX_MS ? 0 : Math.max(FREEZE_QUIET_MS, FREEZE_MIN_MS - since));
+    freezeTimer = win.setTimeout(() => freeze(), since >= FREEZE_MAX_MS ? 0 : Math.max(FREEZE_QUIET_MS, FREEZE_MIN_MS - since));
   };
-  const freeze = () => {
+  const onceShown = whenShown(win, (late) => {
+    if (dead || !root) return;
+    if (!late) return freeze(true);
+    drawnAt = Date.now();
+    room.settle();
+    freezeSoon();
+  });
+  const freeze = (onScreen = false) => {
     freezeTimer = 0;
     if (dead || !root) return;
     const early = Date.now() - drawnAt < FREEZE_MAX_MS;
     if (early && doc.fonts && doc.fonts.status !== 'loaded') return freezeSoon();
-    if (Array.from(doc.body.children).some((node) => node !== rootEl && Object.keys(node).some((key) => key.startsWith('__reactFiber$')))) return;
-    fit.frameThumb();
-    const frozen = freezeCopy(rootEl);
+    const beside = drawnBeside(doc.body, rootEl);
+    if (!onScreen && (beside.length || moving(doc))) return onceShown();
+    fit.lastly();
+    const frozen = freezeCopy(rootEl, beside);
     if (!frozen) return;
     keep(frozen);
     const before = Array.from(doc.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el) => ({ el, text: sheetText(el) }));
@@ -485,13 +495,17 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     root = null;
     heldStyles = holdStyles(doc, before);
     frozen.place();
+    liftCopies = frozen.lift;
   };
   const calmly = (change: () => void) => (opts.thumb ? whileReduced(window, () => flushSync(change)) : change());
   const paint = () => {
+    liftCopies();
+    liftCopies = () => {};
     const into = (root ??= createRoot(rootEl, { onCaughtError }));
     calmly(() => into.render(tree));
   };
   const draw = (node: ReactNode) => {
+    if (opts.thumb && tree !== null) fit.leaveScreen();
     tree = node;
     drawnAt = Date.now();
     paint();

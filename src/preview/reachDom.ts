@@ -1,3 +1,4 @@
+import { framedLayers, layersIn, type OpenLayer } from './openLayers.ts';
 import { clipRect, NO_CLIP, unionRects, viewReach, viewSpans, type Rect } from './rects.ts';
 
 export const rectOf = (el: Element): Rect => {
@@ -42,15 +43,17 @@ function portalsOf(stage: Element): Element[] {
   return Array.from(doc.body.children).filter((el) => el.id !== 'root' && !el.contains(stage) && !el.hasAttribute('data-spotlight') && !/^(?:SCRIPT|STYLE|LINK)$/.test(el.tagName));
 }
 
-export type Reach = { rect: Rect | null; whole: boolean };
+export type Reach = { rect: Rect | null; whole: boolean; layers: OpenLayer[] };
 
 export function reachOf(stage: Element, win: Window): Reach {
   const out: Rect[] = [];
-  const modals: Rect[] = [];
   let whole = false;
   let painted = 0;
   let room = REACH_MAX;
   const home = rectOf(stage);
+  const portals = portalsOf(stage);
+  const layers = layersIn(stage, portals, win, (el, cs) => paints(el, cs, win));
+  const loose = new Set(layers.filter((one) => one.kind === 'anchored').flatMap((one) => one.pins));
   const view = { w: win.innerWidth, h: win.innerHeight, anchor: restingRect(stage, win) || home };
   const near = (r: Rect) => r.right - r.left > 0.5 && r.bottom - r.top > 0.5 && r.left < home.right + FAR && r.right > home.left - FAR && r.top < home.bottom + FAR && r.bottom > home.top - FAR;
   const walk = (el: Element, clip: Rect, layer: Rect | null) => {
@@ -60,13 +63,12 @@ export function reachOf(stage: Element, win: Window): Reach {
     const box = rectOf(el);
     if (isModal(el)) {
       whole = true;
-      modals.push(box);
       return;
     }
     const pinned = cs.position === 'fixed';
     const size = pinned && 'offsetWidth' in el ? { w: (el as HTMLElement).offsetWidth, h: (el as HTMLElement).offsetHeight } : undefined;
-    const spans = pinned ? viewSpans(box, view, size) : { wide: false, tall: false };
-    const reach = pinned ? viewReach(box, view, size) : box;
+    const spans = pinned && !loose.has(el) ? viewSpans(box, view, size) : { wide: false, tall: false };
+    const reach = pinned && !loose.has(el) ? viewReach(box, view, size) : box;
     const inside = pinned ? NO_CLIP : clip;
     const cover = spans.wide && spans.tall ? box : layer;
     const before = painted;
@@ -82,8 +84,9 @@ export function reachOf(stage: Element, win: Window): Reach {
     }
     if ((spans.wide || spans.tall) && painted > before) whole = true;
   };
-  for (const child of [...Array.from(stage.children), ...portalsOf(stage)]) walk(child, NO_CLIP, null);
-  return { rect: unionRects(modals.length ? modals : out), whole };
+  for (const child of [...Array.from(stage.children), ...portals]) walk(child, NO_CLIP, null);
+  const framed = framedLayers(layers, view);
+  return { rect: unionRects(framed ?? out), whole: whole || Boolean(framed), layers };
 }
 
 export const framedRect = (stage: Element, win: Window): Rect | null => reachOf(stage, win).rect || restingRect(stage, win);

@@ -1,18 +1,42 @@
 import type { MountOptions } from './mountOptions';
-import { centerShift, fitScale } from './rects';
-import { framedRect } from './reachDom';
+import { centerShift, fitScale } from './rects.ts';
+import { framedRect } from './reachDom.ts';
 
 const FIT_VARS = ['--pv-fit', '--pv-fx', '--pv-fy'];
 const FIT_MIN = 0.05;
 const FIT_TRIES = 3;
 
-export type ThumbFit = { frameThumb: () => void; clear: () => void; refit: () => void; changed: () => void; onScreen: () => boolean; useScreen: () => void; leaveScreen: () => void; stop: () => void };
+export const PLACES_MOST = 8;
+
+export function createSteady(most = PLACES_MOST) {
+  let where = '';
+  let last = '';
+  let moves = 0;
+  return {
+    holds: (room: string) => room === where && moves >= most,
+    placed(room: string, at: string) {
+      if (room !== where) {
+        where = room;
+        moves = 0;
+      } else if (at !== last) moves += 1;
+      last = at;
+    },
+    restart() {
+      where = '';
+    },
+  };
+}
+
+export type ThumbFit = { frameThumb: () => void; lastly: () => void; clear: () => void; refit: () => void; changed: () => void; holds: () => boolean; onScreen: () => boolean; useScreen: (middle?: boolean) => void; leaveScreen: () => void; stop: () => void };
 
 export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead, page }: { dead: () => boolean; page: () => boolean }): ThumbFit {
   let fitGen = 0;
   let screen = false;
   const fitting = () => Boolean(opts.thumb && opts.fill && !page() && !screen && opts.mode === 'single');
   let fitted = '';
+  const steady = createSteady();
+  const roomNow = () => `${win.innerWidth}x${win.innerHeight}`;
+  const holds = () => steady.holds(roomNow());
   const stageNow = () => doc.querySelector<HTMLElement>('.pv-single > .pv-stage');
   const clear = () => {
     fitted = '';
@@ -28,7 +52,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
     return sign;
   };
   const frameThumb = () => {
-    if (dead() || !fitting() || !doc.body) return;
+    if (dead() || !fitting() || !doc.body || holds()) return;
     const stage = stageNow();
     if (!stage) return;
     const room = { w: win.innerWidth, h: win.innerHeight };
@@ -50,6 +74,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
     if (Math.abs(shift.x) >= 0.5) stage.style.setProperty('--pv-fx', `${shift.x}px`);
     if (Math.abs(shift.y) >= 0.5) stage.style.setProperty('--pv-fy', `${shift.y}px`);
     fitted = fitSign(stage, room);
+    steady.placed(roomNow(), FIT_VARS.map((name) => stage.style.getPropertyValue(name)).join('|'));
   };
   let framing = 0;
   const frameSoon = () => {
@@ -65,13 +90,19 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
   }
   return {
     frameThumb,
+    lastly: () => {
+      steady.restart();
+      frameThumb();
+    },
     clear,
+    holds,
     onScreen: () => screen,
-    useScreen: () => {
+    useScreen: (middle = false) => {
       screen = true;
-      doc.documentElement.dataset.over = 'screen';
+      doc.documentElement.dataset.over = middle ? 'middle' : 'screen';
     },
     leaveScreen: () => {
+      steady.restart();
       screen = false;
       delete doc.documentElement.dataset.over;
     },

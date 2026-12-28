@@ -1,12 +1,12 @@
 import { routerError, swallowedErrors } from '../preview/errorScreens';
 import { ALL_BLANK, backdropOf, backgroundTrace, contrastNote, controlName, cutText, DISABLED_NEED, frameOf, hiddenShare, inlineTarget, isCovered, isCutOff, isSqueezed, layerNear, layerSpill, markCell, MIN_SHOWN, neededRatio, offScreen, parseColor, pinnedPart, ratioText, roomFor, samplePoints, scrollCut, SHORT_TEXT, shownChars, slippedOff, sourceLabel, spacedEnough, spills, textContrast, widthOfDesign, withNote, type Backing, type RGBA, type Under, withoutAddress } from './renderMath';
 import type { Rect } from '../preview/rects';
+import { LAYER } from '../preview/openLayers';
 import { rectOf } from '../preview/reachDom';
 import { LOOK_MAX, LOOK_PROPS, lookLine, steadyValue } from '../tokenShowcase';
 
 const CONTROLS = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"], [role="option"], [tabindex]:not([tabindex="-1"])';
 export const DISABLED = ':disabled, [aria-disabled="true"], [data-disabled], [inert]';
-const LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [popover], [aria-modal="true"]';
 
 const cellOf = (el: Element) => el.closest('.pv-cell')?.querySelector('.pv-label')?.textContent?.trim() || 'Default';
 const quoted = (text: string) => `"${text.replace(/\s+/g, ' ').trim().slice(0, 40)}"`;

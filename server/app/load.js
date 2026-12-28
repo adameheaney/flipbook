@@ -72,14 +72,14 @@ function entryCode(file, { root, inputs, addStyle }) {
     ...(answers ? [`import ${JSON.stringify(`${slash(answers)}?flipbook-answers`)};`] : []),
     `import * as P from ${JSON.stringify(slash(preview))};`,
     `import * as D from ${JSON.stringify(slash(file))};`,
-    `import { jsx } from 'react/jsx-runtime';`,
+    `import { Fragment, jsx } from 'react/jsx-runtime';`,
     ...(names.length ? [`import ${JSON.stringify(addStyle(appFile(root, 'tokens-in-the-app.css'), `:root:root {\n${names.join('\n')}\n}\n`))};`] : []),
     `const Preview = P.Preview ?? P.default;`,
     `const Demo = D.default;`,
     `export const flipbookPage = P.page;`,
     `export const flipbookWrapped = true;`,
-    `const own = (props) => Object.fromEntries(Object.keys(props).filter((k) => k !== 'key' && k !== 'flipbookTheme').map((k) => [k, props[k]]));`,
-    `export default Demo && ((props) => jsx(Preview, { theme: props.flipbookTheme, ...D.preview, children: jsx(Demo, own(props)) }));`,
+    `const own = (props) => Object.fromEntries(Object.keys(props).filter((k) => k !== 'key' && k !== 'flipbookTheme' && k !== 'flipbookGuard').map((k) => [k, props[k]]));`,
+    `export default Demo && ((props) => jsx(Preview, { theme: props.flipbookTheme, ...D.preview, children: jsx(props.flipbookGuard ?? Fragment, { children: jsx(Demo, own(props)) }) }));`,
   ];
   return `${lines.join('\n')}\n`;
 }

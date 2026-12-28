@@ -1,6 +1,7 @@
-import { Component, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
+import { Boundary, Guard } from './crashGuard';
 import { watchErrors } from './errorScreens';
 import { MotionConfig } from 'motion/react';
 import previewCss from '../../preview/preview.css?inline';
@@ -28,7 +29,6 @@ import { trackTimers } from './framePage';
 import { guardNetwork } from './networkGuard';
 import { reduceMotion, whileReduced } from './stillMotion';
 import { followPageLook, themeOf, watchTheme } from './pageLook';
-import { plainReactError } from './reactErrors';
 
 guardNetwork(window);
 
@@ -51,7 +51,7 @@ const asState = (e: Example): State => ({ id: e.id, label: e.label, via: { props
 const withTheme = (Demo: ComponentType<any>, doc: Document) =>
   function Themed(props: Record<string, unknown>) {
     const theme = useSyncExternalStore((changed) => watchTheme(doc, changed), () => themeOf(doc));
-    return <Demo {...props} flipbookTheme={theme} />;
+    return <Demo {...props} flipbookTheme={theme} flipbookGuard={Guard} />;
   };
 
 const nextTask = () => new Promise<void>((done) => {
@@ -209,27 +209,6 @@ const dropPseudo = (doc: Document) => {
   pseudoOff.get(doc)?.();
   pseudoOff.delete(doc);
 };
-
-type BoundaryProps = { example: string; tell?: (crash: Crash) => void; children: ReactNode };
-class Boundary extends Component<BoundaryProps, { error: string }> {
-  state = { error: '' };
-  static getDerivedStateFromError(e: unknown) {
-    return { error: plainReactError(String((e as Error)?.message || e || 'Error')) };
-  }
-  componentDidMount() {
-    this.tell();
-  }
-  componentDidUpdate(before: BoundaryProps) {
-    if (this.state.error && before.children !== this.props.children) this.setState({ error: '' });
-    else this.tell();
-  }
-  tell() {
-    this.props.tell?.({ example: this.props.example, said: this.state.error });
-  }
-  render() {
-    return this.state.error ? <div className="pv-error">{this.state.error}</div> : this.props.children;
-  }
-}
 
 function Stage({ Demo, state, base, override, force, example = '', tell }: { example?: string; tell?: (crash: Crash) => void; Demo: ComponentType<any>; state?: State; base: Record<string, unknown>; override?: Record<string, unknown>; force?: Force }) {
   const pseudo = state?.via?.pseudo;
@@ -445,7 +424,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
 
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
   const rootEl = doc.getElementById('root')!;
-  const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary);
+  const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary || boundary instanceof Guard);
   let entrance = opts.plays && !opts.thumb && !opts.probe && opts.mode === 'single' ? entranceIn(win, doc, rootEl) : null;
   const cue = () => {
     const was = entrance;
@@ -643,10 +622,11 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       page = page || isWide(spec?.kind);
       if (!mod.default) return fail(plainFailure(name, `${name}.demo.tsx has no default export.`));
       const Real: ComponentType<any> = mod.flipbookWrapped ? withTheme(mod.default, doc) : mod.default;
+      const Shell: ComponentType<any> | undefined = shellMod?.default && shellMod.flipbookWrapped ? withTheme(shellMod.default, doc) : shellMod?.default;
       const Demo = opts.mapProps ? (props: Record<string, unknown>) => <Real {...opts.mapProps!(props)} /> : Real;
       const tree = (
         <MotionConfig reducedMotion={opts.thumb ? 'always' : 'user'}>
-          <FrameContext.Provider value={shellMod?.default ? { Shell: shellMod.default, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
+          <FrameContext.Provider value={Shell ? { Shell, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
             <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} tell={tellCrash} />
           </FrameContext.Provider>
         </MotionConfig>

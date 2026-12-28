@@ -92,6 +92,22 @@ test('the preview wraps a demo, brings the sample answers and gives the page its
   assert.match(css, /--primary: var\(--color-accent\)/);
 });
 
+test('Flipbook\'s guard sits inside the app\'s preview, right around the design, and the design never sees it', async () => {
+  put('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => <main>{children}</main>;\n');
+  put('.flipbook/pages/Home/Home.tsx', 'export const Home = (props) => <p>{Object.keys(props).join()}</p>;\n');
+  put('.flipbook/pages/Home/Home.demo.tsx', "import { Home } from './Home';\nexport default (props) => <Home {...props} />;\n");
+  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
+  const out = await compiler.compile('pages/Home/Home.demo.tsx');
+  const code = (await compiler.serve(out.url)).body;
+  compiler.close();
+  fs.rmSync(path.join(ROOT, 'app'), { recursive: true, force: true });
+  assert.deepEqual(out.problems, []);
+  const Demo = runInFrame(factoryOf(code, out.url), {}, { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM }).default;
+  const flipbookGuard = ({ children }) => React.createElement('section', null, children);
+  assert.equal(renderToStaticMarkup(React.createElement(Demo, { flipbookTheme: 'light', flipbookGuard, label: 'Save' })), '<main><section><p>label</p></section></main>');
+  assert.equal(renderToStaticMarkup(React.createElement(Demo, { flipbookTheme: 'light', label: 'Save' })), '<main><p>label</p></main>');
+});
+
 test('a redesign starts from the app\'s code, with its imports turned into @app paths', () => {
   const where = { app: APP, root: ROOT };
   const replaces = replacedFrom('src/ui/Bar.tsx', 'Bar', where);
@@ -220,7 +236,7 @@ test('with an app set up, a design is compiled to run once per preview, on that 
   const shared = { react: {}, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-dom': { createPortal: (child, into) => ({ child, into }) } };
   const draw = (page) => {
     const mod = runInFrame(factory, page, shared);
-    const demo = mod.default({}).props.children;
+    const demo = mod.default({}).props.children.props.children;
     return demo.type(demo.props).type({});
   };
   const [one, two] = [{ document: { body: 'first' } }, { document: { body: 'second' } }].map(draw);

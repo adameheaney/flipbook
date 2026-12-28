@@ -30,7 +30,7 @@ src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx
                         keepInside.ts keeps its links and forms in place, scrollInside.ts its scrolling, designRoom.ts waits until it is still and measures it,
                         reachDom.ts how far it reaches, rects.ts the arithmetic, frameFit.ts decides the screen it is drawn on
                         and the part of it shown, thumbFit.ts fits a thumbnail, spotlight.ts lights one part,
-                        reactErrors.ts puts React's shortened errors into words,
+                        crashGuard.ts catches a design that stops with an error, reactErrors.ts puts React's shortened errors into words,
                         entrance.ts plays a design's entrance once it can be seen).
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
@@ -458,7 +458,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     ownFiles.js         What a design's own stylesheets and import.meta.glob may ask for in a linked app.
     readSheet.js        Reads those stylesheets strictly: text that style tools could read in different ways is refused.
     load.js             The modules the compiler makes for the app's files: the preview around a demo, CSS modules,
-                        svg components, older React.
+                        svg components, older React. Between the app's preview and the demo it puts the guard of
+                        src/preview/crashGuard.ts, so a design that stops with an error is caught by Flipbook before the
+                        app's router or an error boundary in app/preview.tsx can show a screen of its own.
     candidates.js       Ranks the app's components for the agent to pick from, the Left out list, and whether the agent has picked
     globalStyles.js     Whether app/preview.tsx, or the component, loads any of the app's global stylesheets
     merge.js            What a sync leaves alone: the files the agent may not edit, the tokens it may not change, and

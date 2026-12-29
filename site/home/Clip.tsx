@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { Maximize, Pause, Play } from 'lucide-react';
 import light from './film/app.mp4';
 import lightFirst from './film/app.jpg';
 import dark from './film/app-dark.mp4';
@@ -63,9 +63,11 @@ export function Clip({ still }: { still: boolean }) {
     });
     const cover = new MutationObserver(run);
     sight.observe(el);
+    el.addEventListener('webkitendfullscreen', run);
     cover.observe(hero, { attributes: true, attributeFilter: ['data-covered'] });
     return () => {
       sight.disconnect();
+      el.removeEventListener('webkitendfullscreen', run);
       cover.disconnect();
       cancelAnimationFrame(frame);
     };
@@ -74,6 +76,13 @@ export function Clip({ still }: { still: boolean }) {
     video.current!.currentTime = PARTS[i].from;
     setPart(i);
     setWanted(true);
+  };
+  const enlarge = async () => {
+    const el = video.current! as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+    setWanted(true);
+    if ('webkitSupportsPresentationMode' in el && el.webkitEnterFullscreen && el.readyState) return el.webkitEnterFullscreen();
+    await el.requestFullscreen?.().catch(() => {});
+    await (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock?.('landscape').catch(() => {});
   };
   return (
     <figure className="site-home-clip" data-part="app">
@@ -84,7 +93,10 @@ export function Clip({ still }: { still: boolean }) {
       </div>
       <div ref={bar} data-parts style={{ '--ds-done': 0 } as CSSProperties}>
         {PARTS.map(({ name }, i) => <button key={name} type="button" aria-current={i === part || undefined} onClick={() => jump(i)}>{name}</button>)}
-        <button type="button" aria-label={wanted ? 'Pause' : 'Play'} onClick={() => setWanted(!wanted)}>{wanted ? <Pause aria-hidden /> : <Play aria-hidden />}</button>
+        <span>
+          <button type="button" aria-label={wanted ? 'Pause' : 'Play'} onClick={() => setWanted(!wanted)}>{wanted ? <Pause aria-hidden /> : <Play aria-hidden />}</button>
+          <button type="button" data-enlarge onClick={enlarge}><Maximize aria-hidden />Full screen</button>
+        </span>
       </div>
     </figure>
   );

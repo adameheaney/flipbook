@@ -1,4 +1,4 @@
-import { ROOT, TMP, put, resetRoot, TOKENS } from './setup.js';
+import { ROOT, TMP, put, resetRoot, TOKENS, wait } from './setup.js';
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -87,6 +87,84 @@ describe('while the folder is watched', () => {
       fs.unlinkSync(linked);
       S.setWorkspace(null);
       for (const dir of [repo, out]) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const long = new Date(Date.now() - 60_000);
+  const old = (...rels) => rels.forEach((rel) => fs.utimesSync(at(rel), long, long));
+  const readFiles = (t, act) => {
+    const spy = t.mock.method(fs, 'readFileSync');
+    act();
+    const files = spy.mock.calls.map((c) => path.basename(String(c.arguments[0])));
+    spy.mock.restore();
+    return files;
+  };
+
+  test('when the watcher lost count, a file that is the same is not read again and any other is', (t) => {
+    const all = ['Button.tsx', 'Button.css', 'spec.json'].map((f) => `components/Button/${f}`);
+    old(...all, 'components/Button');
+    S.forget();
+    const look = () => [S.readCode(at('components/Button')), S.readJson(at('components/Button/spec.json'), null)?.description];
+    look();
+    S.changed(ROOT, null);
+    assert.deepEqual(readFiles(t, look), []);
+    put('components/Button/Button.tsx', button(' '));
+    S.saveSpec('component', 'Button', { ...S.getArtifact('component', 'Button').spec, description: 'Newer' });
+    put('components/Button/More.css', '.more {}');
+    fs.rmSync(at('components/Button/Button.css'));
+    S.changed(ROOT, null);
+    const [code, description] = look();
+    assert.deepEqual(code, { 'Button.tsx': button(' '), 'More.css': '.more {}' });
+    assert.equal(description, 'Newer');
+  });
+
+  test('when the watcher lost count, a file of the same size and modified time is still read when it was replaced', async () => {
+    old('components/Button/Button.css', 'components/Button');
+    S.forget();
+    const was = S.readText(at('components/Button/Button.css'));
+    await wait(50);
+    put('components/Button/Button.css', was.replace('color', 'xolor'));
+    old('components/Button/Button.css');
+    S.changed(ROOT, null);
+    assert.match(S.readText(at('components/Button/Button.css')), /xolor/);
+  });
+
+  test('a file read a moment after it was written is read again when the watcher lost count', (t) => {
+    put('components/Button/Button.css', '.new {}');
+    S.forget();
+    S.readText(at('components/Button/Button.css'));
+    S.changed(ROOT, null);
+    assert.deepEqual(readFiles(t, () => S.readText(at('components/Button/Button.css'))), ['Button.css']);
+  });
+
+  test('JSON made from remembered text counts only as long as that text', () => {
+    const spec = at('components/Button/spec.json');
+    old('components/Button/spec.json');
+    S.forget();
+    const text = S.readText(spec);
+    put('components/Button/spec.json', { ...JSON.parse(text), description: 'Changed unseen' });
+    const later = new Date(Date.now() - 30_000);
+    fs.utimesSync(spec, later, later);
+    assert.equal(S.readJson(spec, null).description, '');
+    S.changed(ROOT, null);
+    assert.equal(S.readJson(spec, null).description, 'Changed unseen');
+  });
+
+  test('a folder swapped for a link to the outside is not read when the watcher lost count', () => {
+    const card = at('components/Card');
+    const away = path.join(TMP, 'away-too');
+    old('components/Card/Card.tsx', 'components/Card/spec.json', 'components/Card');
+    S.forget();
+    assert.ok(S.readText(path.join(card, 'Card.tsx')));
+    fs.renameSync(card, away);
+    fs.symlinkSync(away, card, 'junction');
+    try {
+      S.changed(ROOT, null);
+      assert.equal(S.readText(path.join(card, 'Card.tsx')), null);
+      assert.deepEqual(S.listDir(card), []);
+    } finally {
+      fs.unlinkSync(card);
+      fs.rmSync(away, { recursive: true });
     }
   });
 

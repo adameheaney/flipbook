@@ -25,7 +25,7 @@ let edits = 0;
 function stampOf(file) {
   try {
     const s = fs.statSync(file);
-    return s.isFile() ? { stamp: `${s.size}:${s.mtimeMs}`, settled: Date.now() - s.mtimeMs > SETTLED_MS } : null;
+    return s.isFile() ? { stamp: `${s.size}:${s.mtimeMs}:${s.ctimeMs}`, settled: Date.now() - s.mtimeMs > SETTLED_MS } : null;
   } catch {
     return null;
   }
@@ -117,7 +117,7 @@ export function watching(root, on) {
   else watchedRoots.delete(root);
 }
 
-export function watchingFromNow(root) {
+function lookAgain(root) {
   forgetFolders();
   for (const cache of [textCache, jsonCache, dirCache]) {
     for (const [file, entry] of cache) {
@@ -126,6 +126,10 @@ export function watchingFromNow(root) {
       else cache.delete(file);
     }
   }
+}
+
+export function watchingFromNow(root) {
+  lookAgain(root);
   watching(root, true);
 }
 
@@ -133,11 +137,7 @@ const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history|writing)|versions[\\/]+blo
 
 export function changed(root, rel, event = 'rename') {
   edits += 1;
-  if (!rel) {
-    forgetFolders();
-    for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(root, file)) cache.delete(file);
-    return;
-  }
+  if (!rel) return lookAgain(root);
   const target = path.join(root, String(rel));
   if (event === 'change' || FLAT_STORES.test(String(rel))) {
     for (const cache of [textCache, jsonCache, dirCache]) cache.delete(target);
@@ -179,6 +179,12 @@ function cachedEntry(cache, file) {
     return { missing: true };
   }
   return hit?.settled && hit.stamp === now.stamp ? hit : now;
+}
+
+function beforeReading(file, found) {
+  if (found.stamp || !isWatched(file)) return found;
+  const now = stampOf(file);
+  return now?.settled ? now : found;
 }
 
 const remember = (cache, file, entry) => {
@@ -232,9 +238,10 @@ function readBoth(file) {
   const kept = keptEntry(textCache, file);
   if (kept) return kept.missing ? null : kept;
   if (linkOutside(file)) return null;
-  const found = cachedEntry(textCache, file);
-  if (found.missing) return null;
-  if ('text' in found) return found;
+  const had = cachedEntry(textCache, file);
+  if (had.missing) return null;
+  if ('text' in had) return had;
+  const found = beforeReading(file, had);
   let exact;
   try {
     exact = fs.readFileSync(file, 'utf8');
@@ -250,10 +257,12 @@ export function jsonEntry(file) {
   const kept = keptEntry(jsonCache, file);
   if (kept) return kept.missing ? null : kept;
   if (linkOutside(file)) return null;
-  const found = cachedEntry(jsonCache, file);
-  if (found.missing) return null;
-  if ('ok' in found) return found;
-  let text = keptEntry(textCache, file)?.text;
+  const had = cachedEntry(jsonCache, file);
+  if (had.missing) return null;
+  if ('ok' in had) return had;
+  const asText = keptEntry(textCache, file);
+  const found = asText ? { stamp: asText.stamp, settled: asText.settled } : beforeReading(file, had);
+  let text = asText?.text;
   try {
     text ??= readPlain(file);
   } catch (e) {
@@ -289,10 +298,11 @@ async function readSoon(file) {
   const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
   if (!wants.text && !wants.json) return;
   const began = edits;
+  const now = beforeReading(file, {});
   const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
   if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
-  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, textEntry(asText, text));
-  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, plainLines(text));
+  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, textEntry({ ...now, ...asText }, text));
+  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, { ...now, ...asJson }, plainLines(text));
 }
 
 export async function readTogether(files, { atOnce = 8, stopped = () => false } = {}) {
@@ -382,6 +392,8 @@ function dirStamp(dir) {
   }
 }
 
+const settledDir = (stamp) => Boolean(stamp) && Date.now() - stamp.at > SETTLED_MS;
+
 const keepDir = (dir, entry) => {
   if (dirCache.size >= MAX_DIRS) dirCache.delete(dirCache.keys().next().value);
   dirCache.set(dir, entry);
@@ -398,6 +410,7 @@ export function listDir(dir) {
       hit.recheck = false;
       return hit.names;
     }
+    const stamp = dirStamp(dir);
     let names;
     try {
       names = Object.freeze(fs.readdirSync(dir).sort());
@@ -405,7 +418,7 @@ export function listDir(dir) {
       if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') return [];
       names = Object.freeze([]);
     }
-    keepDir(dir, { names });
+    keepDir(dir, { names, ...(settledDir(stamp) ? { key: stamp.key } : {}) });
     return names;
   }
   const stamp = dirStamp(dir);
@@ -422,7 +435,7 @@ export function listDir(dir) {
   } catch {
     return [];
   }
-  if (Date.now() - stamp.at > SETTLED_MS) keepDir(dir, { key: stamp.key, names });
+  if (settledDir(stamp)) keepDir(dir, { key: stamp.key, names });
   return names;
 }
 

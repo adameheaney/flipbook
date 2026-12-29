@@ -12,19 +12,24 @@ import { editDistance } from '../text.js';
 import { handOver } from '../app/guide.js';
 import { builtState } from '../app/builtState.js';
 
-function itemNames(kind) {
-  const base = path.join(S.getRoot(), S.KIND_DIR[kind]);
-  let names;
+function namesIn(base) {
   try {
-    names = fs.readdirSync(base);
+    return fs.readdirSync(base);
   } catch {
     return [];
   }
-  return names.filter((n) => S.NAME_RE.test(n) && fs.existsSync(path.join(base, n, 'spec.json')));
+}
+
+const isItem = (base, name) => S.NAME_RE.test(name) && fs.existsSync(path.join(base, name, 'spec.json'));
+
+function itemNames(kind) {
+  const base = path.join(S.getRoot(), S.KIND_DIR[kind]);
+  return namesIn(base).filter((name) => isItem(base, name));
 }
 
 function itemMissing(kind, name) {
-  if (itemNames(kind).includes(name)) return '';
+  const base = path.join(S.getRoot(), S.KIND_DIR[kind]);
+  if (namesIn(base).includes(name) && isItem(base, name)) return '';
   const all = ITEM_KINDS.flatMap((k) => itemNames(k).map((n) => ({ kind: k, name: n })));
   const elsewhere = all.find((i) => i.name === name);
   if (elsewhere) return `${name} is not ${aNounOf(kind)}: it is ${aNounOf(elsewhere.kind)}. Read it with kind "${kindWord(elsewhere.kind)}".`;

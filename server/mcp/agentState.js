@@ -28,6 +28,8 @@ export const checkerReady = () => checker?.ready() ?? false;
 
 export const canDraw = checkerReady;
 
+export const checkSoon = () => checker?.soon?.();
+
 export const hungDesigns = () => checker?.hung?.() ?? [];
 
 

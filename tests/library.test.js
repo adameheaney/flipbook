@@ -143,13 +143,13 @@ test('a round on a linked component redesigns the app\'s one, and it stays known
   S.saveTokens({ color: { bg: { $value: '#fff', $type: 'color' } } });
   const round = (await say('flipbook_start_round', { kind: 'component', name: 'Button', brief: 'Rounder', count: 1 })).text;
   assert.match(round, /src\/kit\/button\.jsx, export Button/);
-  const runId = round.match(/"runId": "([^"]+)"/)[1];
+  const runId = round.match(/"runId":"([^"]+)"/)[1];
   assert.match(fs.readFileSync(path.join(S.variantDir(runId, 'a'), 'Button.tsx'), 'utf8'), /propTypes/);
 });
 
 const approveAs = async (kind, name, code) => {
   const started = (await say('flipbook_start_round', { kind, name, brief: 'New look', count: 1, fromCurrent: true })).text;
-  const runId = started.match(/"runId": "([^"]+)"/)[1];
+  const runId = started.match(/"runId":"([^"]+)"/)[1];
   const dir = S.variantDir(runId, 'a');
   fs.writeFileSync(path.join(dir, `${name}.tsx`), code);
   fs.writeFileSync(path.join(dir, `${name}.demo.tsx`), `import { ${name} } from './${name}';\nexport default function Demo(props: any) { return <${name} {...props}>x</${name}>; }\n`);

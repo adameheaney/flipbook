@@ -59,7 +59,7 @@ export function lineRange(text, args, limit = READ_LIMIT) {
 
 export const readOn = (part, lead = '') => (part.nextColumn ? `Read on with ${lead}offset ${part.next} and column ${part.nextColumn}.` : `Read on with ${lead}offset ${part.next}.`);
 
-const json = (value) => JSON.stringify(value, null, 1);
+const json = (value) => JSON.stringify(value);
 
 export function fitFiles(result, how, { tool = 'flipbook_read' } = {}) {
   if (json(result).length <= READ_LIMIT) return result;

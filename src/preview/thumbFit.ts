@@ -1,5 +1,5 @@
 import type { MountOptions } from './mountOptions';
-import { centerShift, fitScale } from './rects.ts';
+import { centerShift, fitScale, type Rect } from './rects.ts';
 import { framedRect } from './reachDom.ts';
 
 const FIT_VARS = ['--pv-fit', '--pv-fx', '--pv-fy'];
@@ -27,9 +27,9 @@ export function createSteady(most = PLACES_MOST) {
   };
 }
 
-export type ThumbFit = { frameThumb: () => void; lastly: () => void; clear: () => void; refit: () => void; changed: () => void; holds: () => boolean; onScreen: () => boolean; useScreen: (middle?: boolean) => void; leaveScreen: () => void; stop: () => void };
+export type ThumbFit = { frameThumb: (seen?: Rect | null) => void; lastly: () => void; clear: () => void; refit: () => void; recheck: () => void; changed: () => void; holds: () => boolean; onScreen: () => boolean; useScreen: (middle?: boolean) => void; leaveScreen: () => void; stop: () => void };
 
-export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead, page }: { dead: () => boolean; page: () => boolean }): ThumbFit {
+export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead, page, unseen = () => false }: { dead: () => boolean; page: () => boolean; unseen?: () => boolean }): ThumbFit {
   let fitGen = 0;
   let screen = false;
   const fitting = () => Boolean(opts.thumb && opts.fill && !page() && !screen && opts.mode === 'single');
@@ -51,7 +51,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
     }
     return sign;
   };
-  const frameThumb = () => {
+  const frameThumb = (seen?: Rect | null) => {
     if (dead() || !fitting() || !doc.body || holds()) return;
     const stage = stageNow();
     if (!stage) return;
@@ -60,7 +60,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
     clear();
     if (!room.w || !room.h || stage.querySelector(':scope > .pv-error')) return;
     const reach = () => framedRect(stage, win);
-    let all = reach();
+    let all = seen ?? reach();
     let k = 1;
     for (let i = 0; all && i < FIT_TRIES; i++) {
       const by = fitScale(room, all);
@@ -78,7 +78,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
   };
   let framing = 0;
   const frameSoon = () => {
-    if (framing || dead() || !fitting()) return;
+    if (framing || dead() || unseen() || !fitting()) return;
     framing = win.requestAnimationFrame(() => {
       framing = 0;
       frameThumb();
@@ -107,6 +107,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
       delete doc.documentElement.dataset.over;
     },
     refit,
+    recheck: frameSoon,
     changed: () => {
       fitGen++;
     },

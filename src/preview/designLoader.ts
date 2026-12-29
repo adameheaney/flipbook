@@ -7,16 +7,16 @@ import { boundedOnce, slashId } from './previewStyles';
 import { shareModules } from '../sharedModules';
 import { filesUrl } from '../viewScreens';
 
-const sources = boundedOnce<any>(100);
+const sources = boundedOnce<{ spec: any; shell: unknown }>(400);
 
 export const demoUrl = (base: string, dir: string, name: string) => `${base}/${dir}/${name}.demo.tsx`;
 
 export async function loadSource(dir: string, name: string, version: string) {
   const packed = packedNow();
   if (packed) return { ...(packed.sources[dir] as { spec: any; shell: { name: string; props: Record<string, unknown> } | null }), workspace: null, url: demoUrl('', dir, name), base: '' };
-  const from = filesUrl(dir, name);
+  const from = `${filesUrl(dir, name)}&only=spec`;
   const [{ spec, shell }, workspace] = await Promise.all([
-    sources.once(`${from}@${version}`, () => fetch(from).then((r) => r.json())),
+    sources.once(`${from}@${version}`, () => fetch(from).then((r) => r.json()).then(({ spec, shell }) => ({ spec, shell }))),
     getWorkspace(),
   ]);
   const base: string = workspace?.current?.base || '/workspace';
@@ -97,16 +97,16 @@ async function importPacked(entry: string, win?: Window) {
   const made = packed.entries[entry];
   if (!made) throw new Error(`"${entry}" is not in this file.`);
   await shareModules();
-  if (made.framed) return { mod: win ? runInFrame(factoryOf(packed.modules[made.url], made.url), win as unknown as Record<string, unknown>, sharedNow()) : {}, url: made.url, styles: made.styles };
+  if (made.framed) return { mod: win ? runInFrame(factoryOf(packed.modules[made.url], made.url), win as unknown as Record<string, unknown>, sharedNow()) : {}, url: made.url, styles: made.styles, whole: true };
   packedLoad ??= packedModules(packed.modules, sharedNow());
-  return { mod: packedLoad(made.url) as any, url: made.url, styles: made.styles };
+  return { mod: packedLoad(made.url) as any, url: made.url, styles: made.styles, whole: true };
 }
 
-export async function importDesign(entry: string, win?: Window): Promise<{ mod: any; url: string; styles: LoadedStyle[] }> {
+export async function importDesign(entry: string, win?: Window): Promise<{ mod: any; url: string; styles: LoadedStyle[]; whole: boolean }> {
   if (packedNow()) return importPacked(entry, win);
   const [compiled] = await Promise.all([compiledOf(entry), shareModules()]);
   if (!compiled.url) throw new DesignProblem(compiled.problems[0]);
   const [loaded, styles] = await Promise.all([compiled.framed ? factoryAt(compiled.url) : import(/* @vite-ignore */ compiled.url), loadStyles(compiled.styles)]);
   const mod = !compiled.framed ? loaded : win ? runInFrame(loaded, win as unknown as Record<string, unknown>, sharedNow()) : {};
-  return { mod, url: compiled.url, styles };
+  return { mod, url: compiled.url, styles, whole: styles.length === compiled.styles.length };
 }

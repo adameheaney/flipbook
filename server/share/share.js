@@ -10,6 +10,7 @@ import { clampWidth, KNOB_PREFIX, packVars } from '../viewAddress.js';
 import { syncCompiledTokens } from '../watch.js';
 import { inlineFiles, inlineFonts, lettersIn, neededFaces } from './inline.js';
 import { onlyUsedEnv } from './env.js';
+import { usesMotion } from './imports.js';
 import { viewerCode } from './viewer.js';
 
 const MOST_DESIGNS = 40;
@@ -187,7 +188,8 @@ export async function shareDesigns(body, { compiler = activeCompiler(), app = S.
   if (!compiler) throw new S.HttpError(503, 'Flipbook is not ready yet.');
   const wanted = asked.map(chosen);
   const missing = new Set();
-  const [{ pack, designs, left }, viewer] = await Promise.all([packed(wanted, compiler, app), viewerCode()]);
+  const { pack, designs, left } = await packed(wanted, compiler, app);
+  const viewer = await viewerCode({ motion: usesMotion(pack.modules) });
   const title = text(body.title, 120) || designs[0].name;
   const opens = wanted[Math.min(wanted.length - 1, Math.max(0, Math.round(Number(body.at)) || 0))];
   const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at: Math.max(0, designs.indexOf(opens)), state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, ...selfContained(pack, missing) };

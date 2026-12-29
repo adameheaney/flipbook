@@ -11,12 +11,14 @@ import { createFlipbook } from '../server/handlers.js';
 import { setHost } from '../server/host.js';
 import { shareDesigns } from '../server/share/share.js';
 import { sharePicture } from '../server/share/picture.js';
+import { importedBy, usesMotion } from '../server/share/imports.js';
+import { buildViewer, builtViewer, STILL_VIEWER_FILE, VIEWER_FILE } from '../server/share/viewer.js';
 import { inlineFiles, lettersIn, neededFaces } from '../server/share/inline.js';
 import { createSaved } from '../desktop/saved.js';
 import { packedModules } from '../src/preview/packed.ts';
 import { placeIn, shownState, stepIn, stepOf } from '../src/share/shareFile.ts';
 import { nowCard } from '../src/flipbook/flip/cards.ts';
-import { createCompiler } from '../server/compile/compiler.js';
+import { createCompiler, SHARED } from '../server/compile/compiler.js';
 import { canShare, fileAsk, fileName, lostLine, pictureAsk } from '../src/flipbook/flip/sharing.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
@@ -244,4 +246,76 @@ test('the arrow keys move between options, but not away from what uses them', ()
   assert.equal(stepOf(key('ArrowRight', { defaultPrevented: true })), 0);
   assert.equal(shownState(['a', 'b'], 'b'), 'b');
   assert.equal(shownState(['a', 'b'], 'gone'), 'a');
+});
+
+const MOVES = "import { motion } from 'motion/react';\nexport const Moves = () => <motion.b animate={{ opacity: 1 }}>Moves</motion.b>;\n";
+const HAS_MOTION = /AnimatePresence/;
+
+test('a shared file holds Motion only when a design in it asks for it, itself or through a component', async () => {
+  const still = (await shareDesigns({ designs: [button] })).html;
+  assert.ok(!HAS_MOTION.test(still));
+  const moves = put1('Moves', MOVES);
+  const around = put1('Around', "import { Moves } from '@ds/Moves/Moves';\nexport const Around = () => <p><Moves /></p>;\n");
+  const late = put1('LateMove', "export const later = () => import('motion/react');\nexport const LateMove = () => <i title={String(later)} />;\n");
+  for (const designs of [[moves], [around], [late], [button, around]]) assert.match((await shareDesigns({ designs })).html, HAS_MOTION, designs.map((d) => d.name).join());
+  assert.ok(!/importmap/.test(still));
+  const asked = Object.values(dataIn(still).modules).flatMap((code) => [...importedBy(code)]).filter((name) => !name.startsWith('./'));
+  assert.ok(asked.length);
+  for (const name of asked) assert.ok(SHARED.includes(name) && name !== 'motion/react' && still.includes(name), name);
+});
+
+test('a design of a workspace with its own preview gets Motion the same way', async () => {
+  put('app/preview.tsx', 'export default function Preview({ children }) { return children; }\n');
+  const compiler = createCompiler({ root: ROOT });
+  try {
+    for (const [design, moves] of [[button, false], [put1('Around', "import { Moves } from '@ds/Moves/Moves';\nexport const Around = () => <p><Moves /></p>;\n"), true]]) {
+      const { html } = await shareDesigns({ designs: [design] }, { compiler });
+      assert.equal(HAS_MOTION.test(html), moves, design.name);
+    }
+  } finally {
+    fs.rmSync(path.join(ROOT, 'app'), { recursive: true });
+    await compiler.close?.();
+  }
+});
+
+test('Motion under its other names and through a package is in the file one way or the other', async () => {
+  put('node_modules/slides/package.json', { name: 'slides', version: '1.0.0', main: 'index.js' });
+  put('node_modules/slides/index.js', "const { motion } = require('motion/react');\nexports.Slide = motion.b;\n");
+  put('app/preview.tsx', 'export default function Preview({ children }) { return children; }\n');
+  const slides = put1('Slides', "import { Slide } from 'slides';\nexport const Slides = () => <Slide>Slides</Slide>;\n");
+  const framed = createCompiler({ root: ROOT });
+  try {
+    assert.match((await shareDesigns({ designs: [slides] }, { compiler: framed })).html, HAS_MOTION);
+  } finally {
+    fs.rmSync(path.join(ROOT, 'app'), { recursive: true });
+    await framed.close?.();
+  }
+  assert.match((await shareDesigns({ designs: [slides] })).html, HAS_MOTION);
+  const file = dataIn((await shareDesigns({ designs: [put1('Named', "import { animate } from 'motion';\nexport const Named = () => <i title={typeof animate} />;\n")] })).html);
+  assert.equal(usesMotion(file.modules), false, 'a copy of its own needs nothing from the viewer');
+  assert.equal(drawn(file, 'components/Named/Named'), '<i title="function"></i>');
+});
+
+test('code whose imports cannot all be read gets the viewer that has everything', () => {
+  assert.deepEqual([...importedBy('const a = require("react"), b = require(`./part-1.js`); a.b("motion/react");')].sort(), ['./part-1.js', 'react']);
+  assert.equal(usesMotion({ a: 'require("react"); "motion/react"' }), false);
+  assert.equal(usesMotion({ a: 'require("react")', b: 'require("motion/react")' }), true);
+  for (const code of ['const r = require; r("motion/react")', 'require(name)', 'require("mot" + "ion/react")', 'import("react")', 'eval("1")', 'const {']) assert.equal(usesMotion({ a: code }), true, code);
+  assert.equal(usesMotion({ a: `x${'.a().b()'.repeat(4000)};` }), false, 'long chains are read to the end');
+});
+
+test('a build without the smaller viewer shares with the full one', async () => {
+  const dist = fs.mkdtempSync(path.join(TMP, 'dist-'));
+  fs.writeFileSync(path.join(dist, VIEWER_FILE), 'full');
+  assert.equal(await builtViewer(dist, false), 'full');
+  fs.writeFileSync(path.join(dist, STILL_VIEWER_FILE), 'still');
+  assert.deepEqual([await builtViewer(dist, false), await builtViewer(dist, true)], ['still', 'full']);
+});
+
+test('the smaller viewer leaves out Motion and nothing else a design can ask for', async () => {
+  const [full, still] = await Promise.all([buildViewer(), buildViewer({ motion: false })]);
+  assert.ok(still.length < full.length * 0.6);
+  for (const name of SHARED) assert.ok(full.includes(name), name);
+  for (const name of SHARED.filter((s) => s !== 'motion/react')) assert.ok(still.includes(name), name);
+  for (const part of ['createLucideIcon', 'useSyncExternalStore', 'hydrateRoot', 'createPortal']) assert.ok(still.includes(part), part);
 });

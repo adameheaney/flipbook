@@ -1,9 +1,9 @@
 import type { MountHost, MountOptions } from './mountOptions';
 import type { Extent } from './frameFit';
-import { THUMB_SCREEN } from './frameFit';
-import { moving, reachOf, rectOf, restingRect } from './reachDom';
-import { untilPlayed } from './entrance';
-import { anyPast, beyond, unionRects } from './rects';
+import { THUMB_SCREEN } from './frameFit.ts';
+import { moving, reachOf, rectOf, restingRect } from './reachDom.ts';
+import { untilPlayed } from './entrance.ts';
+import { anyPast, beyond, unionRects } from './rects.ts';
 import type { ThumbFit } from './thumbFit';
 
 const SOON_MS = 16;
@@ -51,7 +51,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     if (!onScreen && (whole || layers.length || stage.querySelector('dialog[open]') || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen(middle);
     tell({ flow: rest, all: rect || rest, whole: fit.onScreen() });
     if (fit.onScreen()) return onScreen;
-    fit.frameThumb();
+    fit.frameThumb(rect || rest);
     return true;
   };
 
@@ -87,7 +87,16 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   };
 
   const Observer = (win as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver;
-  const sizes = new Observer(lookSoon);
+  const looked = new Map<Element, string>();
+  const sizeOf = (el: Element) => {
+    const { width, height } = el.getBoundingClientRect();
+    return `${width}x${height}`;
+  };
+  const sizes = new Observer((entries) => {
+    const same = entries.every(({ target }) => looked.get(target) === sizeOf(target));
+    looked.clear();
+    if (!same) lookSoon();
+  });
   const padCells = () => {
     for (const stage of doc.querySelectorAll<HTMLElement>('.pv-cell > .pv-stage')) {
       stage.style.padding = '';
@@ -99,7 +108,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   };
   const follow = () => {
     sizes.disconnect();
-    if (doc.body) for (const el of [doc.body, ...stages()]) sizes.observe(el);
+    looked.clear();
+    if (doc.body) for (const el of [doc.body, ...stages()]) {
+      if (opts.thumb && (placed || !fit.onScreen())) looked.set(el, sizeOf(el));
+      sizes.observe(el);
+    }
   };
   const settle = () => {
     if (!reports) return;

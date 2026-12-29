@@ -89,7 +89,8 @@ function openLayer(el: Element, stage: Element, win: Window): Element | null {
   return null;
 }
 
-const pinnedIn = (el: Element, stage: Element, win: Window) => pinnedPart(el, stage, (n) => win.getComputedStyle(n));
+type Pinned = Map<Element, Element | null>;
+const pinnedIn = (el: Element, stage: Element, win: Window, known?: Pinned) => pinnedPart(el, stage, (n) => win.getComputedStyle(n), known);
 function hiddenIn(el: Element, stage: Element, win: Window): boolean {
   if (el.closest('[aria-hidden="true"], [inert]')) return true;
   for (let n: Element | null = el; n && n !== stage; n = n.parentElement) if (Number(win.getComputedStyle(n).opacity) === 0) return true;
@@ -100,7 +101,8 @@ export function pinnedLefts(doc: Document, win: Window): Map<Element, number> {
   const width = doc.documentElement.clientWidth;
   const out = new Map<Element, number>();
   for (const stage of Array.from(doc.querySelectorAll('.pv-stage'))) {
-    for (const el of Array.from(stage.querySelectorAll('*'))) if (pinnedIn(el, stage, win) && !offScreen(rectOf(el), width) && !hiddenIn(el, stage, win)) out.set(el, rectOf(el).left);
+    const known: Pinned = new Map();
+    for (const el of Array.from(stage.querySelectorAll('*'))) if (pinnedIn(el, stage, win, known) && !offScreen(rectOf(el), width) && !hiddenIn(el, stage, win)) out.set(el, rectOf(el).left);
   }
   return out;
 }
@@ -187,6 +189,7 @@ export function contrastIn(doc: Document, win: Window, kind: 'component' | 'page
   const page = rgba(win.getComputedStyle(doc.body).backgroundColor);
   const base = page[3] >= 1 ? page : doc.documentElement.dataset.theme === 'dark' ? [19, 19, 20] : [255, 255, 255];
   let pills: { el: Element; box: Rect; backing: Backing }[] = [];
+  const read = new Map<Element, { opacity: number; backing: Backing }>();
   const backingOf = (ns: CSSStyleDeclaration): Backing => ({ color: rgba(ns.backgroundColor), image: Boolean(ns.backgroundImage && ns.backgroundImage !== 'none') });
   const measure = (el: Element, noun: 'text' | 'icon' = 'text'): { ratio: number; note: () => string } | null => {
     const cs = win.getComputedStyle(el);
@@ -195,12 +198,15 @@ export function contrastIn(doc: Document, win: Window, kind: 'component' | 'page
     const ancestors: Backing[] = [];
     const owner = new Map<Backing, Element>();
     for (let n: Element | null = el; n; n = n.parentElement) {
-      const ns = n === el ? cs : win.getComputedStyle(n);
-      opacity *= Number(ns.opacity);
+      let seen = read.get(n);
+      if (!seen) {
+        const ns = n === el ? cs : win.getComputedStyle(n);
+        read.set(n, (seen = { opacity: Number(ns.opacity), backing: backingOf(ns) }));
+      }
+      opacity *= seen.opacity;
       chain.push(n);
-      const backing = backingOf(ns);
-      owner.set(backing, n);
-      ancestors.push(backing);
+      owner.set(seen.backing, n);
+      ancestors.push(seen.backing);
     }
     const box = rectOf(el);
     const x = (box.left + box.right) / 2;

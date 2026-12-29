@@ -90,6 +90,25 @@ describe('changed code drops what was kept', () => {
     assert.equal(cache.bytes(), 0);
     assert.equal(cache.generation(), gen + 1);
   });
+  test('after a change, one is used only once its code is known to be the same', () => {
+    const cache = createThumbCache();
+    cache.set('same', 'l1', { signs: 'a' }, 10);
+    cache.set('changed', 'l2', { signs: 'b' }, 10);
+    assert.equal(cache.older('same'), undefined);
+    const gen = cache.generation();
+    cache.doubt();
+    assert.equal(cache.generation(), gen + 1);
+    assert.equal(cache.get('same'), undefined);
+    assert.deepEqual(cache.older('same'), { signs: 'a' });
+    assert.equal(cache.sure('same', ({ signs }) => signs === 'a'), true);
+    assert.equal(cache.sure('changed', ({ signs }) => signs === 'c'), false);
+    assert.equal(cache.sure('gone', () => true), false);
+    assert.deepEqual(cache.get('same'), { signs: 'a' });
+    assert.equal(cache.get('changed'), undefined);
+    cache.set('changed', 'l2', { signs: 'c' }, 10);
+    assert.deepEqual(cache.get('changed'), { signs: 'c' });
+    assert.equal(cache.bytes(), 20);
+  });
   test('a kept frame is used only at the size it was drawn', () => {
     assert.equal(sameRoom({ w: 200, h: 120 }, { w: 200.5, h: 120 }), true);
     assert.equal(sameRoom({ w: 240, h: 120 }, { w: 200, h: 120 }), false);

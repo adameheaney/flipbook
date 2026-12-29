@@ -3,7 +3,7 @@ export type Installer = System | 'macIntel';
 
 export const SITE = 'https://useflipbook.app/';
 export const REPO = 'https://github.com/adameheaney/flipbook';
-export const OUT: boolean = false;
+export const OUT: boolean = true;
 export const VISITS = '5ebd4b65e827413aa72826b3a7a5db78';
 export const LICENSE = `${REPO}/blob/main/LICENSE.md`;
 
@@ -22,5 +22,5 @@ ${REPO}/blob/main/docs/install-with-an-agent.md
 
 It isn't signed yet, so if my computer stops it, tell me what to press. Don't turn off any protection.`;
 
-export const SIZES: Record<System, string> = { windows: '123 MB', mac: '140 MB', linux: '129 MB' };
-export const SPACE = '460 MB';
+export const SIZES: Record<System, string> = { windows: '127 MB', mac: '144 MB', linux: '125 MB' };
+export const SPACE = '450 MB';

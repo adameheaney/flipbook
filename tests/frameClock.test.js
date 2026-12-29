@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trackTimers } from '../src/preview/framePage.ts';
+import { dueWithin, trackTimers, watchDue } from '../src/preview/framePage.ts';
 
 test("a design's frame takes one animation step per refresh and drops the waiting one when it goes", () => {
   let asked = [];
@@ -39,4 +39,45 @@ test('a timer or frame a design cancels is forgotten, and only what still waits 
   assert.deepEqual(cleared.splice(0), [first, second, third, undefined]);
   drop();
   assert.deepEqual(cleared, [left]);
+});
+
+test('a design says whether a timer of its own is due soon, and an interval never counts', () => {
+  const fired = [];
+  let count = 0;
+  const win = { setTimeout: (fn) => (fired.push(fn), ++count), setInterval: () => ++count, clearTimeout: () => {}, clearInterval: () => {}, requestAnimationFrame: () => {}, cancelAnimationFrame: () => {} };
+  assert.equal(dueWithin(win, 1000), false);
+  const drop = trackTimers(win);
+  win.setInterval(() => {}, 50);
+  assert.equal(dueWithin(win, 1000), false);
+  win.setTimeout(() => {}, 500);
+  assert.equal(dueWithin(win, 1000), true);
+  assert.equal(dueWithin(win, 100), false);
+  fired[0]();
+  assert.equal(dueWithin(win, 1000), false);
+  win.clearTimeout(win.setTimeout(() => {}, 5));
+  assert.equal(dueWithin(win, 1000), false);
+  win.setTimeout(() => {}, 5);
+  drop();
+  assert.equal(dueWithin(win, 1000), false);
+});
+
+test("the page designs share counts a design's long timers and leaves Flipbook's own short waits out", () => {
+  const fired = [];
+  const cleared = [];
+  const got = [];
+  const win = { setTimeout: (fn) => fired.push(fn), clearTimeout: (id) => cleared.push(id) };
+  watchDue(win);
+  const patched = win.setTimeout;
+  watchDue(win);
+  assert.equal(win.setTimeout, patched);
+  win.setTimeout(() => {}, 100);
+  assert.equal(dueWithin(win, 1000), false);
+  const late = win.setTimeout((...args) => got.push(...args), 500);
+  assert.equal(dueWithin(win, 1000), true);
+  fired[late - 1]('a');
+  assert.deepEqual(got, ['a']);
+  assert.equal(dueWithin(win, 1000), false);
+  win.clearTimeout(win.setTimeout(() => {}, 500));
+  assert.deepEqual(cleared, [3]);
+  assert.equal(dueWithin(win, 1000), false);
 });

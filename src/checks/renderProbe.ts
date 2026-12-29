@@ -79,11 +79,11 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     const { doc, win, frame } = grid;
     if (target.quick) await lateContent(() => blankIn(doc, win, spec).length > 0, signal);
     const small = kind === 'component';
-    const drew = await sure(win, grid.restBy, () => ({ errors: brokenLines(errorsIn(doc), drawnIn(doc, win)), blank: blankIn(doc, win, spec) }), nothing);
+    const drew = await sure(win, grid.restBy, () => ({ errors: brokenLines(errorsIn(doc), drawnIn(doc, win)), blank: blankIn(doc, win, spec) }), nothing, signal);
     add('render-error', drew.errors, 2);
     add('blank', drew.blank, 2);
     if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
-    const first = await sure(win, grid.restBy, () => ({ over: [...overflowIn(doc, win, small)], covered: overlapIn(doc, win, small), cut: truncationIn(doc, win, true), clipped: clippedIn(doc, win), squeezed: squeezedIn(doc, win) }), nothing);
+    const first = await sure(win, grid.restBy, () => ({ over: [...overflowIn(doc, win, small)], covered: overlapIn(doc, win, small), cut: truncationIn(doc, win, true), clipped: clippedIn(doc, win), squeezed: squeezedIn(doc, win) }), nothing, signal);
     shape = shapeIn(doc, win);
     for (const [cell, px] of first.over) wide.set(cell, px);
     const lefts = pinnedLefts(doc, win);
@@ -93,13 +93,13 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     frame.style.inlineSize = `${NARROW[kind]}px`;
     const restBy = await atRest(doc, win, RESIZED_MS, signal);
     if (signal?.aborted) throw stopped(signal);
-    const then = await sure(win, restBy, () => ({ over: [...overflowIn(doc, win, false, lefts)], covered: overlapIn(doc, win, small), cut: truncationIn(doc, win, false), clipped: clippedIn(doc, win), squeezed: squeezedIn(doc, win, inWide) }), nothing);
+    const then = await sure(win, restBy, () => ({ over: [...overflowIn(doc, win, false, lefts)], covered: overlapIn(doc, win, small), cut: truncationIn(doc, win, false), clipped: clippedIn(doc, win), squeezed: squeezedIn(doc, win, inWide) }), nothing, signal);
     for (const [cell, px] of then.over) if (!wide.has(cell)) narrow.set(cell, px);
     add('overlap', [...new Set([...first.covered, ...then.covered])], 3);
     add('truncation', then.cut.filter((t) => !first.cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
     add('clipped', [...new Set([...first.clipped, ...then.clipped])], 3);
     add('overflow', then.squeezed.filter((t) => !first.squeezed.includes(t.replace(' in a narrow frame', ''))), 2);
-    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind]);
+    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind], signal);
   } finally {
     grid.remove();
   }
@@ -111,7 +111,7 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     const long = await mount(target, NARROW[kind], { mode: 'grid', mapProps }, signal);
     if (long) {
       try {
-        const over = await sure(long.win, long.restBy, () => [...overflowIn(long.doc, long.win)], (seen) => !seen.length);
+        const over = await sure(long.win, long.restBy, () => [...overflowIn(long.doc, long.win)], (seen) => !seen.length, signal);
         const lines = over.filter(([cell]) => !wide.has(cell) && !narrow.has(cell)).map(([cell, spill]) => `With long text, ${spillText(cell, spill, `a frame ${NARROW[kind]}px wide`)}: the text does not wrap or truncate`);
         add('overflow', lines, 2);
       } finally {
@@ -176,7 +176,7 @@ function readShowcase(doc: Document, win: Window, kind: 'component' | 'page', th
 const SETTLE_MS = 2000;
 const STEADY_READS = 5;
 
-async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame: HTMLIFrameElement }, wide: number): Promise<string> {
+async function lookNow({ doc, win, frame, restBy }: { doc: Document; win: Window; frame: HTMLIFrameElement; restBy: number }, wide: number, signal?: AbortSignal): Promise<string> {
   const stages = () => drawnLines(doc, win);
   const steady = async () => {
     const end = Date.now() + SETTLE_MS;
@@ -194,13 +194,20 @@ async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame:
     }
     return last;
   };
+  const live = () => {
+    if (signal?.aborted) throw stopped(signal);
+  };
+  await sleep(Math.max(0, restBy - performance.now()));
   const seen = [await steady()];
+  live();
   frame.style.inlineSize = `${wide}px`;
-  await atRest(doc, win, RESIZED_MS);
+  await atRest(doc, win, RESIZED_MS, signal);
   seen.push(await steady());
+  live();
   doc.documentElement.dataset.theme = 'dark';
-  await atRest(doc, win, THEMED_MS);
+  await atRest(doc, win, THEMED_MS, signal);
   seen.push(await steady());
+  live();
   delete doc.documentElement.dataset.theme;
   return lookKey(seen);
 }

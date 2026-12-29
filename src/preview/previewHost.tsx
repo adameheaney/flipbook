@@ -331,9 +331,11 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let shown = false;
   let looked = false;
   let cueLate = 0;
+  let showLate = 0;
   const show = () => {
     if (shown || dead) return;
     shown = true;
+    window.clearTimeout(showLate);
     if (!looked) fit.frameThumb();
     const moves = opts.plays === 'cued' && Boolean(entrance?.plays());
     if (moves) cueLate = window.setTimeout(cue, CUE_MOST_MS);
@@ -358,7 +360,9 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   Promise.all([tokensIn, drawnOnce, room.first]).then(() => {
     window.requestAnimationFrame(() => window.requestAnimationFrame(show));
   });
-  void drawnOnce.then(() => window.setTimeout(show, SHOW_MAX_MS));
+  void drawnOnce.then(() => {
+    if (!shown) showLate = window.setTimeout(show, SHOW_MAX_MS);
+  });
 
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
   const lead = opts.onLead && ((to: string) => void setTimeout(() => dead || opts.onLead?.(to)));
@@ -779,6 +783,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       leaveTurn();
       window.clearTimeout(freezeTimer);
       window.clearTimeout(cueLate);
+      window.clearTimeout(showLate);
       entrance?.stop();
       dropPseudo(doc);
       changes.disconnect();

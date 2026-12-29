@@ -31,8 +31,14 @@ export async function keepAwake(page, over) {
 }
 
 const HELD_AT_MS = 1_000;
+const HOLD_MS = 250;
 const HOLD = `for (const one of document.getAnimations()) if (one.playState !== 'paused' && one.effect?.getComputedTiming().endTime === Infinity) { one.pause(); one.currentTime = ${HELD_AT_MS}; }`;
-const hold = (page) => Promise.all(page.mainFrame.framesInSubtree.map((frame) => frame.executeJavaScript(HOLD).catch(() => {})));
+async function hold(page) {
+  try {
+    await Promise.race([wait(HOLD_MS), Promise.all(page.mainFrame.framesInSubtree.map((frame) => frame.executeJavaScript(HOLD).catch(() => {})))]);
+  } catch {
+  }
+}
 
 async function settled(page, y, { times, limit }) {
   const until = Date.now() + limit;

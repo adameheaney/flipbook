@@ -67,7 +67,31 @@ export function frameStorage(win: Record<string, unknown>, which: 'localStorage'
   });
 }
 
-type Timed = Window & typeof globalThis & { __flipbookTimers?: () => void };
+type Timed = Window & typeof globalThis & { __flipbookTimers?: () => void; __flipbookDue?: Map<number, number> };
+
+export function dueWithin(win: Window, ms: number): boolean {
+  const by = performance.now() + ms;
+  return [...((win as Timed).__flipbookDue?.values() ?? [])].some((at) => at <= by);
+}
+
+const OWN_POLL_MS = 150;
+
+export function watchDue(win: Window, least = OWN_POLL_MS): void {
+  const page = win as Timed;
+  if (page.__flipbookDue) return;
+  const due = (page.__flipbookDue = new Map<number, number>());
+  const [setTimeout, clearTimeout] = [page.setTimeout, page.clearTimeout];
+  page.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+    if (typeof fn !== 'function' || !(Number(ms) >= least)) return setTimeout.call(page, fn, ms, ...rest);
+    const id: number = setTimeout.call(page, (...args: unknown[]) => (due.delete(id), (fn as (...a: unknown[]) => void)(...args)), ms, ...rest) as unknown as number;
+    due.set(id, performance.now() + Number(ms));
+    return id;
+  }) as unknown as typeof page.setTimeout;
+  page.clearTimeout = (id) => {
+    due.delete(Number(id));
+    clearTimeout.call(page, id);
+  };
+}
 
 export function trackTimers(win: Window): () => void {
   const page = win as Timed;
@@ -75,10 +99,12 @@ export function trackTimers(win: Window): () => void {
   oncePerRefresh(page);
   const timers = new Set<number>();
   const frames = new Set<number>();
+  const due = (page.__flipbookDue = new Map<number, number>());
   const [setTimeout, setInterval, raf] = [page.setTimeout, page.setInterval, page.requestAnimationFrame];
   page.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
-    const id: number = setTimeout.call(page, typeof fn === 'function' ? (...args: unknown[]) => (timers.delete(id), (fn as (...a: unknown[]) => void)(...args)) : fn, ms, ...rest) as unknown as number;
+    const id: number = setTimeout.call(page, typeof fn === 'function' ? (...args: unknown[]) => (timers.delete(id), due.delete(id), (fn as (...a: unknown[]) => void)(...args)) : fn, ms, ...rest) as unknown as number;
     timers.add(id);
+    if (typeof fn === 'function') due.set(id, performance.now() + (Number(ms) || 0));
     return id;
   }) as unknown as typeof page.setTimeout;
   page.setInterval = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
@@ -96,6 +122,7 @@ export function trackTimers(win: Window): () => void {
   };
   const forgetting = <T>(ids: Set<number>, cancel: (id: T) => void) => (id: T) => {
     ids.delete(Number(id));
+    if (ids === timers) due.delete(Number(id));
     cancel.call(page, id);
   };
   const [clearTimeout, clearInterval, cancelFrame] = [page.clearTimeout, page.clearInterval, page.cancelAnimationFrame];
@@ -106,6 +133,7 @@ export function trackTimers(win: Window): () => void {
     for (const id of timers) clearInterval.call(page, id);
     for (const id of frames) cancelFrame.call(page, id);
     timers.clear();
+    due.clear();
     frames.clear();
   };
   return page.__flipbookTimers;

@@ -1,5 +1,6 @@
 import { calm, finishSoonOver, scrollAtOnce } from '../preview/calm';
 import { untilFilled } from '../preview/filled';
+import { dueWithin } from '../preview/framePage';
 import { frameOn, rebase, startFraming, viewOf } from '../preview/frameFit';
 import { moving } from '../preview/reachDom';
 import { mountPreview, PREVIEW_DOC, type Mounted } from '../preview/previewHost';
@@ -13,6 +14,15 @@ export type ProbeTarget = {
 };
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export async function atMost(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([work, new Promise((r) => (timer = setTimeout(r, ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function frames(win: Window, n = 2, cap = 120): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -76,7 +86,7 @@ export async function atRest(doc: Document, win: Window, most: number, signal?: 
   const moves = () => {
     if (signal?.aborted) return false;
     finishSoonOver(doc.getAnimations(), restBy - performance.now());
-    return !sized() || moving(doc);
+    return !sized() || moving(doc) || [win, window].some((one) => dueWithin(one, restBy - performance.now()));
   };
   await frames(win, 2);
   await calm(doc, moves, { quiet: QUIET_MS, most: Math.max(0, restBy - performance.now()) });
@@ -84,12 +94,13 @@ export async function atRest(doc: Document, win: Window, most: number, signal?: 
   return restBy;
 }
 
-export async function sure<T>(win: Window, restBy: number, read: () => T, clean: (seen: T) => boolean): Promise<T> {
+export async function sure<T>(win: Window, restBy: number, read: () => T, clean: (seen: T) => boolean, signal?: AbortSignal): Promise<T> {
   const seen = read();
   const left = restBy - performance.now();
   if (clean(seen) || left <= 0) return seen;
   await sleep(left);
   await frames(win, 1);
+  if (signal?.aborted) throw stopped(signal);
   return read();
 }
 
@@ -138,7 +149,7 @@ export async function takeFrame(width: number, signal?: AbortSignal): Promise<{ 
   const drop = () => frame.remove();
   signal?.addEventListener('abort', drop, { once: true });
   park().appendChild(frame);
-  await Promise.race([loaded, sleep(3000)]);
+  await atMost(loaded, 3000);
   signal?.removeEventListener('abort', drop);
   if (signal?.aborted || !frame.contentDocument || !frame.contentWindow) {
     frame.remove();
@@ -215,7 +226,7 @@ export async function mount(target: ProbeTarget, width: number, opts: { mode: 'g
     await untilFilled(() => [doc], () => !signal?.aborted);
     live();
     try {
-      await Promise.race([doc.fonts.ready, sleep(1500)]);
+      await atMost(doc.fonts.ready, FONTS_MS);
     } catch {
     }
     live();
@@ -233,7 +244,7 @@ export async function mount(target: ProbeTarget, width: number, opts: { mode: 'g
   await waitFor(() => !('wait' in frame.dataset), frame, SHOW_MS, signal, ['data-wait']);
   live();
   try {
-    await Promise.race([doc.fonts.ready, sleep(FONTS_MS)]);
+    await atMost(doc.fonts.ready, FONTS_MS);
   } catch {
   }
   live();

@@ -41,7 +41,7 @@ export async function bundled(folder) {
     plugins: [{ name: 'keep-place', transform: (code, id) => (SCRIPT.test(id) ? keepPlace(code, id, dir) : null) }],
   });
   try {
-    const { output } = await bundle.generate({ format: 'esm', entryFileNames: '[name].js', chunkFileNames: 'server-[hash].js' });
+    const { output } = await bundle.generate({ format: 'esm', entryFileNames: '[name].js', chunkFileNames: 'server-[name].js' });
     return output;
   } finally {
     await bundle.close();

@@ -1,11 +1,13 @@
 import './setup.js';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { bundled, keepPlace } from '../desktop/bundleServer.mjs';
+import { codeFolder } from '../desktop/place.js';
 import { PROJECT } from '../server/packagePaths.js';
 
 const DESKTOP = path.join(PROJECT, 'desktop');
@@ -27,6 +29,7 @@ test('a module that asks for something else of its place is refused', () => {
 test("the packed server holds all of Flipbook's modules, leaves packages out, and names only files that exist", async () => {
   const files = await bundled(PROJECT);
   assert.equal(files.filter((f) => f.isEntry).map((f) => f.fileName).join(), 'server.js');
+  for (const { fileName, name, isEntry } of files) assert.match(fileName, isEntry ? /^server\.js$/ : new RegExp(`^server-${name}\\d*\\.js$`));
   const names = new Set(files.map((f) => f.fileName));
   for (const file of files) {
     assert.ok(!file.fileName.includes('/'), file.fileName);
@@ -46,4 +49,21 @@ test('packing through a linked folder, as the temporary folder is on a Mac, give
   } finally {
     fs.unlinkSync(link);
   }
+});
+
+test('code kept from an earlier start is never used for a file that changed since, and keeps one place per file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-code-'));
+  const folder = codeFolder({ FLIPBOOK_CONFIG_DIR: dir });
+  const file = path.join(dir, 'server-one.mjs');
+  const start = path.join(dir, 'start.mjs');
+  fs.writeFileSync(start, "import module from 'node:module'; module.enableCompileCache(process.argv[2]); const { said } = await import('./server-one.mjs'); module.flushCompileCache(); console.log(said());");
+  const run = () => execFileSync(process.execPath, [start, folder], { encoding: 'utf8' }).trim();
+  const kept = () => fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
+  fs.writeFileSync(file, 'export const said = () => 1;');
+  assert.equal(run(), '1');
+  assert.equal(kept(), 1);
+  assert.equal(run(), '1');
+  fs.writeFileSync(file, 'export const said = () => 2;');
+  assert.equal(run(), '2');
+  assert.equal(kept(), 1);
 });

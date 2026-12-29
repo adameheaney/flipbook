@@ -26,6 +26,8 @@ export function whyNotOpened({ code, error }, pipe) {
   return error;
 }
 
+export const codeFolder = (env = process.env) => path.join(configHome(env), 'cache', 'code');
+
 export const greetingFile = (env = process.env) => path.join(configHome(env), 'mcp-greeting.json');
 
 const SCREEN = ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS'];

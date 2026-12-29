@@ -9,7 +9,8 @@ import { reactionsOf, type Reaction } from '../../preview/pseudo';
 import { inFlow } from '../preview/reachDom';
 import { comboOf } from '../flipbook/shell/shortcuts';
 import { appOrigin } from './address';
-import { plainValue, unpackOverride, type FromDesigns, type Look, type Measured, type Mounting, type Settled, type ToDesigns } from './wire';
+import { KEEP } from '../flowMemory';
+import { plainValue, readLink, unpackOverride, type FromDesigns, type Look, type Measured, type Mounting, type Settled, type ToDesigns } from './wire';
 
 type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: number; stop: AbortController; unwake: () => void; unwatch: () => void; watching?: boolean; rest?: Measured; pointing: ReturnType<typeof pointingIn> };
 
@@ -182,7 +183,7 @@ function forwardKeys(id: number, doc: Document) {
 
 const reportsOf = (id: number) => (name: string, value: unknown) => post({ t: 'report', id, name, value: plainValue(value) });
 
-async function mount(id: number, name: string, away: number, { override, ...opts }: Mounting) {
+async function mount(id: number, name: string, away: number, { override, leads, ...opts }: Mounting) {
   const win = await findFrame(id, name);
   if (dropped.delete(id)) return;
   if (!win) return post({ t: 'fail', id, failure: { headline: `${opts.name} can't be drawn: its frame did not open. Reload to try again.`, where: '', details: '', check: 'The frame of a design did not open', lost: true } });
@@ -203,6 +204,8 @@ async function mount(id: number, name: string, away: number, { override, ...opts
       onSize: (seen) => post({ t: 'size', id, seen }),
       onFail: (failure) => post({ t: 'fail', id, failure }),
       onCrash: (crash) => post({ t: 'crash', id, crash }),
+      onKeep: (key, value) => post({ t: 'report', id, name: `${KEEP}${key}`, value }),
+      ...(leads ? { onLead: (to: string) => post({ t: 'went', id, to: readLink(to) }) } : {}),
     },
   );
   one.doc = win.document;
@@ -234,6 +237,7 @@ function look(id: number, next: Look) {
   if ('vars' in next) mounted.setVars(next.vars ?? {});
   if ('framed' in next) mounted.setFramed(Boolean(next.framed));
   if ('over' in next) mounted.setOver(next.over ?? '');
+  if ('remembers' in next) mounted.setRemembers(next.remembers ?? {});
   if ('spotlight' in next) mounted.setSpotlight(next.spotlight ?? '');
 }
 

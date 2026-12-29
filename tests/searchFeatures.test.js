@@ -115,3 +115,9 @@ test('many matches keep the best five, and equal ones stay in the order they cam
   const { hits } = find(entriesOf(many), 'brand').find((s) => s.title === 'Tokens');
   assert.deepEqual(hits.map((h) => h.token), ['brand', 'brand.c10', 'brand.c11', 'brand.c12', 'brand.c13']);
 });
+
+test('a flow is found by its name and its pages', () => {
+  const some = dataOf([item('HomeFeed')]);
+  some.project.flows = [{ id: 'sign-up', name: 'Sign up', pages: [{ label: 'Your plants' }] }];
+  for (const query of ['sign up', 'plants', 'flow']) assert.equal(search(query, '#/scenes', some)[0].hits[0].href, '#/scenes/flow/sign-up', query);
+});

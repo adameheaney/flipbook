@@ -1,8 +1,10 @@
-import { memo, useEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { BookOpen, Frame, Image, Keyboard, LayoutGrid, ListChecks, MessageSquareText, NotebookPen, Settings, TriangleAlert, Users, WholeWord } from '../icons';
 import { librarySections } from '../../libraryList';
 import type { Artifact, Kind } from '../../types';
 import { Activity } from '../activity/Activity';
+import { FlowList } from '../flow/FlowList';
+import { inFlows } from '../flow/pages';
 import { LinkedNews } from '../item/LinkedNews';
 import { New } from '../item/New';
 import { useLinked } from '../item/useLinked';
@@ -21,22 +23,22 @@ type ListProps = { shown: Shown; data: Data };
 
 const NONE = { page: 'Whole pages of your product will be listed here.', component: 'The pieces your scenes are built from.', shell: 'The frames your scenes sit in.' };
 
-const Designs = memo(function Designs({ shown, data, wall, kind, find = '' }: ListProps & { wall: Wall; kind: Kind; find?: string }) {
+const Designs = memo(function Designs({ shown, data, wall, kind, find = '', skip }: ListProps & { wall: Wall; kind: Kind; find?: string; skip?: Set<string> }) {
   const { failures } = useTools();
   const failed = useSyncExternalStore(failures.subscribe, failures.all);
   const all = itemsOf(data, kind);
-  const has = (a: Artifact) => spoken(a.name).toLowerCase().includes(find.trim().toLowerCase());
+  const has = (a: Artifact) => !skip?.has(a.name) && spoken(a.name).toLowerCase().includes(find.trim().toLowerCase());
   const torn = [...all.waiting, ...all.rest].filter((a) => a.hasCode && isBroken(failed.get(a.dir)) && has(a)).sort((a, b) => a.name.localeCompare(b.name));
   const waiting = all.waiting.filter((a) => has(a) && !torn.includes(a));
   const rest = all.rest.filter((a) => has(a) && !torn.includes(a));
-  if (!waiting.length && !rest.length && !torn.length) return <None>{find.trim() ? 'Nothing here has that name.' : NONE[kind]}</None>;
+  if (!waiting.length && !rest.length && !torn.length) return <None>{find.trim() ? 'Nothing here has that name.' : skip?.size ? 'Every scene is in a flow.' : NONE[kind]}</None>;
   const tiles = (items: Artifact[]) => <Tiles items={items} current={shown.artifact?.name ?? ''} onOpen={() => wall.set(false)} />;
   return (
     <>
       {torn.length > 0 && <Group title="Needs fixing" count={torn.length}>{tiles(torn)}</Group>}
       {waiting.length > 0 && <Group title="Waiting for you" count={waiting.length}>{tiles(waiting)}</Group>}
       {librarySections(rest).filter((s) => s.items.length).map(({ id, label, items }) => {
-        const title = label || (waiting.length || torn.length ? 'Everything else' : undefined);
+        const title = label || (skip?.size ? 'Not in a flow' : waiting.length || torn.length ? 'Everything else' : undefined);
         return <Group key={id} title={title} count={title ? items.length : undefined}>{tiles(items)}</Group>;
       })}
     </>
@@ -47,6 +49,8 @@ const total = (data: Data, kind: Kind) => data.project.artifacts.filter((a) => a
 const ShowAll = ({ wall }: { wall: Wall }) => <IconButton label={wall.on ? 'Back to the list' : 'Show them all'} icon={LayoutGrid} pressed={wall.on} onClick={() => wall.set(!wall.on)} />;
 
 function Scenes(props: ListProps & { wall: Wall }) {
+  const flows = props.wall.on ? [] : (props.data.project.flows ?? []);
+  const skip = useMemo(() => inFlows(flows), [props.wall.on, props.data.project.flows]);
   return (
     <>
       <Head title="Scenes">
@@ -55,7 +59,8 @@ function Scenes(props: ListProps & { wall: Wall }) {
           <New noun="scene" />
         </div>
       </Head>
-      <Designs {...props} kind="page" />
+      {flows.length > 0 && <FlowList flows={flows} shown={props.shown} data={props.data} />}
+      {!(flows.length && props.data.project.artifacts.every((a) => a.kind !== 'page' || skip.has(a.name))) && <Designs {...props} kind="page" skip={skip} />}
     </>
   );
 }

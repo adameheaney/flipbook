@@ -24,7 +24,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 
 - **Flippy**, the pink note at the top of the bar, and **Booky**, the sleepy one behind him, dark in light mode and white in dark mode, do a trick when you click them, and you see every trick before one comes back. Flippy hops, flips, wiggles, winks or peeks around by himself. Together, Booky pops up over Flippy's head, they bump, Flippy startles Booky awake, they dance, or Flippy hides behind Booky. Click Booky for one of the tricks they do together, or click four times quickly to send them whirling. They also bump when you approve something. They stay still when your computer asks for less motion.
 - **Connect** shows above **Help** only while no agent is connected to this Flipbook, which it needs to design anything. An agent connected to another copy of Flipbook does not count, and pointing at **Connect** says so. An agent you set up by hand counts once Flipbook hears from it. It opens the list of agents in [Settings](#settings).
-- **Search** (Ctrl+K) finds rounds, designs (also by the name of an example or a state), pages, tokens and rules. It also finds things to do by everyday words: **New scene**, **New component**, **New rule**, **Share**, **Earlier versions**, and seeing a design on a phone, tablet, laptop or monitor, in light or in dark. These act on the design on screen, or on your first scene when there is none. It can also undo, redo, sync with your app and switch Flipbook between light and dark. Its last row, **Ask your agent**, copies what you typed as a request for your agent's chat, and opens the app you chose under **Open in**.
+- **Search** (Ctrl+K) finds rounds, designs (also by the name of an example or a state), flows, pages, tokens and rules. It also finds things to do by everyday words: **New scene**, **New component**, **New rule**, **Share**, **Earlier versions**, and seeing a design on a phone, tablet, laptop or monitor, in light or in dark. These act on the design on screen, or on your first scene when there is none. It can also undo, redo, sync with your app and switch Flipbook between light and dark. Its last row, **Ask your agent**, copies what you typed as a request for your agent's chat, and opens the app you chose under **Open in**.
 - **Workspaces.** The button with the workspace's initials, at the bottom, lists the workspaces you opened before and the **Sample workspace**. **Start something new** begins [Setup](#setup) for a new product, and **Open another folder** opens a folder of yours. Switching reloads every open Flipbook tab.
 - **Updates.** In the desktop app, **Update to** and a version at the top right means a newer Flipbook is out. Press it to see what is new and download the installer. Flipbook checks it, then **Open the installer** opens it ([Updates](desktop-app.md#updates)).
 - **News.** Now and then one line from Flipbook's maker shows in that same place. The cross closes it for good, and [Settings](#settings) turns news off ([News](desktop-app.md#news)).
@@ -129,6 +129,17 @@ Beside each name is its [stage](#the-stage-of-a-design).
 
 - **Show them all** spreads the pictures over the window.
 - **New scene** takes what you need in words and copies it for your agent as a request to design a new scene in Flipbook.
+
+### Flows
+
+A flow is a set of scenes that belong together, such as signing up or the pages of a website. Ask your agent for one ("make a flow of signing up"). Scenes then lists your **Flows** first, with the pages of the open one under it, and the scenes that are in none under **Not in a flow**.
+
+Opening a flow shows all its pages on one canvas, joined by lines that say what leads where. When nearly every page opens every other, as with a site's menu, there are no lines. Under each page is its name and how far it is: **Approved**, **Waiting for you**, **Being drawn**, **Never finished** or **Not drawn yet**. Click the name to open that scene. A page that is waiting shows the option your agent recommends, or the first one that is ready. Drag to move around, and zoom as on the [canvas](#looking-at-a-design).
+
+- **Walk through** fills the window with the first page and lets you use it: its links open the other pages. **From here**, on a page, starts there. The bar at the bottom goes back, starts over with nothing filled in, jumps to any page, and closes with **All pages** (or Esc). A link to a page nobody designed yet says so, with a button that asks your agent for it.
+- **Remembers**, under the canvas, holds what the pages share, such as the name typed on the first one. Change a value and every page shows it. **Clear** empties them all, to see the pages as someone new does, and **Fill in** puts the examples back. It is there only when the flow has such values, and nothing you type is saved.
+- **Approve 2 pages** approves every page of the flow that has a single finished option waiting. A page with several options, with questions to settle, or one you tuned is approved on its own page.
+- **...** has **Delete this flow**. Its scenes stay.
 
 ## System: components and app shells
 

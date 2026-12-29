@@ -25,9 +25,18 @@ What Flipbook does not do yet, and what to know before you rely on it. Back to t
 - **A comment changes one option.** On an approved design it starts a round with a copy, so it never changes the design itself. A tokens round, a decided round, an earlier version and the side by side view take none, and an element only the app shell draws is changed only in a round of that app shell.
 - **Codex over the stdio bridge is not verified.** That configuration in [Use your own agent](use-your-own-agent.md#connect) has not been tried against the real client.
 
+## Flows
+
+- A walkthrough forgets everything but what the pages share with `useFlow`: a page you come back to starts over, scrolled to the top.
+- A page does not know its own address, so `/plants/42` and `/plants/7` show the same example.
+- You add and order the pages by asking your agent, or in the file (`flows/<id>.json`).
+- A flow has no versions of its own, and cannot be shared as one file yet.
+
 ## How designs are kept apart
 
 **Two addresses.** Flipbook is served from `http://127.0.0.1:5199` and the designs from `http://localhost:5199`: one server, two addresses a browser treats as different sites. In [the desktop app](desktop-app.md) they are `flipbook://localhost` and `flipbook://designs`. One hidden page on the designs' address (`preview/designs.html`, `src/designs/runtime.ts`) loads React, Motion, the icons and every design once, and draws each design into its own frame. Flipbook's page never runs a design's code and cannot see inside the frames: it sends messages saying what to draw and hears back sizes, failures, what the checks measured and, while you comment, which element you clicked and where it is (`src/designs/client.ts`, `src/designs/wire.ts`), and reads those as plain text and numbers. Opening the designs' address yourself takes you to Flipbook's.
+
+**In a walkthrough of a flow** Flipbook also hears which address was clicked and what the pages share with `useFlow`. Both are read as plain text and values, with a limit on their length: the address only chooses among the flow's own pages, and never opens anything.
 
 **What a design cannot do.** It cannot read or change Flipbook's page, its storage or its address, move the window, scroll Flipbook with `scrollIntoView`, open another one, or press Flipbook's buttons. The server (`server/designsHost.js`) lets the designs' address only read what drawing takes: the compiled designs, the tokens' CSS, the fonts and which files there are. Everything else, every change and the agent's tools included, is refused. A Content Security Policy on everything that address answers stops its code from making a request to any other site, and its forms go nowhere. No page, a design's or another site's, can show Flipbook in a frame. Of the keys pressed in a design, only Flipbook's own shortcuts are passed on, and never Undo or Redo, because a design could fake them: click outside the design first.
 

@@ -188,7 +188,7 @@ function Frame() {
         </section>
         <main ref={main} tabIndex={-1} aria-label={title} className="fb-main" inert={spread} data-ground="gray" onPointerDown={() => drawer && close()}>
           <Safe at={address} name={title}>
-            {ready ? <Main key={`${place.room}/${place.tab}/${shown.place.item}`} shown={shown} onList={narrow ? openList : undefined} /> : phase === 'gone' ? <FolderGone key={workspace?.missing?.path ?? workspace?.current.path} /> : phase === 'lost' ? <Lost /> : listsPages(place.room) ? <DocWait /> : <MainWait />}
+            {ready ? <Main key={`${place.room}/${place.tab}/${shown.place.flow || shown.place.item}`} shown={shown} onList={narrow ? openList : undefined} /> : phase === 'gone' ? <FolderGone key={workspace?.missing?.path ?? workspace?.current.path} /> : phase === 'lost' ? <Lost /> : listsPages(place.room) ? <DocWait /> : <MainWait />}
           </Safe>
         </main>
       </div>

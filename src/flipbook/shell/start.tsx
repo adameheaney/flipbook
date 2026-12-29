@@ -8,6 +8,7 @@ import './shell.css';
 import '../flip/flip.css';
 import '../flip/share.css';
 import '../item/item.css';
+import '../flow/flow.css';
 import '../tokens/tokens.css';
 import '../activity/activity.css';
 import '../direction/direction.css';

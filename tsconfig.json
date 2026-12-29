@@ -22,6 +22,9 @@
         "./workspace/tokens.ts",
         "./server/sample/tokens.ts"
       ],
+      "@flow": [
+        "./src/designFlow.ts"
+      ],
       "react": [
         "./node_modules/@types/react"
       ],

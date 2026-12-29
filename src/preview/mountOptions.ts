@@ -1,7 +1,7 @@
 import type { Extent, Framing } from './frameFit';
 import type { Crash, LoadFailure } from './loadProblem';
 import type { Force } from './previewLayers';
-import type { Theme } from '../types';
+import type { KeptValue, Theme } from '../types';
 
 export type MountHost = {
   win: Window;
@@ -37,5 +37,8 @@ export type MountOptions = {
   onSize: (seen: Extent) => void;
   onFail?: (failure: LoadFailure | null) => void;
   onCrash?: (crash: Crash) => void;
+  remembers?: Record<string, KeptValue>;
+  onKeep?: (key: string, value: KeptValue) => void;
+  onLead?: (to: string) => void;
 };
-export type Mounted = { setState: (id: string) => void; setProps: (props: Record<string, unknown>) => void; setOverride: (override: Record<string, unknown>) => void; setForce: (force: Force) => void; setVars: (vars: Record<string, string>) => void; setFramed: (framed: boolean) => void; setOver: (over: Framing['over']) => void; setSpotlight: (part: string) => void; cue: () => boolean; playing: () => boolean; destroy: () => void };
+export type Mounted = { setState: (id: string) => void; setProps: (props: Record<string, unknown>) => void; setOverride: (override: Record<string, unknown>) => void; setForce: (force: Force) => void; setVars: (vars: Record<string, string>) => void; setFramed: (framed: boolean) => void; setOver: (over: Framing['over']) => void; setSpotlight: (part: string) => void; setRemembers: (values: Record<string, KeptValue>) => void; cue: () => boolean; playing: () => boolean; destroy: () => void };

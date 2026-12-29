@@ -3,12 +3,12 @@ import type { Extent, Framing } from '../preview/frameFit';
 import type { Crash, LoadFailure } from '../preview/loadProblem';
 import type { Force } from '../preview/previewLayers';
 import type { Rect } from '../preview/rects';
-import type { Theme } from '../types';
+import type { KeptValue, Theme } from '../types';
 
 export type Values = Record<string, unknown>;
 export type Override = { values: Values; reports: string[] };
 
-export type Look = { state?: string; props?: Values; override?: Override; force?: Force; vars?: Record<string, string>; framed?: boolean; over?: Framing['over']; spotlight?: string };
+export type Look = { state?: string; props?: Values; override?: Override; force?: Force; vars?: Record<string, string>; framed?: boolean; over?: Framing['over']; spotlight?: string; remembers?: Record<string, KeptValue> };
 export type Mounting = Look & {
   dir: string;
   name: string;
@@ -22,6 +22,7 @@ export type Mounting = Look & {
   restart?: boolean;
   plays?: 'shown' | 'cued';
   shell?: boolean;
+  leads?: boolean;
 };
 
 export type Measured = { w: number; h: number; widest: number; tallest: number; count: number; paper: string; reacts: Reaction[] };
@@ -61,6 +62,7 @@ export type FromDesigns =
   | { t: 'fail'; id: number; failure: LoadFailure | null }
   | { t: 'crash'; id: number; crash: Crash }
   | { t: 'report'; id: number; name: string; value: unknown }
+  | { t: 'went'; id: number; to: string }
   | { t: 'measured'; id: number; seen: Measured }
   | { t: 'pointed'; id: number; seen: Pointed }
   | { t: 'tracked'; id: number; seen: Tracked }
@@ -88,6 +90,8 @@ export function unpackOverride(packed: Override | undefined, report: (name: stri
 export const plainValue = (value: unknown): unknown => (value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value) ? value : {});
 
 const amount = (n: unknown, most = 100_000) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(most, Math.max(0, n)) : 0);
+export const LINK_MOST = 500;
+export const readLink = (to: unknown) => words(to, LINK_MOST);
 const words = (s: unknown, most: number) => (typeof s === 'string' ? s.slice(0, most) : '');
 
 export function readFailure(raw: unknown): LoadFailure | null {

@@ -7,7 +7,7 @@ import { refusePicked } from '../rounds/dropped.js';
 import { isPlainName, staysIn } from '../paths.js';
 
 const MAX = 40;
-const TRACKED_DIRS = ITEM_KINDS.map(dirOf);
+const TRACKED_DIRS = [...ITEM_KINDS.map(dirOf), S.FLOW_DIR];
 const TRACKED_FILES = ['tokens.json', 'standards.json', 'product.md', 'design-brief.md', 'design-guide.md', 'flavors.json', 'libraries.json', 'references.json', 'patterns.json', 'board.json', 'library.json'];
 export const TEXT = /\.(tsx?|jsx?|css|json|md)$/;
 
@@ -61,6 +61,7 @@ function isTracked(rel) {
   const parts = rel.split('/');
   if (!parts.every(isPlainName)) return false;
   if (parts.length === 1) return TRACKED_FILES.includes(rel);
+  if (parts[0] === S.FLOW_DIR) return parts.length === 2 && parts[1].endsWith('.json');
   return (TRACKED_DIRS.includes(parts[0]) || (parts[0] === 'runs' && S.RUN_RE.test(parts[1]))) && parts.length > 2;
 }
 
@@ -555,7 +556,7 @@ function fileWords(rel) {
 function refuseOverwrite(which, label, moved) {
   const [first, ...others] = [...new Set(moved.map(fileWords))];
   const shown = `${first}${others.length ? ` and ${others.length} more` : ''}`;
-  const versioned = moved.some((rel) => !/^(?:(?:flavors|libraries|references|patterns|board)\.json$|runs\/)/.test(rel));
+  const versioned = moved.some((rel) => !/^(?:(?:flavors|libraries|references|patterns|board)\.json$|runs\/|flows\/)/.test(rel));
   return new S.HttpError(409, `Can't ${which} "${label}". ${shown} ${others.length ? 'were' : 'was'} changed ${which === 'undo' ? 'after it' : 'since'}, so nothing was changed.${versioned ? ' Earlier versions are under Versions.' : ''}`);
 }
 

@@ -1,0 +1,190 @@
+{
+  "name": "Website",
+  "size": "laptop",
+  "pages": [
+    {
+      "scene": "Website",
+      "path": "/",
+      "label": "Home",
+      "next": [
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/docs"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    },
+    {
+      "scene": "WebsiteCompare",
+      "path": "/compare",
+      "label": "Compare",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/docs"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    },
+    {
+      "scene": "WebsitePricing",
+      "path": "/pricing",
+      "label": "Pricing",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/docs"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    },
+    {
+      "scene": "WebsiteDownload",
+      "path": "/download",
+      "label": "Download",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/docs"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    },
+    {
+      "scene": "WebsiteDocs",
+      "path": "/docs",
+      "label": "Docs",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    },
+    {
+      "scene": "WebsiteChangelog",
+      "path": "/changelog",
+      "label": "Changelog",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/docs"
+        }
+      ]
+    },
+    {
+      "scene": "WebsiteDocs",
+      "path": "/docs/review",
+      "label": "Docs, review",
+      "state": "review",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/docs"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    },
+    {
+      "scene": "WebsiteDocs",
+      "path": "/docs/help",
+      "label": "Docs, help",
+      "state": "help",
+      "next": [
+        {
+          "to": "/"
+        },
+        {
+          "to": "/compare"
+        },
+        {
+          "to": "/pricing"
+        },
+        {
+          "to": "/download"
+        },
+        {
+          "to": "/docs"
+        },
+        {
+          "to": "/changelog"
+        }
+      ]
+    }
+  ]
+}

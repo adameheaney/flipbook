@@ -37,7 +37,7 @@ const addressOf = (href) => {
 };
 const stays = (...run) => (event) => {
   for (const one of run) one?.(event);
-  event.preventDefault();
+  if (!event.defaultPrevented) event.preventDefault();
 };
 export default function Link({ href, as, replace, scroll, shallow, passHref, prefetch, locale, legacyBehavior, onNavigate, transitionTypes, unstable_dynamicOnHover, onClick, children, ...rest }) {
   const address = addressOf(as ?? href);
@@ -78,6 +78,7 @@ export const getImageProps = (props) => ({ props: imgProps(props) });
 `;
 
 const NAVIGATION = `import { createContext, createElement, useContext, useMemo } from 'react';
+import { useGo } from '@flow';
 const Place = createContext({ path: '/', params: {} });
 export function NextPath({ path, params, children }) {
   const around = useContext(Place);
@@ -85,7 +86,6 @@ export function NextPath({ path, params, children }) {
   return createElement(Place.Provider, { value }, children);
 }
 const nothing = () => {};
-const router = { push: nothing, replace: nothing, prefetch: nothing, refresh: nothing, back: nothing, forward: nothing };
 export class ReadonlyURLSearchParams extends URLSearchParams {
   append() { throw new Error('useSearchParams gives values that cannot be changed.'); }
   delete() { throw new Error('useSearchParams gives values that cannot be changed.'); }
@@ -93,7 +93,10 @@ export class ReadonlyURLSearchParams extends URLSearchParams {
   sort() { throw new Error('useSearchParams gives values that cannot be changed.'); }
 }
 const pathOf = (address) => address.split(/[?#]/)[0] || '/';
-export const useRouter = () => router;
+export function useRouter() {
+  const go = useGo();
+  return useMemo(() => ({ push: go, replace: go, prefetch: nothing, refresh: nothing, back: nothing, forward: nothing }), [go]);
+}
 export const usePathname = () => pathOf(useContext(Place).path);
 export const useParams = () => useContext(Place).params;
 export function useSearchParams() {

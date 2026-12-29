@@ -3,6 +3,7 @@ import path from 'node:path';
 import { configDir } from '../brand.js';
 import { AGENT_IDS, agentOfClient, agentOfMark, serverName } from '../agents/clients.js';
 import { ITEM_KINDS } from '../kinds.js';
+import { FLOW_ID } from '../store/names.js';
 import { cleanKnobValues } from '../rounds/knobCarry.js';
 
 let events = null;
@@ -74,6 +75,7 @@ function cleanOpen(open) {
       ...(/^[1-6]?[a-h]$/.test(String(open.variant || '')) ? { variant: open.variant } : {}),
     };
   }
+  if (FLOW_ID.test(String(open.flow || ''))) return { flow: open.flow };
   return open.screen ? { screen: text(open.screen, 40), ...(/^[0-9]{14}-[a-z0-9]{4}$/.test(String(open.round || '')) ? { round: open.round } : {}) } : null;
 }
 

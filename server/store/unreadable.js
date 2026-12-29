@@ -3,7 +3,7 @@ import { nounOf } from '../kinds.js';
 import { isPlainName } from '../paths.js';
 import { getRoot, HttpError } from './root.js';
 import { forget, heldShut, jsonEntry, linkOutside, linkSaid, listDir, readText } from './files.js';
-import { KIND_DIR, NAME_RE, RUN_RE, VARIANT_ID_RE } from './names.js';
+import { FLOW_DIR, FLOW_ID, KIND_DIR, NAME_RE, RUN_RE, VARIANT_ID_RE } from './names.js';
 
 export const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
@@ -76,6 +76,8 @@ export function refuseUnreadable(rel, sound) {
   if (problem) throw new HttpError(409, unreadableText(problem));
 }
 
+export const flowIds = () => listDir(path.join(getRoot(), FLOW_DIR)).filter((f) => f.endsWith('.json') && FLOW_ID.test(f.slice(0, -5))).map((f) => f.slice(0, -5));
+
 export const specRel = (kind, name) => `${KIND_DIR[kind]}/${name}/spec.json`;
 export const runRel = (id) => `runs/${id}/run.json`;
 
@@ -105,6 +107,8 @@ export function unreadableFiles() {
   look('tokens.json', 'the tokens', isObject, true);
   look('standards.json', 'the rules', Array.isArray, true);
   look('board.json', 'the mood board', (x) => Array.isArray(x?.pins), true);
+  lookAtFolder(FLOW_DIR, 'the flows folder');
+  for (const id of flowIds()) look(`${FLOW_DIR}/${id}.json`, `the flow ${id}`);
   for (const kind of Object.keys(KIND_DIR)) {
     lookAtFolder(KIND_DIR[kind], `the ${KIND_DIR[kind]} folder`);
     for (const name of listDir(path.join(getRoot(), KIND_DIR[kind]))) if (NAME_RE.test(name)) look(specRel(kind, name), `the ${nounOf(kind)} ${name}`);

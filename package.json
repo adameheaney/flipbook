@@ -15,6 +15,7 @@
     "scripts/start.mjs",
     "scripts/flipbook-mcp.mjs",
     "src/lucideCore.ts",
+    "src/designFlow.ts",
     "docs/file-formats.md"
   ],
   "engines": {

@@ -21,6 +21,7 @@ describe('addresses of the new app', () => {
     placeOf('scenes', { item: 'HomeFeed' }),
     placeOf('scenes', { item: 'HomeFeed', round: ID }),
     placeOf('scenes', { item: 'HomeFeed', version: '3' }),
+    placeOf('scenes', { flow: 'getting-started' }),
     placeOf('system', { item: 'Button', round: ID }),
     placeOf('system', { tab: 'shells', item: 'A/B é%', version: '2' }),
     placeOf('system', { tab: 'tokens', item: 'type' }),
@@ -39,6 +40,9 @@ describe('addresses of the new app', () => {
     assert.deepEqual(parsePlace('#/system/widgets'), { place: placeOf('system'), unknown: 'system/widgets' });
     assert.deepEqual(parsePlace('#/scenes/Home/round'), { place: placeOf('scenes', { item: 'Home' }), unknown: 'scenes/Home/round' });
     assert.equal(parsePlace('#/scenes/%E0%A4%A').place.item, '%E0%A4%A');
+    assert.deepEqual(parsePlace('#/scenes/flow'), { place: placeOf('scenes'), unknown: 'scenes/flow' });
+    assert.deepEqual(placeOfTarget({ flow: 'website' }), placeOf('scenes', { flow: 'website' }));
+    assert.deepEqual(toldOf(placeOf('scenes', { flow: 'website' })), { flow: 'website' });
   });
 
   test("today's addresses open the same thing", () => {

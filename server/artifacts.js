@@ -7,6 +7,7 @@ import { leaveOutOfLibrary, linkCodeFor } from './app/library.js';
 import { besideAppImports } from './appImports.js';
 import { ITEM_KINDS, nounOf } from './kinds.js';
 import { escapeRe, kebab } from './text.js';
+import { renameInFlows } from './flows.js';
 import { acceptedKnob, knobWords, setKnob } from './rounds/knobs.js';
 
 export function saveKnobs(kind, name, values) {
@@ -367,6 +368,7 @@ export function renameArtifact(kind, name, to) {
   renameUses(kind, name, to, users, wasHashes, inStep);
   keepStampsInStep(inStep, name, to);
   renameInRules(name, to);
+  if (kind === 'page') renameInFlows(name, to);
   const usingRounds = renameInRounds(kind, name, to, others, rounds);
   renameRounds(kind, name, to, others);
   V.renameItem(kind, name, to, (text, a, b) => renameInCode(text, a, b, others));

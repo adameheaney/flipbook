@@ -8,7 +8,7 @@ import { folderId, namesRoot, watchApp } from './app/watch.js';
 
 export { namesRoot };
 
-export const TOPICS = ['tokens', 'standards', 'product', 'artifacts', 'checks', 'runs', 'board', 'app'];
+export const TOPICS = ['tokens', 'standards', 'product', 'artifacts', 'checks', 'runs', 'board', 'flows', 'app'];
 const DEBOUNCE_MS = 150;
 const MAX_WAIT_MS = 1000;
 const POLL_MS = 1000;
@@ -58,6 +58,7 @@ export function topicOf(rel) {
   if (parts.length === 1 && first === 'standards.json') return 'standards';
   if (parts.length === 1 && (first === 'product.md' || first === 'design-brief.md' || first === 'design-guide.md')) return 'product';
   if (first === 'board' || (parts.length === 1 && first === 'board.json')) return 'board';
+  if (first === S.FLOW_DIR) return 'flows';
   if (first === 'app') return parts.some((p) => p === 'node_modules' || p.startsWith('.')) ? null : 'artifacts';
   if (kindOfDir(first)) return parts.length === 3 && parts[2] === 'checks.json' ? 'checks' : 'artifacts';
   if (first === 'runs') return ['.history', '.blobs', '.writing'].includes(parts[1]) ? null : 'runs';
@@ -123,6 +124,7 @@ export function snapshot(root) {
     artifacts: artifacts.join('\n'),
     checks: checks.join('\n'),
     runs: runs.join('\n'),
+    flows: list(path.join(root, S.FLOW_DIR)).map((f) => `${f}=${stamp(path.join(root, S.FLOW_DIR, f))}`).join('\n'),
     board: `${stamp(path.join(root, 'board.json'))}|${list(path.join(root, 'board')).map((f) => `${f}=${stamp(path.join(root, 'board', f))}`).join(',')}`,
   };
 }

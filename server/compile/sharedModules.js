@@ -7,7 +7,7 @@ import { PROJECT } from '../packagePaths.js';
 
 export const SHARED_PREFIX = '/__shared/';
 const NAME = /^[A-Za-z_$][\w$]*$/;
-const OWN = { '@flipbook/lucide-core': 'src/lucideCore.ts' };
+const OWN = { '@flipbook/lucide-core': 'src/lucideCore.ts', '@flow': 'src/designFlow.ts' };
 
 export const sharedName = (spec) => spec.replace(/^@flipbook\//, '').replace(/[^\w-]+/g, '-');
 export const sharedUrl = (spec) => `${SHARED_PREFIX}${sharedName(spec)}.js`;

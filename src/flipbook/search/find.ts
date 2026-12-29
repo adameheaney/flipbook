@@ -50,6 +50,7 @@ export function entriesOf(data: Data | null): Entry[] {
   return [
     ...runs.filter((r) => waiting.has(r)).map((r) => round(r, true)),
     ...project.artifacts.flatMap(design),
+    ...(project.flows ?? []).map((f): Entry => ({ id: `flow:${f.id}`, group: 'Designs', label: f.name, note: 'Flow', href: addressOf(placeOf('scenes', { flow: f.id })), more: low('flow', f.id, ...f.pages.map((p) => p.label)) })),
     ...pages(),
     ...runs.filter((r) => !waiting.has(r) && r.variants.length).map((r) => round(r, false)),
     ...project.tokens.flat.map((t): Entry => ({ id: `token:${t.path}`, group: 'Tokens', label: niceName(t.path), note: line(String(t.value)), token: t.path, more: low(t.path, t.description, t.type) })),

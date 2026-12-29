@@ -16,7 +16,7 @@ process.env.FLIPBOOK_BROWSER = 'off';
 
 process.on('exit', () => {
   try {
-    fs.rmSync(TMP, { recursive: true, force: true });
+    fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   } catch {
   }
 });

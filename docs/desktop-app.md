@@ -117,7 +117,7 @@ The app itself goes online only to ask GitHub whether a newer version is out ([U
 
 Packing also joins the server's modules into a few files (`desktop/bundleServer.mjs`), so the packaged app starts sooner. The modules stay in the app as they are too: the connector, the workers and the compiler's cache read them. `npm start` in `desktop/` runs the modules themselves.
 
-The server also keeps its own code compiled, in `cache/code` in the config folder, written five seconds after a start, so the next start is sooner. It is used only while the code it came from is unchanged, a newer version writes over it, and it can be deleted at any time while the app is closed.
+The server also keeps its own code compiled, in `cache/code` in the config folder, written five seconds after a start, so the next start is sooner. It is used only while the code it came from is unchanged, what a version with another Electron kept is deleted, and it can be deleted at any time while the app is closed.
 
 ## The files
 

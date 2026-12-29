@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import module from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ORIGIN, codeFolder, greetingFile, pipePath, sampleWorkspace, screenOf } from './place.js';
+import { ORIGIN, codeFolder, dropOldCode, greetingFile, pipePath, sampleWorkspace, screenOf } from './place.js';
 
 const KEEP_CODE_MS = 5000;
 
@@ -64,6 +64,15 @@ function keepGreeting() {
   }
 }
 
+function keepCode() {
+  module.flushCompileCache();
+  try {
+    dropOldCode(module.getCompileCacheDir());
+  } catch (err) {
+    console.error(`Flipbook could not delete code an earlier version kept: ${err.message}`);
+  }
+}
+
 function stop() {
   flipbook.close();
   server.close();
@@ -77,6 +86,6 @@ server.listen(pipePath(), () => {
   if (process.platform !== 'win32') fs.chmodSync(pipePath(), 0o600);
   flipbook.listening(ORIGIN);
   keepGreeting();
-  setTimeout(() => module.flushCompileCache(), KEEP_CODE_MS).unref();
+  setTimeout(keepCode, KEEP_CODE_MS).unref();
   tell({ type: 'ready', pipe: pipePath(), versions: process.versions });
 });

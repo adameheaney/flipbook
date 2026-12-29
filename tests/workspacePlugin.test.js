@@ -30,6 +30,10 @@ describe('what Vite watches', () => {
     assert.equal(skips(ROOT, path.join(project, 'src', 'App.tsx'), file), false);
     assert.equal(skips(ROOT, path.join(project, 'server', 'api.js'), file), false);
   });
+  test('nor are the website, the desktop app, the design system of Flipbook and the sample, which the dev server never serves', () => {
+    for (const rel of ['site/home.html', 'desktop/main.js', '.flipbook/runs/r1/a/Badge.tsx', '.claude/worktrees/one/src/App.tsx', '.github/workflows/check.yml', 'server/sample/tokens.ts', 'server/starter/standards.json']) assert.equal(skips(ROOT, path.join(project, rel), file), true, rel);
+    for (const rel of ['src/flipbook/main.tsx', 'preview/view.ts', 'public/favicon.svg', 'server/scan/scan.js', 'server/samples.js', 'index.html', 'vite.config.js']) assert.equal(skips(ROOT, path.join(project, rel), file), false, rel);
+  });
   test('while held, only Flipbook\'s folder itself is skipped', () => {
     assert.equal(skips(ROOT, project, dir, { hold: true }), true);
     assert.equal(skips(ROOT, path.join(project, 'server'), dir, { hold: true }), false);

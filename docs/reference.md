@@ -198,8 +198,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         to any .js file under server/ restarts the dev server, also to one the API only loads when first needed.
                         The dev server compiles the app's screens ahead at start. Vite serves only Flipbook's own screens: designs are
                         compiled by compile/compiler.js, so Vite neither serves nor watches the workspace (server/watch.js
-                        follows it), and in Flipbook's own folder it does not watch tests/, docs/, or
-                        scripts/. Until the first app tab connects to /api/events (and a second after), or
+                        follows it), and in Flipbook's own folder it does not watch what it never serves (UNSERVED_DIRS in
+                        server/workspacePlugin.js: tests/, docs/, scripts/, site/, desktop/, .flipbook/, server/sample/ and a few
+                        more). Until the first app tab connects to /api/events (and a second after), or
                         for 10 seconds when none does, Vite does not look through Flipbook's folder, so that work does not
                         slow the first screen; meanwhile it watches only server/, and once it looks, any file it served
                         that changed meanwhile is updated as if just saved (server/workspacePlugin.js).

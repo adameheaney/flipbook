@@ -425,4 +425,5 @@
 .fb-tried .fb-thumb { block-size: auto; aspect-ratio: 1440 / 900; box-shadow: 0 0 0 var(--border-width) var(--color-border), var(--shadow-card); }
 .fb-beside { display: flex; align-items: start; gap: var(--inset-md); }
 .fb-beside > .fb-situations { flex: 0 1 auto; }
+.fb-beside > .fb-situations:has(+ .fb-situations) { flex-shrink: 0; max-width: 70%; }
 .fb-beside > .fb-situations + .fb-situations { margin-inline-start: 0; }

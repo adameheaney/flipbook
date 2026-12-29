@@ -1,8 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeChecks, idleFirst, couldNotCheck, IMPORT_TRIES } from '../src/checks/checkHealth.ts';
-import { pendingChecks, checksBody } from '../src/checks/renderMath.ts';
-import { approvedJobs, approvedKey, mayRecheck, recheckKeys } from '../src/checks/recheck.ts';
+import { pendingChecks, checksBody, onlyWith } from '../src/checks/renderMath.ts';
+import { approvedJobs, approvedKey, mayRecheck, nextUp, recheckKeys } from '../src/checks/recheck.ts';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -111,6 +111,29 @@ test('import ports are not cut to the design backlog', () => {
   assert.equal(pendingChecks([{ id: 'imp', kind: 'component', name: 'Chip', import: { from: 'x' }, variants }], new Set(), 'h').length, 20);
 });
 
+test('an option is checked again when the tokens go back to what they were', () => {
+  const taken = new Set();
+  const runs = (checkedTokens) => [{ id: 'r1', kind: 'component', name: 'Chip', variants: [{ id: 'a', status: 'ready', checked: 1, checkedTokens }] }];
+  const tries = new Map();
+  const check = (was, now) => {
+    onlyWith(now, taken, tries);
+    const jobs = pendingChecks(runs(was), taken, now);
+    for (const { key } of jobs) {
+      taken.add(key);
+      tries.set(key, 3);
+    }
+    return jobs.length;
+  };
+  assert.equal(check('', 'one'), 1);
+  assert.equal(check('', 'one'), 0, 'not twice while its result is on the way');
+  assert.equal(check('one', 'two'), 1);
+  assert.equal(check('two', 'one'), 1);
+  onlyWith('two', taken, tries);
+  assert.equal(tries.size, 0, 'and its earlier failures no longer count');
+  assert.equal(check('one', 'one'), 0);
+  assert.equal(check('two', 'one'), 1, 'also when another browser did the check in between');
+});
+
 describe('rechecking approved items in the background', () => {
   const quiet = { visible: true, idle: true, waiting: 0, running: 0, designBusy: false, showing: false };
   test('a recheck starts only when the tab is visible, idle and nothing else is checking or drawing', () => {
@@ -118,6 +141,33 @@ describe('rechecking approved items in the background', () => {
     for (const [k, v] of Object.entries({ visible: false, idle: false, waiting: 1, running: 1, designBusy: true, showing: true })) {
       assert.equal(mayRecheck({ ...quiet, [k]: v }), false, k);
     }
+  });
+  test('a tokens round goes before rechecks, but not before a design that was never drawn', () => {
+    assert.equal(mayRecheck({ ...quiet, showcase: true }), false);
+    assert.equal(mayRecheck({ ...quiet, showcase: true, first: true }), true);
+    assert.equal(mayRecheck({ ...quiet, showcase: true, first: true, designBusy: true }), false);
+  });
+  test('the item open in Flipbook goes first, and the others keep their order', () => {
+    const queue = ['Chip', 'Button', 'Tabs'].map((name) => ({ kind: 'component', name }));
+    const names = (open) => nextUp(queue, open).map((j) => j.name);
+    assert.deepEqual(names('component/Tabs'), ['Tabs', 'Chip', 'Button']);
+    assert.deepEqual(names('component/Chip'), ['Chip', 'Button', 'Tabs']);
+    assert.deepEqual(names('page/Tabs'), ['Chip', 'Button', 'Tabs']);
+    assert.deepEqual(names(''), ['Chip', 'Button', 'Tabs']);
+    const during = (open) => nextUp([queue[0], { ...queue[1], first: true }, { ...queue[2], first: true }], open, true).map((j) => j.name);
+    assert.deepEqual(during('component/Chip'), ['Button', 'Chip', 'Tabs'], 'a tokens round lets only a design never drawn go before it');
+    assert.deepEqual(during('component/Tabs'), ['Tabs', 'Chip', 'Button']);
+  });
+  test('an answer asked for before a check was saved does not check that design again', () => {
+    const keys = recheckKeys();
+    const items = [{ kind: 'component', name: 'Chip', against: { tokens: 'a' } }];
+    const key = approvedKey('component', 'Chip', { tokens: 'a' });
+    const jobs = (asked) => approvedJobs(items, { has: (k) => keys.has(k) || keys.finishedSince(k, asked) }).length;
+    keys.start(key);
+    keys.finish(key, 1000);
+    assert.equal(jobs(999), 0);
+    assert.equal(jobs(1000), 0);
+    assert.equal(jobs(1001), 1, 'a later answer counts');
   });
   test('due items become jobs keyed by what they are checked against, each once', () => {
     const items = [

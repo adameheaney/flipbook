@@ -2,13 +2,13 @@ import { missedChecks } from '../liveTopics.ts';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useRuns } from './runs';
-import { checksBody, pendingChecks, type CheckJob, type Checked } from './renderMath';
+import { checksBody, onlyWith, pendingChecks, type CheckJob, type Checked } from './renderMath';
 import type { Kind, Project, ShowcaseEntry } from '../types';
 import { callDesigns, designsAnswer, heardDesignsAt } from '../designs/client';
 import type { ProbeTarget } from './probeFrame';
 import { KINDS } from '../kinds.ts';
 import { BUSY_WAIT_MS, CHECK_POOL, CHECK_TRIES, checkWasBroken, couldNotCheck, idleFirst, limitFor, makeChecks, neverDrew, retryDelay, triesFor, waitWhile, withinLimit } from './checkHealth';
-import { RECHECK_GAP_MS, approvedJobs, askIn, checksQuickly, mayRecheck, recheckKeys, takeJob, type ApprovedJob, type DueItem } from './recheck';
+import { approvedJobs, askIn, checksQuickly, isOpen, mayRecheck, nextUp, recheckKeys, takeJob, type ApprovedJob, type DueItem } from './recheck';
 import { makeClock, TICK_MS, type TabState } from './tabClock';
 import { makeGate } from './tabGate';
 import { checkBody, looksFor, pendingTokenChecks, resultsOf, themesFor, type DrawKeys, type Look, type Reading, type Theme, type TokenJob } from '../tokenShowcase';
@@ -76,6 +76,7 @@ const ASK_AGAIN_MS = 2_000;
 let told: { state: TabState | ''; at: number; busy?: boolean } = { state: '', at: 0 };
 let checkerId = 'none';
 let yielding = false;
+let openNow = '';
 let dueAskedAt = 0;
 let nothingNew = false;
 
@@ -95,9 +96,10 @@ async function tellServer(): Promise<boolean> {
   const busy = busyChecking();
   told = { state, at: Date.now(), busy };
   try {
-    const answer = await withinLimit(() => api<{ othersInView?: boolean; due?: boolean; skip?: string[]; elsewhere?: string[] }>('POST', TELL_URL, { id: checkerId, busy, doing: [...doing] }), TELL_LIMIT_MS);
+    const answer = await withinLimit(() => api<{ othersInView?: boolean; due?: boolean; skip?: string[]; elsewhere?: string[]; open?: string }>('POST', TELL_URL, { id: checkerId, busy, doing: [...doing] }), TELL_LIMIT_MS);
     skipped = new Set(answer.skip ?? []);
     elsewhere = new Set(answer.elsewhere ?? []);
+    openNow = answer.open ?? '';
     bringBack();
     const yielded = yielding;
     yielding = answer.othersInView === true;
@@ -166,7 +168,7 @@ async function check(job: CheckJob) {
   taken.add(job.key);
   if (!job.imported) {
     await idle();
-    await waitWhile(() => showing || rechecking, pause);
+    await waitWhile(() => showing || rechecking, quickPause);
   } else {
     if (idleFirst(pool.waiting(), pool.running())) await idle(true);
     await waitWhile(() => showing || rechecking, quickPause, BUSY_WAIT_MS);
@@ -347,8 +349,7 @@ export function queueTokenChecks(runs: Parameters<typeof pendingTokenChecks>[0],
 }
 
 const visible = () => document.visibilityState === 'visible' && gate.state() === 'view' && !yielding;
-const gap = () => new Promise((r) => setTimeout(r, RECHECK_GAP_MS));
-const quiet = (idleFired: boolean, linked = false) => mayRecheck({ visible: visible(), idle: idleFired, waiting: pool.waiting(), running: pool.running(), designBusy: pool.designBusy(), showing });
+const quiet = (first = false) => mayRecheck({ visible: visible(), idle: true, waiting: pool.waiting(), running: pool.running(), designBusy: pool.designBusy(), showing, showcase: showWorking, first });
 
 const rechecked = recheckKeys();
 const recheckTries = new Map<string, number>();
@@ -421,7 +422,7 @@ async function redraw(job: ApprovedJob) {
   if (checkWasBroken(found.findings) && recheckAgain(job)) return;
   try {
     await withinLimit(() => api('POST', 'checks', { kind: job.kind, name: job.name, findings: found.findings, contentWidths: found.contentWidths, look: found.look, against: job.against }));
-    rechecked.release(job.key);
+    rechecked.finish(job.key, Date.now());
     recheckTries.delete(job.key);
     window.dispatchEvent(new Event(CHECKS_CHANGED));
   } catch {
@@ -443,8 +444,13 @@ async function recheckWork() {
         await oneDone(going);
         continue;
       }
+      recheckQueue = nextUp(recheckQueue, openNow, showWorking);
+      if (going.size && isOpen(recheckQueue[0], openNow) && !recheckQueue[0].linked) {
+        await oneDone(going);
+        continue;
+      }
       if (!going.size) await idle(recheckQueue[0]?.linked);
-      if (!quiet(true, recheckQueue[0]?.linked)) {
+      if (!quiet(recheckQueue[0]?.first)) {
         await pause();
         continue;
       }
@@ -458,7 +464,6 @@ async function recheckWork() {
       going.add(run);
       if (job.linked && !triedBefore(job)) continue;
       await run;
-      if (!job.first && !elsewhere.has(`${job.kind}/${job.name}`)) await gap();
     }
     await Promise.all(going);
   } finally {
@@ -466,15 +471,15 @@ async function recheckWork() {
   }
 }
 
-function queueRechecks(items: DueItem[]) {
-  recheckQueue = approvedJobs(items, rechecked);
+function queueRechecks(items: DueItem[], asked: number) {
+  recheckQueue = approvedJobs(items, { has: (key) => rechecked.has(key) || rechecked.finishedSince(key, asked) });
   nothingNew = !recheckQueue.length;
   if (!nothingNew) moreDue();
   recheckWork();
 }
 
 export function RenderChecks({ project }: { project: Project | null }) {
-  const { runs } = useRuns();
+  const { runs, loaded } = useRuns();
   const tokens = project?.tokens.checkBasis || project?.tokens.hash || '';
   const artifacts = project?.artifacts;
   const standards = project?.standards;
@@ -487,6 +492,7 @@ export function RenderChecks({ project }: { project: Project | null }) {
   useEffect(() => {
     if (!tokens) return;
     ctx = { tokens };
+    onlyWith(tokens, taken, tries);
     stillWanted = new Set(pendingChecks(runs, new Set(), tokens).map((j) => j.key));
     const jobs = pendingChecks(runs, taken, tokens);
     gate.keepOnly(new Set(jobs.map((j) => j.key)));
@@ -494,18 +500,21 @@ export function RenderChecks({ project }: { project: Project | null }) {
     pool.set(jobs);
   }, [runs, tokens]);
   const askSince = useRef(0);
+  const askedOnce = useRef(false);
   useEffect(() => {
     if (!tokens) return;
     askSince.current ||= Date.now();
     const timer = setTimeout(() => {
       askSince.current = 0;
-      dueAskedAt = Date.now();
+      askedOnce.current = true;
+      const asked = Date.now();
+      dueAskedAt = asked;
       api<{ items: DueItem[] }>('GET', 'checks/due')
-        .then((due) => queueRechecks(due?.items || []))
+        .then((due) => queueRechecks(due?.items || [], asked))
         .catch(() => {});
-    }, askIn(Date.now(), askSince.current));
+    }, askIn(Date.now(), askSince.current, loaded && !askedOnce.current));
     return () => clearTimeout(timer);
-  }, [tokens, artifacts, standards, checksSeen]);
+  }, [tokens, artifacts, standards, checksSeen, loaded]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let over = false;

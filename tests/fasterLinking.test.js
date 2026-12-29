@@ -196,6 +196,7 @@ describe('checks after a change to the setup', () => {
     assert.equal(askIn(1000, 1000), 1000);
     assert.equal(askIn(3500, 1000), 500);
     assert.equal(askIn(9000, 1000), 0);
+    assert.equal(askIn(1000, 1000, true), 0, 'a page that just opened asks at once');
   });
 
   test('only the folder of an item is an item folder', () => {

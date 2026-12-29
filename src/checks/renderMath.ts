@@ -372,6 +372,10 @@ export function pendingChecks(runs: RunLike[], taken: Set<string>, tokensHash: s
   return newest.filter((j) => j.imported || design.includes(j));
 }
 
+export function onlyWith(tokens: string, ...kept: { keys: () => Iterable<string>; delete: (key: string) => boolean }[]) {
+  for (const keys of kept) for (const key of [...keys.keys()]) if (!key.endsWith(`@${tokens}`)) keys.delete(key);
+}
+
 export type Checked = { findings: Finding[]; shape: Record<string, unknown>[]; contentWidths?: Record<string, number>; look?: string };
 
 export function lookKey(seen: string[][]): string {

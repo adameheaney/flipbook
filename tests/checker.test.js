@@ -9,7 +9,7 @@ import * as S from '../server/store.js';
 import { STUCK_MS, FIRST_WORD_MS, HELP_AGAIN_MS, HELP_FROM, IDLE_MS, JUST_DRAWN_MS, LEFT_MS, RETRY_MS, SILENT_MS, UNUSED_MS, checkKeys, makeChecker } from '../server/checks/checker.js';
 import { CORES, HELPERS, START, STAY, makeRoom } from '../server/checks/room.js';
 import { browserEnv, browserPaths, findBrowser, ownerOf, sweepProfiles } from '../server/checks/browser.js';
-import { canDraw, setChecker } from '../server/mcp/agentState.js';
+import { canDraw, setChecker, setSelection } from '../server/mcp/agentState.js';
 
 const A_WHILE = 4_000;
 
@@ -164,6 +164,18 @@ test('a page of another session is told to leave the work alone', async () => {
   const { checker, start } = setup();
   await start();
   assert.deepEqual(checker.heard({ id: 'someone-else', busy: true }), { othersInView: true });
+});
+
+test('the page is told which item is open in Flipbook, and nothing for another screen', async () => {
+  const { checker, start, say } = setup();
+  await start();
+  setSelection({ open: { kind: 'component', name: 'Chip' } });
+  assert.equal(say(true).open, 'component/Chip');
+  setSelection({ open: { screen: 'tokens' } });
+  assert.equal('open' in say(true), false);
+  setSelection({});
+  assert.equal('open' in say(true), false);
+  assert.equal(checker.ready(), true);
 });
 
 test('designs can be drawn exactly when the checker is ready', () => {

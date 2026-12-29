@@ -35,7 +35,8 @@ src/preview/            Previews: Preview.tsx is one preview and previewHost.tsx
 src/designs/            The two sides of a preview: client.ts, on Flipbook's page, says what to draw; runtime.ts, on the designs'
                         address, draws it and runs the probes; wire.ts is the messages between them and how each is read;
                         address.ts the two addresses; clock.ts gives an animation one step per screen refresh, on that page and
-                        in each design's frame, though every frame asks for its own. The page keeps one pixel in sight, because Chromium slows a hidden page.
+                        in each design's frame, though every frame asks for its own. The page keeps one pixel in sight, at the top, because Chromium slows a hidden page
+                        and the bottom can be past the edge of a screenshot's window.
                         It wakes a design's frame whenever an element, attribute or text changes in its document or in a shadow root made
                         with attachShadow, and after each step when one of those has a canvas: what this page changes or draws there, as
                         Motion does, is otherwise put on screen late or not at all. Without a canvas, a step that changes only a stylesheet's rules or a
@@ -83,6 +84,8 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         slows the timers of a frame nobody sees to once a second, which held finished thumbnails back.
                         A thumbnail tells its design the person asked for less motion (src/preview/stillMotion.ts), so an
                         animation that honors that draws its finished frame and leaves the thread to the design being looked at.
+                        A rendered check says the same, on the page and in its frames, so it measures a design at rest
+                        (src/preview/calm.ts says when it is).
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page
                         gives the same answer while a thumbnail draws, and only then: the design being looked at still
                         hears the person's own setting. So does Motion's useReducedMotion in a thumbnail, because Motion

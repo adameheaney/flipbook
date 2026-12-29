@@ -320,7 +320,7 @@ function open() {
   runtime.setAttribute('aria-hidden', 'true');
   runtime.setAttribute('sandbox', FRAME_SANDBOX);
   runtime.allow = FRAME_ALLOW;
-  runtime.style.cssText = 'position: fixed; inset: 0; inline-size: 100vw; block-size: 100vh; border: 0; pointer-events: none; z-index: 2147483647; clip-path: inset(calc(100% - 1px) calc(100% - 1px) 0 0);';
+  runtime.style.cssText = 'position: fixed; inset: 0; inline-size: 100vw; block-size: 100vh; border: 0; pointer-events: none; z-index: 2147483647; clip-path: inset(0 calc(100% - 1px) calc(100% - 1px) 0);';
   runtime.src = runtimeUrl();
   window.addEventListener('message', (e) => {
     if (e.source !== runtime?.contentWindow || e.origin !== designsOrigin() || !e.data || typeof e.data !== 'object') return;

@@ -282,7 +282,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   }
   guardNetwork(win as unknown as Window & typeof globalThis, { designsOnly: true });
   guardClipboard(win as unknown as Window);
-  reduceMotion(win, Boolean(opts.thumb));
+  reduceMotion(win, Boolean(opts.thumb || opts.probe));
   if (opts.thumb) drawings.keep(win as unknown as CanvasPage);
   const dropTimers = trackTimers(win);
   dropTimers();
@@ -623,7 +623,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       const Shell: ComponentType<any> | undefined = shellMod?.default && shellMod.flipbookWrapped ? withTheme(shellMod.default, doc) : shellMod?.default;
       const Demo = opts.mapProps ? (props: Record<string, unknown>) => <Real {...opts.mapProps!(props)} /> : Real;
       const tree = (
-        <MotionConfig reducedMotion={opts.thumb ? 'always' : 'user'}>
+        <MotionConfig reducedMotion={opts.thumb || opts.probe ? 'always' : 'user'}>
           <FrameContext.Provider value={Shell ? { Shell, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
             <FlowContext.Provider value={memory}>
               <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} tell={tellCrash} />

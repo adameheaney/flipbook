@@ -336,7 +336,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     shown = true;
     if (!looked) fit.frameThumb();
     const moves = opts.plays === 'cued' && Boolean(entrance?.plays());
-    if (moves) cueLate = win.setTimeout(cue, CUE_MOST_MS);
+    if (moves) cueLate = window.setTimeout(cue, CUE_MOST_MS);
     else cue();
     host.wait(false, moves);
   };
@@ -358,7 +358,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   Promise.all([tokensIn, drawnOnce, room.first]).then(() => {
     window.requestAnimationFrame(() => window.requestAnimationFrame(show));
   });
-  void drawnOnce.then(() => win.setTimeout(show, SHOW_MAX_MS));
+  void drawnOnce.then(() => window.setTimeout(show, SHOW_MAX_MS));
 
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
   const lead = opts.onLead && ((to: string) => void setTimeout(() => dead || opts.onLead?.(to)));
@@ -372,7 +372,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     const plays = was?.plays();
     was?.stop();
     entrance = null;
-    win.clearTimeout(cueLate);
+    window.clearTimeout(cueLate);
     if (dead || !root || !plays) return false;
     flushSync(() => store.set({ take: 1 }));
     was?.release();
@@ -396,9 +396,9 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   }) : null;
   const freezeSoon = () => {
     if (!opts.thumb || dead || !root || tree === null) return;
-    win.clearTimeout(freezeTimer);
+    window.clearTimeout(freezeTimer);
     const since = Date.now() - drawnAt;
-    freezeTimer = win.setTimeout(() => freeze(), since >= FREEZE_MAX_MS ? 0 : Math.max(FREEZE_QUIET_MS, FREEZE_MIN_MS - since));
+    freezeTimer = window.setTimeout(() => freeze(), since >= FREEZE_MAX_MS ? 0 : Math.max(FREEZE_QUIET_MS, FREEZE_MIN_MS - since));
   };
   const onceShown = whenShown(win, (late) => {
     if (dead || !root) return;
@@ -712,7 +712,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     const gen = stills.generation();
     const now = await signsOf(entries);
     if (dead || loading) return;
-    if (cached && !asked && now.includes('')) return void win.setTimeout(() => void reloadLive(true), ASK_AGAIN_MS);
+    if (cached && !asked && now.includes('')) return void window.setTimeout(() => void reloadLive(true), ASK_AGAIN_MS);
     if (!needsReload(modules, now)) {
       if (gen !== stills.generation()) return;
       if (liveGen >= 0) liveGen = gen;
@@ -777,8 +777,8 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       dead = true;
       reloaders.delete(reload);
       leaveTurn();
-      win.clearTimeout(freezeTimer);
-      win.clearTimeout(cueLate);
+      window.clearTimeout(freezeTimer);
+      window.clearTimeout(cueLate);
       entrance?.stop();
       dropPseudo(doc);
       changes.disconnect();

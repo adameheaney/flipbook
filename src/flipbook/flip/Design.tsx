@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } fr
 import { DEFAULT_DEVICE } from '../../devices';
 import { isWide } from '../../kinds';
 import { createAhead } from '../../ahead';
-import { nearOptions, watchFar } from '../../nearView';
+import { nearOptions, watchFar, watchView } from '../../nearView';
 import { useTools } from '../shell/context';
 import { Sheets, Torn } from '../shell/States';
 import { Preview } from '../../preview/Preview';
@@ -32,27 +32,21 @@ export function useNear(early = false) {
   const [tall, setTall] = useState(0);
   useEffect(() => {
     const el = box.current!;
-    const inView = new IntersectionObserver((entries) => {
-      const here = entries[entries.length - 1].isIntersecting;
+    const leaveView = watchView(el, (here) => {
       setSeen(here);
       if (!here) return;
       if (blank.current) ahead.waits(el);
       setNear(true);
     });
-    inView.observe(el);
-    const coming = new IntersectionObserver((entries) => {
-      if (!entries[entries.length - 1].isIntersecting) return ahead.leaves(el);
-      ahead.hold(el, () => setNear(true));
-    }, nearOptions(el, AHEAD_PX));
-    if (early) coming.observe(el);
+    const stopComing = early ? watchView(el, (coming) => (coming ? ahead.hold(el, () => setNear(true)) : ahead.leaves(el)), nearOptions(el, AHEAD_PX)) : () => {};
     const off = watchFar(el, (far) => {
       if (!far) return;
       setTall(el.offsetHeight);
       setNear(false);
     });
     return () => {
-      inView.disconnect();
-      coming.disconnect();
+      leaveView();
+      stopComing();
       ahead.leaves(el);
       off();
     };

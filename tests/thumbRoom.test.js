@@ -18,6 +18,7 @@ function page(t, { w, h }) {
   let resized = () => {};
   const later = (fn, ms) => (timers.push({ id: ++count, at: clock + ms, fn }), count);
   const cancel = (id) => (timers = timers.filter((one) => one.id !== id));
+  globalThis.window = { setTimeout: later, clearTimeout: cancel };
   const vars = {};
   const grown = { w, h };
   const fit = () => Number(vars['--pv-fit'] || 1);
@@ -41,8 +42,6 @@ function page(t, { w, h }) {
     innerHeight: TILE.h,
     scrollY: 0,
     getComputedStyle: (el) => ((reads += 1), el === stage ? style : el.style),
-    setTimeout: later,
-    clearTimeout: cancel,
     requestAnimationFrame: (fn) => later(fn, 15),
     cancelAnimationFrame: cancel,
     addEventListener: (name, fn) => void (resized = fn),

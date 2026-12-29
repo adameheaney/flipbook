@@ -46,15 +46,38 @@ export function outerScrollRootOf(el: Element): Element | null {
 
 export const nearOptions = (el: Element, margin: number): IntersectionObserverInit & { scrollMargin: string } => ({ root: outerScrollRootOf(el), rootMargin: `${margin}px`, scrollMargin: `${margin}px` });
 
-export function watchFar(el: Element, onFar: (far: boolean) => void): () => void {
+type Watch = { observer: IntersectionObserver; seen: Map<Element, Set<(here: boolean) => void>> };
+const watches = new WeakMap<object, Map<string, Watch>>();
+
+export function watchView(el: Element, onView: (here: boolean) => void, { root = null, rootMargin = '0px', scrollMargin = '0px' }: { root?: Element | Document | null; rootMargin?: string; scrollMargin?: string } = {}): () => void {
   if (typeof IntersectionObserver === 'undefined') return () => {};
-  const observer = new IntersectionObserver(
-    (entries) => {
-      const last = entries[entries.length - 1];
-      if (last) onFar(!last.isIntersecting);
-    },
-    { root: scrollRootOf(el), rootMargin: FAR_MARGIN },
-  );
+  const at = root ?? el.ownerDocument;
+  const margins = watches.get(at) ?? new Map<string, Watch>();
+  watches.set(at, margins);
+  const key = `${rootMargin}|${scrollMargin}`;
+  let watch = margins.get(key);
+  if (!watch) {
+    const seen: Watch['seen'] = new Map();
+    const observer = new IntersectionObserver((entries) => {
+      const last = new Map(entries.map((entry) => [entry.target, entry.isIntersecting]));
+      for (const [target, here] of last) for (const tell of [...(seen.get(target) ?? [])]) tell(here);
+    }, { root, rootMargin, scrollMargin } as IntersectionObserverInit);
+    watch = { observer, seen };
+    margins.set(key, watch);
+  }
+  const { observer, seen } = watch;
+  const tells = seen.get(el) ?? new Set();
+  if (tells.size) observer.unobserve(el);
+  seen.set(el, tells.add(onView));
   observer.observe(el);
-  return () => observer.disconnect();
+  return () => {
+    if (!tells.delete(onView) || tells.size) return;
+    seen.delete(el);
+    observer.unobserve(el);
+    if (seen.size) return;
+    observer.disconnect();
+    if (margins.get(key)?.observer === observer) margins.delete(key);
+  };
 }
+
+export const watchFar = (el: Element, onFar: (far: boolean) => void): (() => void) => watchView(el, (here) => onFar(!here), { root: scrollRootOf(el), rootMargin: FAR_MARGIN });

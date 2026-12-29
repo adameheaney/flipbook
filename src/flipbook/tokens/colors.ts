@@ -1,19 +1,19 @@
 import { parseAnyColor } from '../../anyColor.ts';
 import { contrastRatio } from '../../checks/renderMath.ts';
 import { fromOklch, toHex, toOklch } from '../../colorMath.ts';
-import { tokenIndex } from '../../tokenRowView.ts';
 import type { Token } from '../../types';
 import { NEED } from '../../../server/contrastPairs.js';
-import { roleOf, rolesIn } from '../../../server/tokenRoles.js';
-import { hardIn, listed, modesOf, worseThan, type Paint } from './contrast.ts';
+import { roleOf } from '../../../server/tokenRoles.js';
+import { hardIn, hardPairs, listed, modesOf, worseThan, type Paint } from './contrast.ts';
 import { couldFollow, draftOf, followersOf, keepingDark, ownValue, withDrafts, type Draft, type Mode } from './edits.ts';
+import { indexOf, rolesOf } from './perFlat.ts';
 import { PALETTE, hexOf } from './sheets.ts';
 
 const READY = 5;
 const DEEP = 0.6;
 
 export function readyColors(flat: Token[], path: string): Token[] {
-  const { resolve } = tokenIndex(flat);
+  const { resolve } = indexOf(flat);
   const ramps = new Map<string, { t: Token; step: number }[]>();
   for (const t of couldFollow(flat, path, 'color')) {
     const [, ramp, step] = PALETTE.exec(t.name) ?? [];
@@ -68,10 +68,10 @@ const goesWithHover = (now: string, accent: string) => gap(now, accent) > STEP /
 export type Match = { what: string; drafts: Draft[]; to: string };
 
 export function matchAccent(flat: Token[], path: string, was: Token | null | undefined, paint?: Paint): Match | null {
-  const roles: Map<string, Token> = rolesIn(flat);
+  const roles = rolesOf(flat);
   const accent = roles.get('color.accent');
   if (was === undefined || roleOf(path)?.path !== 'color.accent' || accent?.path !== path) return null;
-  const { resolve, resolveDark } = tokenIndex(flat);
+  const { resolve, resolveDark } = indexOf(flat);
   const hex = (t: Token, mode: Mode) => hexOf(mode === 'dark' ? resolveDark(ownValue(t, mode)) : resolve(ownValue(t, mode)));
   const moved = (mode: Mode) => ownValue(accent, mode) !== ownValue(was ?? undefined, mode);
   if ([hex(accent, 'light'), hex(accent, 'dark')].some((h) => h.length !== 7)) return null;
@@ -110,7 +110,7 @@ export function matchAccent(flat: Token[], path: string, was: Token | null | und
 }
 
 function settles(flat: Token[], drafts: Draft[], mode: Mode, ink: string, paint?: Paint): boolean {
-  const [before, after] = [hardIn(flat, paint), hardIn(withDrafts(flat, drafts), paint)];
+  const [before, after] = [hardPairs(flat, paint), hardPairs(withDrafts(flat, drafts), paint)];
   if (after.some((p) => p.mode === mode && p.fg === ink)) return false;
   return modesOf(flat).every((m) => !worseThan(before.filter((p) => p.mode === m), after.filter((p) => p.mode === m)).length);
 }
@@ -123,10 +123,10 @@ const FILLS: Record<string, { base: string; moves: [string, string, number][] }>
 export type Fix = { use: string; drafts: Draft[] } | (Match & { use?: undefined });
 
 export function fixFor(flat: Token[], ink: string, mode: Mode, paint: Paint = hexOf): Fix | null {
-  const roles: Map<string, Token> = rolesIn(flat);
+  const roles = rolesOf(flat);
   const own = roles.get(ink);
   if (!own) return null;
-  const { resolve, resolveDark } = tokenIndex(flat);
+  const { resolve, resolveDark } = indexOf(flat);
   const hex = (t: Token) => paint((mode === 'dark' ? resolveDark : resolve)(ownValue(t, mode)));
   const draft = (t: Token, value: string) => keepingDark(flat, draftOf({ path: t.path, type: t.type === 'other' ? 'color' : t.type }, mode, value));
   const keeping = (d: Draft): Draft => {
@@ -139,7 +139,7 @@ export function fixFor(flat: Token[], ink: string, mode: Mode, paint: Paint = he
     return tries.find((list) => settles(flat, list, mode, ink, paint));
   };
 
-  const use = hardIn(flat, paint).find((p) => p.mode === mode && p.fg === ink)?.fix;
+  const use = hardIn(flat, paint, ink).find((p) => p.mode === mode && p.fg === ink)?.fix;
   const one = use && saved([draft(own, use)]);
   if (one) return { use, drafts: one };
 

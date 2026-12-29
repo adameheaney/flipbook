@@ -140,6 +140,16 @@ describe('ideas', () => {
     assert.deepEqual(tagsOf(allIdeas(withOwn).find((e) => e.id === own.id), withOwn), ['Yours']);
   });
 
+  test('ideas read again after one is added are a new list, and the ones already read stay the same', () => {
+    const [first] = allIdeas(catalog);
+    assert.equal(allIdeas(catalog)[0], first);
+    const own = { ...catalog.flavors[0], id: 'mine', name: 'Zzq mine', own: true };
+    const after = { ...catalog, own: [own, ...catalog.own] };
+    assert.deepEqual([catalog, after].map((c) => ideasShown(c, 'flavors', '', 'zzq').length), [0, 1]);
+    assert.equal(ideasShown(after, 'flavors', '', '')[0].id, 'mine');
+    assert.ok(groupsOf(after, 'flavors').some((g) => g.label === 'Yours'));
+  });
+
   test('finding looks through every kind', () => {
     const one = catalog.references.list[0];
     assert.ok(ideasShown(catalog, 'flavors', '', one.name).some((e) => e.id === one.id));

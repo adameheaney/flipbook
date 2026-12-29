@@ -1,9 +1,10 @@
 import type { Artifact, Token } from '../../types';
-import { ALIAS_RE, WHOLE_ALIAS_RE, refsOf, tokenIndex } from '../../tokenRowView.ts';
+import { ALIAS_RE, WHOLE_ALIAS_RE, refsOf } from '../../tokenRowView.ts';
 import { linkable } from '../../tokenSuggest.ts';
 import { withDark } from '../../tokenValue.ts';
 import { roleOf } from '../../../server/tokenRoles.js';
 import { leafAt, setAt } from '../../tokenLeaf.ts';
+import { indexOf, linksOf } from './perFlat.ts';
 
 export type Mode = 'light' | 'dark';
 export type Draft = { path: string; type: string; mode: Mode; value: string; keepDark?: string };
@@ -14,12 +15,15 @@ export const followed = (value: string) => WHOLE_ALIAS_RE.exec(value.trim())?.[1
 
 export function withDrafts(flat: Token[], drafts: Draft[]): Token[] {
   if (!drafts.length) return flat;
-  const next = flat.map((t) => ({ ...t }));
+  const next = [...flat];
   for (const d of drafts) {
-    const t = next.find((x) => x.path === d.path);
-    if (!t) {
+    const at = next.findIndex((x) => x.path === d.path);
+    if (at < 0) {
       if (d.mode === 'light' && d.value) next.push({ path: d.path, name: d.path.replaceAll('.', '-'), type: d.type, value: d.value, description: '' });
-    } else if (d.mode === 'light') Object.assign(t, { value: d.value, dark: t.dark ?? d.keepDark });
+      continue;
+    }
+    const t = (next[at] = { ...next[at] });
+    if (d.mode === 'light') Object.assign(t, { value: d.value, dark: t.dark ?? d.keepDark });
     else if (d.value) t.dark = d.value;
     else delete t.dark;
   }
@@ -29,7 +33,7 @@ export function withDrafts(flat: Token[], drafts: Draft[]): Token[] {
 export function keepingDark(flat: Token[], d: Draft): Draft {
   const t = flat.find((x) => x.path === d.path);
   if (!t || d.mode !== 'light' || t.dark !== undefined || !refsOf(t.value).length || refsOf(d.value).length) return d;
-  const { resolve, resolveDark } = tokenIndex(flat);
+  const { resolve, resolveDark } = indexOf(flat);
   return resolveDark(t.value) === resolve(t.value) ? d : { ...d, keepDark: t.value };
 }
 
@@ -46,7 +50,7 @@ export function followersOf(flat: Token[], path: string): Token[] {
   const names = new Set([path]);
   for (let size = 0; size !== names.size; ) {
     size = names.size;
-    for (const t of flat) if ([t.value, t.dark ?? ''].some((v) => refsOf(v).some((p) => names.has(p)))) names.add(t.path);
+    for (const { path: from, to } of linksOf(flat)) if (to.some((p) => names.has(p))) names.add(from);
   }
   names.delete(path);
   return flat.filter((t) => names.has(t.path));
@@ -154,7 +158,7 @@ export function wrongWith(flat: Token[], { path, type, mode, value }: Draft, sup
   const said = value.trim();
   if (!said) return mode === 'dark' ? '' : 'Give it a value.';
   if (/[;]|\/\*/.test(said)) return 'Leave out semicolons and comments.';
-  const { byPath, resolve, resolveDark } = tokenIndex(flat);
+  const { byPath, resolve, resolveDark } = indexOf(flat);
   const refs = refsOf(said);
   if (refs.includes(path)) return 'A token can’t follow itself.';
   const missing = refs.find((p) => !byPath.has(p));

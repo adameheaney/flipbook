@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
-import { tokenIndex } from '../../tokenRowView';
 import type { Theme, Token } from '../../types';
-import { rolesIn } from '../../../server/tokenRoles.js';
 import { PanelLeft, Pencil, TriangleAlert } from '../icons';
 import { useShortcuts } from '../shell/context';
 import { IconButton, SearchField, TextLink } from '../ui';
-import { boardOf, findTokens, nameOf, niceName, sheetInfo, SHOWN, type BoardRow } from './sheets';
+import { boardOf, finderOf, nameOf, niceName, sheetInfo, SHOWN, type BoardRow } from './sheets';
 import { hardTokens, listed, modesOf } from './contrast';
 import { Face } from './Face';
 import { painted, sayValue } from './paint';
+import { indexOf, rolesOf } from './perFlat';
 import { Shown } from './Shown';
 
 type BoardProps = { ref?: Ref<HTMLDivElement>; sheet: string; mode: Theme; flat: Token[]; at: string; all: boolean; setAll: (on: boolean) => void; pick?: (path: string) => void; onList?: () => void; past?: ReactNode; tools?: ReactNode; news?: ReactNode };
@@ -18,10 +17,10 @@ export function Board({ ref, sheet, mode, flat, at, all, setAll, pick, onList, p
   const { id, title } = sheetInfo(sheet);
   const [words, setWords] = useState('');
   const finding = Boolean(words.trim());
-  const index = useMemo(() => tokenIndex(flat), [flat]);
+  const index = indexOf(flat);
   const [kept, setKept] = useState('');
-  const find = (text: string, keep = '') => findTokens(flat, text, (t) => `${sayValue(t.type, index.resolve(t.value))} ${sayValue(t.type, index.resolveDark(t.dark ?? t.value))}`, keep);
-  const groups = useMemo(() => (finding ? find(words, kept) : boardOf(flat, sheet)), [flat, sheet, words, kept, finding, index]);
+  const find = useMemo(() => finderOf(flat, (t) => `${sayValue(t.type, index.resolve(t.value))} ${sayValue(t.type, index.resolveDark(t.dark ?? t.value))}`), [flat]);
+  const groups = useMemo(() => (finding ? find(words, kept) : boardOf(flat, sheet)), [flat, sheet, words, kept, finding, find]);
   const look = (text: string) => {
     setWords(text);
     setKept(text.trim() && find(text).some((g) => g.rows.some((r) => r.path === at)) ? at : '');
@@ -34,7 +33,7 @@ export function Board({ ref, sheet, mode, flat, at, all, setAll, pick, onList, p
     if (finding && at && !groups.some((g) => g.rows.some((r) => r.path === at))) setWords('');
   }, [at]);
   const seen = modesOf(flat).includes(mode) ? mode : 'light';
-  const roles = useMemo<Map<string, Token>>(() => rolesIn(flat), [flat]);
+  const roles = rolesOf(flat);
   const colorOf = (name: string, mode: Theme) => {
     const token = roles.get(`color.${name}`);
     return token ? read(token)[mode] : '';

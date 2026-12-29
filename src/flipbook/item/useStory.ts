@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Artifact, Kind, Run } from '../../types';
+import type { Kind, Run } from '../../types';
 import type { VersionList } from '../../versions';
 import { useLive, useTools } from '../shell/context';
 import { said } from './useDoing';
@@ -10,9 +10,10 @@ const unread = (e: unknown) => (e instanceof TypeError ? 'Flipbook didn’t answ
 export type Past = { of: Run[]; rounds: Run[] };
 export type Story = { past: Past | null; versions: VersionList | null; rounds: HistoryRound[]; failed: string; again: () => Promise<void> };
 
-export function useStory(kind: Kind, name: string, artifact: Artifact | undefined): Story {
+export function useStory(kind: Kind, name: string, mark: unknown): Story {
   const { api, live } = useTools();
   const { runs } = useLive();
+  const tokens = String(kind) === 'tokens' && mark;
   const [past, setPast] = useState<Past | null>(null);
   const [versions, setVersions] = useState<VersionList | null>(null);
   const [failed, setFailed] = useState({ past: '', versions: '' });
@@ -31,8 +32,8 @@ export function useStory(kind: Kind, name: string, artifact: Artifact | undefine
     setVersions((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     setFailed((f) => ({ ...f, versions: '' }));
   }, [api, kind, name]);
-  useEffect(() => void readPast().catch((e) => setFailed((f) => ({ ...f, past: unread(e) }))), [readPast, runs]);
-  useEffect(() => void readVersions().catch((e) => setFailed((f) => ({ ...f, versions: unread(e) }))), [readVersions, artifact]);
+  useEffect(() => void readPast().catch((e) => setFailed((f) => ({ ...f, past: unread(e) }))), [readPast, runs, tokens]);
+  useEffect(() => void readVersions().catch((e) => setFailed((f) => ({ ...f, versions: unread(e) }))), [readVersions, mark]);
   useEffect(() => live.onTopics((topics) => void (topics.has('runs') && readPast().catch(() => {}))), [live, readPast]);
   useEffect(
     () => () => {

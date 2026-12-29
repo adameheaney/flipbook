@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { Artifact, Spec } from '../../types';
 import { drawnSpec, leavesShellOut, shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
@@ -20,7 +20,7 @@ const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
 type Props = { artifact?: Artifact; spec: Spec | null; now: boolean; round?: boolean; design?: string; again: () => Promise<void> };
 
-export function ItemDetails({ artifact, spec, now, round = false, design, again }: Props) {
+export const ItemDetails = memo(function ItemDetails({ artifact, spec, now, round = false, design, again }: Props) {
   const { api, live } = useTools();
   const { project } = useLive();
   const toAgent = useToAgent();
@@ -94,7 +94,7 @@ export function ItemDetails({ artifact, spec, now, round = false, design, again 
       </AboutIt>
     </>
   );
-}
+});
 
 function AboutIt({ noun, filled, children }: { noun: string; filled: boolean; children: ReactNode }) {
   if (!filled) return null;

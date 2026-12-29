@@ -7,7 +7,7 @@ import * as S from '../server/store.js';
 import * as T from '../server/rounds/tokenRound.js';
 import { apiHandlers } from '../server/api.js';
 import { versionsMiddleware } from '../server/versionsApi.js';
-import { boardOf, dialOf, faceOf, findTokens, firstToken, lineIn, niceName, sheetOf, shortValue, swingOf } from '../src/flipbook/tokens/sheets.ts';
+import { boardOf, dialOf, faceOf, finderOf, firstToken, lineIn, niceName, sheetOf, shortValue, swingOf } from '../src/flipbook/tokens/sheets.ts';
 import { couldFollow, describeToken, designsWith, followersOf, keepingDark, removeToken, renameToken, setValue, untouched, withDrafts, wrongWith } from '../src/flipbook/tokens/edits.ts';
 import { hardToRead, worseThan } from '../src/flipbook/tokens/contrast.ts';
 import { changesIn, resolved, tokenCards } from '../src/flipbook/tokens/options.ts';
@@ -69,13 +69,13 @@ test('a token sits on the sheet of its job, and the rest under Other in families
 });
 
 test('finding a token looks across every sheet, at names, uses and values', () => {
-  const find = (words) => findTokens(flat, words, (t) => shortValue(t.type, t.value)).map((g) => [g.id, g.rows.map((r) => r.path)]);
+  const find = (words) => finderOf(flat, (t) => shortValue(t.type, t.value))(words).map((g) => [g.id, g.rows.map((r) => r.path)]);
   assert.deepEqual(find('  Blue 6 '), [['palette', ['color.blue.600']]]);
   assert.deepEqual(find('color-blue-7'), [['palette', ['color.blue.700']]]);
   assert.deepEqual(find('8px'), [['scale-space', ['space.2']]]);
   assert.deepEqual(find('checked control'), [['accent', ['color.accent']]]);
   assert.deepEqual(find('zebra'), []);
-  assert.deepEqual(findTokens(flat, 'zebra', () => '', 'color.accent').map((g) => g.rows.map((r) => r.path)), [['color.accent']], 'the token being edited stays in the results');
+  assert.deepEqual(finderOf(flat, () => '')('zebra', 'color.accent').map((g) => g.rows.map((r) => r.path)), [['color.accent']], 'the token being edited stays in the results');
   assert.ok(find('skeleton')[0][1].includes('color.skeleton'));
 });
 

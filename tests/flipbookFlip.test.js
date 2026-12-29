@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NOW, agentsPick, isAgentsPick, approvedName, cardsOf, examplesOf, firstCard, inQuestion, isDone, leftBehind, nextLeft, nextUnpicked, othersReady, pickOf, putAside, questionsOf, recordTitle, roundsOfItem, spokenCard, stepCard, tagOf } from '../src/flipbook/flip/cards.ts';
+import { NOW, agentsPick, isAgentsPick, approvedName, cardsOf, examplesOf, firstCard, inQuestion, isDone, leftBehind, nextLeft, nextUnpicked, othersReady, pickOf, putAside, questionsOf, recordTitle, roundsOfItem, sameThumb, spokenCard, stepCard, tagOf } from '../src/flipbook/flip/cards.ts';
 import { createLook, followApp, papersOf } from '../src/flipbook/flip/look.ts';
 import { goesBack, tuck } from '../src/flipbook/flip/tuck.ts';
 import { LEAST, MOST, viewOn, zoomBy } from '../src/flipbook/flip/view.ts';
@@ -237,4 +237,22 @@ test('a light theme saved before designs followed Flipbook was only the default'
   assert.equal(look.get().paper, 'both');
   turn({ theme: 'light' });
   assert.equal(look.get().paper, 'both');
+});
+
+test('a thumbnail is worked out again only when something it draws has changed', () => {
+  const card = { id: 'a', tag: 'A', name: 'First', idea: '', state: 'ready', dir: 'runs/r1/a', mark: '12', away: '', error: '' };
+  const props = { card, name: 'PostCard', kind: 'component', tokens: 't1', example: 'plain', paper: 'light', vars: { '--knob-gap': '4px' }, spot: undefined, part: undefined };
+  assert.equal(sameThumb(props, { ...props, card: { ...card, idea: 'Another idea' }, vars: { ...props.vars } }), true);
+  const { spot: _spot, part: _part, ...bare } = props;
+  assert.equal(sameThumb(props, bare), true);
+  assert.equal(sameThumb({ ...props, vars: undefined }, { ...props, vars: {} }), true);
+  for (const [what, value] of Object.entries({ dir: 'runs/r1/b', mark: '13', state: 'broken' })) assert.equal(sameThumb(props, { ...props, card: { ...card, [what]: value } }), false, what);
+  for (const [what, value] of Object.entries({ name: 'Post', kind: 'page', tokens: 't2', example: 'long', paper: 'dark', spot: 'Header', part: 'Header' })) {
+    assert.equal(sameThumb(props, { ...props, [what]: value }), false, what);
+    assert.equal(sameThumb({ ...props, [what]: value }, props), false, what);
+  }
+  for (const vars of [{ '--knob-gap': '5px' }, { '--knob-size': '4px' }, {}, undefined, { '--knob-gap': '4px', '--knob-size': '1px' }]) {
+    assert.equal(sameThumb(props, { ...props, vars }), false);
+    assert.equal(sameThumb({ ...props, vars }, props), false);
+  }
 });

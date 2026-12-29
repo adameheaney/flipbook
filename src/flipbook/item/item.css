@@ -149,7 +149,7 @@
 .fb-news p { color: var(--color-text-muted); font-size: var(--text-caption-size); line-height: var(--text-caption-line); }
 .fb-news .fb-btn { margin-block-start: var(--gap-tight); }
 
-.fb-solo { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.fb-solo { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
 .fb-situations { min-width: 0; margin: -6px calc(var(--page-padding) - 10px) calc(var(--gap-related) - 6px); }
 .fb-situations h3 { padding-inline: 10px; }
 .fb-situations > div { display: flex; gap: 10px; padding: 10px; overflow-x: auto; scrollbar-width: none; }

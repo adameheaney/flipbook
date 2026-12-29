@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { DEFAULT_DEVICE } from '../../devices';
 import { isWide } from '../../kinds';
 import { createAhead } from '../../ahead';
@@ -9,7 +9,7 @@ import { Preview } from '../../preview/Preview';
 import { designIn } from '../../designs/client';
 import type { Kind } from '../../types';
 import type { Played } from '../item/play';
-import type { Ask, Card } from './cards';
+import { sameThumb, type Ask, type Card, type ThumbCard } from './cards';
 import { cutOff, growIn, nextWide, zoomToFit, type Wide } from './fitting';
 import { setReacts } from '../item/reacts';
 import { firstLayer, layerFails, layerWaits, layersOf, nextLayers, type Layers } from './layers';
@@ -19,7 +19,7 @@ import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 export type Drawn = { card: Card; name: string; kind: Kind; tokens: string; example: string; paper: 'light' | 'dark'; vars?: Record<string, string>; played?: Played };
 
-const versionOf = ({ tokens, card }: Drawn, what: string) => `${tokens}-${what}-${card.mark}`;
+const versionOf = ({ tokens, card }: { tokens: string; card: ThumbCard }, what: string) => `${tokens}-${what}-${card.mark}`;
 
 const AHEAD_PX = 320;
 const ahead = createAhead((run) => setTimeout(run, 0));
@@ -60,7 +60,9 @@ export function useNear(early = false) {
   return { box, near, seen, tall, blank };
 }
 
-export function Thumb(p: Drawn & { spot?: string; part?: string }) {
+export type ThumbProps = Omit<Drawn, 'card' | 'played'> & { card: ThumbCard; spot?: string; part?: string };
+
+export const Thumb = memo(function Thumb(p: ThumbProps) {
   const { failures } = useTools();
   const { box, near, seen, blank } = useNear(true);
   const { card, kind, name, example, paper, spot, part, vars } = p;
@@ -118,9 +120,9 @@ export function Thumb(p: Drawn & { spot?: string; part?: string }) {
       )}
     </div>
   );
-}
+}, sameThumb);
 
-export const Blank = ({ card, far }: { card: Card; far?: boolean }) => (
+export const Blank = ({ card, far }: { card: ThumbCard; far?: boolean }) => (
   <div className="fb-blank" data-state={card.state} data-far={far || undefined}>
     {card.state === 'drawing' || !card.dir ? (
       <>

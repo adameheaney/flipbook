@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
-import { tokenIndex } from '../../tokenRowView';
 import type { Kind } from '../../types';
 import { roleOf } from '../../../server/tokenRoles.js';
 import { Plus, RotateCcw } from '../icons';
@@ -19,6 +18,7 @@ import { goToToken, landing, onToken } from './landing';
 import { changedSince, ownValue, putBack, withDrafts, type Before, type Mode } from './edits';
 import { TokenFonts } from './Face';
 import { TokenHistory, useTokensAt } from './Past';
+import { indexOf } from './perFlat';
 import { TokenPanel } from './TokenPanel';
 import { TokensLost } from './TokensLost';
 import { useEdits } from './useEdits';
@@ -32,11 +32,9 @@ const PROBLEMS = 3;
 
 export function TokensPage(props: PageProps) {
   const { project } = useLive();
-  const story = useStory('tokens' as Kind, 'Tokens', undefined);
-  const { again } = story;
   const { hash, broken } = project!.tokens;
+  const story = useStory('tokens' as Kind, 'Tokens', hash);
   const was = useRef<Before>(new Map());
-  useEffect(() => void again(), [again, hash]);
   if (broken) return <TokensLost story={story} />;
   return <TokenSheet key={props.sheet} {...props} story={story} was={was} />;
 }
@@ -78,7 +76,7 @@ function TokenSheet({ place, sheet: asked, onList, story, was }: PageProps & { s
 
   const start = useMemo(() => {
     const t = tokens.flat.find((x) => x.path === at);
-    const { resolve, resolveDark } = tokenIndex(tokens.flat);
+    const { resolve, resolveDark } = indexOf(tokens.flat);
     return mode === 'dark' ? resolveDark(ownValue(t, 'dark')) : resolve(ownValue(t, 'light'));
   }, [at, mode]);
 

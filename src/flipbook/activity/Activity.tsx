@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { shareStructure } from '../../shareStructure';
 import { itemDrawKey } from '../../tokenShowcase';
 import { shellPreviewKey } from '../../shells';
 import type { Artifact, Run } from '../../types';
@@ -39,7 +40,8 @@ export function Activity({ shown, data }: { shown: Shown; data: Data }) {
   const waiting = waitingRounds(runs);
   const drawing = drawingRounds(runs);
   const settled = settledRounds(runs);
-  const again = secondLooks(project.artifacts, runs);
+  const looked = useRef<Artifact[]>([]);
+  const again = (looked.current = shareStructure(looked.current, secondLooks(project.artifacts, runs)));
   const itemOf = (r: Run) => project.artifacts.find((a) => a.kind === r.kind && a.name === r.name);
   const current = (r: Run) => (shown.run === r ? 'page' : undefined);
   const landed = Boolean(kept && !asked);
@@ -147,7 +149,7 @@ function SecondLooks({ items, data, paper }: { items: Artifact[]; data: Data; pa
       requestAnimationFrame(keepFocus);
     });
   };
-  const shared = sharedChanges(items);
+  const shared = useMemo(() => sharedChanges(items), [items]);
   return (
     <Group title="Worth another look" count={items.length}>
       {shared.length > 0 && <ChangeLines changes={shared} />}

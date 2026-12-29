@@ -141,3 +141,17 @@ export function othersReady(cards: Card[], id: string): string {
   const tags = cards.filter((c) => c.id !== id && c.id !== NOW && !c.away && c.state === 'ready').map((c) => c.tag);
   return tags.length ? `${listed(tags)} ${tags.length > 1 ? 'are' : 'is'} ready to look at.` : '';
 }
+
+export type ThumbCard = Pick<Card, 'dir' | 'mark' | 'state'>;
+type Bag = Record<string, unknown>;
+const sameKeys = (a: Bag, b: Bag, same: (key: string) => boolean) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(k));
+};
+const sameVars = (a: Bag = {}, b: Bag = {}) => a === b || sameKeys(a, b, (k) => a[k] === b[k]);
+const sameCard = (a: ThumbCard, b: ThumbCard) => a === b || (a.dir === b.dir && a.mark === b.mark && a.state === b.state);
+
+export function sameThumb<P extends { card: ThumbCard; vars?: Record<string, string> }>(a: P, b: P): boolean {
+  const [was, now] = [a as unknown as Bag, b as unknown as Bag];
+  return sameCard(a.card, b.card) && sameVars(a.vars, b.vars) && [...new Set([...Object.keys(was), ...Object.keys(now)])].every((k) => k === 'card' || k === 'vars' || was[k] === now[k]);
+}

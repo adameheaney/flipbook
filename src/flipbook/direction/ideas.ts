@@ -5,26 +5,40 @@ export type IdeaTab = 'flavors' | 'libraries' | 'references' | 'patterns';
 export const IDEA_TABS: { id: IdeaTab; label: string }[] = [{ id: 'flavors', label: 'Flavors' }, { id: 'libraries', label: 'Libraries' }, { id: 'references', label: 'References' }, { id: 'patterns', label: 'Patterns' }];
 export const TYPE_OF: Record<IdeaTab, PinType> = { flavors: 'flavor', libraries: 'library', references: 'reference', patterns: 'pattern' };
 
-export function groupsOf(catalog: Catalog, tab: IdeaTab): { id: string; label: string }[] {
+type Heard = { entry: Entry; heard: string };
+const read = new WeakMap<Catalog, Heard[]>();
+function heardIn(catalog: Catalog): Heard[] {
+  let all = read.get(catalog);
+  if (!all) read.set(catalog, (all = IDEA_TABS.flatMap((t) => entriesOf(catalog, t.id)).map((e) => ({ entry: e, heard: [e.type, e.name, e.id, e.line, ...e.facets, e.data.guidance].join(' ').toLowerCase() }))));
+  return all;
+}
+
+export const allIdeas = (catalog: Catalog): Entry[] => heardIn(catalog).map((h) => h.entry);
+const ideasOn = (catalog: Catalog, tab: IdeaTab) => allIdeas(catalog).filter((e) => e.type === TYPE_OF[tab]);
+
+type Named = { id: string; label: string };
+
+function namedGroups(catalog: Catalog, tab: IdeaTab): Named[] {
   const plain = (list: string[]) => list.map((g) => ({ id: g, label: g }));
   const groups = tab === 'flavors' ? plain(catalog.groups) : tab === 'references' ? plain(catalog.references.groups) : tab === 'patterns' ? plain(catalog.patterns.uses) : catalog.libraries.kinds.map((k) => ({ id: k.id, label: k.name }));
-  const used = new Set(entriesOf(catalog, tab).flatMap((e) => e.facets));
-  return [{ id: YOURS, label: 'Yours' }, ...groups].filter((g) => used.has(g.id));
+  return [{ id: YOURS, label: 'Yours' }, ...groups];
+}
+
+export function groupsOf(catalog: Catalog, tab: IdeaTab): Named[] {
+  const used = new Set(ideasOn(catalog, tab).flatMap((e) => e.facets));
+  return namedGroups(catalog, tab).filter((g) => used.has(g.id));
 }
 
 export function tagsOf(e: Entry, catalog: Catalog): string[] {
   const tab = IDEA_TABS.find((t) => TYPE_OF[t.id] === e.type)!.id;
-  const groups = groupsOf(catalog, tab);
+  const groups = namedGroups(catalog, tab);
   return e.facets.map((f) => groups.find((g) => g.id === f)?.label ?? f);
 }
 
-export const allIdeas = (catalog: Catalog): Entry[] => IDEA_TABS.flatMap((t) => entriesOf(catalog, t.id));
-
 export function ideasShown(catalog: Catalog, tab: IdeaTab, group: string, find: string): Entry[] {
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return entriesOf(catalog, tab).filter((e) => !group || e.facets.includes(group));
-  const hay = (e: Entry) => [e.type, e.name, e.id, e.line, ...e.facets, e.data.guidance].join(' ').toLowerCase();
-  return allIdeas(catalog).filter((e) => words.every((w) => hay(e).includes(w)));
+  if (!words.length) return ideasOn(catalog, tab).filter((e) => !group || e.facets.includes(group));
+  return heardIn(catalog).filter((h) => words.every((w) => h.heard.includes(w))).map((h) => h.entry);
 }
 
 export const linkOf = (e: Entry) => {

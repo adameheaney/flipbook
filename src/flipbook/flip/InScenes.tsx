@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { shellPreviewKey } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import { useLive } from '../shell/context';
@@ -12,7 +12,7 @@ import { inScenesSaid } from './found';
 
 type Tried = { name: string; dir: string; mark: string };
 
-export function InScenes({ run, card, name, tokens, paper, whole, tuned }: { run: string; whole: boolean; tuned: boolean; card: Card; name: string; tokens: string; paper: 'light' | 'dark' }) {
+export const InScenes = memo(function InScenes({ run, card, name, tokens, paper, whole, tuned }: { run: string; whole: boolean; tuned: boolean; card: Card; name: string; tokens: string; paper: 'light' | 'dark' }) {
   const { artifacts } = useLive().project!;
   const { data } = useAnswer<{ scenes: Tried[] }>(`versions/tried?run=${encodeURIComponent(run)}&variant=${encodeURIComponent(card.id)}`, 'runs', 'artifacts');
   const [open, setOpen] = useState('');
@@ -64,4 +64,4 @@ export function InScenes({ run, card, name, tokens, paper, whole, tuned }: { run
       </Modal>
     </section>
   );
-}
+});

@@ -24,8 +24,8 @@ const REVIEW_LISTED = 60;
 
 export const REVIEW_NOTE = 'Needs review is for the person: Flipbook marks a design when something it is built on changed, so that they look at it on its page in Flipbook and mark it reviewed there (Activity lists them). Leave the marks to them. Clear one with flipbook_mark_reviewed only after you looked at that design\'s render (flipbook_guide topic "screenshots"), or when the person asks you to, and never in bulk from reading records.';
 
-export function reviewAnswer(type) {
-  const all = S.listArtifacts().filter((a) => a.stale.some((r) => r.type === type)).map((a) => `${a.kind} ${a.name}`);
+export function reviewAnswer(...types) {
+  const all = S.listArtifacts().filter((a) => a.stale.some((r) => types.includes(r.type))).map((a) => `${a.kind} ${a.name}`);
   return { needsReview: all.slice(0, REVIEW_LISTED), ...(all.length > REVIEW_LISTED ? { moreNeedsReview: all.length - REVIEW_LISTED } : {}), ...(all.length ? { review: REVIEW_NOTE } : {}) };
 }
 const LISTED_VERSIONS = 20;

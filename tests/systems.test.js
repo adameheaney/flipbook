@@ -174,6 +174,10 @@ test('a token that cannot go where a group is, and what points at it, still leav
   const flat = S.getTokens().flat;
   assert.equal(flat.find((t) => t.path === 'color.accent').value, '#2563eb');
   assert.equal(flat.find((t) => t.path === 'color.blue').value, '#0000aa');
+  const state = () => systemPlan('kit').tokens.find((t) => t.path === 'color.accent').state;
+  assert.equal(state(), 'same');
+  addSystem('kit');
+  assert.equal(state(), 'same');
 });
 
 test('font files travel with the design system', async () => {

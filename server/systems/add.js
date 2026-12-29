@@ -5,21 +5,25 @@ import { isInstalled, packageNames } from '../compile/packages.js';
 import { copyFonts } from './save.js';
 import { isOpen, itemKey, itemOf, noteUsed, readSystem, systemFolder, usedHere, withNeeds } from './folder.js';
 
+const settledMark = (theirs, mine) => (mine === theirs ? theirs : `${mine} ${theirs}`);
 const tokenMark = (t) => S.hash(JSON.stringify([t.value, t.dark ?? null, t.type]));
 const ruleMark = (r) => S.hash(S.ruleKey({ ...r, source: undefined }));
 
-function stateOf(theirs, mine, added) {
+function stateOf(theirs, mine, known) {
+  const added = known === undefined ? undefined : String(known);
   if (mine === undefined) return added === undefined ? 'new' : 'removed';
   if (mine === theirs) return 'same';
   if (added === undefined) return 'clash';
-  if (mine === added) return 'update';
-  return theirs === added ? 'edited' : 'clash';
+  if (added === `${mine} ${theirs}`) return 'same';
+  if (mine === added.split(' ')[0]) return 'update';
+  return theirs === added.split(' ').at(-1) ? 'edited' : 'clash';
 }
 
 export function planSystem(id) {
   const system = readSystem(id);
   const had = S.isObject(usedHere()[id]) ? usedHere()[id] : {};
   const mineTokens = new Map(S.getTokens().flat.map((t) => [t.path, t]));
+  const nameTaken = (at) => [...mineTokens.keys()].some((here) => here.startsWith(`${at}.`) || at.startsWith(`${here}.`));
   const mineRules = new Map(S.getStandards().filter((r) => r?.id).map((r) => [r.id, r]));
   return {
     system,
@@ -32,7 +36,7 @@ export function planSystem(id) {
     }),
     tokens: system.flat.map((t) => {
       const mine = mineTokens.get(t.path);
-      return { key: `token/${t.path}`, path: t.path, name: t.name, type: t.type, theirs: { value: t.value, dark: t.dark }, ...(mine ? { mine: { value: mine.value, dark: mine.dark } } : {}), state: stateOf(tokenMark(t), mine && tokenMark(mine), had.tokens?.[t.path]) };
+      return { key: `token/${t.path}`, path: t.path, name: t.name, type: t.type, theirs: { value: t.value, dark: t.dark }, ...(mine ? { mine: { value: mine.value, dark: mine.dark } } : {}), state: !mine && nameTaken(t.path) ? 'blocked' : stateOf(tokenMark(t), mine && tokenMark(mine), had.tokens?.[t.path]) };
     }),
     rules: system.rules.map((r) => {
       const mine = mineRules.get(r.id);
@@ -180,7 +184,7 @@ export function addSystem(id, { items, tokens = true, rules = true, take = [] } 
     name: system.name,
     at: new Date().toISOString(),
     items: { ...had.items, ...Object.fromEntries(settled(plan.items.filter((p) => chosen.has(p.key)), (p) => wroteItems.has(p.key)).map((p) => [p.key, S.codeHash(system.items.get(p.key).files)])) },
-    tokens: { ...had.tokens, ...Object.fromEntries((tokens ? settled(plan.tokens, (t) => placed.has(t.path)) : plan.tokens.filter((t) => placed.has(t.path))).map((t) => [t.path, tokenMark(S.getTokens().flat.find((x) => x.path === t.path) ?? byPath.get(t.path))])) },
+    tokens: { ...had.tokens, ...Object.fromEntries((tokens ? settled(plan.tokens, (t) => placed.has(t.path)) : plan.tokens.filter((t) => placed.has(t.path))).map((t) => [t.path, settledMark(tokenMark(byPath.get(t.path)), tokenMark(S.getTokens().flat.find((x) => x.path === t.path)))])) },
     rules: { ...had.rules, ...(rules ? Object.fromEntries(settled(plan.rules, (r) => wroteRules.has(r.id)).map((r) => [r.id, ruleMark(byId.get(r.id))])) : {}) },
   });
   const inCode = packageNames(writes.flatMap((w) => Object.values(w.files))).filter((n) => !isInstalled(n, S.getRoot()));

@@ -21,13 +21,14 @@ import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
 import { leftOut, notNamed, onPurpose, some } from './leaveOut.js';
 import { manageRules } from './rules.js';
 import { SCREENSHOT_TOOL } from './screenshot.js';
+import { SYSTEMS_TOOL, systemsWrites } from './systems.js';
 import { canShoot } from '../host.js';
 import * as V from '../versions.js';
 import { fontsOf } from '../fonts.js';
 
-export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You are the designer: Flipbook checks, keeps every version and runs no model.
+export const instructions = () => `Flipbook is the person's design tool. Their design system (tokens, rules, components, scenes, app shells) is plain files it renders live. You design: Flipbook checks, keeps every version and runs no model.
 
-Start with flipbook_overview. If its workspace is another app's, open yours (flipbook_open_workspace). Read its files; write a variant's files in the folder flipbook_start_round gives, then call flipbook_write_variant. Edit product.md and design-brief.md only from the person's words. Use tokens if any, and approved components unless asked to experiment. Offer options, say which you would pick, approve only when asked. Approved is the deliverable; build it in the app only when asked, then flipbook_library (built). Undo is the person's: take back your change with the reverse change. Clear Needs review only after you saw the render, never in bulk. Dismiss rounds you abandon; deleting an item is the person's. flipbook_guide has the formats, and sites for effects and art.`;
+Start with flipbook_overview. If its workspace is another app's, open yours (flipbook_open_workspace). Read its files; write a variant's files in the folder flipbook_start_round gives, then call flipbook_write_variant. Edit product.md and design-brief.md only from the person's words. Use tokens if any, approved components unless asked to experiment. Offer options, say your pick, approve only when asked. Approved is the deliverable; build it in the app only when asked, then flipbook_library (built). Undo is the person's: take back your change with the reverse change. Clear Needs review only after you saw the render, never in bulk. Dismiss rounds you abandon; deleting an item is the person's. Saved systems: flipbook_systems. flipbook_guide has formats, and sites for effects and art.`;
 
 const DECISIONS = {
   type: 'array',
@@ -265,6 +266,7 @@ export const TOOLS = [
     run: open,
   },
   FLOW_TOOL,
+  SYSTEMS_TOOL,
   ...HOUSEKEEPING_TOOLS,
 ];
 
@@ -279,7 +281,7 @@ const quietly = (sync) => {
   }
 };
 
-const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action)) || (tool.name === 'flipbook_rules' && args.action === 'list');
+const readsOnly = (tool, args) => tool.annotations?.readOnlyHint || KEEPS_VERSIONS.has(tool.name) || (tool.name === 'flipbook_library' && !['add', 'built'].includes(args.action)) || (tool.name === 'flipbook_rules' && args.action === 'list') || (tool.name === 'flipbook_systems' && !systemsWrites(args));
 
 let last = Promise.resolve();
 const inTurn = (action) => {

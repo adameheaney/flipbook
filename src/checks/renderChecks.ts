@@ -2,13 +2,13 @@ import { missedChecks } from '../liveTopics.ts';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useRuns } from './runs';
-import { checksBody, forgetOlder, pendingChecks, type CheckJob, type Checked } from './renderMath';
+import { checksBody, onlyWith, pendingChecks, type CheckJob, type Checked } from './renderMath';
 import type { Kind, Project, ShowcaseEntry } from '../types';
 import { callDesigns, designsAnswer, heardDesignsAt } from '../designs/client';
 import type { ProbeTarget } from './probeFrame';
 import { KINDS } from '../kinds.ts';
 import { BUSY_WAIT_MS, CHECK_POOL, CHECK_TRIES, checkWasBroken, couldNotCheck, idleFirst, limitFor, makeChecks, neverDrew, retryDelay, triesFor, waitWhile, withinLimit } from './checkHealth';
-import { approvedJobs, askIn, checksQuickly, mayRecheck, openFirst, recheckKeys, takeJob, type ApprovedJob, type DueItem } from './recheck';
+import { approvedJobs, askIn, checksQuickly, isOpen, mayRecheck, nextUp, recheckKeys, takeJob, type ApprovedJob, type DueItem } from './recheck';
 import { makeClock, TICK_MS, type TabState } from './tabClock';
 import { makeGate } from './tabGate';
 import { checkBody, looksFor, pendingTokenChecks, resultsOf, themesFor, type DrawKeys, type Look, type Reading, type Theme, type TokenJob } from '../tokenShowcase';
@@ -211,7 +211,6 @@ async function draw(job: CheckJob) {
   } else gate.drew();
   try {
     await withinLimit(() => api('POST', 'checks', checksBody(job, found)));
-    forgetOlder(taken, job.key);
   } catch {
     if (!tryAgain(job)) taken.delete(job.key);
   }
@@ -445,7 +444,11 @@ async function recheckWork() {
         await oneDone(going);
         continue;
       }
-      recheckQueue = openFirst(recheckQueue, openNow);
+      recheckQueue = nextUp(recheckQueue, openNow, showWorking);
+      if (going.size && isOpen(recheckQueue[0], openNow) && !recheckQueue[0].linked) {
+        await oneDone(going);
+        continue;
+      }
       if (!going.size) await idle(recheckQueue[0]?.linked);
       if (!quiet(recheckQueue[0]?.first)) {
         await pause();
@@ -489,6 +492,7 @@ export function RenderChecks({ project }: { project: Project | null }) {
   useEffect(() => {
     if (!tokens) return;
     ctx = { tokens };
+    onlyWith(tokens, taken, tries);
     stillWanted = new Set(pendingChecks(runs, new Set(), tokens).map((j) => j.key));
     const jobs = pendingChecks(runs, taken, tokens);
     gate.keepOnly(new Set(jobs.map((j) => j.key)));

@@ -74,8 +74,12 @@ export const checksQuickly = (job: { linked?: boolean }, tries: number) => Boole
 
 export const askIn = (now: number, askedSince: number, firstAsk = false) => (firstAsk ? 0 : Math.max(0, Math.min(RECHECK_DEBOUNCE_MS, askedSince + RECHECK_LONGEST_MS - now)));
 
-export function openFirst<T extends { kind: string; name: string }>(queue: T[], open: string): T[] {
-  const at = queue.findIndex((j) => `${j.kind}/${j.name}` === open);
+export const isOpen = (job: { kind: string; name: string }, open: string) => `${job.kind}/${job.name}` === open;
+
+export function nextUp<T extends { kind: string; name: string; first?: boolean }>(queue: T[], open: string, showcase = false): T[] {
+  const may = (j: T) => !showcase || Boolean(j.first);
+  const opened = queue.findIndex((j) => isOpen(j, open) && may(j));
+  const at = opened < 0 && showcase ? queue.findIndex(may) : opened;
   return at > 0 ? [queue[at], ...queue.slice(0, at), ...queue.slice(at + 1)] : queue;
 }
 

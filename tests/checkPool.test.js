@@ -1,8 +1,8 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeChecks, idleFirst, couldNotCheck, IMPORT_TRIES } from '../src/checks/checkHealth.ts';
-import { pendingChecks, checksBody, forgetOlder } from '../src/checks/renderMath.ts';
-import { approvedJobs, approvedKey, mayRecheck, openFirst, recheckKeys } from '../src/checks/recheck.ts';
+import { pendingChecks, checksBody, onlyWith } from '../src/checks/renderMath.ts';
+import { approvedJobs, approvedKey, mayRecheck, nextUp, recheckKeys } from '../src/checks/recheck.ts';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -114,20 +114,24 @@ test('import ports are not cut to the design backlog', () => {
 test('an option is checked again when the tokens go back to what they were', () => {
   const taken = new Set();
   const runs = (checkedTokens) => [{ id: 'r1', kind: 'component', name: 'Chip', variants: [{ id: 'a', status: 'ready', checked: 1, checkedTokens }] }];
+  const tries = new Map();
   const check = (was, now) => {
+    onlyWith(now, taken, tries);
     const jobs = pendingChecks(runs(was), taken, now);
     for (const { key } of jobs) {
       taken.add(key);
-      forgetOlder(taken, key);
+      tries.set(key, 3);
     }
     return jobs.length;
   };
-  taken.add('r10/a/new@one');
   assert.equal(check('', 'one'), 1);
   assert.equal(check('', 'one'), 0, 'not twice while its result is on the way');
   assert.equal(check('one', 'two'), 1);
   assert.equal(check('two', 'one'), 1);
-  assert.ok(taken.has('r10/a/new@one'), 'another round is left alone');
+  onlyWith('two', taken, tries);
+  assert.equal(tries.size, 0, 'and its earlier failures no longer count');
+  assert.equal(check('one', 'one'), 0);
+  assert.equal(check('two', 'one'), 1, 'also when another browser did the check in between');
 });
 
 describe('rechecking approved items in the background', () => {
@@ -145,11 +149,14 @@ describe('rechecking approved items in the background', () => {
   });
   test('the item open in Flipbook goes first, and the others keep their order', () => {
     const queue = ['Chip', 'Button', 'Tabs'].map((name) => ({ kind: 'component', name }));
-    const names = (open) => openFirst(queue, open).map((j) => j.name);
+    const names = (open) => nextUp(queue, open).map((j) => j.name);
     assert.deepEqual(names('component/Tabs'), ['Tabs', 'Chip', 'Button']);
     assert.deepEqual(names('component/Chip'), ['Chip', 'Button', 'Tabs']);
     assert.deepEqual(names('page/Tabs'), ['Chip', 'Button', 'Tabs']);
     assert.deepEqual(names(''), ['Chip', 'Button', 'Tabs']);
+    const during = (open) => nextUp([queue[0], { ...queue[1], first: true }, { ...queue[2], first: true }], open, true).map((j) => j.name);
+    assert.deepEqual(during('component/Chip'), ['Button', 'Chip', 'Tabs'], 'a tokens round lets only a design never drawn go before it');
+    assert.deepEqual(during('component/Tabs'), ['Tabs', 'Chip', 'Button']);
   });
   test('an answer asked for before a check was saved does not check that design again', () => {
     const keys = recheckKeys();

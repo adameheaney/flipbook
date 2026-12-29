@@ -24,7 +24,7 @@ export function kindOf(word) {
   return kindFromWord(w);
 }
 
-export const json = (value) => JSON.stringify(value, null, 1);
+export const json = (value) => JSON.stringify(value);
 export const ok = (value, extra = []) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : json(value) }, ...extra] });
 export const fail = (value) => ({ isError: true, ...ok(value) });
 

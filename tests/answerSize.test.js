@@ -2,6 +2,7 @@ import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitParts, joinParts, sizeOf } from '../server/mcp/answerSize.js';
+import { ok } from '../server/mcp/kit.js';
 
 const measure = (texts) => sizeOf(texts);
 
@@ -23,4 +24,8 @@ test('fitParts leaves everything whole when it fits', () => {
 
 test('joinParts keeps each part\'s own separator', () => {
   assert.equal(joinParts([{ text: 'a' }, { text: 'b', sep: '\n' }, { text: 'c' }]), 'a\nb\n\nc');
+});
+
+test('an answer carries its JSON with no line breaks or indents to pay for', () => {
+  assert.equal(ok({ lint: [], checks: { a: 1 } }).content[0].text, '{"lint":[],"checks":{"a":1}}');
 });

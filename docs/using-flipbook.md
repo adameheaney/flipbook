@@ -319,7 +319,7 @@ A saved design system is a copy of what one project has, kept on this computer, 
 - **What you have stays.** Where both have something different under the same name, yours is kept unless you choose the design system's. A design cannot be added when one of another kind has its name.
 - **What a design needs comes along:** the components and app shell it uses, and the tokens it uses that you don't have, also when you add no tokens.
 - **One Undo** takes it all back, except font files.
-- **Packages** are not installed. Flipbook names the ones that are missing.
+- **Packages** are not installed. Flipbook names the ones that are missing, with the command that installs them.
 - **Adding it again** brings what changed in the design system since. What you edited or deleted here is left alone, unless you pick it, and a component you deleted also comes back when a design being added uses it.
 
 A project never follows a saved design system by itself: nothing changes until you add it again. Deleting one is for good, with no Undo, and projects that use it keep what they have. You can also open a saved design system as a project of its own, to look at it or work on it ([where it is](workspaces.md#saved-design-systems)). While it is open, it cannot be replaced, deleted or added to itself.

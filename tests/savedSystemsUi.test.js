@@ -12,7 +12,7 @@ import { BEGIN } from '../src/flipbook/setup/begin.ts';
 import { addressOf, parsePlace, placeOf, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
 import { createLive } from '../src/flipbook/shell/live.ts';
 import { kindOfPlace, shownAt, titleOf } from '../src/flipbook/shell/places.ts';
-import { addRequest, addedText, afterStart, bringsLine, byKind, canSave, changeLine, countsLine, hasNews, nothingToSave, pickEvery, saveNotes, saveRequest, savedAloud, savedLine, shadesOf, sideOf, startUse, stateLine, takeAll, takenBy, toggleItem, toggled, usedLine, valuesLine, willAdd, withKeys } from '../src/flipbook/system/saved.ts';
+import { addRequest, addNotes, addedText, afterStart, bringsLine, byKind, canSave, changeLine, countsLine, hasNews, nothingToSave, pickEvery, saveNotes, saveRequest, savedAloud, savedLine, shadesOf, sideOf, startUse, stateLine, takeAll, takenBy, toggleItem, toggled, usedLine, valuesLine, willAdd, withKeys } from '../src/flipbook/system/saved.ts';
 
 const item = (key, state, ...needs) => ({ key, kind: key.split('/')[0], name: key.split('/')[1], needs, state });
 const token = (path, state, theirs = '#fff', mine) => ({ key: `token/${path}`, path, name: path, type: 'color', theirs: { value: theirs }, ...(mine && { mine: { value: mine } }), state });
@@ -128,6 +128,10 @@ describe('using a saved design system', () => {
     const more = { ...added, kept: [{ kind: 'component', name: 'Card', why: 'x' }], packages: ['recharts'], lostFonts: ['Inter'] };
     assert.equal(addedText(more), 'Added 1 component and 2 tokens from Kit. Card stayed as it is here. Install recharts to see everything drawn. No file was found for the font Inter');
     assert.equal(hasNews(more), true);
+    assert.deepEqual(addNotes(more).map((n) => n.code), ['npm install recharts', '']);
+    const many = { ...added, packages: ['a', 'b', 'c'] };
+    assert.match(addedText(many), /Install a and 2 more to see/);
+    assert.match(afterStart({ system: many }, {}).told, /Install a, b and c to see/);
   });
 });
 

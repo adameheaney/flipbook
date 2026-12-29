@@ -201,8 +201,8 @@ export function shadesOf(tokens: Values[]) {
 }
 export const theirValues = (plan: Plan): Values[] => plan.tokens.map((t) => ({ path: t.path, ...t.theirs }));
 
-const needsHands = ({ packages, lostFonts = [] }: Pick<Added, 'packages' | 'lostFonts'>) => [
-  ...(packages.length ? [`Install ${few(packages, 1)} to see everything drawn`] : []),
+const needsHands = ({ packages, lostFonts = [] }: Pick<Added, 'packages' | 'lostFonts'>, most = 1) => [
+  ...(packages.length ? [`Install ${few(packages, most)} to see everything drawn`] : []),
   ...(lostFonts.length ? [`No file was found for the ${lostFonts.length === 1 ? 'font' : 'fonts'} ${listed(lostFonts)}`] : []),
 ];
 export const addNotes = ({ packages, lostFonts = [] }: Pick<Added, 'packages' | 'lostFonts'>) => [
@@ -210,11 +210,11 @@ export const addNotes = ({ packages, lostFonts = [] }: Pick<Added, 'packages' | 
   ...(lostFonts.length ? [{ title: 'No file was found for', line: `${listed(lostFonts)}.`, code: '' }] : []),
 ];
 export const hasNews = (a: Added) => needsHands(a).length > 0;
-export function addedText(a: Added): string {
+export function addedText(a: Added, most = 1): string {
   const items = [...a.added, ...a.updated];
   const what = items.length + a.tokens + a.rules ? `Added ${countsLine({ items, tokens: a.tokens, rules: a.rules })} from ${a.name}` : a.fonts.length ? `Added the fonts of ${a.name}` : `Nothing new in ${a.name}`;
   const kept = a.kept.map((x) => spoken(x.name));
-  return [what, ...(kept.length ? [`${few(kept)} stayed as ${kept.length === 1 ? 'it is' : 'they are'} here`] : []), ...needsHands(a)].join('. ');
+  return [what, ...(kept.length ? [`${few(kept)} stayed as ${kept.length === 1 ? 'it is' : 'they are'} here`] : []), ...needsHands(a, most)].join('. ');
 }
 
 export type Started = { system?: Added; systemError?: string };
@@ -222,5 +222,5 @@ export function afterStart({ system, systemError }: Started, onward: Partial<Beg
   if (systemError) return { ...onward, told: `Your project is made, but the design system wasn’t added. ${unstopped(systemError)}. You can try again from System, Saved systems`, bad: true };
   if (!system) return onward;
   const settled = system.added.length + system.updated.length + system.tokens > 0;
-  return { ...(settled ? BEGIN : onward), told: addedText(system), bad: false };
+  return { ...(settled ? BEGIN : onward), told: addedText(system, system.packages.length), bad: false };
 }

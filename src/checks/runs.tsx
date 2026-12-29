@@ -5,7 +5,7 @@ import { shareStructure } from '../shareStructure';
 import type { Run } from '../types';
 
 const POLL_MS = 5000;
-const RunsCtx = createContext<{ runs: Run[]; reloadRuns: () => Promise<void> } | null>(null);
+const RunsCtx = createContext<{ runs: Run[]; loaded: boolean; reloadRuns: () => Promise<void> } | null>(null);
 
 export function useRuns() {
   const value = useContext(RunsCtx);
@@ -15,6 +15,7 @@ export function useRuns() {
 
 export function RunsProvider({ children }: { children: ReactNode }) {
   const [runs, setRuns] = useState<Run[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const now = useRef<Run[]>([]);
   const version = useRef('');
   const heardAt = useRef(0);
@@ -29,6 +30,7 @@ export function RunsProvider({ children }: { children: ReactNode }) {
       return since ? read() : undefined;
     }
     version.current = answer.version || '';
+    setLoaded(true);
     if (next === now.current) return;
     now.current = next;
     setRuns((before) => shareStructure(before, next));
@@ -64,5 +66,5 @@ export function RunsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(slow);
   }, [writing, inTurn]);
 
-  return <RunsCtx.Provider value={{ runs, reloadRuns }}>{children}</RunsCtx.Provider>;
+  return <RunsCtx.Provider value={{ runs, loaded, reloadRuns }}>{children}</RunsCtx.Provider>;
 }

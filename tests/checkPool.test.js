@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeChecks, idleFirst, couldNotCheck, IMPORT_TRIES } from '../src/checks/checkHealth.ts';
 import { pendingChecks, checksBody } from '../src/checks/renderMath.ts';
-import { approvedJobs, approvedKey, mayRecheck, recheckKeys } from '../src/checks/recheck.ts';
+import { approvedJobs, approvedKey, mayRecheck, openFirst, recheckKeys } from '../src/checks/recheck.ts';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -118,6 +118,30 @@ describe('rechecking approved items in the background', () => {
     for (const [k, v] of Object.entries({ visible: false, idle: false, waiting: 1, running: 1, designBusy: true, showing: true })) {
       assert.equal(mayRecheck({ ...quiet, [k]: v }), false, k);
     }
+  });
+  test('a tokens round goes before rechecks, but not before a design that was never drawn', () => {
+    assert.equal(mayRecheck({ ...quiet, showcase: true }), false);
+    assert.equal(mayRecheck({ ...quiet, showcase: true, first: true }), true);
+    assert.equal(mayRecheck({ ...quiet, showcase: true, first: true, designBusy: true }), false);
+  });
+  test('the item open in Flipbook goes first, and the others keep their order', () => {
+    const queue = ['Chip', 'Button', 'Tabs'].map((name) => ({ kind: 'component', name }));
+    const names = (open) => openFirst(queue, open).map((j) => j.name);
+    assert.deepEqual(names('component/Tabs'), ['Tabs', 'Chip', 'Button']);
+    assert.deepEqual(names('component/Chip'), ['Chip', 'Button', 'Tabs']);
+    assert.deepEqual(names('page/Tabs'), ['Chip', 'Button', 'Tabs']);
+    assert.deepEqual(names(''), ['Chip', 'Button', 'Tabs']);
+  });
+  test('an answer asked for before a check was saved does not check that design again', () => {
+    const keys = recheckKeys();
+    const items = [{ kind: 'component', name: 'Chip', against: { tokens: 'a' } }];
+    const key = approvedKey('component', 'Chip', { tokens: 'a' });
+    const jobs = (asked) => approvedJobs(items, { has: (k) => keys.has(k) || keys.finishedSince(k, asked) }).length;
+    keys.start(key);
+    keys.finish(key, 1000);
+    assert.equal(jobs(999), 0);
+    assert.equal(jobs(1000), 0);
+    assert.equal(jobs(1001), 1, 'a later answer counts');
   });
   test('due items become jobs keyed by what they are checked against, each once', () => {
     const items = [

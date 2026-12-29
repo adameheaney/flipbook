@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as S from '../store.js';
 import { withDerived } from '../rounds/tokenRound.js';
-import { lastCheckAt, setChecker } from '../mcp/agentState.js';
+import { getSelection, lastCheckAt, setChecker } from '../mcp/agentState.js';
 import { HELPERS, makeRoom } from './room.js';
 import { browserTurnedOff, findBrowser, openBrowser, sweepProfiles } from './browser.js';
 
@@ -47,7 +47,7 @@ export function checkKeys() {
 
 export const checksOn = () => S.readConfig().backgroundChecks !== false;
 
-export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find = findBrowser, open = openBrowser, lastCheck = lastCheckAt, now = () => Date.now(), room = own ? null : makeRoom() } = {}) {
+export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find = findBrowser, open = openBrowser, lastCheck = lastCheckAt, selection = getSelection, now = () => Date.now(), room = own ? null : makeRoom() } = {}) {
   let origin = '';
   let closed = false;
   let dirty = true;
@@ -262,7 +262,8 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
       for (const at of mine.doing) if (!doingNow.includes(at)) drawn.set(at, { by: mine.id, at: now(), keys: mine.claimed.get(at) });
       mine.claimed = new Map(doingNow.map((at) => [at, mine.claimed.get(at) ?? keysOf(at)]));
       mine.doing = doingNow;
-      return { othersInView: Boolean(mine.leaving), elsewhere, skip: [...new Set([...left.keys()].filter(held).map(designOf))] };
+      const open = selection().open;
+      return { othersInView: Boolean(mine.leaving), elsewhere, ...(open?.kind ? { open: `${open.kind}/${open.name}` } : {}), skip: [...new Set([...left.keys()].filter(held).map(designOf))] };
     },
     used() {
       usedAt = now();

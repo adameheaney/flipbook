@@ -4,7 +4,7 @@ export type ApprovedJob = DueItem & { key: string };
 
 export const RECHECK_DEBOUNCE_MS = 1_000;
 export const RECHECK_LONGEST_MS = 3_000;
-export const RECHECK_GAP_MS = 2_000;
+const FINISHED_MS = 60_000;
 export const LINKED_AT_ONCE = 8;
 
 function stable(value: unknown): string {
@@ -28,11 +28,12 @@ export function againstHash(against: unknown): string {
 
 export const approvedKey = (kind: string, name: string, against: unknown) => `${kind}/${name}/${againstHash(against)}`;
 
-export type RecheckKeys = { has: (key: string) => boolean; start: (key: string) => void; release: (key: string) => void; giveUp: (key: string) => void; again: (key: string) => void };
+export type RecheckKeys = { has: (key: string) => boolean; start: (key: string) => void; release: (key: string) => void; finish: (key: string, now: number) => void; finishedSince: (key: string, asked: number) => boolean; giveUp: (key: string) => void; again: (key: string) => void };
 
 export function recheckKeys(): RecheckKeys {
   const busy = new Set<string>();
   const failed = new Set<string>();
+  const finished = new Map<string, number>();
   return {
     has: (key) => busy.has(key) || failed.has(key),
     start: (key) => {
@@ -41,6 +42,12 @@ export function recheckKeys(): RecheckKeys {
     release: (key) => {
       busy.delete(key);
     },
+    finish: (key, now) => {
+      busy.delete(key);
+      for (const [old, at] of finished) if (now - at > FINISHED_MS) finished.delete(old);
+      finished.set(key, now);
+    },
+    finishedSince: (key, asked) => (finished.get(key) ?? -Infinity) >= asked,
     giveUp: (key) => {
       busy.delete(key);
       failed.add(key);
@@ -65,7 +72,12 @@ export function approvedJobs(items: unknown, taken: { has: (key: string) => bool
 
 export const checksQuickly = (job: { linked?: boolean }, tries: number) => Boolean(job.linked) && tries === 0;
 
-export const askIn = (now: number, askedSince: number) => Math.max(0, Math.min(RECHECK_DEBOUNCE_MS, askedSince + RECHECK_LONGEST_MS - now));
+export const askIn = (now: number, askedSince: number, firstAsk = false) => (firstAsk ? 0 : Math.max(0, Math.min(RECHECK_DEBOUNCE_MS, askedSince + RECHECK_LONGEST_MS - now)));
+
+export function openFirst<T extends { kind: string; name: string }>(queue: T[], open: string): T[] {
+  const at = queue.findIndex((j) => `${j.kind}/${j.name}` === open);
+  return at > 0 ? [queue[at], ...queue.slice(0, at), ...queue.slice(at + 1)] : queue;
+}
 
 export function takeJob(queue: ApprovedJob[], running: number, alone: (job: ApprovedJob) => boolean = () => false): ApprovedJob | null {
   if (running >= LINKED_AT_ONCE) return null;
@@ -73,7 +85,7 @@ export function takeJob(queue: ApprovedJob[], running: number, alone: (job: Appr
   return at < 0 ? null : queue.splice(at, 1)[0];
 }
 
-export type Quiet = { visible: boolean; idle: boolean; waiting: number; running: number; designBusy: boolean; showing: boolean };
+export type Quiet = { visible: boolean; idle: boolean; waiting: number; running: number; designBusy: boolean; showing: boolean; showcase?: boolean; first?: boolean };
 
-export const mayRecheck = (s: Quiet) => s.visible && s.idle && s.waiting === 0 && s.running === 0 && !s.designBusy && !s.showing;
+export const mayRecheck = (s: Quiet) => s.visible && s.idle && s.waiting === 0 && s.running === 0 && !s.designBusy && !s.showing && (!s.showcase || Boolean(s.first));
 

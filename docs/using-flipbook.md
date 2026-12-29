@@ -176,7 +176,7 @@ A small chip says how far a scene, a component or an app shell is. It is beside 
 
 Where there is little room, as beside a component’s small picture or in a narrow window, only the icon shows: a pencil, a hammer or a check mark. When no app is linked, only **Designing** shows. A design has no stage when it has no round and nothing approved, or when nothing says where its approved design came from, such as files you wrote by hand.
 
-Flipbook looks at whether the app’s file is there, not at what is in it. A design you built yourself stays **Not built** until your agent records it as built.
+Flipbook looks at whether the app’s file is there, not at what is in it. A design you built yourself stays **Not built** until your agent records it as built. When your agent built it on a branch or in another folder, it stays **Not built** until the folder open in Flipbook has that code: your agent tells you, and asks whether to bring the folder up to date and record it.
 
 ## Looking at a design
 

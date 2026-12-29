@@ -5,7 +5,10 @@ import { nextIsReady } from './next.js';
 const HAND_OVER = 'Build it into the app\'s code, then call flipbook_library with action "built" and its name in ids. Flipbook then shows the app\'s own code in place of its copy, so there is one version to keep.';
 
 const HAND_OVER_SCENE = 'Build the page into the app\'s code as a view that takes its data as props, with a thin wrapper that fetches it. Then call flipbook_library with action "built" and the view in builtAt, such as { "Orders": "src/orders/OrdersView.tsx#OrdersView" }. Flipbook then draws the scene from the app\'s own code, so there is one version to keep. flipbook_guide topic "app", Building a scene into the app, says how.';
-export const handOver = (kind) => (kind === 'page' ? HAND_OVER_SCENE : HAND_OVER);
+
+const ASK_TO_UPDATE = 'tell the person that Flipbook shows it as Not built until that folder has the change, and ask whether to bring it up to date (such as pulling main once your branch is merged) and record it as built. Do that only on their yes, and keep the uncommitted changes there. Do not write the link into spec.json yourself';
+export const builtElsewhere = (repo = S.repoRoot()) => `Flipbook reads the app in ${repo.replace(/\\/g, '/')}. If you built it on a branch or in a worktree that this folder does not have yet, ${ASK_TO_UPDATE}.`;
+export const handOver = (kind) => `${kind === 'page' ? HAND_OVER_SCENE : HAND_OVER} ${builtElsewhere()}`;
 
 export const appReady = () => Boolean(S.repoRoot() && appPreview(S.getRoot()));
 
@@ -141,6 +144,7 @@ Build the page as two parts, so that Flipbook can draw the app's own code with s
 - **The wrapper** is what the route points at. It fetches, reads the route and passes everything to the view.
 Follow how the app already splits its pages, when it does. Keep the scene's props for the view where you can.
 Then call flipbook_library with action "built" and builtAt, such as { "Orders": "src/orders/OrdersView.tsx#OrdersView" }. The scene keeps its Demo, examples, states and app shell, and draws them with the view. When the view takes other props, correct <Name>.demo.tsx and spec.json. Then call action "status" with its name, and compare it with the approved design as the answer to "built" says.
+${builtElsewhere(S.repoRoot() ?? 'the folder that is open')}
 When the page cannot be split without changing how the app works, leave it whole, and call action "built" with its file in builtAt and the reason in keepDesign. The scene stays as it was designed, marked as built, and nobody has to keep it up to date.
 To redesign a scene that shows the app's view, start a round on it as usual: each folder starts with the view's code, and with the scene's Demo and examples.
 

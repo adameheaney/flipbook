@@ -210,11 +210,18 @@ test('a design the agent has built into the app gives way to the app\'s own comp
   S.writeText(path.join(S.artifactDir('component', 'Ribbon'), 'Ribbon.tsx'), 'export const Ribbon = () => <b />;\n');
   S.saveSpec('component', 'Ribbon', { status: 'approved', props: [], examples: [], states: [], transitions: [] });
   assert.equal((await say('flipbook_library', { action: 'built', ids: ['Ribbon'] })).error, true);
+  const notHere = await say('flipbook_library', { action: 'built', builtAt: { Ribbon: 'src/built/Ribbon.jsx' } });
+  assert.equal(notHere.error, true);
+  assert.match(notHere.text, /found no component in.*worktree.*ask whether to bring it up to date/);
   put('src/built/Ribbon.jsx', 'export const Ribbon = () => <b>new</b>;\n');
   put('src/pages/Ribbons.jsx', "import { Ribbon } from '../built/Ribbon';\nexport const Ribbons = () => <Ribbon />;\n");
   clearScanCache();
   assert.deepEqual((await say('flipbook_library', { action: 'built', ids: ['Ribbon'] })).json().showsTheAppAgain, ['Ribbon']);
   assert.equal(stateOf('Ribbon'), 'shown');
+  const { link: was, ...linked } = S.getArtifact('component', 'Ribbon').spec;
+  S.saveSpec('component', 'Ribbon', { ...linked, replaces: { file: was.file, export: was.export }, builtAgainst: { tokens: {}, standards: {}, app: was.hash } });
+  const same = (await say('flipbook_library', { action: 'built', ids: ['Ribbon'] })).json();
+  assert.match(same.notes.join(), /same as when the redesign was approved.*flipbook_restore_version.*worktree.*ask whether to bring it up to date/);
   for (const rel of ['src/built', 'src/pages/Seals.jsx', 'src/pages/Ribbons.jsx']) fs.rmSync(path.join(APP, rel), { recursive: true });
   for (const name of ['Seal', 'Ribbon']) fs.rmSync(S.artifactDir('component', name), { recursive: true });
   clearScanCache();
@@ -615,7 +622,7 @@ test('a scene built into the app is drawn from its view there, and keeps its dem
   clearScanCache();
   const built = (args) => say('flipbook_library', { action: 'built', ...args });
   const readBack = async () => (await say('flipbook_read', { kind: 'scene', name: 'Refunds' })).json();
-  assert.match((await readBack()).inTheApp, /^Not built yet\..*wrapper.*builtAt/);
+  assert.match((await readBack()).inTheApp, /^Not built yet\..*wrapper.*builtAt.*worktree.*ask whether to bring it up to date/);
   assert.match((await built({ ids: ['Refunds'] })).text, /takes its data as props/);
   assert.match((await built({ builtAt: { Refunds: 'src/refunds/Theme.jsx' } })).text, /is a provider/);
   assert.equal(S.getArtifact('page', 'Refunds').spec.link, undefined);

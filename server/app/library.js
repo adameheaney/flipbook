@@ -5,6 +5,7 @@ import * as S from '../store.js';
 import * as V from '../versions.js';
 import { forgetOldScan } from './watch.js';
 import { appHash, standInFor } from './files.js';
+import { builtElsewhere } from './guide.js';
 import { causeOf, sameCause } from './causes.js';
 import { otherComponents } from '../scan/otherComponents.js';
 import { buildIndex, searchIndex } from '../scan/search.js';
@@ -406,7 +407,7 @@ function entryAt(place, item, now, repo) {
   const file = slash(path.relative(repo, path.resolve(repo, given))).toLowerCase();
   const inFile = now.entries.filter((e) => [e.component.file, withoutExt(e.component.file)].some((f) => f.toLowerCase() === file));
   const found = wanted ? inFile.filter((e) => [e.component.exportName, e.component.name].includes(wanted) || e.component.id.endsWith(`#${wanted}`) || (wanted === 'default' && inFile.length === 1)) : inFile.length > 1 ? inFile.filter((e) => same(itemName(e.component.name), item.name)) : inFile;
-  if (found.length !== 1) return { problem: inFile.length ? `name the one it is after a #: ${given} has ${inFile.map((e) => e.component.id).join(', ')}` : `Flipbook found no component in ${given}. Give the path from the app's folder, such as src/ui/Card.tsx#Card` };
+  if (found.length !== 1) return { problem: inFile.length ? `name the one it is after a #: ${given} has ${inFile.map((e) => e.component.id).join(', ')}` : `Flipbook found no component in ${given}. Give the path from the app's folder, such as src/ui/Card.tsx#Card. ${builtElsewhere(repo)}` };
   const taken = takenBy(found[0], item);
   if (taken) return taken;
   const { why } = found[0];
@@ -500,7 +501,7 @@ async function linkedAgain(names, builtAt, repo) {
       sameFolder(root);
       const design = V.sync(kind, name)?.head;
       const { replaces, builtAgainst, approvedFrom, uses, knobs, builtInApp, ...had } = S.getArtifact(kind, name).spec;
-      if (replaces && builtAgainst?.app === appHash(repo, { file: entry.component.file })) out.notes.push(`${name}: ${entry.component.file} is the same as when the redesign was approved. That is right only when the change is in another file, such as its styles`);
+      if (replaces && builtAgainst?.app === appHash(repo, { file: entry.component.file })) out.notes.push(`${name}: ${entry.component.file} is the same as when the redesign was approved. That is right only when the change is in another file, such as its styles. Otherwise Flipbook now shows the old code: put the approved design back with flipbook_restore_version. ${builtElsewhere(repo)}`);
       if (entry.component.other) out.notes.push(`${name}: Flipbook draws its stand-in, so bring that up to date with the new look too`);
       const demo = S.readText(path.join(dir, `${name}.demo.tsx`));
       S.writeText(path.join(dir, `${name}.tsx`), made.files[`${name}.tsx`]);

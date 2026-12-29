@@ -215,7 +215,7 @@ function turnedDown(ids, now) {
 }
 
 export async function libraryTool(args, { job } = {}) {
-  if (!S.repoRoot()) return fail(args.action === 'built' ? 'No app is connected to this workspace, so there is no app code to show. The approved design stays.' : NO_APP);
+  if (!S.repoRoot()) return fail(args.action === 'built' ? 'No app is connected to this workspace, so there is no app code to show. The approved design stays. If you opened this workspace yourself, such as one in a worktree, the one the person has open still says Not built: tell them so, and ask whether to bring their folder up to date and record it as built there. Do not write the link into spec.json yourself.' : NO_APP);
   await scannedHere();
   if (args.action === 'built') return job?.items ? fail('A sync leaves the designs that are here as they are. Only the person has a design go back to the app.') : built(args);
   if (args.action !== 'add') {

@@ -52,12 +52,13 @@
   "specDirty": false,
   "uses": {
     "components": [
-      "Page"
+      "Page",
+      "Stack"
     ]
   },
   "link": {
     "file": "site/changelog/Changelog.tsx",
     "export": "Changelog",
-    "hash": "Oii3GpgcjPIB"
+    "hash": "QCNj6s2yyt2S"
   }
 }

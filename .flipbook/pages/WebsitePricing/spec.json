@@ -56,19 +56,16 @@
   "specDirty": false,
   "uses": {
     "components": [
-      "Back",
-      "SiteFlippy",
       "Get",
       "Page",
-      "Plans",
-      "Same",
-      "PricingAsked",
-      "Why"
+      "Pick",
+      "Pile",
+      "Stack"
     ]
   },
   "link": {
     "file": "site/pricing/Pricing.tsx",
     "export": "Pricing",
-    "hash": "emcDHmTjBH6F"
+    "hash": "xNxeBqxN3hXI"
   }
 }

@@ -6,11 +6,6 @@
   "description": "The page of Flipbook's website that says what makes it different from Figma, Subframe, Onlook, Lovable, v0, 21st, Storybook and Claude Code.",
   "props": [
     {
-      "name": "accent",
-      "type": "number",
-      "description": "Which main color the two example screens start with, 0 to 4."
-    },
-    {
       "name": "tool",
       "type": "number",
       "description": "Which tool is compared first, 0 to 7."
@@ -31,15 +26,6 @@
       "label": "Default",
       "via": {
         "props": {}
-      }
-    },
-    {
-      "id": "green",
-      "label": "Main color changed",
-      "via": {
-        "props": {
-          "accent": 1
-        }
       }
     },
     {
@@ -74,19 +60,18 @@
   "specDirty": false,
   "uses": {
     "components": [
-      "Back",
-      "SiteFlippy",
-      "Flips",
-      "Kept",
-      "Match",
       "Get",
+      "Logo",
       "Page",
-      "Tools"
+      "Pick",
+      "Pile",
+      "Settings",
+      "Stack"
     ]
   },
   "link": {
     "file": "site/compare/Compare.tsx",
     "export": "Compare",
-    "hash": "qlK9mSUwd-pw"
+    "hash": "DF-ZIfKCHacD"
   }
 }

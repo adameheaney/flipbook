@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './Pile.css';
 
 const STEPS = 32;
@@ -25,20 +25,11 @@ function goesBack(ids: string[], from: string, to: string) {
   return j < i;
 }
 
-export const beside = <T extends string>(ids: T[], at: T, by: number) => ids[(ids.indexOf(at) + by + ids.length) % ids.length];
-
-export function byArrows<T extends string>(ids: T[], at: T, go: (id: T) => void) {
-  return (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    if ((e.target as HTMLElement).closest('input, textarea')) return;
-    e.preventDefault();
-    go(beside(ids, at, e.key === 'ArrowRight' ? 1 : -1));
-  };
-}
-
 export function Pile<T extends string>({ ids, at, draw }: { ids: T[]; at: T; draw: (id: T) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(at);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   useLayoutEffect(() => {
     const from = last.current;
     last.current = at;
@@ -65,7 +56,7 @@ export function Pile<T extends string>({ ids, at, draw }: { ids: T[]; at: T; dra
   return (
     <div className="site-pile" ref={box}>
       {ids.map((id) => (
-        <div key={id} data-id={id} data-on={id === at || undefined} inert={id !== at}>
+        <div key={id} data-id={id} data-on={id === at || undefined} inert={ready && id !== at}>
           {draw(id)}
         </div>
       ))}

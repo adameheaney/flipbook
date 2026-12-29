@@ -9,6 +9,12 @@
       "name": "system",
       "type": "'windows' | 'mac' | 'linux'",
       "description": "The computer chosen first. Left out, the visitor's own."
+    },
+    {
+      "name": "way",
+      "type": "'you' | 'agent'",
+      "default": "'you'",
+      "description": "Which of the two ways is on top first."
     }
   ],
   "examples": [
@@ -47,22 +53,33 @@
           "system": "linux"
         }
       }
+    },
+    {
+      "id": "agent",
+      "label": "Let your agent do it",
+      "via": {
+        "props": {
+          "way": "agent"
+        }
+      }
     }
   ],
   "transitions": [],
   "specDirty": false,
   "uses": {
     "components": [
+      "Ask",
+      "Draw",
       "Page",
-      "DownloadAsked",
-      "Need",
-      "Steps",
-      "Ways"
+      "Pick",
+      "Pile",
+      "Stack",
+      "SystemLogo"
     ]
   },
   "link": {
     "file": "site/download/Download.tsx",
     "export": "Download",
-    "hash": "gYD-GICWVTAT"
+    "hash": "E-AlOti0KJiR"
   }
 }

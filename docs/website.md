@@ -21,8 +21,9 @@ Look at a change on the built site too. There the browser takes over HTML that w
 | `site/release.ts` | Every launch detail: the site's address, whether a version is out, the repository and license links, the prompt for agents, the download links and sizes |
 | `site/pages.ts` | Each page's address, title and description, and the tags in its head |
 | `site/publish.ts` | What is still missing before the site can be published |
-| `site/shared/` | What pages share: the header, footer and buttons (`Page.tsx`, `shared.css`), the logos of other products, Flippy and the example app |
+| `site/shared/` | What pages share: the header, footer and buttons (`Page.tsx`, `shared.css`), the moving tiles behind each opening (`Stack.tsx`) and the footer’s name (`Tiles.tsx`), the pill controls (`Pick.tsx`), the pile of notes that flips (`Pile.tsx`), the logos of other products, Flippy and the example app |
 | `site/home/`, `compare/`, `pricing/`, `download/`, `changelog/`, `missing/` | One folder per page, with its own CSS |
+| `site/home/film/` | The film of the app on Home, once in light and once in dark, with the first picture of each |
 | `site/docs/` | The documentation: all its text in `content.ts`, drawn by one `Docs.tsx`. Each page also has an `index.html`, whose `data-page` says which one it is |
 | `site/changelog/versions.ts` | What changed in each version, also used for the release on GitHub ([Versions and releases](releases.md)) |
 | `site/public/` | The browser tab icon and `card.png`, the picture a shared link shows |
@@ -31,11 +32,11 @@ The site says Flipbook is a beta in the header, the footer, the title of Downloa
 
 The documentation is for people using Flipbook, and says only what they need. Each page ends with a link to the page here that has the detail. When Flipbook changes, change both.
 
-The colors come from `src/flipbook/tokens.generated.css` and the version from `package.json`. Light or dark follows the visitor's computer.
+The colors come from `src/flipbook/tokens.generated.css` and the version from `package.json`. Light or dark follows the visitor's computer, and so does the film on Home. The two films show the same steps at the same moments, so changing the theme while one plays goes on from the same place, and the chapters in `site/home/Clip.tsx` fit both. Record both again when the app they show has changed much.
 
 The pages were designed in Flipbook, and each has a scene in `.flipbook/pages/` that is linked to its code here: `Website` to `home/Home.tsx`, and `WebsiteCompare`, `WebsitePricing`, `WebsiteDownload`, `WebsiteChangelog` and `WebsiteDocs` to the page of that name. Open this repository in Flipbook to see them. `site/` is the only copy of the code, so a change there shows in the scene. The page for an address that does not exist has no scene.
 
-- Some pages take optional props that only the scenes use, to start at one moment: `at` on Home, `accent` and `tool` on Compare, `plan` and `chosen` on Pricing, `system` on Download and `versions` on Changelog. The site itself passes none of them.
+- Some pages take optional props that only the scenes use, to start at one moment: `at` on Home, `tool` on Compare, `plan` and `chosen` on Pricing, `system` and `way` on Download and `versions` on Changelog. The site itself passes none of them.
 - `.flipbook/app/preview.tsx` sets the theme and skips the opening animation, except in the scene of Home that shows it. `.flipbook/app/config.json` holds the version the scenes show, which `npm run release` writes.
 - The earlier versions of the designs (`.flipbook/versions/`) and the activity log (`.flipbook/decisions.jsonl`) are gitignored, because this repository is public. **Compare with the design** therefore works only on a computer that has those versions.
 

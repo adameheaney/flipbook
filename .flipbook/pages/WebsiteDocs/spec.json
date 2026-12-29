@@ -49,15 +49,16 @@
   "specDirty": false,
   "uses": {
     "components": [
-      "Page",
       "Body",
       "Options",
+      "Page",
+      "Stack",
       "Turn"
     ]
   },
   "link": {
     "file": "site/docs/Docs.tsx",
     "export": "Docs",
-    "hash": "lgQASk2RZ8Em"
+    "hash": "8zVhfNtj_f95"
   }
 }

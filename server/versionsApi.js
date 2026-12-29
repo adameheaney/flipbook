@@ -39,10 +39,8 @@ async function handle(route, q, body, onStep) {
     case 'GET /api/versions/tried':
       return triedScenes(q.run, q.variant);
     case 'GET /api/versions/files': {
-      const tried = triedFilesAt(q.dir);
-      if (tried) return tried;
-      const out = V.filesAt(q.dir);
-      return { ...out, shell: S.previewShell(out.spec) };
+      const { spec, files, shell = S.previewShell(spec) } = triedFilesAt(q.dir) ?? V.filesAt(q.dir);
+      return { spec, ...(q.only === 'spec' ? {} : { files }), shell };
     }
     case 'GET /api/versions/tokens':
       return { flat: V.tokensFlatAt(q.id) };

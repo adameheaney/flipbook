@@ -6,20 +6,28 @@ export function importedBy(code) {
   const { program, errors } = parseSync('design.cjs', code, { sourceType: 'script' });
   if (errors.length) return null;
   const names = new Set();
-  const read = (node) => {
-    if (Array.isArray(node)) return node.every(read);
-    if (!node || typeof node.type !== 'string') return true;
-    if (node.type === 'ImportExpression') return false;
-    if (node.type === 'Identifier') return node.name !== 'require' && node.name !== 'eval';
+  const left = [program];
+  while (left.length) {
+    const node = left.pop();
+    if (Array.isArray(node)) {
+      for (const one of node) left.push(one);
+      continue;
+    }
+    if (!node || typeof node.type !== 'string') continue;
+    if (node.type === 'ImportExpression') return null;
+    if (node.type === 'Identifier') {
+      if (node.name === 'require' || node.name === 'eval') return null;
+      continue;
+    }
     if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require') {
       const name = node.arguments.length === 1 ? plainText(node.arguments[0]) : null;
-      if (typeof name !== 'string') return false;
+      if (typeof name !== 'string') return null;
       names.add(name);
-      return true;
+      continue;
     }
-    return Object.values(node).every((value) => typeof value !== 'object' || read(value));
-  };
-  return read(program) ? names : null;
+    for (const value of Object.values(node)) if (value && typeof value === 'object') left.push(value);
+  }
+  return names;
 }
 
 export const usesMotion = (modules) => Object.values(modules).some((code) => {

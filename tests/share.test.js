@@ -301,6 +301,7 @@ test('code whose imports cannot all be read gets the viewer that has everything'
   assert.equal(usesMotion({ a: 'require("react"); "motion/react"' }), false);
   assert.equal(usesMotion({ a: 'require("react")', b: 'require("motion/react")' }), true);
   for (const code of ['const r = require; r("motion/react")', 'require(name)', 'require("mot" + "ion/react")', 'import("react")', 'eval("1")', 'const {']) assert.equal(usesMotion({ a: code }), true, code);
+  assert.equal(usesMotion({ a: `x${'.a().b()'.repeat(4000)};` }), false, 'long chains are read to the end');
 });
 
 test('a build without the smaller viewer shares with the full one', async () => {

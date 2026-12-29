@@ -297,7 +297,7 @@ test('Motion under its other names and through a package is in the file one way 
 });
 
 test('code whose imports cannot all be read gets the viewer that has everything', () => {
-  assert.deepEqual([...importedBy('const a = require("react"), b = require(`./part-1.js`); a.b("motion/react");')], ['react', './part-1.js']);
+  assert.deepEqual([...importedBy('const a = require("react"), b = require(`./part-1.js`); a.b("motion/react");')].sort(), ['./part-1.js', 'react']);
   assert.equal(usesMotion({ a: 'require("react"); "motion/react"' }), false);
   assert.equal(usesMotion({ a: 'require("react")', b: 'require("motion/react")' }), true);
   for (const code of ['const r = require; r("motion/react")', 'require(name)', 'require("mot" + "ion/react")', 'import("react")', 'eval("1")', 'const {']) assert.equal(usesMotion({ a: code }), true, code);

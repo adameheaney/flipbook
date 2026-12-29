@@ -79,15 +79,18 @@ export function hashFiles(kind, files) {
 
 const blobDir = () => path.join(base(), 'blobs');
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
-export const blobFile = (hash, name) => path.join(blobDir(), `${hash}${path.extname(name)}`);
+const blobName = (hash, name) => `${hash}${path.extname(name)}`;
+export const blobFile = (hash, name) => path.join(blobDir(), blobName(hash, name));
 
 export function store(files) {
   const manifest = {};
+  let ready = false;
   for (const f of Object.keys(files).sort()) {
     const hash = sha(files[f]);
     const file = blobFile(hash, f);
     if (!exists(file)) {
-      fs.mkdirSync(blobDir(), { recursive: true });
+      if (!ready) fs.mkdirSync(blobDir(), { recursive: true });
+      ready = true;
       S.writeText(file, files[f]);
     }
     manifest[f] = hash;
@@ -218,7 +221,7 @@ export function sweep({ dryRun = false, without = [] } = {}) {
   const indexes = allIndexes(without);
   if (!indexes) return { removed: 0, bytes: 0 };
   const used = new Set();
-  for (const index of indexes) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(path.basename(blobFile(hash, f)));
+  for (const index of indexes) for (const v of index.versions) for (const [f, hash] of Object.entries(v.files || {})) used.add(blobName(hash, f));
   if (!staysIn(S.getRoot(), blobDir())) return { removed: 0, bytes: 0 };
   let names = [];
   try {

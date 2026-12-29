@@ -24,13 +24,16 @@ export const ruleStatus = (checks) => (!checks.length ? 'guidance' : checks.some
 
 let memo = null;
 
-const checkStates = (artifacts) => sharingLookups(() => new Map(artifacts.filter((a) => a.hasCode).map((a) => [keyOf(a), S.checksState(a.kind, a.name)])));
+const checkStates = (artifacts) => sharingLookups(() => {
+  const shells = S.shellIndex();
+  return new Map(artifacts.filter((a) => a.hasCode).map((a) => [keyOf(a), S.checksState(a.kind, a.name, shells)]));
+});
 
 function system(artifacts, states = checkStates(artifacts)) {
   const tokens = S.getTokens();
   const standards = S.getStandards();
   const built = artifacts.filter((a) => a.hasCode);
-  const code = Object.fromEntries(built.map((a) => [keyOf(a), S.readCode(S.artifactDir(a.kind, a.name))]));
+  const code = Object.fromEntries(built.map((a) => [keyOf(a), S.readCodeShared(S.artifactDir(a.kind, a.name))]));
   const checks = Object.fromEntries(built.map((a) => {
     const state = states.get(keyOf(a));
     return [keyOf(a), state?.current ? state.findings : null];
@@ -101,7 +104,7 @@ const rawMemo = new Map();
 
 export function liveRawLeft(art) {
   if (!art?.spec?.imported) return 0;
-  const code = S.readCode(S.artifactDir(art.kind, art.name));
+  const code = S.readCodeShared(S.artifactDir(art.kind, art.name));
   if (!Object.keys(code).length) return 0;
   const key = `${S.codeHash(code)}:${S.getTokens().hash}`;
   const hit = rawMemo.get(keyOf(art));

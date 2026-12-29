@@ -20,10 +20,10 @@ export function useStory(kind: Kind, name: string, artifact: Artifact | undefine
   const readPast = useCallback(async () => {
     const mine = ++asked.current.past;
     const of = live.get().runs;
-    const { rounds } = await api.get<{ rounds: Run[] }>('runs/past');
+    const { rounds } = await api.get<{ rounds: Run[] }>(`runs/past?kind=${kind}&name=${encodeURIComponent(name)}`);
     if (mine === asked.current.past) setPast({ of, rounds });
     setFailed((f) => ({ ...f, past: '' }));
-  }, [api, live]);
+  }, [api, live, kind, name]);
   const readVersions = useCallback(async () => {
     const mine = ++asked.current.versions;
     const next = await api.get<VersionList>(`versions?kind=${kind}&name=${encodeURIComponent(name)}`);

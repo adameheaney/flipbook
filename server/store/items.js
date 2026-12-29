@@ -137,6 +137,17 @@ export function tokenChanges(had) {
   return reasons;
 }
 
+const knownChanges = new WeakMap();
+function sharedTokenChanges(built) {
+  if (!isObject(built)) return tokenChanges(built);
+  const [light, dark] = [resolvedTokens(), resolvedTokens('dark')];
+  const known = knownChanges.get(built);
+  if (known?.light === light && known.dark === dark) return known.reasons;
+  const reasons = tokenChanges(built);
+  knownChanges.set(built, { light, dark, reasons });
+  return reasons;
+}
+
 export function stampFor(kind, files, spec = {}, name = '') {
   const values = tokenValues(usedTokenNames(files));
   const standards = Object.fromEntries(standardsFor(kind, name).map((s) => [s.id, standardHash(s)]));
@@ -146,7 +157,7 @@ export function stampFor(kind, files, spec = {}, name = '') {
   return { ...(Object.keys(standIns).length ? { standIns } : {}), ...values, standards, ...(shell ? { shell } : {}), ...(Object.keys(components).length ? { components } : {}), ...(spec.replaces && repoRoot() ? { app: appHash(repoRoot(), spec.replaces) } : {}), at: new Date().toISOString() };
 }
 
-function staleReasons(kind, name, spec, shells = null) {
+function staleReasons(kind, name, spec, shells = null, changesOf = tokenChanges) {
   const built = spec.builtAgainst;
   if (!built || spec.builtInApp) return [];
   const reasons = [];
@@ -161,7 +172,7 @@ function staleReasons(kind, name, spec, shells = null) {
       if (now !== was && !redesigns(getRoot()).byFile.has(file.toLowerCase())) reasons.push({ type: 'app', id: file, text: now === null ? `The app no longer has ${file}, which a stand-in here copies` : `The app's own ${file} changed, so the stand-in used here may look out of date` });
     }
   }
-  reasons.push(...tokenChanges(built));
+  reasons.push(...changesOf(built));
   if (kind === 'page') {
     const index = shells || shellIndex();
     const was = built.shell || null;
@@ -187,7 +198,7 @@ export function getArtifact(kind, name, shells, { shared = false } = {}) {
     throw new HttpError(404, `${name} not found.`);
   }
   const hasCode = Boolean(readText(path.join(dir, `${name}.tsx`)));
-  return { kind, name, dir: `${KIND_DIR[kind]}/${name}`, spec, hasCode, imported: spec.imported || undefined, stale: hasCode ? staleReasons(kind, name, spec, shells) : [] };
+  return { kind, name, dir: `${KIND_DIR[kind]}/${name}`, spec, hasCode, imported: spec.imported || undefined, stale: hasCode ? staleReasons(kind, name, spec, shells, shared ? sharedTokenChanges : tokenChanges) : [] };
 }
 
 export function listArtifacts() {

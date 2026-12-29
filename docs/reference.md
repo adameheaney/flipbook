@@ -312,7 +312,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     root.js             Which folder is open, config.json, and preparing a new workspace. It imports nothing of the
                         store, so anything may ask it for the open folder.
     files.js            Reading and writing with a cache that follows the watcher: text, JSON, folder listings, an
-                        item's code.
+                        item's code. readCodeShared() gives the same frozen object while no file of the folder changed, and
+                        oncePerCode() keeps what was worked out from such an object.
     names.js            Item, round and variant names, and their folders.
     tokens.js           tokens.json: reading, aliases, dark values, saving, and tokens.css and tokens.ts.
     rules.js, documents.js  standards.json; product.md and design-brief.md.
@@ -323,7 +324,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     runs.js, approve.js  Rounds, and the options put aside; approving a variant.
     comments.js         runs/.comments/<round>.json, a variant's files, and the token values it was drawn with, before a comment
                         changed them, and which variants are being changed.
-    log.js              decisions.jsonl.
+    log.js              decisions.jsonl, read from its end and only as far back as asked.
   versions/             Versions of components, scenes, the product description, the design brief, tokens and rules: made
                         by comparing the files, stored as blobs.
     files.js            The index and blobs of each item's versions.

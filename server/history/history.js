@@ -87,7 +87,7 @@ export function historyRefs() {
   }
   for (const f of names) {
     if (!f.endsWith('.json') || f === 'index.json') continue;
-    const snap = S.readJson(path.join(dir(), f), null);
+    const snap = S.readJsonShared(path.join(dir(), f), null);
     for (const ref of Object.values(snap?.refs || {})) for (const h of [ref.before, ref.after]) if (typeof h === 'string') out.add(h);
   }
   return out;
@@ -101,7 +101,7 @@ export function refuseHeldHistory() {
 export function recordedTexts(rel) {
   const out = [];
   for (const e of readIndex().entries) {
-    const ref = S.readJson(snapFile(e.id), null)?.refs?.[rel];
+    const ref = S.readJsonShared(snapFile(e.id), null)?.refs?.[rel];
     for (const h of [ref?.before, ref?.after]) {
       const text = typeof h === 'string' ? getText(h) : null;
       if (text !== null) out.push(text);
@@ -350,15 +350,15 @@ function keepStep(label, { ids, dirs, before, marksBefore, homesBefore }) {
 }
 
 function recordedFiles(id) {
-  const snap = S.readJson(snapFile(id), null);
+  const snap = S.readJsonShared(snapFile(id), null);
   const files = snap?.refs || snap?.changes;
   return files ? [...Object.keys(files), ...Object.keys(snap.runs || {}).map(runFile)] : null;
 }
 
-const stepRuns = (id) => S.readJson(snapFile(id), null)?.runs || {};
+const stepRuns = (id) => S.readJsonShared(snapFile(id), null)?.runs || {};
 
 function stepFiles(id) {
-  const snap = S.readJson(snapFile(id), null);
+  const snap = S.readJsonShared(snapFile(id), null);
   return Object.keys(snap?.refs || snap?.changes || {}).map((rel) => /^runs\/([a-z0-9-]+)\/([^/]+)/.exec(rel)).filter(Boolean).map(([, run, part]) => ({ run, part }));
 }
 

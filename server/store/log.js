@@ -76,39 +76,40 @@ function entriesIn(line) {
   });
 }
 
-function allDecisions() {
+function decisionsNow() {
   const file = decisionsFile();
   let stamp;
   try {
     const st = fs.statSync(file);
     stamp = `${st.size}:${st.mtimeMs}`;
   } catch {
-    return [];
+    return { left: [], list: [] };
   }
-  if (decisionsMemo?.file === file && decisionsMemo.stamp === stamp) return decisionsMemo.list;
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
-  const list = [];
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    for (const entry of entriesIn(line).reverse()) if (entry && typeof entry === 'object' && typeof entry.action === 'string' && typeof entry.at === 'string') list.push(entry);
+  if (decisionsMemo?.file !== file || decisionsMemo.stamp !== stamp) decisionsMemo = { file, stamp, left: fs.readFileSync(file, 'utf8').split('\n'), list: [] };
+  return decisionsMemo;
+}
+
+function* newestFirst() {
+  const { left, list } = decisionsNow();
+  for (let i = 0; ; i += 1) {
+    while (i >= list.length && left.length) {
+      const line = left.pop().trim();
+      if (line) list.push(...entriesIn(line).reverse().filter((e) => e && typeof e === 'object' && typeof e.action === 'string' && typeof e.at === 'string'));
+    }
+    if (i >= list.length) return;
+    yield list[i];
   }
-  decisionsMemo = { file, stamp, list };
-  return list;
 }
 
 export function findDecisions(pred, limit = Infinity) {
   const out = [];
-  for (const d of allDecisions()) {
-    if (out.length >= limit) break;
-    if (pred(d)) out.push(d);
-  }
+  if (limit < 1) return out;
+  for (const d of newestFirst()) if (pred(d) && out.push(d) >= limit) break;
   return out;
 }
 
 export function recentDecisions(limit = 80) {
-  const want = Math.max(1, Math.min(MAX_DECISIONS, Number(limit) || 80));
-  return allDecisions().slice(0, want);
+  return findDecisions(() => true, Math.max(1, Math.min(MAX_DECISIONS, Number(limit) || 80)));
 }
 
 export const hasApproved = () => findDecisions((d) => d.action === 'approved' && d.kind !== 'tokens', 1).length > 0;

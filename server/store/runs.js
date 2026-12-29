@@ -207,7 +207,7 @@ export function setRunView(view) {
   runsBody = null;
 }
 
-export const UNSENT_VARIANT_FIELDS = ['thinking', 'shotsSent', 'preamble', 'repair', 'repairUsage', 'looked', 'drawnWith'];
+export const UNSENT_VARIANT_FIELDS = ['thinking', 'shotsSent', 'preamble', 'repair', 'repairUsage', 'looked', 'drawnWith', 'shape'];
 
 function slimVariant(v) {
   if (!v || typeof v !== 'object' || !UNSENT_VARIANT_FIELDS.some((k) => k in v)) return v;
@@ -239,8 +239,8 @@ function pastRun(stored) {
   return { ...run, variants, ...(Array.isArray(run.plan) ? { plan: run.plan.filter((p) => ids.has(p?.id)) } : {}) };
 }
 
-export function pastOptions() {
-  return { rounds: listStoredRuns().filter((run) => isDismissed(run) || run.variants.some(isDropped)).map(pastRun) };
+export function pastOptions({ kind, name } = {}) {
+  return { rounds: listStoredRuns().filter((run) => (!kind || (run.kind === kind && run.name === name)) && (isDismissed(run) || run.variants.some(isDropped))).map(pastRun) };
 }
 
 export function runsSince(since) {

@@ -14,6 +14,10 @@ const jsonCache = new Map();
 const MAX_CACHED = 20000;
 const dirCache = new Map();
 const MAX_DIRS = 2000;
+const foldersHeld = new Set();
+function holdFolders(file) {
+  for (let dir = path.dirname(file); !foldersHeld.has(dir); dir = path.dirname(dir)) foldersHeld.add(dir);
+}
 const SETTLED_MS = 2000;
 const watchedRoots = new Map();
 let edits = 0;
@@ -21,13 +25,13 @@ let edits = 0;
 function stampOf(file) {
   try {
     const s = fs.statSync(file);
-    return s.isFile() ? { stamp: `${s.size}:${s.mtimeMs}`, settled: Date.now() - s.mtimeMs > SETTLED_MS } : null;
+    return s.isFile() ? { stamp: `${s.size}:${s.mtimeMs}:${s.ctimeMs}`, settled: Date.now() - s.mtimeMs > SETTLED_MS } : null;
   } catch {
     return null;
   }
 }
 
-const inside = (dir, file) => file === dir || file.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
+const inside = (dir, file) => file.startsWith(dir) && (file.length === dir.length || file[dir.length] === path.sep || dir.endsWith(path.sep));
 const isWatched = (file) => {
   for (const root of watchedRoots.keys()) if (inside(root, file)) return true;
   return false;
@@ -36,13 +40,21 @@ const isWatched = (file) => {
 const LINKS_IN = new Map([...ITEM_KINDS.map((kind) => [dirOf(kind), 2]), ['runs', 3]]);
 const plainFolders = new Set();
 const plainThisTurn = new Set();
-const forgetFolders = () => [plainFolders, plainThisTurn].forEach((folders) => folders.clear());
+const linksKept = new Set();
+function forgetFolders(under) {
+  plainThisTurn.clear();
+  if (under === undefined) return plainFolders.clear();
+  plainFolders.delete(under);
+  if (foldersHeld.has(under)) for (const at of plainFolders) if (inside(under, at)) plainFolders.delete(at);
+}
 
 function isPlain(at, fresh) {
   if (!fresh && (plainFolders.has(at) || plainThisTurn.has(at))) return true;
   if (isLink(at)) return false;
-  if (isWatched(at)) plainFolders.add(at);
-  else plainNow(at);
+  if (isWatched(at)) {
+    plainFolders.add(at);
+    holdFolders(at);
+  } else plainNow(at);
   return true;
 }
 
@@ -71,7 +83,12 @@ export function linkOutside(file, { fresh = false } = {}) {
   let at = root;
   for (const part of parts.slice(0, parts[1]?.startsWith('.') ? 1 : LINKS_IN.get(parts[0]))) {
     at += path.sep + part;
-    if (!isPlain(at, fresh) && ![root, repoRoot()].some((home) => home && staysIn(home, at))) return at;
+    if (isPlain(at, fresh)) {
+      linksKept.delete(at);
+      continue;
+    }
+    linksKept.add(at);
+    if (![root, repoRoot()].some((home) => home && staysIn(home, at))) return at;
   }
   return null;
 }
@@ -100,7 +117,7 @@ export function watching(root, on) {
   else watchedRoots.delete(root);
 }
 
-export function watchingFromNow(root) {
+function lookAgain(root) {
   forgetFolders();
   for (const cache of [textCache, jsonCache, dirCache]) {
     for (const [file, entry] of cache) {
@@ -109,6 +126,10 @@ export function watchingFromNow(root) {
       else cache.delete(file);
     }
   }
+}
+
+export function watchingFromNow(root) {
+  lookAgain(root);
   watching(root, true);
 }
 
@@ -116,25 +137,34 @@ const FLAT_STORES = /^(?:runs[\\/]+\.(?:blobs|history|writing)|versions[\\/]+blo
 
 export function changed(root, rel, event = 'rename') {
   edits += 1;
-  if (!rel) {
-    forgetFolders();
-    for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(root, file)) cache.delete(file);
-    return;
-  }
+  if (!rel) return lookAgain(root);
   const target = path.join(root, String(rel));
   if (event === 'change' || FLAT_STORES.test(String(rel))) {
     for (const cache of [textCache, jsonCache, dirCache]) cache.delete(target);
     dirCache.delete(path.dirname(target));
     return;
   }
-  forgetFolders();
+  forgetFolders(target);
   dirCache.delete(path.dirname(target));
-  for (const cache of [textCache, jsonCache, dirCache]) for (const file of cache.keys()) if (inside(target, file)) cache.delete(file);
+  for (const cache of [textCache, jsonCache, dirCache]) {
+    cache.delete(target);
+    if (foldersHeld.has(target)) for (const file of cache.keys()) if (inside(target, file)) cache.delete(file);
+  }
+}
+
+function throughLink(file) {
+  for (const at of linksKept) if (inside(at, file)) return true;
+  return false;
+}
+
+function keptEntry(cache, file) {
+  const hit = cache.get(file);
+  return hit && !hit.recheck && isWatched(file) && !throughLink(file) ? hit : null;
 }
 
 function cachedEntry(cache, file) {
   const hit = cache.get(file);
-  if (isWatched(file)) {
+  if (isWatched(file) && !throughLink(file)) {
     if (!hit?.recheck) return hit || {};
     if (stampOf(file)?.stamp !== hit.stamp) {
       cache.delete(file);
@@ -151,9 +181,16 @@ function cachedEntry(cache, file) {
   return hit?.settled && hit.stamp === now.stamp ? hit : now;
 }
 
+function beforeReading(file, found) {
+  if (found.stamp || !isWatched(file)) return found;
+  const now = stampOf(file);
+  return now?.settled ? now : found;
+}
+
 const remember = (cache, file, entry) => {
   if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value);
   cache.set(file, entry);
+  holdFolders(file);
   return entry;
 };
 const missing = (cache, file) => (isWatched(file) ? remember(cache, file, { missing: true }) : cache.delete(file));
@@ -198,10 +235,13 @@ export function readExact(file) {
 }
 
 function readBoth(file) {
+  const kept = keptEntry(textCache, file);
+  if (kept) return kept.missing ? null : kept;
   if (linkOutside(file)) return null;
-  const found = cachedEntry(textCache, file);
-  if (found.missing) return null;
-  if ('text' in found) return found;
+  const had = cachedEntry(textCache, file);
+  if (had.missing) return null;
+  if ('text' in had) return had;
+  const found = beforeReading(file, had);
   let exact;
   try {
     exact = fs.readFileSync(file, 'utf8');
@@ -214,13 +254,17 @@ function readBoth(file) {
 }
 
 export function jsonEntry(file) {
+  const kept = keptEntry(jsonCache, file);
+  if (kept) return kept.missing ? null : kept;
   if (linkOutside(file)) return null;
-  const found = cachedEntry(jsonCache, file);
-  if (found.missing) return null;
-  if ('ok' in found) return found;
-  let text;
+  const had = cachedEntry(jsonCache, file);
+  if (had.missing) return null;
+  if ('ok' in had) return had;
+  const asText = keptEntry(textCache, file);
+  const found = asText ? { stamp: asText.stamp, settled: asText.settled } : beforeReading(file, had);
+  let text = asText?.text;
   try {
-    text = readPlain(file);
+    text ??= readPlain(file);
   } catch (e) {
     if (e.code === 'ENOENT' || e.code === 'EISDIR') {
       missing(jsonCache, file);
@@ -254,10 +298,11 @@ async function readSoon(file) {
   const wants = { text: !asText.missing && !('text' in asText), json: !asJson.missing && !('ok' in asJson) };
   if (!wants.text && !wants.json) return;
   const began = edits;
+  const now = beforeReading(file, {});
   const { text, code } = await fsp.readFile(file, 'utf8').then((read) => ({ text: read }), (e) => ({ code: e.code }));
   if (edits !== began || (text === undefined && code !== 'ENOENT')) return;
-  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, textEntry(asText, text));
-  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, asJson, plainLines(text));
+  if (wants.text && !textCache.has(file)) text === undefined ? missing(textCache, file) : remember(textCache, file, textEntry({ ...now, ...asText }, text));
+  if (wants.json && !jsonCache.has(file)) text === undefined ? missing(jsonCache, file) : keepJson(file, { ...now, ...asJson }, plainLines(text));
 }
 
 export async function readTogether(files, { atOnce = 8, stopped = () => false } = {}) {
@@ -347,19 +392,25 @@ function dirStamp(dir) {
   }
 }
 
+const settledDir = (stamp) => Boolean(stamp) && Date.now() - stamp.at > SETTLED_MS;
+
 const keepDir = (dir, entry) => {
   if (dirCache.size >= MAX_DIRS) dirCache.delete(dirCache.keys().next().value);
   dirCache.set(dir, entry);
+  holdFolders(dir);
 };
 
 export function listDir(dir) {
+  const kept = keptEntry(dirCache, dir);
+  if (kept) return kept.names;
   if (linkOutside(dir)) return [];
-  if (isWatched(dir)) {
+  if (isWatched(dir) && !throughLink(dir)) {
     const hit = dirCache.get(dir);
     if (hit && (!hit.recheck || dirStamp(dir)?.key === hit.key)) {
       hit.recheck = false;
       return hit.names;
     }
+    const stamp = dirStamp(dir);
     let names;
     try {
       names = Object.freeze(fs.readdirSync(dir).sort());
@@ -367,7 +418,7 @@ export function listDir(dir) {
       if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') return [];
       names = Object.freeze([]);
     }
-    keepDir(dir, { names });
+    keepDir(dir, { names, ...(settledDir(stamp) ? { key: stamp.key } : {}) });
     return names;
   }
   const stamp = dirStamp(dir);
@@ -384,7 +435,7 @@ export function listDir(dir) {
   } catch {
     return [];
   }
-  if (Date.now() - stamp.at > SETTLED_MS) keepDir(dir, { key: stamp.key, names });
+  if (settledDir(stamp)) keepDir(dir, { key: stamp.key, names });
   return names;
 }
 
@@ -398,6 +449,24 @@ export function readCode(dir) {
     if (text !== null) files[f] = text;
   }
   return files;
+}
+
+const codeKept = new Map();
+export function readCodeShared(dir) {
+  const files = readCode(dir);
+  const had = codeKept.get(dir);
+  const names = Object.keys(files);
+  if (had && names.length === Object.keys(had).length && names.every((f) => files[f] === had[f])) return had;
+  return remember(codeKept, dir, Object.freeze(files));
+}
+
+export function oncePerCode(make) {
+  const made = new WeakMap();
+  return (files) => {
+    if (!Object.isFrozen(files)) return make(files);
+    if (!made.has(files)) made.set(files, make(files));
+    return made.get(files);
+  };
 }
 
 export function replaceCode(dir, files) {
@@ -417,8 +486,8 @@ export function assertParses(file) {
   throw new HttpError(409, `${path.basename(file)} does not parse, so Flipbook changes nothing in it. Fix it by hand first.`);
 }
 
-export const drawnCodeHash = (files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')])));
-export const codeHash = (files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n'));
+export const drawnCodeHash = oncePerCode((files) => codeHash(Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\r\n', '\n')]))));
+export const codeHash = oncePerCode((files) => hash(Object.keys(files).sort().map((f) => `${f}\n${files[f]}`).join('\n')));
 const withWindowsEndings = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, text.replaceAll('\n', '\r\n')]));
 const codeAsStored = (dir, files) => Object.fromEntries(Object.keys(files).map((f) => [f, readExact(path.join(dir, f))]).filter(([, text]) => text !== null));
 const plainCode = (files) => Object.fromEntries(Object.entries(files).map(([f, text]) => [f, plainLines(text)]));

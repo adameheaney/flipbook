@@ -1,20 +1,20 @@
 import path from 'node:path';
 import { getRoot } from './root.js';
 import { KIND_DIR, NAME_RE, artifactDir } from './names.js';
-import { drawnCodeHash, hash, readCode, readJson, readJsonShared, writeJson } from './files.js';
+import { drawnCodeHash, hash, oncePerCode, readCode, readCodeShared, readJson, readJsonShared, writeJson } from './files.js';
 
 const DS_IMPORT = /from\s*["']@ds\/(\w+)\/\w+["']/g;
 
 const componentDir = (name) => path.join(getRoot(), KIND_DIR.component, name);
 
-function dsImports(files) {
+const dsImports = oncePerCode((files) => {
   const out = new Set();
   for (const [f, text] of Object.entries(files)) {
     if (!f.endsWith('.tsx')) continue;
     for (const m of text.matchAll(DS_IMPORT)) if (NAME_RE.test(m[1])) out.add(m[1]);
   }
   return [...out];
-}
+});
 
 export function importsOf(files) {
   const found = new Map();
@@ -22,7 +22,7 @@ export function importsOf(files) {
   const walk = (code) => {
     for (const n of dsImports(code)) {
       if (found.has(n)) continue;
-      const theirs = readCode(componentDir(n));
+      const theirs = readCodeShared(componentDir(n));
       if (!theirs[`${n}.tsx`]) {
         missing.add(n);
         continue;
@@ -44,7 +44,7 @@ export function componentHashes() {
   const known = new Map();
   return (name) => {
     if (!known.has(name)) {
-      const files = readCode(componentDir(name));
+      const files = readCodeShared(componentDir(name));
       known.set(name, files[`${name}.tsx`] ? drawnCodeHash(files) : null);
     }
     return known.get(name);
@@ -65,7 +65,7 @@ export function approvedWith(built, drawn) {
 }
 
 export function sceneNow(name) {
-  const files = readCode(artifactDir('page', name));
+  const files = readCodeShared(artifactDir('page', name));
   const { found, missing } = importsOf(files);
   return { code: drawnCodeHash(files), parts: partsOf(found), missing };
 }

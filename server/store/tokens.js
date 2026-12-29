@@ -10,7 +10,12 @@ export const hasNoTokens = () => {
   return !t.broken && t.flat.length === 0;
 };
 
-const tokensFile = () => path.join(getRoot(), 'tokens.json');
+let tokensAt = { root: '', file: '' };
+function tokensFile() {
+  const root = getRoot();
+  if (tokensAt.root !== root) tokensAt = { root, file: path.join(root, 'tokens.json') };
+  return tokensAt.file;
+}
 
 export const darkOf = (node) => {
   const v = node?.$extensions?.mode?.dark;

@@ -133,7 +133,19 @@ function tellMarks({ marked, ...answer }) {
   return answer;
 }
 
-let lastTag = { text: '', etag: '' };
+const LARGE = 50_000;
+const MOST_TAGS = 4;
+const tags = new Map();
+function tagOf(url, text) {
+  const had = tags.get(url);
+  if (had?.text === text) return had.etag;
+  const etag = `"${S.hash(text)}${text.length.toString(36)}"`;
+  tags.delete(url);
+  if (text.length < LARGE) return etag;
+  if (tags.size >= MOST_TAGS) tags.delete(tags.keys().next().value);
+  tags.set(url, { text, etag });
+  return etag;
+}
 let dueKnown = null;
 const anyDue = () => (dueKnown ??= S.checksDue().length > 0);
 function send(res, status, data, req) {
@@ -141,8 +153,7 @@ function send(res, status, data, req) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
   if (req?.method === 'GET' && status === 200) {
-    if (lastTag.text !== text) lastTag = { text, etag: `"${S.hash(text)}${text.length.toString(36)}"` };
-    const { etag } = lastTag;
+    const etag = tagOf(req.url, text);
     res.setHeader('ETag', etag);
     res.setHeader('Cache-Control', 'no-cache');
     if (req.headers['if-none-match'] === etag) {
@@ -263,7 +274,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
     case 'GET /api/files': {
       const dir = dirFromQuery(q);
       const spec = S.readJson(path.join(dir, 'spec.json'), null);
-      return { spec, files: S.readCode(dir), shell: S.previewShell(spec) };
+      return { spec, ...(q.only === 'spec' ? {} : { files: S.readCode(dir) }), shell: S.previewShell(spec) };
     }
     case 'GET /api/runs':
       return new Json(S.runsSinceText(q.since || ''));
@@ -275,7 +286,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
     case 'GET /api/runs/tokens-since':
       return { since: q.run ? tokensSince(S.getStoredRun(S.checkRunId(q.run))) : {} };
     case 'GET /api/runs/past':
-      return S.pastOptions();
+      return S.pastOptions(q);
     case 'POST /api/approve/again':
       return useOption(body.runId, String(body.variant || ''), body.knobs);
     case 'POST /api/dismiss/restore':

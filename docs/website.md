@@ -36,6 +36,8 @@ The colors come from `src/flipbook/tokens.generated.css` and the version from `p
 
 From 768 pixels wide, `shared.css` sets the root text size to 80%, so the whole site is drawn at four fifths of its design size. Sizes are therefore written in `rem`, and a script that needs pixels multiplies by `unit()` from `site/shared/unit.ts`. Phones keep the full size.
 
+On a computer, the notes on Home slide over each other as you scroll, and the screens under them drift. On phones, touch screens and for someone who asked for less motion, nothing moves with the scroll: the notes are a still stack, and on phones the screens are a row to swipe. `STILL` in `site/home/still.ts` says when, and `site/home/home.css` repeats it.
+
 The pages were designed in Flipbook, and each has a scene in `.flipbook/pages/` that is linked to its code here: `Website` to `home/Home.tsx`, and `WebsiteCompare`, `WebsitePricing`, `WebsiteDownload`, `WebsiteChangelog` and `WebsiteDocs` to the page of that name. Open this repository in Flipbook to see them. `site/` is the only copy of the code, so a change there shows in the scene. The page for an address that does not exist has no scene.
 
 - Some pages take optional props that only the scenes use, to start at one moment: `at` on Home, `tool` on Compare, `plan` and `chosen` on Pricing, `system` and `way` on Download and `versions` on Changelog. The site itself passes none of them.

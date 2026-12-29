@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SCREENS } from './Screens';
+import { STILL } from './still';
 
 const COLORS = [
   { name: 'Orange', hex: '#c2410c' },
@@ -40,8 +41,10 @@ export function Everywhere({ still }: { still: boolean }) {
   }, [touched]);
   useEffect(() => {
     const el = box.current!;
-    if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (still) return;
+    const calm = matchMedia(STILL);
     const move = () => {
+      if (calm.matches) return void el.style.removeProperty('--ds-went');
       const r = el.getBoundingClientRect();
       if (r.bottom < 0 || r.top > innerHeight) return;
       el.style.setProperty('--ds-went', String(Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)))));
@@ -72,8 +75,8 @@ export function Everywhere({ still }: { still: boolean }) {
           {CORNERS.map(({ name }, i) => <label key={name}><input type="radio" name="corners" checked={i === corner} onChange={() => pick(setCorner, i)} /><span>{name}</span></label>)}
         </fieldset>
       </form>
-      <div inert aria-hidden="true">
-        {SCREENS.map((row, y) => <div key={y}>{row.map((Screen, x) => <span className="site-shot" key={x} style={{ '--wait': `${(Math.abs(x - 2) + y) * 90}ms` } as CSSProperties}><span><Screen /></span></span>)}</div>)}
+      <div role="group" aria-label="Screens of an example app">
+        {SCREENS.map((row, y) => <div key={y} inert aria-hidden="true">{row.map((Screen, x) => <span className="site-shot" key={x} style={{ '--wait': `${(Math.abs(x - 2) + y) * 90}ms` } as CSSProperties}><span><Screen /></span></span>)}</div>)}
       </div>
     </section>
   );

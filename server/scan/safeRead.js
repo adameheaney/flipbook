@@ -32,13 +32,17 @@ function onceIn(reals, key, make) {
   return reals.get(key);
 }
 
+const OTHER_SPELLING = /[~:]/;
+
 function found(file, reals) {
   try {
     const stat = fs.lstatSync(file);
     const folder = path.dirname(file);
-    const real = stat.isSymbolicLink() ? realPath(file) : onceIn(reals, folder, () => realPath(folder));
+    const name = path.basename(file);
+    const itself = stat.isSymbolicLink() || OTHER_SPELLING.test(name);
+    const real = itself ? realPath(file) : onceIn(reals, folder, () => realPath(folder));
     if (!real) return null;
-    return stat.isSymbolicLink() ? { real, stat: fs.statSync(real) } : { real: path.join(real, path.basename(file)), stat };
+    return itself ? { real, stat: fs.statSync(real) } : { real: path.join(real, name), stat };
   } catch {
     return null;
   }
@@ -81,6 +85,7 @@ export function safeRead(repo, input, maxBytes = MAX_FILE_BYTES, { reals = null,
   if (!at) return { path: rel, skipped: 'not found' };
   const { real, stat } = at;
   if (!inside(root, real)) return { path: rel, skipped: 'links outside the folder' };
+  if (SECRET_FILE.test(path.basename(real)) || SECRET_FOLDER.test(path.sep + path.relative(root, real))) return { path: rel, skipped: 'may hold secrets' };
   if (!stat.isFile()) return { path: rel, skipped: 'not a file' };
   if (stat.size > maxBytes) return { path: rel, skipped: `larger than ${Math.round(maxBytes / 1024)} KB` };
   const stamp = `${stat.mtimeMs}:${stat.size}`;

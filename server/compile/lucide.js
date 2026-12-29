@@ -58,6 +58,7 @@ export function iconData(source) {
 export function lucideLoader(projectRoot) {
   const dir = path.join(packageDir('lucide-react', projectRoot) ?? path.join(projectRoot, 'node_modules', 'lucide-react'), 'dist', 'esm');
   let icons = null;
+  const codes = new Map();
   return {
     icons() {
       if (!icons) {
@@ -70,6 +71,7 @@ export function lucideLoader(projectRoot) {
       return icons;
     },
     module(file) {
+      if (codes.has(file)) return codes.get(file);
       if (!/^[\w-]+$/.test(file)) return null;
       let data = null;
       try {
@@ -78,7 +80,8 @@ export function lucideLoader(projectRoot) {
         return null;
       }
       if (!data) return null;
-      return `import { createLucideIcon } from '@flipbook/lucide-core';\nexport default createLucideIcon(${data});\n`;
+      codes.set(file, `import { createLucideIcon } from '@flipbook/lucide-core';\nexport default createLucideIcon(${data});\n`);
+      return codes.get(file);
     },
   };
 }

@@ -16,7 +16,8 @@ export const same = (a, b) => samePath(path.resolve(a), path.resolve(b));
 export const appFile = (root, name) => path.join(root, APP_FOLDER, name);
 export const appPreview = (root) => [appFile(root, 'preview.tsx'), appFile(root, 'preview.jsx')].find((f) => fs.existsSync(f)) ?? null;
 const belowApp = (file, app) => {
-  const home = [app, realPath(app)].find((dir) => dir && within(dir, file));
+  const real = within(app, file) ? app : realPath(app);
+  const home = real && within(real, file) ? real : null;
   return home ? path.sep + path.relative(home, file) : file;
 };
 export const isSecret = (file, app) => SECRET_FILE.test(path.basename(file)) || SECRET_FOLDER.test(belowApp(file, app));

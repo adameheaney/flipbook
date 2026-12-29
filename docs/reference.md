@@ -115,6 +115,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         shells a scene can sit in, stage.ts how far a design is (Designing, Not built or In the app) with StageChip to draw it, and the history, the three dots menu, the tiles and New. For a component, play.ts is
                         the example, state and options on show and how an example is saved, usePlay.ts keeps them, PartPage its
                         page (the bench, its examples, every state, where it is used) and PlayPanel the controls beside it;
+                        a thumbnail (Thumb in flip/Design.tsx) is worked out again only when cards.ts `sameThumb` finds a difference in what it draws;
                         linked.ts, useLinked.ts and LinkedNews say what is new, changed or missing in the linked app, and
                         shell/LeftOut.tsx lists what was not linked, by kind. reacts.ts keeps which states a design's styles react to. activity/ is the Activity
                         list: rounds.ts its lines and which designs are worth another look, RoundThumb a round's picture,

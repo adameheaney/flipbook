@@ -12,7 +12,7 @@ export const systemRoot = (id) => path.join(systemFolder(id), S.DS_DIR);
 const aboutFile = (id) => path.join(systemFolder(id), 'system.json');
 
 const isId = (id) => typeof id === 'string' && id !== '' && folderSlug(id) === id && staysIn(systemsDir(), systemFolder(id));
-export const isSaved = (id) => isId(id) && fs.existsSync(path.join(systemRoot(id), 'tokens.json'));
+export const isSaved = (id) => isId(id) && fs.existsSync(path.join(systemRoot(id), 'tokens.json')) && fs.existsSync(aboutFile(id));
 export const isOpen = (id) => Boolean(S.repoRoot()) && samePath(path.resolve(S.repoRoot()), path.resolve(systemFolder(id)));
 
 export function checkSystem(id) {
@@ -46,6 +46,8 @@ export function withNeeds(keys, byKey, follow = () => true) {
   return out;
 }
 
+export const isFinished = (item) => item?.spec.status === 'approved' || Boolean(item?.spec.link);
+
 export function itemsIn(root) {
   const out = new Map();
   for (const kind of ITEM_KINDS) {
@@ -54,9 +56,16 @@ export function itemsIn(root) {
       const spec = S.NAME_RE.test(name) ? S.readJson(path.join(dir, 'spec.json'), null) : null;
       const files = S.isObject(spec) ? S.readCode(dir) : {};
       if (!files[`${name}.tsx`]) continue;
-      const item = { kind, name, spec, files };
-      out.set(itemKey(item), { ...item, needs: needsOf(item) });
+      out.set(itemKey({ kind, name }), { kind, name, spec, files });
     }
+  }
+  const shells = [...out.values()].filter((i) => i.kind === 'shell');
+  const usual = shells.find((i) => i.spec.default === true) ?? shells[0];
+  const known = new Set(shells.map((i) => i.name));
+  for (const [key, item] of out) {
+    const { shell } = item.spec;
+    const spec = item.kind === 'page' && shell !== 'none' && !known.has(shell?.name) && isFinished(usual) ? { ...item.spec, shell: { ...(S.isObject(shell) ? shell : {}), name: usual.name } } : item.spec;
+    out.set(key, { ...item, spec, needs: needsOf({ ...item, spec }) });
   }
   return out;
 }

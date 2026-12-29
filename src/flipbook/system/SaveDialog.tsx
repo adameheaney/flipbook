@@ -102,7 +102,7 @@ export function SaveDialog({ systems, load, onClose }: Props) {
       </Dialog>
     );
   }
-  const help = taken ? `You already saved a design system named ${taken.name}. Replace it, or use another name.` : 'Kept on this computer, for any of your projects.';
+  const help = taken ? `You already saved a design system named ${taken.name}. Replacing it takes out what you don’t save this time. You can also use another name.` : 'Kept on this computer, for any of your projects.';
   const openSaid = isOpen ? `${taken!.name} is the project that is open, so what you change here is already in it. Use another name to save a copy.` : '';
   const linked = items.some((x) => x.linked && choice.on.has(x.key));
   const shown = matching(items, find);

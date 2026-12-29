@@ -42,3 +42,34 @@ test('a kept rule weighs what it did, so the same rule still wins', () => {
   const css = copy(':is(.pill, #menu) { color: red } .pill.pill-big { color: blue }');
   assert.match(css, /#menu/);
 });
+
+test('light is wherever dark is not, and other themes stay out', () => {
+  const css = copy(':root { --bg: gray } :root:not(.dark) { --bg: white } [data-theme="cupcake"] { --bg: pink } .pill { background: var(--bg) } html:not(.dark) .pill { color: black } .pill { &:not(:where(.dark, .dark *)) { top: 1px } } .light .pill { left: 1px }');
+  assert.ok(!css.includes('pink') && !css.includes('data-theme="light"') && !css.includes('.dark'), css);
+  assert.match(css, /:where\(:where\(html\):not\(\[data-theme="dark"\]\)\) [^{]*\{ --bg: white/);
+  for (const what of ['color: black', 'top: 1px', 'left: 1px']) assert.match(css, new RegExp(`:where\\(html\\):not\\(\\[data-theme="dark"\\]\\) [^{}]*\\{ ${what}`));
+});
+
+test('a value of its own beats the page’s, in dark too', () => {
+  const css = copy('.dark { --bg: black } .pill { --bg: red; background: var(--bg) }');
+  assert.match(css, /:where\(\[data-theme="dark"\]\) :where\([^{]*\{ --bg: black/);
+});
+
+test('setting a name that became a token sets the token', () => {
+  const css = copy('.pill { color: var(--brand) } .pill-big { --brand: blue }', { names: new Map([['--brand', '--color-accent']]) });
+  assert.match(css, /--color-accent: blue/);
+  assert.ok(!css.includes('--brand'));
+});
+
+test('page elements in front of a selector keep their weight', () => {
+  assert.match(copy('body .pill { color: red } .pill { color: blue }'), /body \.pill \{ color: red/);
+  assert.match(copy('html.dark > body .pill { color: red }'), /\[data-theme="dark"\] \.pill \{ color: red/);
+});
+
+test('a component styled by its slots brings those, and one styled by element name says so', () => {
+  const slots = portableCss(['[data-slot="x"] { color: red } [data-slot="y"] { color: blue }'], { code: 'export const X = () => <b data-slot="x" />;' });
+  assert.match(slots.css, /\[data-slot="x"\] \{\s*color: red/);
+  assert.ok(!slots.css.includes('blue'));
+  const plain = portableCss(['b { color: red }'], { code: 'export const X = () => <b />;' });
+  assert.deepEqual([plain.css, plain.byName], ['', true]);
+});

@@ -43,14 +43,14 @@ const STATES = {
   clash: 'here, but different: add keeps the one here unless take names it',
   edited: 'changed here since it was added, and not in the saved system: add keeps the one here unless take names it',
   removed: 'added here before and gone since. add leaves out a design unless items names it, or a design that items names or add writes uses it; a token unless take names it or a design that add writes uses it; a rule unless take names it',
-  blocked: 'its name is taken here, by another design or by a token or group of tokens: add leaves it out',
+  blocked: 'its name is taken here, by another design or by a token or group of tokens: add leaves it out. A design that uses one of those is left out too',
 };
 
 const WHY_KEPT = {
   clash: 'the one here is different',
   edited: 'it was changed here since it was added',
   removed: 'it was added here before and is gone since',
-  blocked: 'its name is taken here',
+  blocked: 'its name is taken here, or it uses a design whose name is',
 };
 
 const isMissing = ({ state }) => state === 'new' || state === 'removed';
@@ -227,7 +227,8 @@ async function save(args) {
     designs: upTo(out.saved.map(itemKey), most),
     ...(out.leftOut.length ? { leftOut: upTo(out.leftOut.map((l) => ({ design: itemKey(l), why: l.why })), most) } : {}),
     ...(out.lostFonts?.length ? { lostFonts: `The files of these fonts were not found, so the fonts are not in it: ${words(out.lostFonts, most)}.` } : {}),
-    ...(out.unstyled.length ? { missingVariables: { why: 'The styles of these use CSS variables that Flipbook found no value for.', designs: upTo(out.unstyled.map((u) => `${u.name}: ${words(u.missing, Math.min(most, 20))}`), most) } } : {}),
+    ...(out.unstyled.some((u) => u.byName) ? { stylesNotCopied: { why: 'The app styles the elements of these by name, not by class, and that was not copied.', designs: upTo(out.unstyled.filter((u) => u.byName).map((u) => u.name), most) } } : {}),
+    ...(out.unstyled.some((u) => u.missing.length) ? { missingVariables: { why: 'The styles of these use CSS variables that Flipbook found no value for.', designs: upTo(out.unstyled.filter((u) => u.missing.length).map((u) => `${u.name}: ${words(u.missing, Math.min(most, 20))}`), most) } } : {}),
     next: `${out.leftOut.length ? 'Tell the person what was left out and why. ' : ''}With another app's workspace open, action "plan" with this id shows what adding it there would do. Deleting it is the person's, in Flipbook.`,
   }));
 }

@@ -3,8 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import * as S from './store.js';
 import { configDir } from './brand.js';
+import { systemsDir } from './systems/folder.js';
 import { PROJECT } from './packagePaths.js';
-import { realPath, samePath } from './paths.js';
+import { realPath, samePath, staysIn } from './paths.js';
 import { repoGlance } from './scan/repoOverview.js';
 import { folderSlug } from './folderSlug.js';
 
@@ -111,7 +112,7 @@ export function openWorkspace(input) {
 const key = (p) => (p && process.platform === 'win32' ? p.toLowerCase() : p);
 
 export function defaultParent() {
-  const [latest] = S.readConfig().recent;
+  const latest = S.readConfig().recent.find((p) => !staysIn(systemsDir(), p));
   const parent = latest ? path.dirname(latest) : '';
   return parent && S.isDirectory(parent) ? parent : os.homedir();
 }
@@ -140,6 +141,7 @@ export function createWorkspace({ parent, name, about } = {}) {
   if (words.length > MAX_ABOUT) throw new S.HttpError(400, `That is too long to start with. Use at most ${MAX_ABOUT} characters, and add the rest to product.md later.`);
   const place = fullPath(parent, 'Give the full path of the folder to make the product in.');
   mustBeFolder(place);
+  if (staysIn(systemsDir(), place)) throw new S.HttpError(400, 'Flipbook keeps your saved design systems there. Pick another place for this product.');
   refuseWhileWriting();
   const dir = path.join(place, folderSlug(title));
   const before = { repo: S.repoRoot(), root: S.getRoot() };

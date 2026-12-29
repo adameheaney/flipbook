@@ -44,14 +44,17 @@ export function classWords(code, file = 'design.tsx') {
 const NO_MARKS = { light: { classes: [], attributes: {} }, dark: { classes: [], attributes: {} } };
 
 function themeIn(part, marks) {
-  if (part.type === 'attribute' && part.name === DATA_THEME && part.value) return part.value === 'dark' ? 'dark' : 'light';
   for (const theme of ['dark', 'light']) {
     const mark = marks[theme];
     if (part.type === 'class' && mark.classes.includes(part.name)) return theme;
     if (part.type === 'attribute' && Object.hasOwn(mark.attributes, part.name) && (!part.how || part.value === mark.attributes[part.name])) return theme;
   }
-  if (part.type !== 'state' || (part.name !== 'is' && part.name !== 'where') || !part.list.length) return null;
-  const inside = part.list.map((compounds) => {
+  if (part.type === 'attribute' && part.name === DATA_THEME && part.value) return ['dark', 'light'].includes(part.value) ? part.value : 'other';
+  return part.type === 'state' && (part.name === 'is' || part.name === 'where') && part.list.length ? themeOfAll(part.list, marks) : null;
+}
+
+function themeOfAll(list, marks) {
+  const inside = list.map((compounds) => {
     const parts = compounds.flatMap((c) => c.parts);
     const theme = parts.map((p) => themeIn(p, marks)).find(Boolean);
     return theme && parts.every((p) => p.type === 'any' || themeIn(p, marks)) ? theme : null;
@@ -68,6 +71,11 @@ function classesFit(parts, used, note) {
       if (!used(part.name)) return null;
       note?.(part.name);
       any = true;
+    } else if (part.type === 'attribute' && used.otherSlot?.(part)) {
+      return null;
+    } else if (part.type === 'attribute' && used.slot?.(part)) {
+      note?.(part.text, true);
+      any = true;
     } else if (part.list?.length && part.name !== 'not') {
       const inside = part.list.map((compounds) => classesFit(compounds.flatMap((c) => c.parts), used, note));
       if (inside.every((x) => x === null)) return null;
@@ -78,32 +86,36 @@ function classesFit(parts, used, note) {
 }
 
 const notTheme = (part, marks) => {
-  if (part.type !== 'state' || part.list.length !== 1) return null;
-  const parts = part.list[0].flatMap((c) => c.parts);
-  if (parts.length !== 1) return null;
-  if (part.name === 'where' || part.name === 'is') return notTheme(parts[0], marks);
-  return part.name === 'not' ? themeIn(parts[0], marks) : null;
+  if (part.type !== 'state' || !part.list.length) return null;
+  if (part.name === 'not') return themeOfAll(part.list, marks);
+  const parts = part.list.length === 1 && /^(?:is|where)$/.test(part.name) ? part.list[0].flatMap((c) => c.parts) : [];
+  return parts.length === 1 ? notTheme(parts[0], marks) : null;
 };
+const OPPOSITE = { light: 'dark', dark: 'light' };
 
 function sorted(selector, { used, marks, note, nested }) {
   let theme = null;
   const left = [];
+  const lead = [];
   for (const { joint, parts } of compoundsOf(selector)) {
     const page = !left.length && parts.some(isPage);
     const kept = parts.filter((p) => {
       const t = themeIn(p, marks);
       const not = t ? null : notTheme(p, marks);
-      theme = t ?? (not === 'light' ? 'dark' : theme);
+      theme = t ?? OPPOSITE[not] ?? theme;
       return !t && !not;
     });
-    if (!kept.length || (page && kept.every(isPage))) continue;
-    left.push({ joint, parts: kept });
+    if (page && kept.length && kept.every(isPage)) lead.push({ joint, parts: kept });
+    else if (kept.length) left.push({ joint, parts: kept });
   }
+  if (theme === 'other') return { kind: 'none' };
   if (!left.length) return { kind: 'page', theme };
   if (left.at(-1).parts.some(isPage)) return { kind: 'none' };
   const fit = classesFit(left.flatMap((c) => c.parts), used, note);
   if (fit === null) return { kind: 'none' };
-  return { kind: fit || nested || left.some((c) => c.parts.some((p) => p.type === 'nesting')) ? 'own' : 'base', theme, compounds: trimmed(left, used) };
+  const above = theme || lead.some((c) => c.parts.some((p) => p.name === 'host')) ? [] : lead;
+  if (lead.length && !above.length) left[0] = { ...left[0], joint: '' };
+  return { kind: fit || nested || left.some((c) => c.parts.some((p) => p.type === 'nesting')) ? 'own' : 'base', theme, compounds: trimmed([...above, ...left], used) };
 }
 
 function trimmed(compounds, used) {
@@ -127,16 +139,27 @@ const KEEPS_ITS_OWN = [
 const GROUPS = /^@(?:media|supports|layer|container|scope|starting-style|document)\b/i;
 const nameOf = (text) => text.slice(0, text.indexOf(':')).trim();
 const valueOf = (text) => text.slice(text.indexOf(':') + 1).trim();
-const underTheme = (theme, text) => (theme ? `[${DATA_THEME}="${theme}"] ${text}` : text);
+const DARK = `[${DATA_THEME}="dark"]`;
+const ON_PAGE = { dark: DARK, light: `:where(html):not(${DARK})` };
+const underTheme = (theme, text) => (theme ? `${ON_PAGE[theme]} ${text}` : text);
 const indented = (text) => text.replace(/^(?=.)/gm, '  ');
 
 const marked = (compounds) => compounds.at(-1).parts.every((p) => p.type === 'attribute' && p.name.startsWith('data-') && p.value);
 
-export function portableCss(sheets, { code, marks = NO_MARKS, names = new Map() }) {
+const SLOT = /\b(data-[\w-]+)=\{?["']([^"']+)["']/g;
+export function portableCss(sheets, { code, marks = NO_MARKS, names = new Map() }, bySlot = false) {
   const used = classWords(code);
+  const slots = new Set([...code.matchAll(SLOT)].map(([, name, value]) => `${name}=${value}`));
+  if (bySlot) {
+    const slotNames = new Set([...slots].map((x) => x.split('=')[0]));
+    used.slot = (part) => part.how === '=' && slots.has(`${part.name}=${part.value}`);
+    used.otherSlot = (part) => part.how === '=' && slotNames.has(part.name) && !used.slot(part);
+  }
   const css = sheets.join('\n');
   const { nodes } = parseCss(css);
   const own = new Set();
+  const ownSlots = new Set();
+  let byName = false;
   const values = new Map();
   const pageText = new Map();
   const fromAbove = new Set();
@@ -146,9 +169,10 @@ export function portableCss(sheets, { code, marks = NO_MARKS, names = new Map() 
     for (const node of list) {
       if (node.type === 'at' && GROUPS.test(node.prelude)) survey(node.children, nested);
       if (node.type !== 'rule') continue;
-      const kinds = splitList(node.prelude).map((s) => sorted(s, { used, marks, nested, note: (name) => own.add(name) }));
+      const kinds = splitList(node.prelude).map((s) => sorted(s, { used, marks, nested, note: (name, slot) => (slot ? ownSlots : own).add(name) }));
+      byName ||= kinds.some((k) => k.kind === 'base' && k.compounds.at(-1).parts.some((p) => p.type === 'tag' && tags.has(p.name)));
       if (kinds.some((k) => k.kind === 'page')) {
-        if (kinds.some((k) => k.kind === 'page' && !k.theme)) for (const d of node.children) if (d.type === 'decl' && INHERITED.test(nameOf(d.text))) pageText.set(nameOf(d.text), valueOf(d.text));
+        if (kinds.some((k) => k.kind === 'page' && k.theme !== 'dark')) for (const d of node.children) if (d.type === 'decl' && INHERITED.test(nameOf(d.text))) pageText.set(nameOf(d.text), valueOf(d.text));
         for (const d of node.children) if (d.type === 'decl' && d.text.startsWith('--')) values.set(nameOf(d.text), `${values.get(nameOf(d.text)) ?? ''} ${d.text}`);
       }
       if (kinds.some((k) => k.kind === 'base' && marked(k.compounds))) for (const d of node.children) if (d.type === 'decl' && d.text.startsWith('--')) fromAbove.add(nameOf(d.text));
@@ -156,9 +180,9 @@ export function portableCss(sheets, { code, marks = NO_MARKS, names = new Map() 
     }
   };
   survey(nodes);
-  if (!own.size) return { css: '', classes: [], missing: [] };
+  if (!own.size && !ownSlots.size) return !bySlot && slots.size ? portableCss(sheets, { code, marks, names }, true) : { css: '', classes: [], missing: [], byName };
 
-  const classes = [...own].sort().map(classText);
+  const classes = [...[...own].sort().map(classText), ...ownSlots];
   const notInside = `:not(:where([data-part] *, ${classes.map((c) => `${c} *`).join(', ')}))`;
   const outermost = `:where(${classes.join(', ')})${notInside}`;
   const inside = `:where(${classes.flatMap((c) => [c, `${c} *`]).join(', ')})`;
@@ -193,8 +217,8 @@ export function portableCss(sheets, { code, marks = NO_MARKS, names = new Map() 
         const vars = decls.filter((d) => d.text.startsWith('--') && needed.has(nameOf(d.text)));
         const above = vars.filter((d) => fromAbove.has(nameOf(d.text)));
         const kept = [...vars.filter((d) => !above.includes(d)), ...decls.filter((d) => INHERITED.test(nameOf(d.text)))];
-        const at = (where) => pages.map((t) => underTheme(t, where)).join(', ');
-        out.push(block(pages.map((t) => (t ? `:where([${DATA_THEME}="${t}"])` : ':where(:root)')).join(', '), write(above, true)), block(at(outermost), write(kept, true)));
+        const at = (where) => pages.map((t) => (t ? `:where(${ON_PAGE[t]}) ${where}` : where)).join(', ');
+        out.push(block(pages.map((t) => (t ? `:where(${ON_PAGE[t]})` : ':where(:root)')).join(', '), write(above, true)), block(at(outermost), write(kept, true)));
         if (decls.some((d) => nameOf(d.text) === 'font')) {
           for (const [what, list] of KEEPS_ITS_OWN) {
             const here = list.filter((t) => tags.has(t));
@@ -224,7 +248,7 @@ export function portableCss(sheets, { code, marks = NO_MARKS, names = new Map() 
   need(full);
   const said = `${build(needed).replace(/@(?:-\w+-)?keyframes\s+[\w-]+/gi, '')}\n${code}`;
   const words = new Set(said.match(/[\w-]+/g));
-  const out = build(needed, (name) => words.has(name)).replace(VAR, (whole, name) => (names.has(name) ? whole.replace(name, names.get(name)) : whole));
+  const out = build(needed, (name) => words.has(name)).replace(VAR, (whole, name) => (names.has(name) ? whole.replace(name, names.get(name)) : whole)).replace(/(?<![\w-])--[\w-]+(?=\s*:)/g, (name) => names.get(name) ?? name);
   const set = new Set([...out.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g), ...out.matchAll(/@property\s+(--[\w-]+)/g)].map((m) => m[1]));
   const missing = [...new Set([...out.matchAll(NO_FALLBACK)].map((m) => m[1]))].filter((n) => !set.has(n) && !code.includes(n));
   return { css: out, classes: [...own], missing };

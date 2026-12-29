@@ -9,10 +9,10 @@ export type Color = { name: string; light: string; dark: string };
 export type System = { id: string; name: string; savedAt: string | null; from: { name: string; path?: string } | null; path: string; colors: Color[]; fonts: string[]; items: (Named & { description: string })[]; tokens: number; rules: number; open: boolean; usedHere?: string; broken?: string };
 export type Systems = { systems: System[] };
 export type Offer = { name: string; tokens: number; rules: number; product: boolean; items: (Named & { linked: boolean; needs: string[] })[] };
-export type Saved = { id: string; name: string; replaced: boolean; saved: Named[]; leftOut: (Named & { why: string })[]; lostFonts?: string[]; unstyled: { name: string; missing: string[] }[] };
+export type Saved = { id: string; name: string; replaced: boolean; saved: Named[]; leftOut: (Named & { why: string })[]; lostFonts?: string[]; unstyled: { name: string; missing: string[]; byName?: boolean }[] };
 export type State = 'new' | 'same' | 'update' | 'edited' | 'clash' | 'removed' | 'blocked';
 export type Item = Named & { key: string; needs: string[] };
-export type PlanItem = Item & { state: State };
+export type PlanItem = Item & { state: State; uses?: string };
 export type Value = { value: string; dark?: string };
 export type PlanToken = { key: string; path: string; name: string; type: string; theirs: Value; mine?: Value; state: State };
 export type PlanRule = { key: string; id: string; title: string; state: State };
@@ -107,7 +107,7 @@ export type SaveNote = { title: string; rows: { name: string; why: string }[] };
 export function saveNotes({ leftOut, lostFonts = [], unstyled }: Saved): SaveNote[] {
   return [
     { title: 'Left out', rows: leftOut.map((x) => ({ name: spoken(x.name), why: unstopped(x.why) })) },
-    { title: 'May look different', rows: unstyled.map((x) => ({ name: spoken(x.name), why: `it uses ${few(x.missing)}, which your tokens don’t have` })) },
+    { title: 'May look different', rows: unstyled.map((x) => ({ name: spoken(x.name), why: x.missing.length ? `it uses ${few(x.missing)}, which your tokens don’t have` : 'your app styles its elements by name, not by class, and that wasn’t copied' })) },
     { title: 'Fonts left out', rows: lostFonts.map((name) => ({ name, why: 'its file wasn’t found' })) },
   ].filter((n) => n.rows.length);
 }
@@ -183,6 +183,7 @@ export function valuesLine(list: { state: State }[]): string {
 }
 
 export function stateLine(plan: Plan, item: PlanItem, on: Set<string>): string {
+  if (item.state === 'blocked' && item.uses) return `It uses ${spoken(item.uses)}, which can’t come along`;
   if (item.state === 'blocked') return 'Another design here has that name, so this one can’t come along';
   const users = item.state === 'removed' && on.has(item.key) ? [...on].filter((k) => k !== item.key && bringsOf(plan.items, k).includes(item.key)) : [];
   const about = { new: '', same: 'Already here', update: 'Changed in the design system since you added it', edited: 'You changed it here', clash: 'Different from the one here', removed: users.length ? `You deleted it here, but ${few(users.map(nameOfKey), 2)} ${users.length === 1 ? 'needs' : 'need'} it` : 'You deleted it here' }[item.state];

@@ -251,3 +251,110 @@ test('linked components are saved with their own code and styles, and work witho
   assert.ok(!/unused|\.other/.test(css));
   assert.ok(!('link' in JSON.parse(fs.readFileSync(path.join(at, 'spec.json'), 'utf8'))));
 });
+
+const editSystem = (id, rel, change) => {
+  const file = path.join(systemRoot(id), rel);
+  fs.writeFileSync(file, JSON.stringify(change(JSON.parse(fs.readFileSync(file, 'utf8')))));
+  S.forgetTree(systemFolder(id));
+};
+const stateIn = (id, key) => {
+  const plan = systemPlan(id);
+  return [...plan.items, ...plan.tokens].find((x) => x.key === key).state;
+};
+
+test('replacing one keeps everything else in its folder, and puts all back when it fails', async (t) => {
+  await saveSystem({ name: 'Kit' });
+  const folder = systemFolder('kit');
+  const mine = ['.flipbook/design-brief.md', '.flipbook/flows/x.json', '.flipbook/board.json', '.flipbook/versions/a.json', '.git/HEAD', 'package.json'];
+  for (const rel of mine) {
+    fs.mkdirSync(path.dirname(path.join(folder, rel)), { recursive: true });
+    fs.writeFileSync(path.join(folder, rel), rel);
+  }
+  const kept = () => mine.every((rel) => fs.readFileSync(path.join(folder, rel), 'utf8') === rel);
+  await saveSystem({ name: 'Kit', items: ['component/Button'], replace: true });
+  assert.ok(kept());
+  assert.deepEqual(names(listSystems()[0].items), ['Button']);
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (String(from).includes('.saving-') && !String(from).includes('-old') && String(from).endsWith('components')) throw Object.assign(new Error('no'), { code: 'EIO' });
+    return rename(from, to);
+  });
+  await assert.rejects(saveSystem({ name: 'Kit', replace: true }), /no/);
+  failing.mock.restore();
+  S.forgetTree(folder);
+  assert.ok(kept());
+  assert.deepEqual(names(listSystems()[0].items), ['Button']);
+  assert.deepEqual(fs.readdirSync(path.join(CONFIG_DIR, 'systems')), ['kit']);
+});
+
+test('a new product is never made among the saved design systems', async () => {
+  await saveSystem({ name: 'Kit' });
+  W.openWorkspace(systemFolder('kit'));
+  const systems = path.join(CONFIG_DIR, 'systems');
+  assert.notEqual(path.resolve(W.defaultParent()), path.resolve(systems));
+  assert.throws(() => W.createWorkspace({ parent: systems, name: 'My Shop' }), says(400, /saved design systems/));
+  W.openWorkspace(null);
+});
+
+test('examples and descriptions count as changes on both sides', async () => {
+  await saveSystem({ name: 'Kit' });
+  empty();
+  put('tokens.json', {});
+  addSystem('kit');
+  assert.ok(systemPlan('kit').items.every((i) => i.state === 'same'));
+  editSystem('kit', 'components/Button/spec.json', (s) => ({ ...s, description: 'Newer' }));
+  assert.equal(stateIn('kit', 'component/Button'), 'update');
+  const spec = JSON.parse(read('components/Button/spec.json'));
+  put('components/Button/spec.json', { ...spec, examples: [{ id: 'mine', label: 'Mine', by: 'person' }] });
+  assert.equal(stateIn('kit', 'component/Button'), 'clash');
+  assert.deepEqual(names(addSystem('kit').kept), ['Button']);
+  assert.equal(S.getArtifact('component', 'Button').spec.examples[0].id, 'mine');
+});
+
+test('a dot in a token name is read as part of the name', async () => {
+  put('tokens.json', { space: { 0: { $value: '0px', $type: 'dimension' }, 0.5: { $value: '2px', $type: 'dimension' } } });
+  await saveSystem({ name: 'Kit' });
+  empty();
+  put('tokens.json', { space: { 0: { $value: '0px', $type: 'dimension' } } });
+  addSystem('kit');
+  assert.equal(JSON.parse(read('tokens.json')).space['0.5'].$value, '2px');
+  assert.equal(stateIn('kit', 'token/space.0.5'), 'same');
+});
+
+test('a token that would write the same CSS name as one here is left out', async () => {
+  put('tokens.json', { color: { blue: { 600: { $value: '#0000ff', $type: 'color' } } } });
+  await saveSystem({ name: 'Kit' });
+  empty();
+  put('tokens.json', { color: { 'blue-600': { $value: '#111111', $type: 'color' } } });
+  assert.equal(stateIn('kit', 'token/color.blue.600'), 'blocked');
+  addSystem('kit');
+  assert.deepEqual(S.getTokens().flat.map((t) => t.path), ['color.blue-600']);
+});
+
+test('tokens that would point at each other in a circle are written as plain values', async () => {
+  put('tokens.json', { color: { primary: { $value: '#123456', $type: 'color' }, accent: { $value: '{color.primary}', $type: 'color' } } });
+  await saveSystem({ name: 'Kit' });
+  empty();
+  put('tokens.json', { color: { primary: { $value: '{color.accent}', $type: 'color' } } });
+  addSystem('kit');
+  assert.equal(S.getTokens().flat.find((t) => t.path === 'color.accent').value, '#123456');
+});
+
+test('a design is left out when one it uses cannot be added', async () => {
+  await saveSystem({ name: 'Kit' });
+  empty();
+  item('pages', 'Button', 'export const Button = () => <p>Page</p>;\n');
+  const out = addSystem('kit');
+  assert.deepEqual(names(out.added), ['Frame']);
+  assert.match(out.kept.find((k) => k.name === 'Card').why, /it uses Button/);
+  assert.equal(systemPlan('kit').items.find((i) => i.name === 'Home').uses, 'Card');
+});
+
+test('a scene in the usual app shell brings it, and names it', async () => {
+  const spec = JSON.parse(read('pages/Home/spec.json'));
+  delete spec.shell;
+  put('pages/Home/spec.json', spec);
+  const out = await saveSystem({ name: 'Kit', items: ['page/Home'] });
+  assert.deepEqual(names(out.saved), ['Button', 'Card', 'Frame', 'Home']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(systemRoot('kit'), 'pages/Home/spec.json'), 'utf8')).shell.name, 'Frame');
+});

@@ -4,16 +4,15 @@ import * as S from '../store.js';
 import { libraryNow, libraryReady } from '../app/library.js';
 import { fontsOf } from '../fonts.js';
 import { folderSlug } from '../folderSlug.js';
-import { dirOf } from '../kinds.js';
+import { ITEM_KINDS, dirOf } from '../kinds.js';
 import { realPath, staysIn } from '../paths.js';
 import { SAMPLE_NAME, productTitle } from '../workspace.js';
 import { copyLinked, onlyLinked } from './copyLinked.js';
-import { aboutSystem, isOpen, isSaved, itemKey, itemOf, itemsIn, needsOf, systemFolder, systemsDir, withNeeds, writeAbout } from './folder.js';
+import { aboutSystem, isFinished, isOpen, isSaved, itemKey, itemOf, itemsIn, needsOf, systemFolder, systemsDir, withNeeds, writeAbout } from './folder.js';
 
 const MAX_NAME = 100;
 const NOT_KEPT = ['builtAgainst', 'approvedFrom', 'replaces', 'link', 'builtInApp', 'imported', 'specDirty'];
 const portableSpec = (spec) => Object.fromEntries(Object.entries(spec).filter(([k]) => !NOT_KEPT.includes(k)));
-const isFinished = ({ spec }) => spec.status === 'approved' || Boolean(spec.link);
 const projectName = () => productTitle(S.getProduct()) || (S.repoRoot() ? path.basename(S.repoRoot()) : SAMPLE_NAME);
 const finished = () => new Map([...itemsIn(S.getRoot())].filter(([, item]) => isFinished(item)));
 
@@ -100,7 +99,7 @@ async function portable(chosen, all, compiler) {
       leftOut.push({ kind, name, why: got.why });
       continue;
     }
-    const item = { kind, name, files: got.files, spec: { ...portableSpec(got.spec), status: 'approved' }, lost: got.lost ?? [] };
+    const item = { kind, name, files: got.files, spec: { ...portableSpec(got.spec), status: 'approved' }, lost: got.lost ?? [], byName: Boolean(got.byName) };
     made.set(key, { ...item, needs: needsOf(item) });
     for (const need of made.get(key).needs) {
       if (seen.has(need) || !all.has(need)) continue;
@@ -132,25 +131,33 @@ function moveInto(from, to) {
   }
 }
 
-const HISTORY = ['versions', 'runs', 'decisions.jsonl'];
+const REPLACED = ['tokens.json', 'tokens.css', 'tokens.ts', 'standards.json', 'product.md', ...ITEM_KINDS.map(dirOf)].map((n) => path.join(S.DS_DIR, n));
+const filesIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
 function putInPlace(temp, folder) {
   if (!fs.existsSync(folder)) return moveInto(temp, folder);
   const old = `${temp}-old`;
-  moveInto(folder, old);
+  const moved = [];
+  const move = (from, to) => {
+    if (!fs.existsSync(from)) return;
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    moveInto(from, to);
+    moved.push([from, to]);
+  };
+  const fonts = path.join(S.DS_DIR, 'fonts');
   try {
-    moveInto(temp, folder);
+    for (const name of filesIn(path.join(temp, fonts))) if (!fs.existsSync(path.join(folder, fonts, name))) move(path.join(temp, fonts, name), path.join(folder, fonts, name));
+    for (const name of [...REPLACED, 'system.json']) {
+      move(path.join(folder, name), path.join(old, name));
+      move(path.join(temp, name), path.join(folder, name));
+    }
   } catch (e) {
-    moveInto(old, folder);
+    for (const [from, to] of moved.reverse()) moveInto(to, from);
+    fs.rmSync(old, { recursive: true, force: true });
     throw e;
   }
-  for (const name of HISTORY) {
-    const was = path.join(old, S.DS_DIR, name);
-    const now = path.join(folder, S.DS_DIR, name);
-    if (!fs.existsSync(was)) continue;
-    fs.rmSync(now, { recursive: true, force: true });
-    moveInto(was, now);
-  }
-  fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  try {
+    fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  } catch {}
 }
 
 export async function saveSystem({ name, items, tokens = true, rules = true, product = false, replace = false } = {}, { compiler } = {}) {
@@ -215,6 +222,6 @@ export async function saveSystem({ name, items, tokens = true, rules = true, pro
     saved: [...made.values()].map(({ kind, name: n }) => ({ kind, name: n })),
     leftOut,
     ...(lostFonts.length ? { lostFonts } : {}),
-    unstyled: [...made.values()].filter((i) => i.lost.length).map((i) => ({ name: i.name, missing: i.lost })),
+    unstyled: [...made.values()].filter((i) => i.lost.length || i.byName).map((i) => ({ name: i.name, missing: i.lost, ...(i.byName ? { byName: true } : {}) })),
   };
 }

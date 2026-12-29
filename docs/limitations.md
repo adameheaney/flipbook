@@ -35,6 +35,7 @@ What Flipbook does not do yet, and what to know before you rely on it. Back to t
 ## Saved design systems
 
 - **Some linked components cannot be copied** into one: those styled with CSS modules, those whose code or demo needs the app, those that are not React, and those whose files are gone or cannot be read. They are left out with the reason. So are approved designs that import the app's files, and any design that uses something left out or a draft.
+- **Only light and dark come along.** Styles your app has for other themes are left out. So are styles it gives elements by name (`button`) in a component that has no classes and no `data-` attributes to go by; Flipbook names those components after saving.
 - **Projects do not follow it.** A change in a saved design system reaches a project only when you add it again.
 - **A renamed design is not recognized.** After you rename one that came from a design system, adding again treats the old name as deleted. It comes back under the old name, beside yours, when you pick it or when a design being added uses it there.
 - **A deleted rule or token stays deleted** when you add the design system again, unless you pick it, or a design being added uses that token.

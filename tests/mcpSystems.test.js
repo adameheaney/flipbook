@@ -181,7 +181,7 @@ test('a token whose name is a group here is said to be blocked', async () => {
   put('tokens.json', { space: { $value: '4px', $type: 'dimension' } });
   assert.deepEqual((await okJson({ action: 'plan', id: 'kit' })).tokens.blocked, ['token/space.2']);
   const out = await okJson({ action: 'add', id: 'kit' });
-  assert.ok(out.kept.some((k) => k.why === 'its name is taken here' && k.keys.includes('token/space.2')));
+  assert.ok(out.kept.some((k) => k.why.startsWith('its name is taken here') && k.keys.includes('token/space.2')));
 });
 
 test('missing packages are named', async () => {

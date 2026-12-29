@@ -33,7 +33,7 @@ A [saved design system](using-flipbook.md#system-saved-systems) is a folder of i
 - `.flipbook/`, laid out as in any project: `tokens.json`, `standards.json`, `product.md` (only the name, unless you added the description), `components/`, `pages/`, `shells/` and, when the tokens list font files, `fonts/`. The names your app has for the tokens (`from`) are left out. The design brief, mood board, flows, versions and rounds of the project are not copied.
 - `system.json`, beside it: `name`, `savedAt`, and `from`, the `name` and `path` of the project it was saved from.
 
-So **Open another folder** opens it like any project. Replacing one keeps the versions, rounds and activity log it has itself. These folders are only on this computer, and **Storage** does not count them.
+So **Open another folder** opens it like any project. Replacing one writes only the files listed here, so its own versions, rounds, activity log, design brief and anything else you keep in the folder stay. A new product cannot be made among these folders. These folders are only on this computer, and **Storage** does not count them.
 
 Adding one to a project writes the designs, tokens and rules into the project's own files and records what was added in `systems.json` ([File formats](file-formats.md#systemsjson)). Font files are copied into `.flipbook/fonts/`, each with a piece of its hash in its name. Adding is one Undo step, but Undo leaves those font files where they are; delete them by hand if you want them gone.
 

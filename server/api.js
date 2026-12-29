@@ -105,12 +105,12 @@ function runIdsOf(route, body) {
   return safely(() => optionRunIds(body.runId), []);
 }
 
-function startProduct({ parent, name, about: words, system }) {
+async function startProduct({ parent, name, about: words, system }) {
   const id = system ? checkSystem(String(system)) : null;
   const info = W.createWorkspace({ parent, name, about: words });
   if (!id) return info;
   try {
-    return { ...info, system: addSystem(id) };
+    return { ...info, system: await H.atomically(() => addSystem(id)) };
   } catch (e) {
     return { ...info, systemError: saidOf(e) };
   }

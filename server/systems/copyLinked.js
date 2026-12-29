@@ -135,7 +135,7 @@ export async function copyLinked({ kind, name, spec }, { repo, scan, linkedNames
   if (own.why) return own;
   const { demo } = own;
   const sheets = await sheetsOf(`${S.KIND_DIR[kind]}/${name}`, name, compiler);
-  const { css, missing } = portableCss(sheets, { code: `${code}\n${demo.replace(/^import\b[^;]*;/gm, '')}`, marks: themeMarks(appPreview(S.getRoot())), names: tokenNames() });
+  const { css, missing, byName } = portableCss(sheets, { code: `${code}\n${demo.replace(/^import\b[^;]*;/gm, '')}`, marks: themeMarks(appPreview(S.getRoot())), names: tokenNames() });
   const tokens = new Set(S.getTokens().flat.map((t) => `--${t.name}`));
   const lost = missing.filter((n) => !tokens.has(n));
   const { link: _link, builtInApp: _built, builtAgainst: _against, approvedFrom: _from, ...design } = spec;
@@ -143,5 +143,6 @@ export async function copyLinked({ kind, name, spec }, { repo, scan, linkedNames
     files: { [`${name}.tsx`]: css ? `import './${name}.css';\n${code}` : code, ...(css ? { [`${name}.css`]: css } : {}), [`${name}.demo.tsx`]: demo },
     spec: design,
     lost,
+    byName,
   };
 }

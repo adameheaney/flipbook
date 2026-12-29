@@ -87,7 +87,8 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         A browser empties a WebGL canvas once it has shown it and drops the oldest when a page has about 16, so
                         thumbnails ask for drawings that are kept, hold at most 8 between them and give them back after the copy
                         (src/preview/keptDrawings.ts). One that finds no room is told there is no WebGL, and is drawn again when
-                        there is. What the design attached to the page's
+                        there is room for every canvas it asked for. One with a canvas, drawn while Flipbook is covered or minimized, waits and is
+                        drawn again once it is laid out. What the design attached to the page's
                         body, such as an open popover, is copied with it, and such a thumbnail is not kept. One that has such a part, or is still moving,
                         waits until it is on the screen, because a browser stops the animations of a frame nobody sees. Any other copy is
                         kept in memory (src/preview/thumbCache.ts: at most 600 thumbnails and 8 MB, a stylesheet they share counted once, least recently used goes

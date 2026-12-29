@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NOW, liveOnes, nowCard } from '../src/flipbook/flip/cards.ts';
-import { becameLine, cardOfVersion, dayOf, historyOf, plainLabel, roundPlace, roundSays, timelineOf, versionCards, versionSays, versionTitle } from '../src/flipbook/item/history.ts';
+import { becameLine, cardOfVersion, dayOf, historyOf, plainLabel, roundPlace, roundSays, timelineOf, unsettledIn, versionCards, versionSays, versionTitle } from '../src/flipbook/item/history.ts';
 import { shellRows } from '../src/flipbook/item/shellChoice.ts';
 import { createTunes, tuningOf } from '../src/flipbook/item/tunes.ts';
 import { placeOf } from '../src/flipbook/shell/address.ts';
@@ -33,13 +33,13 @@ test('a round says what came of it', () => {
   const left = run('r3');
   const open = run('r4');
   const runs = [open, left, picks, won];
-  const says = (r, versions = []) => roundSays({ run: r, n: 1, gone: false }, runs, versions);
+  const says = (r, versions = []) => roundSays({ run: r, n: 1, gone: false }, unsettledIn(runs), versions);
   assert.equal(says(won), 'Approved');
   assert.equal(says(won, [version(2, { source: { type: 'approved', run: 'r1', variant: 'a' } }), version(3, { source: { type: 'approved', run: 'r1', variant: 'b' } })]), 'Approved, became version 2');
   assert.equal(says(picks), 'You picked 1B and 2A');
   assert.equal(says(left), 'Nothing approved');
   assert.equal(says(open), 'Waiting for you');
-  assert.equal(roundSays({ run: open, n: 0, gone: true }, runs, []), 'Dismissed');
+  assert.equal(roundSays({ run: open, n: 0, gone: true }, unsettledIn(runs), []), 'Dismissed');
 });
 
 test('a dismissed round opens on its own design, also from Activity', () => {

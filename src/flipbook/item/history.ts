@@ -34,14 +34,17 @@ export function historyOf(runs: Run[], past: Run[], item: Pick<Run, 'kind' | 'na
   return [...kept.reverse(), ...gone];
 }
 
-export function roundSays({ run, gone }: HistoryRound, runs: Run[], versions: Version[]): string {
+export type Unsettled = { waiting: Set<string>; drawing: Set<string> };
+export const unsettledIn = (runs: Run[]): Unsettled => ({ waiting: new Set(waitingRounds(runs).map((r) => r.id)), drawing: new Set(drawingRounds(runs).map((r) => r.id)) });
+
+export function roundSays({ run, gone }: HistoryRound, { waiting, drawing }: Unsettled, versions: Version[]): string {
   if (gone) return 'Dismissed';
   if (run.approved) {
     const made = versions.filter((v) => v.source.type === 'approved' && v.source.run === run.id && v.source.variant === run.approved).sort((a, b) => b.n - a.n)[0];
     return made ? `Approved, became version ${made.n}` : 'Approved';
   }
-  if (waitingRounds(runs).some((r) => r.id === run.id)) return 'Waiting for you';
-  if (drawingRounds(runs).some((r) => r.id === run.id)) return 'Still being drawn';
+  if (waiting.has(run.id)) return 'Waiting for you';
+  if (drawing.has(run.id)) return 'Still being drawn';
   const picks = isDecisionRound(run) ? run.decisions!.map((d) => chosenOf(run, d.n)).filter(Boolean) : [];
   return picks.length ? `You picked ${listed(picks.map((p) => p.toUpperCase()))}` : 'Nothing approved';
 }

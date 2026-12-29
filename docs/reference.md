@@ -77,6 +77,10 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         Otherwise a thumbnail in view starts at once. One up to 320 px outside its list (nearOptions in
                         src/nearView.ts) starts as soon as none in view is waiting (src/ahead.ts), so it is ready when
                         it is scrolled to.
+                        All of them share one IntersectionObserver for each list and margin (watchView in src/nearView.ts). The
+                        history popover shows every round's name at once, and draws its brief and pictures as it comes near.
+                        Flipbook's own waits while a design draws run on the designs page's timers, never the frame's: a browser
+                        slows the timers of a frame nobody sees to once a second, which held finished thumbnails back.
                         A thumbnail tells its design the person asked for less motion (src/preview/stillMotion.ts), so an
                         animation that honors that draws its finished frame and leaves the thread to the design being looked at.
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page

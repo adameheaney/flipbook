@@ -9,6 +9,7 @@ import type { ThumbFit } from './thumbFit';
 const SOON_MS = 16;
 const CALM_MS = 120;
 const LOOK_MS = 40;
+const THUMB_CALM_MS = 50;
 const SETTLE_MOST_MS = 1500;
 
 export type RoomState = { dead: () => boolean; page: () => boolean; ready: () => boolean };
@@ -17,6 +18,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   const { win, doc } = host;
   const single = opts.mode === 'single';
   const reports = !opts.fill || Boolean(opts.thumb);
+  const [calmFor, lookEvery] = opts.thumb ? [THUMB_CALM_MS, SOON_MS] : [CALM_MS, LOOK_MS];
   let draw = 0;
   let used = false;
   let pressed = false;
@@ -80,11 +82,11 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
   };
 
   const lookSoon = () => {
-    if (!soon) soon = win.setTimeout(() => ((soon = 0), look()), SOON_MS);
+    if (!soon) soon = window.setTimeout(() => ((soon = 0), look()), SOON_MS);
   };
   const lookLater = () => {
-    win.clearTimeout(later);
-    later = win.setTimeout(look, CALM_MS);
+    window.clearTimeout(later);
+    later = window.setTimeout(look, CALM_MS);
   };
 
   const Observer = (win as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver;
@@ -119,13 +121,13 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     if (!reports) return;
     draw += 1;
     placed = settled = false;
-    win.clearTimeout(settling);
+    window.clearTimeout(settling);
     const from = (changedAt = Date.now());
-    const calm = () => ready() && Date.now() - changedAt >= CALM_MS && doc.fonts.status === 'loaded' && !moving(doc) && Array.from(doc.images).every((img) => img.complete || img.loading === 'lazy');
+    const calm = () => ready() && Date.now() - changedAt >= calmFor && doc.fonts.status === 'loaded' && !moving(doc) && Array.from(doc.images).every((img) => img.complete || img.loading === 'lazy');
     const wait = () => {
       if (dead()) return;
       if (!calm() && Date.now() - from < SETTLE_MOST_MS) {
-        settling = win.setTimeout(wait, LOOK_MS);
+        settling = window.setTimeout(wait, lookEvery);
         return;
       }
       settled = true;
@@ -135,7 +137,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       look();
       follow();
     };
-    settling = win.setTimeout(wait, LOOK_MS);
+    settling = window.setTimeout(wait, lookEvery);
   };
 
   let unwatch = () => {};
@@ -195,7 +197,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     stop: () => {
       unwatch();
       sizes.disconnect();
-      for (const timer of [soon, later, settling]) win.clearTimeout(timer);
+      for (const timer of [soon, later, settling]) window.clearTimeout(timer);
     },
   };
 }

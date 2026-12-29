@@ -298,8 +298,6 @@
   &[data-up] { visibility: visible; }
 }
 :is(.site-fly, .site-looks [data-to]) { display: grid; }
-[data-column] {
-}
 [data-small] {
   & .site-desk { inline-size: 400px; block-size: 33rem; }
   & .site-win { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); inline-size: 400px; block-size: 33rem; overflow: hidden; }

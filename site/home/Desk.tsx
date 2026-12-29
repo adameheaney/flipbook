@@ -264,33 +264,29 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
   );
 });
 
-export function useShow(from: number, to: number, seconds: number, still: boolean, again = false, tell?: (p: number) => void) {
+export function useShow(from: number, to: number, seconds: number, still: boolean) {
   const desk = useRef<DeskHandle>(null);
   const box = useRef<HTMLDivElement>(null);
-  const p = useRef(from);
   useLayoutEffect(() => {
     if (still) return desk.current!.go(to);
     const view = box.current!.ownerDocument.defaultView! as Window & typeof globalThis;
     if (view.matchMedia('(prefers-reduced-motion: reduce)').matches) return desk.current!.go(to);
+    const note = box.current!.closest('section')!;
+    let at = from;
     let frame = 0;
     let last = 0;
     const tick = (time: number) => {
       frame = view.requestAnimationFrame(tick);
       const past = Math.min(0.1, (time - last) / 1000);
       last = time;
-      p.current += (past * (to - from)) / seconds;
-      if (p.current >= to) {
-        if (!again) {
-          p.current = to;
-          view.cancelAnimationFrame(frame);
-        } else if (p.current > to + (1.8 * (to - from)) / seconds) p.current = from;
-      }
-      desk.current?.go(Math.min(to, p.current));
-      tell?.(p.current);
+      if (note.hasAttribute('data-covered')) return;
+      at += (past * (to - from)) / seconds;
+      if (at > to + (1.8 * (to - from)) / seconds) at = from;
+      desk.current?.go(Math.min(to, at));
     };
     const sight = new view.IntersectionObserver(([entry]) => {
       view.cancelAnimationFrame(frame);
-      if (!entry.isIntersecting || (!again && p.current >= to)) return;
+      if (!entry.isIntersecting) return;
       last = view.performance.now();
       frame = view.requestAnimationFrame(tick);
     }, { threshold: 0.35 });
@@ -299,6 +295,6 @@ export function useShow(from: number, to: number, seconds: number, still: boolea
       sight.disconnect();
       view.cancelAnimationFrame(frame);
     };
-  }, [from, to, seconds, still, again]);
-  return { desk, box, p };
+  }, [from, to, seconds, still]);
+  return { desk, box };
 }

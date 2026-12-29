@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { Pile, byArrows } from '../shared/Pile';
+import { Pile } from '../shared/Pile';
 import { Get, Page } from '../shared/Page';
 import { Pick } from '../shared/Pick';
 import { Stack } from '../shared/Stack';
@@ -37,7 +37,7 @@ export function Pricing({ plan = 'free', chosen: first }: Props) {
         </div>
         <div className="site-plans" data-at={at}>
           <Pick label="Plan" at={at} onPick={setAt} options={IDS.map((id) => ({ id, name: PLANS[id].name }))} />
-          <div className="site-deck" onKeyDown={byArrows(IDS, at, setAt)}>
+          <div className="site-deck">
             <Pile ids={IDS} at={at} draw={(id) => (
               <article className="site-sheet" data-plan={id}>
                 <h2>{PLANS[id].name}</h2>

@@ -17,7 +17,7 @@ const Shot = () => <span className="site-shot"><span><Posts /></span></span>;
 const Piece = ({ file, icon, children }: { file: string; icon: ReactNode; children: ReactNode }) => <div className="site-piece"><p>{icon}{file}</p><div>{children}</div></div>;
 
 function Show({ from, to, seconds, still }: { from: number; to: number; seconds: number; still: boolean }) {
-  const { desk, box } = useShow(from, to, seconds, still, true);
+  const { desk, box } = useShow(from, to, seconds, still);
   return <div className="site-home-show" ref={box}><Desk ref={desk} at={still ? to : from} /></div>;
 }
 
@@ -59,9 +59,11 @@ function Notes({ still }: { still: boolean }) {
       const tall = Math.min(view.innerHeight, 1088);
       const hero = all.previousElementSibling as HTMLElement;
       hero.style.insetBlockStart = `${Math.min(0, view.innerHeight - hero.offsetHeight)}px`;
-      const came = [...all.children].map((el) => Math.min(1, Math.max(0, (1 - el.getBoundingClientRect().top / tall) / 0.8)));
-      hero.toggleAttribute('data-covered', !calm && all.children[0].getBoundingClientRect().top <= 1);
+      const tops = [...all.children].map((el) => el.getBoundingClientRect().top);
+      const came = [...all.children].map((_, i) => Math.min(1, Math.max(0, (1 - tops[i] / tall) / 0.8)));
+      hero.toggleAttribute('data-covered', !calm && tops[0] <= 1);
       [...all.children].forEach((el, i) => {
+        el.toggleAttribute('data-covered', !calm && tops[i + 1] <= 1);
         const t = calm ? 1 : came[i];
         const under = calm ? 0 : came[i + 1] ?? 0;
         const sheet = el.firstElementChild as HTMLElement;
@@ -69,10 +71,14 @@ function Notes({ still }: { still: boolean }) {
         sheet.style.transform = `translateX(${side * 7 * Math.sin(Math.PI * t)}cqi) rotate(${side * 5 * (1 - t) - side * 2.5 * under}deg) scale(${1 - under * 0.06})`;
       });
     };
+    const hero = pile.current!.previousElementSibling!;
+    const back = () => hero.hasAttribute('data-covered') && view.scrollTo({ top: 0 });
     move();
+    hero.addEventListener('focusin', back);
     view.addEventListener('scroll', move, { capture: true, passive: true });
     view.addEventListener('resize', move);
     return () => {
+      hero.removeEventListener('focusin', back);
       view.removeEventListener('scroll', move, { capture: true });
       view.removeEventListener('resize', move);
     };

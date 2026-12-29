@@ -8,7 +8,7 @@ export const Missing = () => (
   <Page now="missing">
     <section className="site-close site-missing" data-part="missing">
       <div>
-        <Back of="close" />
+        <Back />
         <Flippy />
         <h1>This page isn’t here</h1>
         <p>The address may be mistyped, or the page has moved.</p>

@@ -10,7 +10,7 @@ import './compare.css';
 
 export type Props = { tool?: number };
 
-const IDS = TOOLS.map(([, name]) => name as string);
+const IDS = TOOLS.map(([name]) => name as string);
 const CANT = [
   ['Draw by hand', 'There are no drawing tools. You ask, compare and comment.'],
   ['Work as a team', 'It’s for one person on one computer. You can send a design as a file, but not work on it together.'],
@@ -19,7 +19,7 @@ const CANT = [
 ];
 
 function Sheet({ name }: { name: string }) {
-  const [, , theirs, instead] = TOOLS[IDS.indexOf(name)];
+  const [, theirs, instead] = TOOLS[IDS.indexOf(name)];
   return (
     <div className="site-sheet">
       <table>

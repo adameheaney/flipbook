@@ -24,9 +24,15 @@ export function Everywhere({ still }: { still: boolean }) {
   useEffect(() => {
     if (touched || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let timer = 0;
+    let left = COLORS.length;
+    const next = () => {
+      setColor((c) => (c + 1) % COLORS.length);
+      left -= 1;
+      if (!left) setTouched(true);
+    };
     const sight = new IntersectionObserver(([entry]) => {
       clearInterval(timer);
-      if (entry.isIntersecting) timer = window.setInterval(() => setColor((c) => (c + 1) % COLORS.length), 2600);
+      if (entry.isIntersecting) timer = window.setInterval(next, 2600);
     }, { threshold: 0.5 });
     sight.observe(box.current!);
     return () => {
@@ -58,7 +64,7 @@ export function Everywhere({ still }: { still: boolean }) {
     <section className="site-home-every" ref={box} data-part="everywhere" style={{ '--ds-ex-accent': COLORS[color].hex, '--ds-ex-round': CORNERS[corner].size } as CSSProperties}>
       <h2>Change it once, and every screen follows</h2>
       <p>Your colors and corners are kept in one place. Pick some and see.</p>
-      <form onSubmit={(e) => e.preventDefault()}>
+      <form onSubmit={(e) => e.preventDefault()} onFocus={() => setTouched(true)}>
         <fieldset>
           <legend>Color</legend>
           {COLORS.map(({ name, hex }, i) => <label key={name} title={name}><input type="radio" name="color" checked={i === color} onChange={() => pick(setColor, i)} onClick={() => setTouched(true)} aria-label={name} /><i style={{ background: hex }} /></label>)}

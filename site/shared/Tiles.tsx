@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { parts } from '../home/parts';
+import { parts } from './parts';
 
 type Look = { ramp: [string, string, string, string]; seed: number; across: number; calm?: number; heat?: number };
 

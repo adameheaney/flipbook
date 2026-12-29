@@ -49,15 +49,24 @@ export function Clip({ still }: { still: boolean }) {
       bar.current!.style.setProperty('--ds-done', String((el.currentTime - PARTS[at].from) / (to - PARTS[at].from)));
     };
     if (!wanted || !film) return el.pause();
-    const sight = new IntersectionObserver(([entry]) => {
+    const hero = el.closest('section')!;
+    let seen = false;
+    const run = () => {
       cancelAnimationFrame(frame);
-      if (!entry.isIntersecting) return el.pause();
+      if (!seen || hero.hasAttribute('data-covered')) return el.pause();
       el.play().catch(() => {});
       follow();
+    };
+    const sight = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      run();
     });
+    const cover = new MutationObserver(run);
     sight.observe(el);
+    cover.observe(hero, { attributes: true, attributeFilter: ['data-covered'] });
     return () => {
       sight.disconnect();
+      cover.disconnect();
       cancelAnimationFrame(frame);
     };
   }, [wanted, film]);
@@ -71,7 +80,7 @@ export function Clip({ still }: { still: boolean }) {
       <div>
         <img src={lightFirst} alt="" loading="lazy" />
         <img src={darkFirst} alt="" loading="lazy" data-dark />
-        <video ref={video} src={film} muted loop playsInline preload="auto" aria-label="Flipbook in use: a mood board and a design brief, the app’s components, the main color changing to green, a request typed to Claude Code, three designs arriving in Flipbook, one of them approved, and Claude Code building it in the app." />
+        <video ref={video} src={film} muted loop playsInline preload="metadata" aria-label="Flipbook in use: a mood board and a design brief, the app’s components, the main color changing to green, a request typed to Claude Code, three designs arriving in Flipbook, one of them approved, and Claude Code building it in the app." />
       </div>
       <div ref={bar} data-parts style={{ '--ds-done': 0 } as CSSProperties}>
         {PARTS.map(({ name }, i) => <button key={name} type="button" aria-current={i === part || undefined} onClick={() => jump(i)}>{name}</button>)}

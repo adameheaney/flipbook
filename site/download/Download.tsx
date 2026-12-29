@@ -37,7 +37,7 @@ function Yourself({ system, onSystem }: { system: System; onSystem: (to: System)
       <Pick label="Your computer" at={system} onPick={onSystem} options={SYSTEMS.map((id) => ({ id, name: NAMES[id], icon: <SystemLogo of={id} /> }))} />
       {OUT ? <a href={LINKS[system]} className="site-btn" onClick={() => setStarted(system)}><Save aria-hidden />Download for {NAMES[system]}</a> : <button type="button" className="site-btn" disabled><Save aria-hidden />Coming soon for {NAMES[system]}</button>}
       {OUT && <noscript><p>Or for {SYSTEMS.filter((id) => id !== system).map((id, i) => <span key={id}>{i > 0 && ' or '}<a href={LINKS[id]}>{NAMES[id]}</a></span>)}, or <a href={LINKS.macIntel}>a Mac with Intel</a>.</p></noscript>}
-      {started === system && <p role="status"><b>Your download has started. The steps are below.</b></p>}
+      <p role="status">{started === system && <b>Your download has started. The steps are below.</b>}</p>
       {NOTES[system] && <p>{NOTES[system]}{OUT && system === 'mac' && <> <a href={LINKS.macIntel} onClick={() => setStarted(system)}>Download for a Mac with Intel</a></>}</p>}
     </article>
   );

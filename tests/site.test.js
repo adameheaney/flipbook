@@ -1,7 +1,7 @@
 import './setup.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { parts } from '../site/home/parts.ts';
+import { parts } from '../site/shared/parts.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
@@ -149,7 +149,7 @@ test('Home has a first picture of its film for light and for dark', () => {
   assert.deepEqual(pictures.map((a) => a.includes('data-dark')), [false, true]);
 });
 
-test('the pattern behind each page’s opening leaves one space for the words and fills the rest with whole squares', () => {
+test('the pattern in the footer leaves one space for the words and fills the rest with whole squares', () => {
   assert.deepEqual(parts(340, 1580, 1920, 12), { from: 340, to: 1580, many: [2, 8, 2] });
   assert.deepEqual(parts(10, 380, 390, 4), { from: 0, to: 390, many: [0, 4, 0] });
 });

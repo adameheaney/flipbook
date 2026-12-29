@@ -9,8 +9,6 @@
 
   & > p { display: flex; align-items: center; gap: var(--control-gap); white-space: nowrap; }
   & > p > svg { inline-size: 1rem; block-size: 1rem; }
-  & > p > span { display: inline-flex; align-items: center; gap: var(--gap-tight); margin-inline-start: auto; padding-inline-start: var(--inset-md); color: var(--color-success-text); font-size: var(--text-caption-size); }
-  & > p > span svg { inline-size: 0.875rem; block-size: 0.875rem; }
   & > div { display: flex; flex-wrap: wrap; gap: var(--inset-sm); padding: 0.875rem; border-radius: 0.75rem; background: var(--color-design-light); color: #1c2430; }
   & > div:has([role='switch']) { display: grid; min-inline-size: 13rem; }
   & > div:has(.site-shot) { padding: 0; overflow: hidden; }
@@ -20,7 +18,7 @@
 .site-term header .site-brand { margin-inline-start: 0.5rem; }
 .site-term header .site-brand + b { margin-inline-start: 0; }
 .site-home-pile { position: relative; background: #0e203c; }
-.site-home-hero[data-covered] > :is([data-words], .site-home-clip) { visibility: hidden; }
+.site-home-hero[data-covered] > :is([data-words], .site-home-clip) { opacity: 0; pointer-events: none; }
 .site-home-hero {
   position: sticky;
   isolation: isolate;
@@ -298,8 +296,14 @@
 }
 .site-home-pile[data-still] > .site-home-hero { position: relative; inset: auto !important; }
 @media (prefers-reduced-motion: reduce) {
-  .site-home-notes > section { position: static; margin-block-end: 0; }
+  .site-home-notes > section { position: static; block-size: auto; min-block-size: var(--ds-view); margin-block-end: 0; }
+  .site-home-notes > section > div { min-block-size: calc(var(--ds-view) - 1rem); }
   .site-home-pile > .site-home-hero { position: relative; inset: auto !important; }
   .site-home-notes { padding-block-start: 0; }
   .site-home-every, .site-home-every .site-ex *, .site-home-states article { transition: none; }
 }
+@media (max-height: 30rem) {
+  .site-home-notes > section { position: static; block-size: auto; margin-block-end: 0; }
+  .site-home-notes > section > div { min-block-size: 40rem; }
+}
+@media (scripting: none) { .site-home-clip > [data-parts], :is(.site-home-states, .site-home-every) form { display: none; } }

@@ -19,7 +19,8 @@ import { packedModules } from '../src/preview/packed.ts';
 import { placeIn, shownState, stepIn, stepOf } from '../src/share/shareFile.ts';
 import { nowCard } from '../src/flipbook/flip/cards.ts';
 import { createCompiler, SHARED } from '../server/compile/compiler.js';
-import { canShare, fileAsk, fileName, lostLine, pictureAsk } from '../src/flipbook/flip/sharing.ts';
+import { boardOf, linesOf, EDGE, WIDTH } from '../src/flipbook/flip/whichOne.ts';
+import { canShare, choiceAsks, drawnChoices, fileAsk, fileName, lostLine, pictureAsk } from '../src/flipbook/flip/sharing.ts';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const DATA = `data:image/png;base64,${PNG.toString('base64')}`;
@@ -141,13 +142,68 @@ const card = (id, more = {}) => ({ id, tag: id.toUpperCase(), name: `Option ${id
 
 test('sharing a round sends every finished option, and opens on the one on screen', () => {
   const cards = [card('a'), card('b', { state: 'drawing' }), card('c'), card('d', { away: 'dismissed' }), card('now', { tag: 'Now' })];
-  const sharing = { kind: 'page', name: 'Home', title: 'Home', runId: 'r1', cards, at: 'c', state: 's', theme: 'light', width: 1440, varsOf: (c) => ({ of: c.id }) };
-  const all = fileAsk(sharing, 'all');
+  const sharing = { kind: 'page', name: 'Home', title: 'Home', runId: 'r1', cards, choices: cards, at: 'c', state: 's', theme: 'light', width: 1440, varsOf: (c) => ({ of: c.id }) };
+  const all = fileAsk(sharing, 'all', true);
   assert.deepEqual(all.designs.map((d) => [d.tag, d.runId, d.variant]), [['A', 'r1', 'a'], ['C', 'r1', 'c'], ['Now', undefined, undefined]]);
   assert.equal(all.at, 1);
-  assert.deepEqual(fileAsk(sharing, 'one').designs.map((d) => d.tag), ['C']);
+  assert.deepEqual(fileAsk(sharing, 'one', true).designs.map((d) => d.tag), ['C']);
   assert.deepEqual(pictureAsk(sharing).design.vars, { of: 'c' });
   assert.equal(canShare(undefined), false);
+  assert.equal(fileAsk(sharing, 'all', false).credit, false);
+  const asks = choiceAsks(sharing);
+  assert.deepEqual(asks.map((a) => [a.tag, a.ask.design.vars.of, a.ask.screen]), [['A', 'a', 900], ['C', 'c', 900], ['Now', 'now', 900]]);
+  assert.equal(choiceAsks({ ...sharing, kind: 'component', width: 0 })[0].ask.width, 640);
+  assert.deepEqual(choiceAsks({ ...sharing, choices: cards.slice(0, 1) }).map((a) => a.tag), ['A'], 'only the question on screen');
+});
+
+test('a picture for choosing takes only the first screen of each option', async () => {
+  const asked = [];
+  const letGo = setHost({ shoot: async (what) => (asked.push(what), { images: ['x'], height: 5000 }) });
+  try {
+    await sharePicture({ design: { kind: 'page', name: 'Home' }, theme: 'light', width: 390, screen: 844 });
+  } finally {
+    letGo();
+  }
+  assert.deepEqual([asked[0].piece, asked[0].pieces, asked[0].separate], [844, 1, true]);
+});
+
+test('an option that does not draw is left out of the choice, unless too few are left', () => {
+  const ok = (value) => ({ status: 'fulfilled', value });
+  const bad = { status: 'rejected', reason: new Error('it broke') };
+  assert.deepEqual(drawnChoices([ok('a'), bad, ok('c')], ['A', 'B', 'C']), { drawn: ['a', 'c'], left: ['B'] });
+  assert.throws(() => drawnChoices([bad, ok('b')], ['A', 'B']), /Only B could be drawn/);
+  assert.throws(() => drawnChoices([bad, bad], ['A', 'B']), /it broke/);
+});
+
+test('the choices never overlap or leave the picture, and phone screens stand side by side', () => {
+  const laptop = { width: 1440, height: 900 };
+  const phone = { width: 390, height: 844 };
+  for (const pictures of [[laptop, laptop], [laptop, laptop, laptop, laptop], [phone, phone, phone], Array(6).fill(phone), Array(12).fill(phone), Array(25).fill(phone), [phone, laptop], [{ width: 1180, height: 60 }, { width: 1180, height: 60 }]]) {
+    const { height, spots } = boardOf(pictures);
+    const boxes = spots.map((s) => s.picture);
+    assert.ok(spots.every((s) => s.words || s.picture.width > 200), 'room for the letter and a name');
+    boxes.forEach((b, i) => {
+      assert.ok(b.x >= EDGE - 0.01 && b.x + b.width <= WIDTH - EDGE + 0.01 && b.y + b.height <= height);
+      assert.ok(Math.abs(b.width / b.height - pictures[i].width / pictures[i].height) < 0.001);
+      for (const o of boxes.slice(i + 1)) assert.ok(b.x + b.width <= o.x || o.x + o.width <= b.x || b.y + b.height <= o.y || o.y + o.height <= b.y);
+    });
+  }
+  assert.equal(new Set(boardOf([phone, phone, phone]).spots.map((s) => s.picture.y)).size, 1);
+  assert.equal(new Set(boardOf([laptop, laptop]).spots.map((s) => s.picture.x)).size, 1);
+});
+
+test('a long name is cut to the room it has', () => {
+  const widthOf = (text) => text.length;
+  assert.deepEqual(linesOf('The windowsill', 20, 2, widthOf), ['The windowsill']);
+  assert.deepEqual(linesOf('A wall of plant portraits', 10, 2, widthOf), ['A wall of', 'plant...']);
+  assert.deepEqual(linesOf('Extraordinarily', 8, 1, widthOf), ['Extra...']);
+  assert.deepEqual(linesOf('', 8, 1, widthOf), []);
+  assert.deepEqual(linesOf('No room', -30, 1, widthOf), []);
+});
+
+test('a shared file carries the credit unless it is turned off', async () => {
+  assert.equal(dataIn((await shareDesigns({ designs: [button] })).html).credit, true);
+  assert.equal(dataIn((await shareDesigns({ designs: [button], credit: false })).html).credit, false);
 });
 
 test('a file gets a name every system takes', () => {

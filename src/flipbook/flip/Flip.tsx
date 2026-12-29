@@ -413,7 +413,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
             } : undefined} />
             <i className="fb-tools-rule" aria-hidden="true" />
             {commenting && <IconButton label={talk.notes.on ? 'Stop commenting' : 'Comment on an element'} hint="M" icon={MessageSquarePlus} pressed={talk.notes.on} onClick={() => talk.notes.setOn(!talk.notes.on)} />}
-            {!gone && <Share sharing={{ kind, name, title: spoken(name), runId: run?.id ?? '', cards, at, state: example, theme: single, width, varsOf: (c) => tuning(c).vars }} />}
+            {!gone && <Share sharing={{ kind, name, title: spoken(name), runId: run?.id ?? '', cards, choices: strip, at, state: example, theme: single, width, varsOf: (c) => tuning(c).vars }} />}
           </>
         )}
       />

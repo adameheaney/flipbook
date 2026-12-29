@@ -367,6 +367,36 @@ describe('several pictures on one sheet', () => {
     assert.deepEqual(two, [{ error, of: 'design' }, { error: undefined, of: undefined }], 'another comparison is not held up');
   });
 
+  test('draw the options of a choice in pages of their own, so one that never stops leaves the others alone', async (t) => {
+    const { shootPage } = await import('../desktop/shoot.js');
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p') }) };
+    const windows = [];
+    const open = ({ apart }) => {
+      const seen = { apart, at: '', closed: false };
+      windows.push(seen);
+      const stuck = () => windows.some((w) => w.apart === seen.apart && !w.closed && w.at.endsWith('/endless'));
+      const webContents = {
+        isDestroyed: () => seen.closed,
+        debugger: { attach() {}, sendCommand: async () => {} },
+        capturePage: async () => image,
+        executeJavaScript: async (code) => (stuck() ? new Promise(() => {}) : /dataset\.error/.test(code) ? '' : 5),
+      };
+      return { webContents, loadURL: async (url) => {
+        seen.at = url;
+        if (stuck()) return new Promise(() => {});
+      }, isDestroyed: () => seen.closed, destroy: () => (seen.closed = true) };
+    };
+    let ended;
+    Promise.allSettled(['/endless', '/a', '/b', '/c'].map((path) => shootPage(open, 'http://x', { path, width: 10, from: 0, piece: 10, pieces: 1, separate: true }))).then((all) => (ended = all));
+    for (let i = 0; i < 900 && !ended; i++) {
+      t.mock.timers.tick(100);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.deepEqual(ended.map((e) => e.status), ['rejected', 'fulfilled', 'fulfilled', 'fulfilled']);
+    assert.ok(windows.every((w) => w.closed));
+  });
+
   test('keep each picture where its place says', () => {
     const dot = (v) => ({ bits: Buffer.from([v, v, v, 255]), width: 1, height: 1 });
     const [sheet] = sheetsOf([dot(1), dot(2)], { gap: 1 });

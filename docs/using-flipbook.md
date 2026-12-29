@@ -218,7 +218,8 @@ The side panel has what applies to the design in view, with the controls first:
 **Share**, at the top of a design or a round, saves it for someone who does not have Flipbook. Nothing is uploaded: you send the file yourself.
 
 - **Save as a file** makes one HTML file that opens in any browser. The design works in it as it does in Flipbook, with every example and state, the size, light and dark, and the design as you tuned it. A round can go in whole, so the other person flips through the options with the buttons or the arrow keys, or you choose only the option you are looking at. It opens on the option and example you had on screen. An option that cannot be drawn is left out, and the message after saving says so. The arrow keys leave alone what uses them itself, such as a text field.
-- **Save as a picture** saves the option and example on screen as a PNG, at the size you chose. A component on **Fit** is drawn in a page 1,180 wide. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so.
+- **Save as a picture** saves the option and example on screen as a PNG, at the size you chose. A component on **Fit** is drawn in a page 1,180 wide. Only the desktop app has it. A design taller than 14,000px is cut there, and the message says so. With **All** the options of a round chosen, the picture shows them together under a big **Which one?**, each with its letter and name, for a post or a chat. Designs wider than they are tall sit under each other, and phone screens sit side by side. Each shows its first screen, and a component on **Fit** is drawn in a page 640 wide. In a round that asks several questions, the picture has the options of the question you are looking at. An option that does not draw is left out, and the message after saving says so.
+- **The credit.** A shared file has a small **Made in Flipbook** in its bar, a link that opens Flipbook's website when someone clicks it. The **Which one?** picture has it too, as plain words. Turn it off with **Made in Flipbook** in **Settings**, **App**.
 
 What you changed under **Options** or **Hold it in a state** is in neither.
 
@@ -331,6 +332,7 @@ A site has **Open**, which opens it in your browser. Click its card for what it 
   - **Open on**: **Activity**, or **Where I left off**. A round you already approved in Activity does not open again by itself.
   - **Check designs in the background**: draws new designs in a hidden browser window and tells your agent what overflows or gets cut off. It uses Edge or Chrome on this computer, or the desktop app's own window, never the tab you have open. The line under it says what it is doing. See [Background checks](briefs-and-checks.md#background-checks).
   - **Single-key shortcuts**: on unless you turn it off ([Keys](#keys)). The choice stays on this computer.
+  - **Made in Flipbook**: the small credit on files you share and on **Which one?** pictures ([Sharing a design](#sharing-a-design)). On unless you turn it off. The choice stays on this computer, and files you already saved keep what they have.
   - **News from Flipbook**, in the desktop app: turned off, Flipbook does not look for any.
 - **Workspace.**
   - **Open folder** shows the workspace in your file manager.

@@ -143,7 +143,8 @@ function AgentPage({ onList }: PageProps) {
 }
 
 function AppPage({ onList }: PageProps) {
-  const { api, theme, start, news, singleKeys } = useTools();
+  const { api, theme, start, news, singleKeys, credit } = useTools();
+  const credited = useSyncExternalStore(credit.subscribe, credit.get);
   const singles = useSyncExternalStore(singleKeys.subscribe, singleKeys.get);
   const { on: wanted } = useSyncExternalStore(news.subscribe, news.get);
   const shade = useSyncExternalStore(theme.subscribe, theme.get);
@@ -184,6 +185,9 @@ function AppPage({ onList }: PageProps) {
           <Switch label="News from Flipbook" on={wanted} onChange={news.turn} />
         </Setting>
       )}
+      <Setting title="Made in Flipbook" line="A small credit on the files you share, and on pictures that ask which one.">
+        <Switch label="Made in Flipbook" on={credited} onChange={credit.turn} />
+      </Setting>
       <Setting title="Single-key shortcuts" line="Keys that work on their own, such as X, M and 1 to 9. Turn them off if you speak to type, or press keys by accident. Arrow keys, Esc, and keys with Ctrl or Alt stay.">
         <Switch label="Single-key shortcuts" on={singles} onChange={singleKeys.turn} />
       </Setting>

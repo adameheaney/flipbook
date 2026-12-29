@@ -2,7 +2,7 @@ import type { PackedDesigns } from '../preview/packed';
 import type { Theme } from '../types';
 
 export type SharedDesign = { dir: string; name: string; tag: string; label: string; wide: boolean; vars: Record<string, string> };
-export type ShareFile = PackedDesigns & { title: string; designs: SharedDesign[]; at: number; state: string; theme: Theme; width: number };
+export type ShareFile = PackedDesigns & { title: string; designs: SharedDesign[]; at: number; state: string; theme: Theme; width: number; credit: boolean };
 
 export const FIT = 0;
 

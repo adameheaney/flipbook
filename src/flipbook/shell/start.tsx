@@ -38,6 +38,7 @@ import { go } from './useAddress';
 import { Shell } from './Shell';
 import { createQuiet } from './quiet';
 import { createShortcuts } from './shortcuts';
+import { createKeptSwitch } from './keptSwitch';
 import { createSingleKeys } from './singleKeys';
 import { createAgentApp } from './agentApps';
 import { createTeller } from './teller';
@@ -83,6 +84,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     failures: createFailures(),
     shortcuts: createShortcuts(() => Boolean(document.querySelector('dialog[open], [role="menu"]:popover-open, [role="dialog"]:popover-open')), () => Boolean(document.querySelector('.fb-main[inert]')), singleKeys),
     singleKeys,
+    credit: createKeptSwitch(localStorage, 'flipbook.credit', 'the credit on what you share'),
     look: createLook(localStorage, followApp({ get: theme.shown, subscribe: theme.subscribe }, { hasDark: () => modesOf(live.get().project?.tokens.flat ?? []).length > 1, subscribe: live.subscribe })),
     tunes,
     teller,
@@ -112,7 +114,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
   showSingles();
   const press = (e: KeyboardEvent) => void tools.shortcuts.press(e);
   window.addEventListener('keydown', press);
-  const elsewhere = (e: StorageEvent) => [tools.news, singleKeys].forEach((kept) => kept.reread(e.key));
+  const elsewhere = (e: StorageEvent) => [tools.news, singleKeys, tools.credit].forEach((kept) => kept.reread(e.key));
   window.addEventListener('storage', elsewhere);
   let noted = '';
   const note = () => {

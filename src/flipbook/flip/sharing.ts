@@ -1,9 +1,11 @@
+import { screenHeight } from '../../devices.ts';
+import { isWide } from '../../kinds.ts';
 import type { Artifact, Kind, Run, Theme } from '../../types';
 import { isCurrent } from '../item/tunes.ts';
 import { NOW, type Card } from './cards.ts';
 
 export type Scope = 'one' | 'all';
-export type Sharing = { kind: Kind; name: string; title: string; runId: string; cards: Card[]; at: string; state: string; theme: Theme; width: number; varsOf: (card: Card) => Record<string, string> };
+export type Sharing = { kind: Kind; name: string; title: string; runId: string; cards: Card[]; choices: Card[]; at: string; state: string; theme: Theme; width: number; varsOf: (card: Card) => Record<string, string> };
 
 export const canShare = (card: Card | undefined) => card?.state === 'ready' && card.away !== 'dismissed';
 export const shareable = (cards: Card[]) => cards.filter(canShare);
@@ -23,15 +25,25 @@ export function buildOf(card: Card | undefined, artifact: Artifact | undefined, 
   return artifact.kind === 'shell' && !artifact.spec.approvedFrom ? '' : 'ask';
 }
 
-export function fileAsk(sharing: Sharing, scope: Scope) {
+export function fileAsk(sharing: Sharing, scope: Scope, credit: boolean) {
   const cards = scope === 'all' ? shareable(sharing.cards) : sharing.cards.filter((c) => c.id === sharing.at);
   const { title, state, theme, width } = sharing;
-  return { title, state, theme, width, at: Math.max(0, cards.findIndex((c) => c.id === sharing.at)), designs: cards.map((c) => designOf(c, sharing)) };
+  return { title, state, theme, width, credit, at: Math.max(0, cards.findIndex((c) => c.id === sharing.at)), designs: cards.map((c) => designOf(c, sharing)) };
 }
 
-export function pictureAsk(sharing: Sharing) {
-  const { state, theme, width } = sharing;
-  return { state, theme, width, design: designOf(sharing.cards.find((c) => c.id === sharing.at)!, sharing) };
+const pictureOf = (sharing: Sharing, card: Card) => ({ state: sharing.state, theme: sharing.theme, width: sharing.width, design: designOf(card, sharing) });
+export const pictureAsk = (sharing: Sharing) => pictureOf(sharing, sharing.cards.find((c) => c.id === sharing.at)!);
+const PART_WIDTH = 640;
+export function choiceAsks(sharing: Sharing) {
+  const width = sharing.width || (isWide(sharing.kind) ? 1440 : PART_WIDTH);
+  return shareable(sharing.choices).map((card) => ({ tag: card.tag, name: card.name, ask: { ...pictureOf(sharing, card), width, screen: screenHeight(width) } }));
+}
+
+export function drawnChoices<T>(results: PromiseSettledResult<T>[], tags: string[]): { drawn: T[]; left: string[] } {
+  const drawn = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (!drawn.length) throw (results[0] as PromiseRejectedResult).reason;
+  if (drawn.length === 1) throw new Error(`Only ${tags[results.findIndex((r) => r.status === 'fulfilled')]} could be drawn, so there is nothing to choose between.`);
+  return { drawn, left: tags.filter((_, i) => results[i].status === 'rejected') };
 }
 
 export const fileName = (title: string, ending: string) => `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80) || 'Design'}.${ending}`;

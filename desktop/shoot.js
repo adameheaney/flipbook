@@ -100,8 +100,19 @@ async function draw(hiddenWindow, origin, { path, width, from, piece, pieces, ap
 const encoded = (picture) => picture.toPNG().toString('base64');
 const sized = (picture, scale) => (scale === 1 ? picture : picture.resize({ width: Math.round(picture.getSize().width * scale), quality: 'best' }));
 
-export async function shootPage(hiddenWindow, origin, what) {
-  const { pictures, ...rest } = await inTurn(() => draw(hiddenWindow, origin, what));
+const alone = new Set();
+async function drawApart(run) {
+  const apart = [...Array(AT_ONCE).keys()].find((n) => !alone.has(n));
+  alone.add(apart);
+  try {
+    return await run(apart);
+  } finally {
+    alone.delete(apart);
+  }
+}
+
+export async function shootPage(hiddenWindow, origin, { separate, ...what }) {
+  const { pictures, ...rest } = await inTurn(() => (separate ? drawApart((apart) => draw(hiddenWindow, origin, { ...what, apart })) : draw(hiddenWindow, origin, what)));
   return { ...rest, images: pictures.map(encoded) };
 }
 
@@ -138,8 +149,6 @@ export async function sheetPages(hiddenWindow, origin, { shots, piece, until = s
   };
 }
 
-const alone = new Set();
-
 export async function comparePages(hiddenWindow, origin, { design, app, width, from, piece }, pictureOf) {
   const at = { width, from, piece, pieces: 1 };
   let until = 0;
@@ -147,15 +156,11 @@ export async function comparePages(hiddenWindow, origin, { design, app, width, f
   const side = async (path) => {
     stop.signal.throwIfAborted();
     until ||= Date.now() + BOTH_MS;
-    const apart = [...Array(AT_ONCE).keys()].find((n) => !alone.has(n));
-    alone.add(apart);
     try {
-      return await draw(hiddenWindow, origin, { ...at, path, apart }, Math.min(LIMIT_MS, until - Date.now()), stop.signal);
+      return await drawApart((apart) => draw(hiddenWindow, origin, { ...at, path, apart }, Math.min(LIMIT_MS, until - Date.now()), stop.signal));
     } catch (e) {
       if (e.late) return { error: 'It took too long to draw. Its code may never stop.' };
       throw e;
-    } finally {
-      alone.delete(apart);
     }
   };
   const first = inTurn(async () => {

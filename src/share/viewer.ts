@@ -4,6 +4,7 @@ import { frameLook } from '../preview/frameFit';
 import { mountPreview, type Mounted } from '../preview/previewHost';
 import { screensOf } from '../viewScreens';
 import { FIT, placeIn, shownState, stepIn, stepOf, type ShareFile } from './shareFile';
+import { CREDIT, HOME, noteSvg } from './credit';
 import css from './viewer.css?inline';
 
 const file = JSON.parse(document.getElementById('designs')!.textContent!) as ShareFile;
@@ -48,8 +49,9 @@ const themes = (['light', 'dark'] as const).map((id) => make('button', { type: '
   theme = id;
   draw();
 } }));
+const credit = make('a', { className: 'credit', href: HOME, target: '_blank', rel: 'noopener noreferrer', innerHTML: `${noteSvg(22)}<span>${CREDIT}</span>` });
 const stage = make('main');
-document.body.append(make('header', {}, make('h1', { textContent: file.title }), ...(options.length > 1 ? [group('Options', ...options)] : []), about, states, sizes, group('Theme', ...themes)), stage);
+document.body.append(make('header', {}, make('h1', { textContent: file.title }), ...(options.length > 1 ? [group('Options', ...options)] : []), about, states, sizes, group('Theme', ...themes), ...(file.credit ? [credit] : [])), stage);
 
 let frame: HTMLIFrameElement | null = null;
 

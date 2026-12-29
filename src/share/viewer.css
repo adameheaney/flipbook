@@ -11,6 +11,8 @@ button, select { block-size: 32px; padding-inline: 10px; border: 1px solid trans
 button:hover { background: var(--on); }
 button[aria-pressed='true'] { background: var(--on); font-weight: 650; }
 select { max-inline-size: 220px; border-color: var(--line); background: var(--bar); }
+.credit { display: flex; align-items: center; gap: 6px; block-size: 32px; padding-inline: 6px; border-radius: 8px; color: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.credit:hover { background: var(--on); }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 main { position: relative; overflow: hidden; }
 iframe { position: absolute; inset-block-start: 0; border: 0; background: #ffffff; }

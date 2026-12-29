@@ -43,7 +43,8 @@ src/designs/            The two sides of a preview: client.ts, on Flipbook's pag
                         preview/designs.html is the page runtime.ts runs on.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
 src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which
-                        takes them from src/preview/packed.ts instead of the server.
+                        takes them from src/preview/packed.ts instead of the server. credit.ts is the Made in Flipbook credit,
+                        which src/flipbook/flip/drawWhichOne.ts also draws on the picture that asks which one.
 src/checks/             The rendered checks, run only by the background checker's page (checksPage.tsx): renderChecks.ts decides
                         what to check, runs.tsx and LiveFiles.tsx follow the rounds and files, renderProbe.ts runs the probes,
                         probeFrame.ts is their pool of frames, domChecks.ts measures the drawn page and renderMath.ts holds

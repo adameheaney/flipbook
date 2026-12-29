@@ -192,6 +192,6 @@ export async function shareDesigns(body, { compiler = activeCompiler(), app = S.
   const viewer = await viewerCode({ motion: usesMotion(pack.modules) });
   const title = text(body.title, 120) || designs[0].name;
   const opens = wanted[Math.min(wanted.length - 1, Math.max(0, Math.round(Number(body.at)) || 0))];
-  const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at: Math.max(0, designs.indexOf(opens)), state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, ...selfContained(pack, missing) };
+  const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at: Math.max(0, designs.indexOf(opens)), state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, credit: body.credit !== false, ...selfContained(pack, missing) };
   return { html: pageOf(file, viewer), missing: [...missing], left };
 }

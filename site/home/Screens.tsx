@@ -66,6 +66,6 @@ const SignUp = () => (
 );
 
 export const SCREENS = [
-  [SignIn, Overview, () => <Settings of="c" />, Readers, Plans],
+  [Plans, Overview, () => <Settings of="c" />, Readers, SignIn],
   [Calendar, Write, Report, SignUp, Posts],
 ];

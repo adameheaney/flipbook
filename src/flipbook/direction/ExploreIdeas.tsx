@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { useDoing } from '../item/useDoing';
 import { Check, ClipboardPaste, ExternalLink, Plus } from '../icons';
 import { placeOf } from '../shell/address';
 import { useTools } from '../shell/context';
 import { Trouble, TryAgain } from '../shell/States';
 import { go } from '../shell/useAddress';
-import type { Entry } from '../../directionCatalog';
+import type { Catalog, Entry } from '../../directionCatalog';
 import { Button, Chip, IconButton } from '../ui';
 import { FoundDialog } from './FoundDialog';
 import { Explore } from './Heads';
@@ -23,11 +23,24 @@ import { CardsWait } from './Waits';
 type Tab = IdeaTab | typeof SITES_TAB;
 const TABS: { id: Tab; label: string }[] = [...IDEA_TABS, { id: SITES_TAB, label: 'Sites' }];
 
+type IdeaCardProps = { entry: Entry; catalog: Catalog; on: boolean; waits: boolean; open: (id: string) => void; toggle: (entry: Entry) => void };
+
+const IdeaCard = memo(function IdeaCard({ entry, catalog, on, waits, open, toggle }: IdeaCardProps) {
+  return (
+    <Card name={entry.name} line={entry.line} kind={entry.type} logo={logoOf(entry)} tags={tagsOf(entry, catalog)} onOpen={() => open(entry.id)} picture={(playing) => <IdeaPicture entry={entry} playing={playing} />}>
+      <IconButton label={on ? `Take ${entry.name} off your board` : `Add ${entry.name} to your board`} icon={on ? Check : Plus} pressed={on} aria-busy={waits || undefined} disabled={waits} onClick={() => toggle(entry)} />
+    </Card>
+  );
+});
+
 export function ExploreIdeas() {
   const { ideas: store, api } = useTools();
   const { data, error } = useKept(store);
   const board = useBoard();
   const own = useDoing(store.load);
+  const toggling = useRef(board.toggle);
+  toggling.current = board.toggle;
+  const [toggle] = useState(() => (e: Entry) => void toggling.current(e));
   const [tab, setTab] = useState<Tab>('flavors');
   const [group, setGroup] = useState('');
   const [find, setFind] = useState('');
@@ -57,14 +70,7 @@ export function ExploreIdeas() {
       {!find.trim() && <div className="fb-groups">{[{ id: '', label: 'All' }, ...groups].map((g) => <Chip key={g.id} on={g.id === at} onClick={() => setGroup(g.id)}>{g.label}</Chip>)}</div>}
       {!shown.length && !sites.length && <p className="fb-explore-none">Nothing here has those words.</p>}
       <div className="fb-idea-grid" key={find.trim() ? 'found' : tab}>
-        {shown.map((e) => {
-          const on = board.has(e.id);
-          return (
-            <Card key={`${e.type}/${e.id}`} name={e.name} line={e.line} kind={e.type} logo={logoOf(e)} tags={tagsOf(e, data)} onOpen={() => setOpen(e.id)} picture={(playing) => <IdeaPicture entry={e} playing={playing} />}>
-              <IconButton label={on ? `Take ${e.name} off your board` : `Add ${e.name} to your board`} icon={on ? Check : Plus} pressed={on} aria-busy={board.waits(e.id) || undefined} disabled={board.waits(e.id)} onClick={() => board.toggle(e)} />
-            </Card>
-          );
-        })}
+        {shown.map((e) => <IdeaCard key={`${e.type}/${e.id}`} entry={e} catalog={data} on={board.has(e.id)} waits={Boolean(board.waits(e.id))} open={setOpen} toggle={toggle} />)}
         {sites.map((s) => (
           <Card key={`site/${s.id}`} name={s.name} line={s.line} kind="site" logo={s.logo} tags={s.needs} onOpen={() => setSite(s.id)} picture={() => <ShotOrLetter image={s.image} name={s.name} />}>
             <a className="fb-site-out" href={s.link} target="_blank" rel="noreferrer noopener" aria-label={`Open ${s.name} in your browser`}><ExternalLink aria-hidden />Open</a>

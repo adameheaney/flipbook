@@ -13,7 +13,7 @@ export type ThumbLook = {
   shell: boolean;
 };
 
-export const THUMB_COUNT_MAX = 150;
+export const THUMB_COUNT_MAX = 600;
 export const THUMB_BYTES_MAX = 8 * 1024 * 1024;
 
 const sortedVars = (vars: Record<string, string> | undefined) =>

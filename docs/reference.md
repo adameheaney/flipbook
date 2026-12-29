@@ -79,7 +79,7 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         asks once for the whole page, and code that asks before its design draws. A thumbnail turns into a static copy about 1.5 s after it draws (src/preview/freezeDom.ts). What the design attached to the page's
                         body, such as an open popover, is copied with it, and such a thumbnail is not kept. One that has such a part, or is still moving,
                         waits until it is on the screen, because a browser stops the animations of a frame nobody sees. Any other copy is
-                        kept in memory (src/preview/thumbCache.ts: at most 150 thumbnails and 8 MB, a stylesheet they share counted once, least recently used goes
+                        kept in memory (src/preview/thumbCache.ts: at most 600 thumbnails and 8 MB, a stylesheet they share counted once, least recently used goes
                         first), under the workspace, item folder, view, version (tokens and examples), tuned values,
                         theme and display flags, with the workspace CSS it used and its frame size. When a thumbnail
                         mounts again at the same look and size (back on a screen, or scrolled back), the copy is put in

@@ -282,6 +282,34 @@ describe('live data', () => {
     assert.deepEqual(w.asked, []);
   });
 
+  test('the answer it already has is not compared again, and a new one is never missed', async () => {
+    const { w, live } = await opened();
+    const project = (note) => ({ ...dataOf([art('Button')], []).project, note });
+    let reads = 0;
+    const watched = new Proxy(project('one'), { ownKeys: (it) => (reads++, Reflect.ownKeys(it)) });
+    const plain = w.env.get;
+    let answer = watched;
+    w.env.get = (path) => (path === 'project' ? (w.asked.push(path), Promise.resolve(answer)) : plain(path));
+    await live.retry();
+    const shown = live.get().project;
+    assert.equal(shown.note, 'one');
+    const once = reads;
+    await live.retry();
+    assert.equal(reads, once);
+    assert.equal(live.get().project, shown);
+    const two = project('two');
+    answer = two;
+    w.answers.runs = new Error('No rounds');
+    assert.equal(await live.retry(), false);
+    assert.equal(live.get().project, shown);
+    w.answers.runs = { version: '1', runs: [] };
+    assert.equal(await live.retry(), true);
+    assert.equal(live.get().project.note, 'two', 'an answer that came with a failure still counts');
+    answer = watched;
+    await live.retry();
+    assert.equal(live.get().project.note, 'one');
+  });
+
   test('when Flipbook stops, what was open stays, and it comes back by itself', async () => {
     const { w, live } = await opened();
     w.handlers.onOpen();

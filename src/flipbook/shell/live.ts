@@ -38,6 +38,7 @@ export function createLive(env: Env) {
   let now = FIRST;
   let root = '';
   let version = '';
+  let answered: Project | null = null;
   let left = false;
   let connected = false;
   let gather: unknown = null;
@@ -78,10 +79,12 @@ export function createLive(env: Env) {
       if (!now.workspace) put({ workspace });
       if (workspace.current.gone || workspace.missing) return put({ phase: 'gone', workspace, stopped: false, error: '' });
       const all = !now.project;
-      const [project, rounds] = await Promise.all([
-        what.project || all ? env.get<Project>('project').then((p) => shareStructure(now.project, p)) : now.project,
+      const [answer, rounds] = await Promise.all([
+        what.project || all ? env.get<Project>('project') : answered,
         what.runs || all ? readRuns() : { runs: now.runs, version },
       ]);
+      const project = answer === answered ? now.project : shareStructure(now.project, answer);
+      answered = answer;
       version = rounds.version;
       put({ phase: 'ready', workspace, project, runs: rounds.runs, stopped: false, error: '' });
     } catch (e) {

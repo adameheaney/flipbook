@@ -11,7 +11,7 @@ import { tokenBriefParts, finishTokenVariant, withDerived, approveTokenVariant }
 import { specimenContrastWords } from '../checks/tokenContrast.js';
 import { missingRoles } from '../tokenRoles.js';
 import { cleanPlan } from '../rounds/roundPlan.js';
-import { announceInApp, canDraw, checkerReady, getSelection, openInAppConfirmed } from './agentState.js';
+import { announceInApp, canDraw, checkerReady, checkSoon, getSelection, openInAppConfirmed } from './agentState.js';
 import { isItemKind, isWide, nounOf } from '../kinds.js';
 import { currentFindings } from '../checks/lint.js';
 import { rulesToAnswer } from '../checks/ruleEffect.js';
@@ -243,6 +243,7 @@ export async function writeVariant(args) {
   const revised = agentBase(S.getRun(runId));
   const unchanged = Boolean(revised) && S.codeHash(S.readCode(S.variantDir(runId, variant))) === S.codeHash(revised.files);
   const { found: broken, elsewhere } = await compileWritten(runId, variant).catch(() => ({ found: [], elsewhere: [] }));
+  checkSoon();
   const said = args.recommend && S.getRun(runId).variants.length > 1 ? recommendOf() : {};
   const run = S.getRun(runId);
   const v = run.variants.find((x) => x.id === variant);
@@ -279,6 +280,7 @@ export const changesWords = (changes = []) => (changes.length > MOST_CHANGES ? {
 function writeTokensVariant(runId, variant, args) {
   if (args.reply !== undefined) return fail(`flipbook_write_variant takes no reply: write tokens.json (and showcase.txt) in the variant's folder, ${folderWord(S.variantDir(runId, variant))}, then call it with runId and variant.`);
   finishTokenVariant(runId, variant, { notes: args.notes, plan: args.plan });
+  checkSoon();
   const derived = withDerived(S.getRun(runId));
   const v = derived.variants.find((x) => x.id === variant);
   return ok({

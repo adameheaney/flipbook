@@ -238,6 +238,7 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
     tick,
     ready,
     hung: () => {
+      if (!hung.size) return [];
       dirty = true;
       refresh();
       return [...new Set([...hung].map(designOf))];
@@ -289,9 +290,15 @@ export function makeChecker({ own = false, keys = checkKeys, on = checksOn, find
 
 export function runChecker(browser = {}) {
   const checker = makeChecker(browser);
-  setChecker(checker);
-  S.setRedraws(checker.redraws);
   let timer = null;
+  let early = false;
+  const look = () => early || void checker.tick().catch(() => {});
+  const soon = () => {
+    checker.changed();
+    if (timer) setTimeout(look, 0).unref();
+  };
+  setChecker({ ...checker, soon });
+  S.setRedraws(checker.redraws);
   const kill = () => checker.close();
   return {
     ...checker,
@@ -299,9 +306,9 @@ export function runChecker(browser = {}) {
       if (timer || !origin || (!browser.own && browserTurnedOff())) return;
       checker.listen(origin);
       void sweepProfiles().catch(() => {});
-      let early = Boolean(after);
+      early = Boolean(after);
       void after?.finally(() => (early = false));
-      timer = setInterval(() => early || void checker.tick().catch(() => {}), TICK_MS);
+      timer = setInterval(look, TICK_MS);
       timer.unref();
       process.once('exit', kill);
     },

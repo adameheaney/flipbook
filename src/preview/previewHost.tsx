@@ -396,10 +396,12 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let framedNow = Boolean(opts.framed);
   host.wait(true);
   let shown = false;
+  let looked = false;
   let cueLate = 0;
   const show = () => {
     if (shown || dead) return;
     shown = true;
+    if (!looked) fit.frameThumb();
     const moves = opts.plays === 'cued' && Boolean(entrance?.plays());
     if (moves) cueLate = win.setTimeout(cue, CUE_MOST_MS);
     else cue();
@@ -412,10 +414,11 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   void tokensIn.then(() => (tokensReady = true));
   let dead = false;
   let page = isWide(kindOfDirPath(opts.dir) || '');
-  const state = { dead: () => dead, page: () => page, ready: () => tokensReady };
+  const state = { dead: () => dead, page: () => page, ready: () => tokensReady, unseen: () => !looked && !shown };
   const fit = thumbFit(win, doc, opts, state);
   const { refit } = fit;
   const room = designRoom(host, opts, fit, state);
+  void room.first.then(() => (looked = true));
   let drew = () => {};
   const drawnOnce = new Promise<void>((done) => (drew = done));
   Promise.all([tokensIn, drawnOnce, room.first]).then(() => {
@@ -506,7 +509,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const moved = (records: MutationRecord[]) => records.some((r) => r.type !== 'attributes' || r.attributeName !== 'style');
   const seen = (records: MutationRecord[]) => {
     if (!moved(records)) return;
-    refit();
+    if (root) refit();
     freezeSoon();
   };
   const changes = new (win as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver(seen);

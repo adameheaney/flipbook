@@ -1,3 +1,4 @@
+import { pageAt } from '../../../server/flowPath.js';
 import { DEVICES } from '../../devices.ts';
 import type { Flow, FlowPage } from '../../types';
 
@@ -19,8 +20,7 @@ export const deviceFor = (size: Flow['size']) => DEVICES.find((d) => d.id === si
 
 export function isMenu(pages: FlowPage[]): boolean {
   if (pages.length < 4) return false;
-  const here = new Set(pages.map((p) => p.path));
-  const links = pages.reduce((sum, p) => sum + p.next.filter((n) => n.to !== p.path && here.has(n.to)).length, 0);
+  const links = pages.reduce((sum, p) => sum + p.next.filter((n) => ![undefined, p].includes(pageAt(pages, n.to))).length, 0);
   return links >= pages.length * (pages.length - 1) * MENU_LINKS;
 }
 
@@ -28,7 +28,7 @@ export function linesOf(boxes: Box[], pages: FlowPage[], pw: number, ph: number,
   const at = new Map(boxes.map((b) => [b.path, b]));
   return pages.flatMap((page) =>
     page.next.flatMap(({ to, when = '' }): Line[] => {
-      const [a, b] = [at.get(page.path), at.get(to)];
+      const [a, b] = [at.get(page.path), at.get(pageAt(pages, to)?.path ?? '')];
       if (!a || !b || a === b) return [];
       if (a.y === b.y && b.n === a.n + 1) {
         const [x1, y1, x2, y2] = [a.x + pw + 3 * u, a.y + ph * 0.86, b.x - 7 * u, b.y + ph * 0.5];

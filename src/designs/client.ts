@@ -4,7 +4,7 @@ import { distanceToView } from '../preview/drawQueue';
 import type { Force } from '../preview/previewLayers';
 import { COMPILED_EVENT, filesOfEvent } from '../preview/compiledDesign';
 import { comboOf } from '../flipbook/shell/shortcuts';
-import { readKept } from '../flowMemory';
+import { hasRoom, readKept } from '../flowMemory';
 import type { KeptValue } from '../types';
 import { designsOrigin, FRAME_ALLOW, FRAME_SANDBOX, frameUrl, runtimeUrl } from './address';
 import { packOverride, readAmount, readCrash, readExtent, readFailure, readLink, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
@@ -227,6 +227,7 @@ function hear(message: FromDesigns) {
   } else if (message.t === 'report') {
     const kept = one.look.remembers && readKept(message.name, message.value);
     if (kept) {
+      if (!hasRoom(one.look.remembers!, kept[0])) return;
       one.look.remembers = { ...one.look.remembers, [kept[0]]: kept[1] };
       one.opts.onKeep?.(...kept);
       return;

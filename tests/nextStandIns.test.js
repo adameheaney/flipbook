@@ -3,6 +3,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import * as flowParts from '../src/designFlow.ts';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import * as ReactDOM from 'react-dom';
@@ -26,7 +27,7 @@ const put = (rel, text) => {
   fs.writeFileSync(file, text);
 };
 const gone = (rel) => fs.rmSync(path.join(APP, ...rel.split('/')), { recursive: true, force: true });
-const shared = { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM };
+const shared = { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM, '@flow': flowParts };
 
 async function drawn(part, { props = '', around = ['', ''] } = {}) {
   put('.flipbook/app/preview.tsx', 'export const Preview = ({ children }) => children;\n');

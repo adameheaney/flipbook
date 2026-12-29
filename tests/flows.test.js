@@ -197,3 +197,10 @@ describe('flipbook_flow', () => {
     assert.deepEqual(F.readFlow('x', example).problems, []);
   });
 });
+
+test('flows whose names have no Latin letters each get an id', () => {
+  resetRoot();
+  S.forget();
+  const pages = [{ scene: 'Welcome', path: '/' }];
+  assert.deepEqual(['登録', '設定', '検索'].map((name) => F.saveFlow({ name, size: 'phone', pages }).id), ['flow', 'flow-2', 'flow-3']);
+});

@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createFlowMemory, FlowContext, readKept } from '../src/flowMemory.ts';
+import { createFlowMemory, FlowContext, hasRoom, readKept } from '../src/flowMemory.ts';
 import { useFlow, useGo } from '../src/designFlow.ts';
 import { LINK_MOST, readLink } from '../src/designs/wire.ts';
 import { frameLocation } from '../src/preview/framePage.ts';
+import { keepInside } from '../src/preview/keepInside.ts';
 
 const Hello = () => {
   const [name] = useFlow('name', 'you');
@@ -59,4 +60,25 @@ test('a design that changes its address leads there only in a walkthrough', () =
   location.href = '#there';
   assert.deepEqual(went, ['/b', '/c']);
   assert.equal(win.location.hash, '#there');
+});
+
+test('a click leads on unless the design stops it', async () => {
+  const listeners = {};
+  const went = [];
+  keepInside({ addEventListener: (type, fn) => (listeners[type] = fn) }, (to) => went.push(to));
+  const click = (href, handler = () => {}) => {
+    const event = { type: 'click', stopped: false, target: { closest: () => ({ getAttribute: () => href }) }, preventDefault() { this.stopped = true; } };
+    listeners.click(event);
+    handler(event);
+    assert.ok(event.stopped);
+  };
+  click('/a');
+  click('/b', (e) => e.preventDefault());
+  await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual(went, ['/a']);
+});
+
+test('a design keeps at most 40 values', () => {
+  const full = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, i]));
+  assert.deepEqual([hasRoom({}, 'a'), hasRoom(full, 'k3'), hasRoom(full, 'more')], [true, true, false]);
 });

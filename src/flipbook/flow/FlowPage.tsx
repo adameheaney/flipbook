@@ -100,7 +100,7 @@ export function FlowPage({ flow, onList }: { flow: Flow; onList?: () => void }) 
         <FlowMap flow={flow} pages={pages} tokens={tokens} paper={paper} remembers={behind.current} onWalk={setFrom} />
         <Remembers sample={flow.sample} kept={kept} onChange={setKept} />
       </div>
-      {from && <Walk flow={flow} pages={pages} tokens={tokens} paper={paper} from={from} kept={kept} setKept={setKept} onClose={() => setFrom('')} />}
+      {from && pages.length > 0 && <Walk flow={flow} pages={pages} tokens={tokens} paper={paper} from={from} kept={kept} setKept={setKept} onClose={() => setFrom('')} />}
       <Dialog open={asking} title={ask?.first ? 'Before you approve generated code' : `Approve ${pagesSaid(ask?.picks.length ?? 0)}?`} onClose={() => setAsking(false)} actions={
         <>
           <Button onClick={() => setAsking(false)}>Not now</Button>

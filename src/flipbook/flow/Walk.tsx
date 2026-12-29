@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import { Preview } from '../../preview/Preview';
 import type { Flow, KeptValue } from '../../types';
 import { Cover, useDrawing } from '../flip/Cover';
@@ -14,9 +14,9 @@ import { leadTo, openPage, startWalk, stepBack, stepOf, type Kept, type Step } f
 
 const SLOW_MS = 4000;
 
-type SheetProps = { flow: Flow; step: Step; shown: Shown; card: Card; tokens: string; paper: 'light' | 'dark'; on: boolean; onUp: () => void; onKeep: (key: string, value: KeptValue) => void; onLead: (to: string) => void };
+type SheetProps = { flow: Flow; memory: RefObject<Kept>; shown: Shown; card: Card; tokens: string; paper: 'light' | 'dark'; on: boolean; onUp: () => void; onKeep: (key: string, value: KeptValue) => void; onLead: (to: string) => void };
 
-function Sheet({ flow, step, shown, card, tokens, paper, on, onUp, onKeep, onLead }: SheetProps) {
+function Sheet({ flow, memory, shown, card, tokens, paper, on, onUp, onKeep, onLead }: SheetProps) {
   const { width } = deviceFor(flow.size);
   const box = useRef<HTMLDivElement>(null);
   const [grow, setGrow] = useState(1);
@@ -30,6 +30,8 @@ function Sheet({ flow, step, shown, card, tokens, paper, on, onUp, onKeep, onLea
   }, [width]);
   const drawing = useDrawing(card.dir, shown.page.scene, shown.example);
   const { waiting, failed } = drawing;
+  const version = `${tokens}-walk-${card.mark}`;
+  const remembers = useMemo(() => memory.current, [drawing.turn, version]);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const late = setTimeout(() => setSlow(true), SLOW_MS);
@@ -43,7 +45,7 @@ function Sheet({ flow, step, shown, card, tokens, paper, on, onUp, onKeep, onLea
     <div ref={box} className="fb-walk-sheet" data-paper={paper} data-up={up || undefined} inert={!on}>
       <Cover name={shown.page.scene} dir={card.dir} drawing={drawing} />
       <div inert={Boolean(failed)} style={grow > 1 ? { width, height: `${100 / grow}%`, transform: `scale(${grow})` } : undefined}>
-        <Preview key={drawing.turn} dir={card.dir} name={shown.page.scene} mode="single" state={shown.example} version={`${tokens}-walk-${card.mark}`} theme={paper} fill restart plays="shown" frameWidth={width} remembers={step.remembers} onKeep={(key, value) => on && onKeep(key, value)} onLead={(to) => on && onLead(to)} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
+        <Preview key={drawing.turn} dir={card.dir} name={shown.page.scene} mode="single" state={shown.example} version={version} theme={paper} fill restart plays="shown" frameWidth={width} remembers={remembers} onKeep={(key, value) => on && onKeep(key, value)} onLead={(to) => on && onLead(to)} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
       </div>
     </div>
   );
@@ -56,15 +58,31 @@ export function Walk({ flow, pages, tokens, paper, from, kept, setKept, onClose 
   const memory = useRef(kept);
   const [walk, setWalk] = useState(() => startWalk(from, kept));
   const [upTo, setUpTo] = useState(1);
+  const pilot = useRef<HTMLDivElement>(null);
   const [last, setLast] = useState<Step | null>(null);
+  const room = useRef<HTMLDivElement>(null);
+  const follow = useRef(false);
   const step = stepOf(walk);
   const shownOf = (path: string) => pages.find((s) => s.page.path === path);
   const shown = shownOf(step.path) ?? pages[0];
   const { width, height } = deviceFor(flow.size);
   const move = (next: typeof walk) => {
-    if (stepOf(next) !== step && upTo === step.n) setLast(step);
+    if (stepOf(next) !== step) {
+      if (upTo === step.n) setLast(step);
+      follow.current ||= room.current!.contains(document.activeElement);
+    }
     setWalk(next);
   };
+  const arrived = (n: number) => {
+    setUpTo(n);
+    if (!follow.current) return;
+    follow.current = false;
+    if (!pilot.current!.contains(document.activeElement)) room.current!.querySelector<HTMLElement>('.fb-walk-sheet:last-child iframe')?.focus();
+  };
+  const gone = !shownOf(step.path);
+  useEffect(() => {
+    if (gone) move(openPage({ ...walk, trail: [] }, pages[0].page.path, memory.current));
+  }, [gone]);
   const keep = (key: string, value: KeptValue) => {
     memory.current = { ...memory.current, [key]: value };
     setKept(memory.current);
@@ -80,6 +98,7 @@ export function Walk({ flow, pages, tokens, paper, from, kept, setKept, onClose 
   return (
     <Modal open label={`Walking through ${flow.name}`} className="fb-walk" onClose={onClose}>
       <div
+        ref={room}
         className="fb-walk-room"
         data-wide={width > height || undefined}
         style={{ '--fb-walk-w': `${width}px`, '--fb-walk-h': `${height}px`, '--fb-walk-shape': `${width} / ${height}` } as CSSProperties}
@@ -91,10 +110,11 @@ export function Walk({ flow, pages, tokens, paper, from, kept, setKept, onClose 
       >
         {steps.map((s) => {
           const one = shownOf(s.path);
-          return one?.card ? <Sheet key={s.n} flow={flow} step={s} shown={one} card={one.card} tokens={tokens} paper={paper} on={s === step} onUp={() => s === step && setUpTo(s.n)} onKeep={keep} onLead={(to) => move(leadTo(walk, flow.pages, to, memory.current))} /> : <div key={s.n} className="fb-walk-sheet fb-flow-blank" data-up data-drawing={one?.state === 'drawing' || undefined}><i /><i /><i /></div>;
+          return one?.card ? <Sheet key={s.n} flow={flow} memory={memory} shown={one} card={one.card} tokens={tokens} paper={paper} on={s === step} onUp={() => s === step && arrived(s.n)} onKeep={keep} onLead={(to) => move(leadTo(walk, flow.pages, to, memory.current))} /> : <div key={s.n} className="fb-walk-sheet fb-flow-blank" data-up data-drawing={one?.state === 'drawing' || undefined}><i /><i /><i /></div>;
         })}
       </div>
-      <div className="fb-walk-pilot">
+      <p className="fb-walk-said" role="status">{shown.n}. {shown.label}</p>
+      <div ref={pilot} className="fb-walk-pilot">
         {word && 'missing' in word && (
           <div className="fb-walk-word" role="status">
             <p>Nothing is designed for <b>{word.missing}</b> yet.</p>

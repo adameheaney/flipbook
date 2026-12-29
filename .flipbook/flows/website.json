@@ -137,7 +137,7 @@
     {
       "scene": "WebsiteDocs",
       "path": "/docs/review",
-      "label": "Docs, a round",
+      "label": "Docs, review",
       "state": "review",
       "next": [
         {

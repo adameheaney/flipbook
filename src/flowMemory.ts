@@ -13,6 +13,7 @@ export type FlowMemory = {
 export const KEEP = 'flow:';
 const KEY = /^[A-Za-z][\w.-]{0,39}$/;
 const LONGEST = 500;
+const MOST = 40;
 export const isKept = (value: unknown): value is KeptValue => typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= LONGEST);
 export const isKey = (key: unknown): key is string => typeof key === 'string' && KEY.test(key);
 
@@ -21,6 +22,8 @@ export function readKept(name: unknown, value: unknown): [string, KeptValue] | n
   const key = name.slice(KEEP.length);
   return isKey(key) && isKept(value) ? [key, value] : null;
 }
+
+export const hasRoom = (values: Record<string, KeptValue>, key: string) => key in values || Object.keys(values).length < MOST;
 
 export function createFlowMemory(start: Record<string, KeptValue>, { kept = () => {}, go = () => {} }: { kept?: (key: string, value: KeptValue) => void; go?: (to: string) => void } = {}): FlowMemory {
   let values = new Map(Object.entries(start));

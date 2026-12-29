@@ -104,6 +104,14 @@ export function getFlow(id) {
 
 const written = ({ name, size, pages, sample }) => ({ name, size, pages: pages.map(({ next, ...page }) => ({ ...page, ...(next.length ? { next } : {}) })), ...(Object.keys(sample).length ? { sample } : {}) });
 
+function freeId() {
+  const taken = S.flowIds();
+  for (let n = 1; ; n++) {
+    const id = n === 1 ? 'flow' : `flow-${n}`;
+    if (!taken.includes(id)) return id;
+  }
+}
+
 export function saveFlow(raw, id = '') {
   if (id) {
     checkFlowId(id);
@@ -113,7 +121,8 @@ export function saveFlow(raw, id = '') {
   const before = id ? S.readJson(flowFile(id), {}) : {};
   const { flow, problems } = readFlow(id, { ...before, ...raw });
   if (problems.length) throw new S.HttpError(400, `Nothing was saved. ${problems.join(' ')}`);
-  const own = id || folderSlug(flow.name).normalize('NFKD').replace(/[^a-z0-9-]+/g, '').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '') || 'flow';
+  const named = folderSlug(flow.name).normalize('NFKD').replace(/[^a-z0-9-]+/g, '').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '');
+  const own = id || named || freeId();
   if (!id && S.flowIds().includes(own)) throw new S.HttpError(409, `There is a flow ${own} already. Give its id to change it, or choose another name.`);
   S.writeJson(flowFile(own), { ...before, sample: undefined, ...written(flow) });
   S.logDecision({ action: id ? 'flow-changed' : 'flow-added', flow: own });

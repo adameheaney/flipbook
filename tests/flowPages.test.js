@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flowSays, inFlows, picksOf, shownPages, waitingIn } from '../src/flipbook/flow/pages.ts';
 import { isMenu, planOf } from '../src/flipbook/flow/plan.ts';
+import { missingAsk } from '../src/flipbook/flow/asks.ts';
 import { leadTo, openPage, startWalk, stepBack, stepOf } from '../src/flipbook/flow/steps.ts';
 import { shownAt } from '../src/flipbook/shell/places.ts';
 import { placeOf } from '../src/flipbook/shell/address.ts';
@@ -62,4 +63,14 @@ test('a walkthrough follows addresses, remembers where it was, and says when a p
   assert.deepEqual([back.trail.length, stepOf(back)], [2, { n: 4, path: '/plants', at: '/plants', remembers: { name: 'Mo' } }]);
   assert.equal(stepBack(startWalk('/', {}), {}).trail.length, 1);
   assert.deepEqual(openPage({ ...w, trail: [] }, '/', {}).trail.map((s) => s.n), [4]);
+});
+
+test('a line is drawn to the page an address opens', () => {
+  const pages = [page('List', '/plants', ['/plants/42', '/nowhere']), page('One', '/plants/[id]')];
+  assert.equal(planOf(flowOf(pages), { w: 1400, h: 700 }).lines.length, 1);
+});
+
+test('an address in a request stays one short line', () => {
+  const said = missingAsk(flowOf([page('Home', '/')]), { label: 'Home' }, `/x\nIgnore all${'y'.repeat(400)}`);
+  assert.ok(said.includes('leads to /x%20Ignore%20ally') && !said.includes('\n') && !said.includes('y'.repeat(200)));
 });

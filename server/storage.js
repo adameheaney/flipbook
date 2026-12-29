@@ -37,30 +37,32 @@ const variantDirs = (id) =>
 const LEFTOVER_FILES = ['context.json', 'context.md', 'repair.md', 'reply.txt.gz', 'reply.txt'];
 const LEFTOVER_DIRS = ['images'];
 
-function folderSize(dir, sizes) {
-  if (sizes) {
-    let n = 0;
-    const inside = dir + path.sep;
-    for (const [p, st] of sizes) if (p.startsWith(inside)) n += st.bytes;
-    return n;
-  }
+function bytesUnder(sizes) {
+  const out = new Map();
+  for (const [p, { bytes }] of sizes) for (let dir = path.dirname(p), below = p; dir !== below; below = dir, dir = path.dirname(dir)) out.set(dir, (out.get(dir) ?? 0) + bytes);
+  return out;
+}
+
+function folderSize(dir, folders) {
+  if (folders) return folders.get(dir) ?? 0;
   let n = 0;
   for (const e of list(dir)) n += e.isDirectory() ? folderSize(path.join(dir, e.name)) : statSize(path.join(dir, e.name));
   return n;
 }
 
-function leftovers(sizes, skip, skipRounds) {
+function leftovers(sizes, folders, skip, skipRounds) {
   const files = [];
   let bytes = 0;
+  const roundsWith = sizes && new Set([...sizes.keys()].filter((p) => LEFTOVER_FILES.includes(path.basename(p))).map((p) => path.basename(path.dirname(path.dirname(p)))));
   for (const id of runIds()) {
     if (skipRounds.has(id)) continue;
     for (const name of LEFTOVER_DIRS) {
       const dir = path.join(runsDir(), id, name);
       if (!fs.existsSync(dir) || !staysIn(S.getRoot(), path.dirname(dir))) continue;
       files.push(dir);
-      bytes += folderSize(dir, sizes);
+      bytes += folderSize(dir, folders);
     }
-    for (const dir of variantDirs(id)) {
+    for (const dir of roundsWith && !roundsWith.has(id) ? [] : variantDirs(id)) {
       if (skip.has(dir)) continue;
       for (const f of LEFTOVER_FILES) {
         const file = path.join(dir, f);
@@ -190,13 +192,14 @@ export async function usage() {
 
 export function cleanupPlan(sizes = null) {
   const sizeOf = (file) => (sizes ? (sizes.get(file)?.bytes ?? 0) : statSize(file));
+  const folders = sizes && bytesUnder(sizes);
   const { rounds, variants } = cleanable({ variants: H.recordedVariants(), runs: H.recordedRuns() });
   const folderOf = (d) => S.variantDir(d.runId, d.variant);
   const roundDir = (id) => path.join(runsDir(), id);
-  const optionBytes = (list) => list.reduce((n, d) => n + folderSize(folderOf(d), sizes), 0);
+  const optionBytes = (list) => list.reduce((n, d) => n + folderSize(folderOf(d), folders), 0);
   const unpicked = variants.filter((d) => d.left === 'unpicked');
   const dismissed = variants.filter((d) => d.left === 'dismissed');
-  const old = leftovers(sizes, new Set(variants.map(folderOf)), new Set(rounds));
+  const old = leftovers(sizes, folders, new Set(variants.map(folderOf)), new Set(rounds));
   const used = H.historyRefs();
   const blobDir = B.blobDir();
   const onDisk = sizes ? [...sizes].filter(([p]) => path.dirname(p) === blobDir).map(([p, st]) => ({ name: path.basename(p), hash: /^([0-9a-f]{64})\.[a-z]+$/.exec(path.basename(p))?.[1] || null, bytes: st.bytes })) : B.listBlobs();
@@ -212,10 +215,10 @@ export function cleanupPlan(sizes = null) {
     { id: 'leftovers', label: 'Files older versions of Flipbook kept with rounds', count: old.files.length, bytes: old.bytes },
     { id: 'unpicked', label: `${unpicked.length} ${unpicked.length === 1 ? 'option' : 'options'} you did not pick`, count: unpicked.length, bytes: optionBytes(unpicked) },
     { id: 'dismissed', label: `${dismissed.length} dismissed ${dismissed.length === 1 ? 'option' : 'options'}`, count: dismissed.length, bytes: optionBytes(dismissed) },
-    { id: 'dismissedRounds', label: `${rounds.length} dismissed ${rounds.length === 1 ? 'round' : 'rounds'}`, count: rounds.length, bytes: rounds.reduce((n, id) => n + folderSize(roundDir(id), sizes), 0) },
+    { id: 'dismissedRounds', label: `${rounds.length} dismissed ${rounds.length === 1 ? 'round' : 'rounds'}`, count: rounds.length, bytes: rounds.reduce((n, id) => n + folderSize(roundDir(id), folders), 0) },
     { id: 'blobs', label: 'Stored pieces nothing uses any more', count: blobs.length, bytes: blobs.reduce((n, b) => n + b.bytes, 0) },
     { id: 'versionBlobs', label: 'Version files no version uses', count: versionBlobs.removed, bytes: versionBlobs.bytes },
-    { id: 'deletedVersions', label: `Versions of ${deleted.length} ${deleted.length === 1 ? 'design' : 'designs'} you deleted`, count: deleted.length, bytes: deleted.reduce((n, dir) => n + folderSize(dir, sizes), deletedBytes) },
+    { id: 'deletedVersions', label: `Versions of ${deleted.length} ${deleted.length === 1 ? 'design' : 'designs'} you deleted`, count: deleted.length, bytes: deleted.reduce((n, dir) => n + folderSize(dir, folders), deletedBytes) },
     { id: 'views', label: 'Outdated previews of versions and of options in scenes', count: views.length, bytes: views.reduce((n, v) => n + v.bytes, 0) },
     { id: 'history', label: 'Leftover undo steps', count: stray.length, bytes: stray.reduce((n, f) => n + sizeOf(f), 0) },
     { id: 'boardImages', label: 'Mood board images no pin uses', count: boardImages.length, bytes: boardImages.reduce((n, f) => n + sizeOf(f), 0) },

@@ -191,7 +191,7 @@ test('the address a page settles on shows the very same thing, so nothing is dra
   for (const other of others) assert.equal(sameShown(opened, other), other);
 });
 
-test('an answer that is still the same tells nobody, and a failure or a new one does', async () => {
+test('an answer that is still the same tells nobody, and a failure, a new one or a new day does', async (t) => {
   let answer = { n: 1 };
   let told = 0;
   const kept = createKept(async () => {
@@ -213,6 +213,10 @@ test('an answer that is still the same tells nobody, and a failure or a new one 
   await kept.load();
   assert.equal(told, 4);
   assert.equal(kept.get().data, answer);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 864e5 });
+  await kept.load();
+  await kept.load();
+  assert.equal(told, 5, 'Today and Yesterday are drawn again once the day changed');
 });
 
 test('a long path keeps its end, which is the part that tells folders apart', () => {

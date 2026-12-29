@@ -41,7 +41,7 @@ function copiedFolders(mods, texts) {
   return out;
 }
 
-export function readModules({ root, tree, deps, nearestPkgDir, resolveImport, learn, skip }) {
+export function readModules({ root, tree, deps, nearestPkgDir, resolveImport, learn, skip, texts: kept }) {
   const deferredCode = new Set(tree.deferredCode);
   const mods = new Map();
   const queue = [...tree.code];
@@ -64,6 +64,7 @@ export function readModules({ root, tree, deps, nearestPkgDir, resolveImport, le
   };
 
   const texts = new Map();
+  const reals = new Map();
   let parsedCount = 0;
   while (queue.length) {
     const rel = queue.shift();
@@ -72,7 +73,7 @@ export function readModules({ root, tree, deps, nearestPkgDir, resolveImport, le
       truncated = true;
       break;
     }
-    const got = safeRead(root, rel, MAX_PARSE_BYTES);
+    const got = safeRead(root, rel, MAX_PARSE_BYTES, { reals, texts: kept });
     if (got.skipped) {
       skip(rel, got.skipped);
       continue;
@@ -121,6 +122,8 @@ export function readModules({ root, tree, deps, nearestPkgDir, resolveImport, le
       else if (!queued.has(r.file) && !NOT_A_COMPONENT_FILE.test(r.file)) enqueue(r.file);
     }
   }
+
+  kept?.turn();
 
   const unresolved = [...mods].flatMap(([from, mod]) => [...mod.resolved].filter(([, r]) => !r || r.missing || r.kind === 'package').map(([spec]) => ({ from, spec })));
   const learned = learnShortcuts({ unresolved, files: tree.files, isPackage: (name) => deps.has(name) || NEVER_LEARNED.test(name), scopeOf: nearestPkgDir });

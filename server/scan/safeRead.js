@@ -26,7 +26,46 @@ function cleanRelative(input) {
   return parts.join('/');
 }
 
-export function safeRead(repo, input, maxBytes = MAX_FILE_BYTES) {
+function onceIn(reals, key, make) {
+  if (!reals) return make();
+  if (!reals.has(key)) reals.set(key, make());
+  return reals.get(key);
+}
+
+function found(file, reals) {
+  try {
+    const stat = fs.lstatSync(file);
+    const folder = path.dirname(file);
+    const real = stat.isSymbolicLink() ? realPath(file) : onceIn(reals, folder, () => realPath(folder));
+    if (!real) return null;
+    return stat.isSymbolicLink() ? { real, stat: fs.statSync(real) } : { real: path.join(real, path.basename(file)), stat };
+  } catch {
+    return null;
+  }
+}
+
+const MOST_TEXT = 48 * 1024 * 1024;
+export function keptTexts() {
+  let last = new Map();
+  let next = new Map();
+  let size = 0;
+  return {
+    get(file, stamp) {
+      const had = last.get(file);
+      return had?.stamp === stamp ? had.text : null;
+    },
+    keep(file, stamp, text) {
+      if (size + text.length > MOST_TEXT) return;
+      size += text.length;
+      next.set(file, { stamp, text });
+    },
+    turn() {
+      [last, next, size] = [next, new Map(), 0];
+    },
+  };
+}
+
+export function safeRead(repo, input, maxBytes = MAX_FILE_BYTES, { reals = null, texts = null } = {}) {
   const rel = cleanRelative(input);
   const shown = rel || String(input || '').slice(0, 120);
   if (!repo) return { path: shown, skipped: 'no folder is connected' };
@@ -35,20 +74,21 @@ export function safeRead(repo, input, maxBytes = MAX_FILE_BYTES) {
   if (parts.some((s) => s.toLowerCase() === '.git' || s.toLowerCase() === 'node_modules')) return { path: rel, skipped: 'inside .git or node_modules' };
   if (SECRET_FILE.test(parts[parts.length - 1])) return { path: rel, skipped: 'may hold secrets' };
   if (BINARY_EXT.test(rel)) return { path: rel, skipped: 'not a text file' };
-  const root = realPath(repo);
+  const root = onceIn(reals, repo, () => realPath(repo));
   const full = path.resolve(repo, rel);
   if (!root || !inside(path.resolve(repo), full)) return { path: rel, skipped: 'outside the folder' };
-  const real = realPath(full);
-  if (!real) return { path: rel, skipped: 'not found' };
+  const at = found(full, reals);
+  if (!at) return { path: rel, skipped: 'not found' };
+  const { real, stat } = at;
   if (!inside(root, real)) return { path: rel, skipped: 'links outside the folder' };
-  let stat;
-  try {
-    stat = fs.statSync(real);
-  } catch {
-    return { path: rel, skipped: 'not found' };
-  }
   if (!stat.isFile()) return { path: rel, skipped: 'not a file' };
   if (stat.size > maxBytes) return { path: rel, skipped: `larger than ${Math.round(maxBytes / 1024)} KB` };
+  const stamp = `${stat.mtimeMs}:${stat.size}`;
+  const had = texts?.get(real, stamp);
+  if (had != null) {
+    texts.keep(real, stamp, had);
+    return { path: rel, text: had };
+  }
   let buf;
   try {
     buf = fs.readFileSync(real);
@@ -56,5 +96,7 @@ export function safeRead(repo, input, maxBytes = MAX_FILE_BYTES) {
     return { path: rel, skipped: 'could not be read' };
   }
   if (buf.subarray(0, 8000).includes(0)) return { path: rel, skipped: 'not a text file' };
-  return { path: rel, text: buf.toString('utf8') };
+  const text = buf.toString('utf8');
+  texts?.keep(real, stamp, text);
+  return { path: rel, text };
 }

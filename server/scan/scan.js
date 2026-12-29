@@ -11,8 +11,8 @@ import { findShell } from './shell.js';
 import { appItems, itemsMounted } from './appItems.js';
 import { entryStyles } from './entryStyles.js';
 import { improveProps, propHints } from './propHints.js';
-import { placesStamp, treeStamps, walkTree } from './walk.js';
-import { statCache, buildResolver, resolvers } from './resolve.js';
+import { placesStamp, treeStamps } from './walk.js';
+import { statCache, buildResolver, listingFolders, resolvers } from './resolve.js';
 
 const MAX_SKIPPED = 200;
 const MAX_STYLE_BYTES = 300 * 1024;
@@ -45,25 +45,53 @@ export function clearScanCache() {
   statCache.clear();
 }
 
-export function scanFresh(key) {
-  const { stamp, places } = treeStamps(key);
-  return { value: computeScan(key), stamp, places };
+export function scanFresh(key, texts) {
+  const { tree, stamp, places } = treeStamps(key);
+  return { value: listingFolders(() => computeScan(key, tree, texts)), stamp, places };
 }
 
 const keep = (key, { value, stamp, places }) => cache.set(key, { at: Date.now(), placesAt: Date.now(), value, stamp, places });
 
-function inWorker(key) {
-  const worker = new Worker(new URL('./scanWorker.js', import.meta.url), { workerData: key });
+const REST_MS = 2 * 60 * 1000;
+let resting = null;
+function wake() {
+  const had = resting;
+  resting = null;
+  clearTimeout(had?.timer);
+  if (had) return had.worker;
+  const worker = new Worker(new URL('./scanWorker.js', import.meta.url), { resourceLimits: { maxYoungGenerationSizeMb: 16 } });
+  worker.on('error', () => {});
+  worker.on('exit', () => {
+    if (resting?.worker === worker) resting = null;
+  });
   worker.unref();
+  return worker;
+}
+function rest(worker) {
+  if (resting) return void worker.terminate();
+  const timer = setTimeout(() => {
+    resting = null;
+    void worker.terminate();
+  }, REST_MS).unref();
+  resting = { worker, timer };
+}
+
+function inWorker(key) {
+  const worker = wake();
   const stop = () => void worker.terminate();
   const done = new Promise((resolve) => {
-    worker.once('message', (made) => {
-      stop();
+    const over = (made) => {
+      worker.off('message', finished).off('error', failed).off('exit', failed);
       resolve(made);
-    });
-    worker.once('error', () => resolve(null));
-    worker.once('exit', () => resolve(null));
+    };
+    const failed = () => over(null);
+    const finished = (made) => {
+      over(made);
+      rest(worker);
+    };
+    worker.on('message', finished).on('error', failed).on('exit', failed);
   });
+  worker.postMessage(key);
   return { done, stop };
 }
 
@@ -99,12 +127,12 @@ export function scanRepo(repo) {
   const key = path.resolve(repo);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  const { stamp, places } = treeStamps(key);
+  const { tree, stamp, places } = treeStamps(key);
   if (hit && hit.stamp === stamp) {
     hit.at = Date.now();
     return hit.value;
   }
-  const value = computeScan(key);
+  const value = listingFolders(() => computeScan(key, tree));
   keep(key, { value, stamp, places });
   return value;
 }
@@ -129,14 +157,13 @@ function skipList() {
   return { skipped, skip };
 }
 
-function computeScan(root) {
+function computeScan(root, tree, texts) {
   statCache.clear();
   const { skipped, skip } = skipList();
-  const tree = walkTree(root);
 
   const { deps, nearestPkgDir, resolveImport, learn, shortcuts } = buildResolver(root, tree, skip);
 
-  const { mods, styleFiles, truncated, learned } = readModules({ root, tree, deps, nearestPkgDir, resolveImport, learn, skip });
+  const { mods, styleFiles, truncated, learned } = readModules({ root, tree, deps, nearestPkgDir, resolveImport, learn, skip, texts });
 
   const { fileOf, resolveExport, locate, eachIn } = moduleLinks(mods, resolveImport);
   const { items, addItem } = collectItems({ mods, deps, locate, eachIn, fileOf, resolveExport });

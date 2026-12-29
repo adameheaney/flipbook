@@ -38,8 +38,37 @@ function parseJsonc(text) {
 }
 
 export const statCache = new Map();
+let folders = null;
+export function listingFolders(read) {
+  folders = new Map();
+  try {
+    return read();
+  } finally {
+    folders = null;
+  }
+}
+function namesIn(dir) {
+  try {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    return { kinds: new Map(entries.map((e) => [e.name, e])), names: new Set(entries.map((e) => e.name.toLowerCase())) };
+  } catch (err) {
+    return /^(?:ENOENT|ENOTDIR)$/.test(err.code) ? { kinds: new Map(), names: new Set() } : null;
+  }
+}
+const PLAIN_NAME = /^[\w@$()[\]+,=&!# .-]*[\w@$()[\]+,=&!#-]$/;
+function listedFile(abs) {
+  const name = path.basename(abs);
+  if (!folders || !PLAIN_NAME.test(name)) return undefined;
+  const dir = path.dirname(abs);
+  if (!folders.has(dir)) folders.set(dir, namesIn(dir));
+  const listed = folders.get(dir);
+  if (!listed) return undefined;
+  if (!listed.names.has(name.toLowerCase())) return false;
+  const entry = listed.kinds.get(name);
+  return entry?.isFile() ? true : entry?.isDirectory() ? false : undefined;
+}
 function isFile(abs) {
-  let v = statCache.get(abs);
+  let v = listedFile(abs) ?? statCache.get(abs);
   if (v === undefined) {
     try {
       v = fs.statSync(abs).isFile();

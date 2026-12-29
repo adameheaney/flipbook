@@ -1,35 +1,19 @@
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Bell, Check, ChevronLeft, ChevronRight, CircleHelp, Compass, CornerDownLeft, FileCode2, Frame, LoaderCircle, MessageSquare, Pin, Search, Settings as Cog, SwatchBook, ThumbsUp } from 'lucide-react';
 import { Mark } from '../../.flipbook/components/FlipbookSymbol/FlipbookSymbol';
 import { PICKS, PLANS, Posts, Settings } from '../shared/Example';
-import { Flippy, type FlippyHandle } from '../shared/Flippy';
-import { Back } from '../shared/Back';
-import { Logo, Say } from '../shared/Logos';
+import { Flippy } from '../shared/Flippy';
+import { Logo } from '../shared/Logos';
 import { Pile } from '../shared/Pile';
-import { LAST, NOTE, ASK, blend, ease, flightOf, frameAt, pressAt, type Moment } from './Story';
+import { NOTE, ASK, blend, ease, flightOf, frameAt, pressAt, type Moment } from './Story';
 import './Tour.css';
 
-const TOLD = [
-  ['See it all in one place', 'Your screens, colors and components are drawn live from your project’s own files.'],
-  ['Pick a direction', 'Pin a look you like. Your agent reads the mood board before it designs, so every design follows it.'],
-  ['Change a color once', 'Every screen that uses the accent changes with it.'],
-  ['Ask in your own agent', 'You ask from your agent’s own window, outside Flipbook. Here it’s Claude Code.'],
-  ['Watch it design', 'Each design appears in Flipbook as your agent writes it.'],
-  ['Compare them', 'Flip through the designs. Your agent says which one it would pick.'],
-  ['Comment on anything', 'Click what you want changed and say how. Your agent makes the change.'],
-  ['Approve one', 'The design is now code in your project, ready for your agent to build in.'],
-];
-const LONG = [55, 110, 110, 100, 130, 110, 130, 140];
 const ACCENTS = [['Blue', '#2f5bd8'], ['Green', '#0f7a5f'], ['Red', '#b4372f'], ['Plum', '#8a2f6b'], ['Orange', '#a85400']];
 const COLORS = [['Page', '#ffffff'], ['Panel', '#f3f5f7'], ['Text', '#1c2430'], ['Quiet text', '#525c69'], ['Line', '#e3e6ea']];
 const ROOMS = [[Search, 'Search'], [Bell, 'Activity'], [Frame, 'Scenes'], [SwatchBook, 'System'], [Compass, 'Direction']] as const;
 const LOOKS = [['soft', 'Soft and round', 'Friendly, with full corners'], ['paper', 'Like a newspaper', 'Serif headings, square corners'], ['bold', 'Big and plain', 'Heavy headings, thick lines']];
 const LOG = [['flipbook', 'start a round: Settings, 3 designs'], ['Read', 'design-brief.md, board.json, tokens.css'], ['Write', 'a/Settings.tsx'], ['Write', 'b/Settings.tsx'], ['Write', 'c/Settings.tsx'], ['flipbook', 'check: no problems found']];
 const BITS = ':is(.site-ex-nav > *, h4, h5, .site-ex-field, .site-ex-switch, .site-ex-button, .site-ex-split > nav > *, figure)';
-const HEADER = 64;
-const SHEETS = ['board', 'color', 'make', 'done'];
-const sheetOf = (step: number) => (step < 2 ? 0 : step < 3 ? 1 : step < 6 ? 2 : 3);
-
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const on = (yes: boolean) => yes || undefined;
 const Shot = ({ children }: { children: ReactNode }) => <span className="site-shot"><span>{children}</span></span>;
@@ -165,32 +149,24 @@ function App({ now }: { now: Moment }) {
   );
 }
 
-export function Tour({ at, flippy }: { at?: number; flippy: RefObject<FlippyHandle | null> }) {
-  const [now, setNow] = useState(() => frameAt(at ?? 0));
-  const [size, setSize] = useState({ zoom: 0.8, small: false, column: false, high: 499, pad: 36, top: HEADER, stick: 300 });
-  const track = useRef<HTMLOListElement>(null);
-  const whole = useRef<HTMLDivElement>(null);
+export type DeskHandle = { go: (p: number) => void };
+
+export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at = 0 }, handle) {
+  const p = useRef(at);
+  const [now, setNow] = useState(() => frameAt(at));
+  const [size, setSize] = useState({ zoom: 0.8, small: false });
+  const room = useRef<HTMLDivElement>(null);
   const desk = useRef<HTMLDivElement>(null);
   const mover = useRef<HTMLDivElement>(null);
   const seen = useRef<Record<string, Box>>({});
   const sized = useRef(size);
   sized.current = size;
 
-  const progress = useCallback(() => {
-    if (at !== undefined) return at;
-    const line = sized.current.stick + 24;
-    const parts = [...track.current!.children].map((el) => el.getBoundingClientRect());
-    const i = parts.findLastIndex((r) => r.top <= line);
-    return i < 0 ? 0 : Math.min(LAST, i + Math.min(0.999, (line - parts[i].top) / parts[i].height));
-  }, [at]);
-
   const paint = useCallback(() => {
     const el = desk.current;
     if (!el) return;
-    const p = progress();
-    const next = frameAt(p);
+    const next = frameAt(p.current);
     setNow((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
-
     const all = el.getBoundingClientRect();
     const k = all.width / (sized.current.small ? 400 : 1152);
     for (const to of el.querySelectorAll<HTMLElement>('[data-to], [data-id="b"] [data-at="save"]')) {
@@ -198,7 +174,7 @@ export function Tour({ at, flippy }: { at?: number; flippy: RefObject<FlippyHand
       seen.current[to.dataset.to ?? 'save'] = { x: (r.left - all.left) / k, y: (r.top - all.top) / k, w: r.width / k, h: r.height / k };
     }
 
-    const { from, to, t } = flightOf(p);
+    const { from, to, t } = flightOf(p.current);
     const place = (key: string, scale: number) => {
       const b = seen.current[key];
       if (!b) return null;
@@ -214,17 +190,17 @@ export function Tour({ at, flippy }: { at?: number; flippy: RefObject<FlippyHand
       const u = calm() ? Math.round(t) : ease(t);
       const far = Math.hypot(b.x - a.x, b.y - a.y);
       const up = calm() || far < 4 ? 0 : (18 + far * 0.2) * Math.sin(Math.PI * t);
-      const push = calm() ? 0 : pressAt(p);
+      const push = calm() ? 0 : pressAt(p.current);
       const turn = calm() || far < 4 ? 0 : Math.sign(b.x - a.x) * 10 * Math.sin(2 * Math.PI * t);
       mover.current!.style.transform = `translate(${blend(a.x, b.x, u)}px, ${blend(a.y, b.y, u) - up}px) scale(${blend(a.s, b.s, u) / 72}) translate(36px, 72px) rotate(${turn}deg) scale(${1 + push * 0.1}, ${1 - push * 0.18}) translate(-36px, -72px)`;
     }
 
     const fly = el.querySelector<HTMLElement>('[data-fly]')!;
     const [look, slot] = [seen.current.look, seen.current.slot];
-    const carried = p >= 1.32 && p < 1.72 && look && slot;
+    const carried = p.current >= 1.32 && p.current < 1.72 && look && slot;
     fly.toggleAttribute('data-up', !!carried);
     if (carried) {
-      const raw = (p - 1.32) / 0.4;
+      const raw = (p.current - 1.32) / 0.4;
       const u = calm() ? Math.round(raw) : ease(raw);
       const far = Math.hypot(slot.x - look.x, slot.y - look.y);
       const lift = calm() ? 0 : (18 + far * 0.2) * Math.sin(Math.PI * raw);
@@ -242,49 +218,32 @@ export function Tour({ at, flippy }: { at?: number; flippy: RefObject<FlippyHand
         bit.style.translate = seenBy < 1 && !calm() ? `0 ${(1 - ease(seenBy)) * 18}px` : '';
       });
     }
-  }, [progress]);
+  }, []);
+
+  useImperativeHandle(handle, () => ({ go(to) { p.current = to; paint(); } }), [paint]);
 
   useLayoutEffect(() => {
-    const view = whole.current!.ownerDocument.defaultView! as Window & typeof globalThis;
-    const ruler = view.document.body.appendChild(view.document.createElement('div'));
-    ruler.style.cssText = 'position: absolute; inset: 0 auto auto 0; inline-size: 0; block-size: 100svh; visibility: hidden; pointer-events: none;';
+    const view = room.current!.ownerDocument.defaultView! as Window & typeof globalThis;
     const fit = () => {
-      const all = whole.current!.clientWidth;
-      const column = all < 1000;
-      const width = (desk.current!.parentElement as HTMLElement).clientWidth;
-      const tall = Math.min(ruler.offsetHeight, 1088);
-      const small = column && width < 700;
-      const [w, h] = small ? [400, 528] : [1152, 624];
-      const room = column ? Math.max(300, tall - HEADER - 230) : tall - HEADER - 72;
-      const pad = small ? 14 : width * 0.05;
-      const zoom = Math.min((width - pad * 2) / w, (room - pad * 2.6) / h);
-      const high = h * zoom + pad * 2.6;
-      const next = { zoom, small, column, high, pad, top: column ? HEADER : HEADER + Math.max(8, (tall - HEADER - high - 28) / 2), stick: column ? HEADER + 12 + high + 52 : HEADER + (tall - HEADER) / 2 - 96 };
-      setSize((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+      const all = room.current!.clientWidth;
+      const small = all < 700;
+      const next = { zoom: all / (small ? 400 : 1152), small };
+      setSize((was) => (was.zoom === next.zoom && was.small === small ? was : next));
     };
     fit();
     const sizes = new view.ResizeObserver(fit);
-    sizes.observe(whole.current!);
-    sizes.observe(desk.current!.parentElement!);
-    view.addEventListener('resize', fit);
-    return () => {
-      sizes.disconnect();
-      ruler.remove();
-      view.removeEventListener('resize', fit);
-    };
+    sizes.observe(room.current!);
+    return () => sizes.disconnect();
   }, []);
 
   useLayoutEffect(() => {
     seen.current = {};
-    const view = whole.current!.ownerDocument.defaultView!;
     paint();
-    view.addEventListener('scroll', paint, { capture: true, passive: true });
-    return () => view.removeEventListener('scroll', paint, { capture: true });
   }, [paint, size]);
 
   useLayoutEffect(() => {
     paint();
-    const view = whole.current!.ownerDocument.defaultView!;
+    const view = room.current!.ownerDocument.defaultView!;
     const until = performance.now() + 480;
     let frame = 0;
     const settle = () => {
@@ -295,29 +254,51 @@ export function Tour({ at, flippy }: { at?: number; flippy: RefObject<FlippyHand
     return () => view.cancelAnimationFrame(frame);
   }, [now.step, now.at, now.noting, now.pinned, now.approved, paint]);
 
-  const still = at !== undefined;
-  const sheet = sheetOf(now.step);
   return (
-    <section className="site-tour" ref={whole} data-part="walkthrough" data-small={on(size.small)} data-column={on(size.column)} data-still={on(still)} aria-label="How it works" style={{ '--ds-stick': `${size.stick}px`, '--ds-top': `${size.top}px`, '--ds-high': `${size.high}px` } as CSSProperties}>
-      <ol className="site-steps" ref={track}>
-        {TOLD.map(([title, about], i) => (still && i !== now.step ? null : (
-          <li key={title} data-side={i % 2 ? 'end' : 'start'} data-on={on(i === now.step)} style={still ? undefined : { '--ds-long': LONG[i] / 100 } as CSSProperties}>
-            <div>
-              <h2>{title}</h2>
-              <p><Say>{about}</Say></p>
-            </div>
-          </li>
-        )))}
-      </ol>
-      <div className="site-pin">
-        <div className="site-room">
-          <div className="site-sheaf">{SHEETS.map((of, i) => <div key={of} data-gone={on(i < sheet)} style={{ zIndex: 4 - i, '--ds-under': Math.max(0, i - sheet) } as CSSProperties}><Back of={of} /></div>)}</div>
-          <div className="site-desk" ref={desk} inert aria-hidden="true" data-step={now.step} style={{ zoom: size.zoom, '--ds-ex-accent': ACCENTS[now.accent][1] } as CSSProperties}>
-            <App now={now} />
-            <div className="site-guide"><div ref={mover}><Flippy ref={flippy} /></div></div>
-          </div>
-        </div>
+    <div className="site-home-desk" ref={room} data-small={on(size.small)}>
+      <div className="site-desk" ref={desk} inert aria-hidden="true" data-step={now.step} style={{ zoom: size.zoom, '--ds-ex-accent': ACCENTS[now.accent][1] } as CSSProperties}>
+        <App now={now} />
+        <div className="site-guide"><div ref={mover}><Flippy /></div></div>
       </div>
-    </section>
+    </div>
   );
+});
+
+export function useShow(from: number, to: number, seconds: number, still: boolean, again = false, tell?: (p: number) => void) {
+  const desk = useRef<DeskHandle>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const p = useRef(from);
+  useLayoutEffect(() => {
+    if (still) return desk.current!.go(to);
+    const view = box.current!.ownerDocument.defaultView! as Window & typeof globalThis;
+    if (view.matchMedia('(prefers-reduced-motion: reduce)').matches) return desk.current!.go(to);
+    let frame = 0;
+    let last = 0;
+    const tick = (time: number) => {
+      frame = view.requestAnimationFrame(tick);
+      const past = Math.min(0.1, (time - last) / 1000);
+      last = time;
+      p.current += (past * (to - from)) / seconds;
+      if (p.current >= to) {
+        if (!again) {
+          p.current = to;
+          view.cancelAnimationFrame(frame);
+        } else if (p.current > to + (1.8 * (to - from)) / seconds) p.current = from;
+      }
+      desk.current?.go(Math.min(to, p.current));
+      tell?.(p.current);
+    };
+    const sight = new view.IntersectionObserver(([entry]) => {
+      view.cancelAnimationFrame(frame);
+      if (!entry.isIntersecting || (!again && p.current >= to)) return;
+      last = view.performance.now();
+      frame = view.requestAnimationFrame(tick);
+    }, { threshold: 0.35 });
+    sight.observe(box.current!);
+    return () => {
+      sight.disconnect();
+      view.cancelAnimationFrame(frame);
+    };
+  }, [from, to, seconds, still, again]);
+  return { desk, box, p };
 }

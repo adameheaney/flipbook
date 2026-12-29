@@ -1,7 +1,7 @@
 import { OUT, SITE } from './release.ts';
 
 export const PAGES = {
-  home: { path: '', file: 'index.html', title: 'Flipbook, a design tool your own agent works in', description: 'Ask the AI agent you already use for a screen, flip through up to four working designs, and keep the one you like. Free, with no account.' },
+  home: { path: '', file: 'index.html', title: 'Flipbook, a free workspace for your app’s design', description: 'It keeps your colors, components, screens and design rules in your project. Your own AI agent designs from them, and you pick. Free, with no account.' },
   compare: { path: 'compare/', file: 'compare/index.html', title: 'What makes Flipbook different', description: 'How Flipbook compares with Figma, Subframe, Onlook, Lovable, v0, 21st, Storybook and Claude Code.' },
   pricing: { path: 'pricing/', file: 'pricing/index.html', title: 'Flipbook pricing: $0', description: 'Four plans, and every one is $0. No card, no account and no trial.' },
   download: { path: 'download/', file: 'download/index.html', title: 'Download the Flipbook beta for Windows, Mac or Linux', description: OUT ? 'Run the installer, or give your agent a prompt and let it install Flipbook for you.' : 'Flipbook for Windows, Mac and Linux is coming soon.' },
@@ -51,7 +51,7 @@ export function headOf(id: PageId): Tag[] {
     meta({ property: 'og:image', content: picture }),
     meta({ property: 'og:image:width', content: '1200' }),
     meta({ property: 'og:image:height', content: '630' }),
-    meta({ property: 'og:image:alt', content: 'Flipbook: flip through designs your AI agent makes.' }),
+    meta({ property: 'og:image:alt', content: 'Flipbook is a free workspace for your app’s design. It lives in your project.' }),
     meta({ name: 'twitter:card', content: 'summary_large_image' }),
     { tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml', href: `${BASE}icon.svg` } },
     { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${BASE}icon.png` } },

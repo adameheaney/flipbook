@@ -77,14 +77,14 @@ test('the steps agents follow name every installer', () => {
 test('every page says that Flipbook is a beta', () => {
   for (const [id, html] of Object.entries(drawn)) {
     assert.match(html.match(/<header.*?<\/header>/s)[0], /Beta/, id);
-    assert.match(html.match(/<footer.*?<\/footer>/s)[0], /beta/, id);
+    assert.match(html.match(/<footer class="site-foot".*?<\/footer>/s)[0], /beta/, id);
   }
 });
 
-test('a page marks its own link in the header and footer', () => {
+test('a page marks its own link, which is in the footer and, except Pricing, the header', () => {
   for (const id of ['compare', 'pricing', 'download']) {
     const marked = [...drawn[id].matchAll(/<a\b[^>]*aria-current="page"[^>]*>/g)].map(([a]) => a);
-    assert.equal(marked.length, 2, id);
+    assert.equal(marked.length, id === 'pricing' ? 1 : 2, id);
     for (const a of marked) assert.ok(a.includes(`href="${BASE}${PAGES[id].path}"`), id);
   }
 });
@@ -144,7 +144,12 @@ test('the site is not published while a link does not answer', async () => {
   assert.deepEqual(await unreachable(ready, answers(asked)), [`${asked} answered 404`]);
 });
 
-test('the pattern on Home leaves one space for the words and fills the rest with whole squares', () => {
+test('Home has a first picture of its film for light and for dark', () => {
+  const pictures = [...drawn.home.matchAll(/<img\b[^>]*film\/app[^>]*>/g)].map(([a]) => a);
+  assert.deepEqual(pictures.map((a) => a.includes('data-dark')), [false, true]);
+});
+
+test('the pattern behind each page’s opening leaves one space for the words and fills the rest with whole squares', () => {
   assert.deepEqual(parts(340, 1580, 1920, 12), { from: 340, to: 1580, many: [2, 8, 2] });
   assert.deepEqual(parts(10, 380, 390, 4), { from: 0, to: 390, many: [0, 4, 0] });
 });

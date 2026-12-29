@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { parts } from './parts';
+import { parts } from '../home/parts';
 
 type Look = { ramp: [string, string, string, string]; seed: number; across: number; calm?: number; heat?: number };
 
 const NOTE = true;
-const HERO: Look = { ramp: ['#0b1426', '#24507c', '#f754bc', '#f7e6c4'], seed: 7.4, across: 12, calm: 1, heat: 0.13 };
+const LOOKS: Record<string, Look> = {
+  flippy: { ramp: ['#0b1426', '#24507c', '#f754bc', '#f7e6c4'], seed: 7.4, across: 16, calm: 1, heat: 0.12 },
+  booky: { ramp: ['#0b1426', '#1f6b52', '#5b9bf0', '#f7e6c4'], seed: 7.4, across: 16, calm: 1, heat: 0.12 },
+};
 
 const VERTEX = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }';
 const FRAGMENT = `
@@ -14,6 +17,8 @@ uniform vec2 tiles;
 uniform vec4 room;
 uniform vec3 across, down;
 uniform vec3 ramp[4];
+uniform vec3 other[4];
+uniform float turned;
 uniform float seed, time, gap, calm, heat, note, grain;
 
 float hash(vec2 p) {
@@ -38,11 +43,11 @@ float field(vec2 p) {
   vec2 q = p + bend * 1.7;
   return 0.5 + 0.95 * noise(q + drift * 0.6) + 0.32 * noise(q * 2.1 - drift);
 }
-vec3 tone(float t) {
+vec3 tone(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
   t = clamp(t, 0.0, 1.0);
-  vec3 c = mix(ramp[0], ramp[1], smoothstep(0.0, 0.36, t));
-  c = mix(c, ramp[2], smoothstep(0.34, 0.66, t));
-  return mix(c, ramp[3], smoothstep(0.66, 0.92, t));
+  vec3 mixed = mix(a, b, smoothstep(0.0, 0.36, t));
+  mixed = mix(mixed, c, smoothstep(0.34, 0.66, t));
+  return mix(mixed, d, smoothstep(0.66, 0.92, t));
 }
 float band(float i, vec3 many) {
   return step(many.x, i) + step(many.x + many.y, i) + step(many.x + many.y + many.z, i);
@@ -91,19 +96,22 @@ void main() {
   float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - turn;
   if (note > 0.5) edge = max(edge, (from.x - from.y - (half_.x + half_.y) + fold) * 0.7071);
 
-  vec2 flat_ = px / size.y * 1.35 + seed * 11.0;
+  vec2 flat_ = px / size.x * 1.95 + seed * 11.0;
   if (note > 0.5) flat_ += (hash(corner + seed) - 0.5) * 0.16;
   float t = field(flat_) + heat;
-  vec2 far = (px / size - vec2(0.5, 0.47)) / vec2(size.x > size.y ? 0.36 : 0.62, size.x > size.y ? 0.25 : 0.2);
+  vec2 far = (px - (room.xy + room.zw) * 0.5) / ((room.zw - room.xy) * vec2(0.62, 0.66));
   t = mix(t, min(t, 0.2) * 0.8, calm * exp(-pow(dot(far, far), 1.5) * 0.55));
-  vec3 color = tone(t);
+  vec2 start = vec2(room.x + (room.z - room.x) * 0.14, (room.y + room.w) * 0.5);
+  float away = distance(inside ? px : mid, start) / size.x;
+  float over = smoothstep(0.0, 1.0, clamp((turned * 1.45 - away) / 0.45, 0.0, 1.0));
+  vec3 color = mix(tone(t, ramp[0], ramp[1], ramp[2], ramp[3]), tone(t, other[0], other[1], other[2], other[3]), over);
   color *= mix(0.8, 1.0, smoothstep(0.0, min(min(half_.x, half_.y), min(cell.x, cell.y)) * 0.32, -edge));
   color += (hash(gl_FragCoord.xy + 0.5) - 0.5) * grain;
   vec3 seam = ramp[0] * 0.35;
   gl_FragColor = vec4(mix(color, seam, smoothstep(-0.75, 0.75, edge)), 1.0);
 }`;
 
-const NAMES = ['size', 'tiles', 'room', 'across', 'down', 'ramp', 'seed', 'time', 'gap', 'calm', 'heat', 'note', 'grain'] as const;
+const NAMES = ['size', 'tiles', 'room', 'across', 'down', 'ramp', 'other', 'turned', 'seed', 'time', 'gap', 'calm', 'heat', 'note', 'grain'] as const;
 type Press = { sheet: HTMLCanvasElement; gl: WebGLRenderingContext; at: Record<(typeof NAMES)[number], WebGLUniformLocation | null> };
 let press: Press | null = null;
 
@@ -136,7 +144,7 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 
 type Words = [number, number, number, number];
 
-function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number, words: Words) {
+function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number, words: Words, turned: number) {
   const on = start(onto.ownerDocument);
   if (!on) return;
   const { sheet, gl, at } = on;
@@ -144,7 +152,7 @@ function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number,
   if (sheet.width < w) sheet.width = w;
   if (sheet.height < h) sheet.height = h;
   gl.viewport(0, 0, w, h);
-  const cols = even(w > h ? look.across : 4);
+  const cols = even(w / scale > 700 ? look.across : 8);
   gl.uniform2f(at.size, w, h);
   const rows = even((cols * h) / w);
   const [left, top, right, bottom] = words.map((n) => n * scale);
@@ -154,7 +162,9 @@ function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number,
   gl.uniform4f(at.room, x.from, y.from, x.to, y.to);
   gl.uniform3fv(at.across, x.many);
   gl.uniform3fv(at.down, y.many);
-  gl.uniform3fv(at.ramp, look.ramp.flatMap(rgb));
+  gl.uniform3fv(at.ramp, LOOKS.flippy.ramp.flatMap(rgb));
+  gl.uniform3fv(at.other, LOOKS.booky.ramp.flatMap(rgb));
+  gl.uniform1f(at.turned, turned);
   gl.uniform1f(at.seed, look.seed);
   gl.uniform1f(at.time, time);
   gl.uniform1f(at.gap, Math.max(2, Math.min(6, w / scale / 160)) * scale);
@@ -166,40 +176,45 @@ function print(onto: HTMLCanvasElement, look: Look, scale: number, time: number,
   onto.getContext('2d')!.drawImage(sheet, 0, sheet.height - h, w, h, 0, 0, w, h);
 }
 
-export function Paint() {
+export function Tiles({ front }: { front: string }) {
+  const goal = useRef(0);
+  goal.current = front === 'booky' ? 1 : 0;
+  const snap = useRef(() => {});
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const el = canvas.current!;
     const view = el.ownerDocument.defaultView! as Window & typeof globalThis;
-    const look = HERO;
     const quiet = view.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let time = 0;
+    let turned = goal.current;
     let last = 0;
     let seen = false;
     let scale = 1;
     let words: Words = [0, 0, 0, 0];
-    const [title, under] = el.parentElement!.querySelectorAll<HTMLElement>('h1, h1 + p');
+    const note = el.parentElement!.querySelector<HTMLElement>('[data-words]')!;
     const fit = () => {
       const [w, h] = [el.clientWidth, el.clientHeight];
       if (!w || !h) return;
       scale = Math.min(1.5, view.devicePixelRatio || 1);
-      words = [
-        Math.min(title.offsetLeft, under.offsetLeft),
-        title.offsetTop,
-        Math.max(title.offsetLeft + title.offsetWidth, under.offsetLeft + under.offsetWidth),
-        under.offsetTop + under.offsetHeight,
-      ];
+      words = [note.offsetLeft, note.offsetTop, note.offsetLeft + note.offsetWidth, note.offsetTop + note.offsetHeight];
       el.width = Math.round(w * scale);
       el.height = Math.round(h * scale);
-      print(el, look, scale, time, words);
+      print(el, LOOKS.flippy, scale, time, words, turned);
     };
     const tick = (now: number) => {
       frame = view.requestAnimationFrame(tick);
       if (now - last < 32) return;
-      time += Math.min(0.1, (now - last) / 1000) * 0.12;
+      const past = Math.min(0.1, (now - last) / 1000);
+      time += past * 0.12;
+      turned += Math.max(-past / 1.3, Math.min(past / 1.3, goal.current - turned));
       last = now;
-      print(el, look, scale, time, words);
+      print(el, LOOKS.flippy, scale, time, words, turned);
+    };
+    snap.current = () => {
+      if (!quiet.matches) return;
+      turned = goal.current;
+      fit();
     };
     const run = () => {
       view.cancelAnimationFrame(frame);
@@ -210,7 +225,7 @@ export function Paint() {
       seen = entry.isIntersecting;
       run();
     });
-    [el, title, under].forEach((box) => sizes.observe(box));
+    [el, note].forEach((box) => sizes.observe(box));
     sight.observe(el);
     quiet.addEventListener('change', run);
     return () => {
@@ -220,5 +235,6 @@ export function Paint() {
       view.cancelAnimationFrame(frame);
     };
   }, []);
+  useEffect(() => snap.current(), [front]);
   return <canvas className="site-paint" ref={canvas} aria-hidden="true" />;
 }

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import * as S from '../store.js';
-import { lintFiles, lintBatch } from './lint.js';
+import { ruleFindings, lintBatch } from './lint.js';
 
 const words = (re) => (text) => re.test(text);
 const all = (...tests) => (text) => tests.every((t) => t(text));
@@ -83,7 +83,7 @@ export function rulesOn(kind, name, runId) {
   if (!rules.length) return {};
   return lintBatch(() => {
     const out = {};
-    const inputs = (code, spec, rendered) => ({ kind, spec, lint: lintFiles(code, { kind, name }), rendered });
+    const inputs = (code, spec, rendered) => ({ kind, spec, lint: ruleFindings(code, kind, name), rendered });
     const art = S.listArtifacts().find((a) => a.kind === kind && a.name === name);
     if (art?.hasCode) {
       const code = S.readCode(S.artifactDir(kind, name));
@@ -112,7 +112,7 @@ function effectsOfRules() {
     const key = `${art.kind}/${art.name}`;
     if (!cache.has(key)) {
       const code = S.readCode(S.artifactDir(art.kind, art.name));
-      cache.set(key, { kind: art.kind, spec: art.spec, lint: lintFiles(code, { kind: art.kind, name: art.name }), rendered: renderedFindings(art, code) });
+      cache.set(key, { kind: art.kind, spec: art.spec, lint: ruleFindings(code, art.kind, art.name), rendered: renderedFindings(art, code) });
     }
     return cache.get(key);
   };

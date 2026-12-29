@@ -131,6 +131,36 @@ describe('what each rule did', () => {
   });
 });
 
+describe('what a rule check looks for', () => {
+  test('only the pattern of each rule: nothing else of the linter runs', () => {
+    resetRoot();
+    put('standards.json', [{ id: 'motion', title: 'Motion uses tokens', rule: 'No raw durations.', scope: 'all', check: { pattern: '\\d+ms' } }]);
+    for (const [name, css] of [['Chip', '.ds-chip { transition: color 200ms; color: var(--color-nope); }\n'], ['Tag', '.ds-tag { color: red; }\n']]) {
+      S.createArtifact('component', name);
+      put(`components/${name}/${name}.css`, css);
+      put(`components/${name}/${name}.tsx`, `import './${name}.css';\nimport { Gone } from "@ds/Gone/Gone";\nexport const ${name} = () => <Gone />;\n`);
+      S.markReviewed('component', name);
+    }
+    const real = fs.existsSync;
+    let asked = 0;
+    fs.existsSync = (file) => {
+      if (String(file).endsWith('Gone.tsx')) asked++;
+      return real(file);
+    };
+    let fx;
+    let on;
+    try {
+      fx = ruleEffects();
+      on = rulesOn('component', 'Chip', '').now;
+    } finally {
+      fs.existsSync = real;
+    }
+    assert.deepEqual(fx.motion.results[0].failing, [{ kind: 'component', name: 'Chip', texts: ['Breaks the rule "Motion uses tokens": 200ms'] }]);
+    assert.deepEqual(on[0].found.map((f) => f.text), ['Breaks the rule "Motion uses tokens": 200ms']);
+    assert.equal(asked, 0);
+  });
+});
+
 describe('the rules of one design', () => {
   const RULES = [
     { id: 'motion', title: 'Motion uses tokens', rule: 'No raw durations.', scope: 'all', check: { pattern: '\\d+ms' } },

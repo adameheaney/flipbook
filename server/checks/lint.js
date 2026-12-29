@@ -174,7 +174,7 @@ function scanRule(pattern, text, [timeout, ...longer] = RULE_TIMEOUTS_MS) {
   }
 }
 
-function ruleFindings(files, kind, name, standards = getStandards()) {
+export function ruleFindings(files, kind, name, standards = getStandards()) {
   const out = [];
   for (const r of standards) {
     if (!r?.check?.pattern || !inScope(kind, name)(r) || (ruleItems(r).length && !name)) continue;

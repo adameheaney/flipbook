@@ -15,6 +15,7 @@ const TRIAL = args.includes('--trial');
 const INSTALLER = args.includes('--installer');
 const OUT = path.resolve(args.find((arg) => !arg.startsWith('--')) ?? path.join(HERE, TRIAL ? 'dist/trial' : 'dist'));
 const DEV_ONLY = /[\\/]server[\\/](?:viteFlipbook\.js|workspacePlugin\.js|[^\\/]+\.d\.ts)$/;
+const NEVER_READ = /\.(?:map|d\.[cm]?ts|flow|wasm)$/;
 const MAC = process.platform === 'darwin';
 const PROGRAM = process.platform === 'linux' ? 'flipbook' : 'Flipbook';
 const FILES = ['dist', 'server', 'bin', 'scripts/start.mjs', 'scripts/flipbook-mcp.mjs', 'src/lucideCore.ts', 'docs/file-formats.md', 'package-lock.json', 'desktop/main.js', 'desktop/server.js', 'desktop/place.js', 'desktop/shoot.js', 'desktop/differ.js', 'desktop/sheets.js', 'desktop/windowPlace.js', 'desktop/opening.js', 'desktop/coverOrder.js', 'desktop/appMenu.js', 'desktop/appLinks.js', 'desktop/start.html', 'desktop/zoom.js', 'desktop/stuck.js', 'desktop/update.js', 'desktop/signed.js', 'desktop/news.js', 'desktop/keys.js', 'desktop/saved.js', 'desktop/flipbook-connector.mjs', 'desktop/icon.png', 'desktop/trial'];
@@ -31,7 +32,7 @@ try {
   const { scripts: _scripts, ...manifest } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   fs.writeFileSync(path.join(stage, 'package.json'), `${JSON.stringify({ ...manifest, productName: 'Flipbook', main: 'desktop/main.js' }, null, 2)}\n`);
   execFileSync('npm ci --omit=dev --ignore-scripts --no-audit --no-fund', { cwd: stage, stdio: 'inherit', shell: true });
-  for (const file of fs.readdirSync(path.join(stage, 'node_modules'), { recursive: true })) if (file.endsWith('.map')) fs.rmSync(path.join(stage, 'node_modules', file));
+  for (const file of fs.readdirSync(path.join(stage, 'node_modules'), { recursive: true })) if (NEVER_READ.test(file)) fs.rmSync(path.join(stage, 'node_modules', file));
   const [at] = await packager({ dir: stage, name: 'Flipbook', out: OUT, overwrite: true, prune: false, asar: true, extraResource: [path.join(ROOT, 'LICENSE.md')], executableName: PROGRAM, icon: path.join(HERE, MAC ? 'icon.icns' : 'icon.ico'), appCopyright: 'Copyright 2026 Adam Heaney', appCategoryType: 'public.app-category.developer-tools', appBundleId: 'app.flipbook.desktop', electronVersion: devDependencies.electron });
   await flipFuses(path.join(at, MAC ? 'Flipbook.app' : process.platform === 'win32' ? 'Flipbook.exe' : PROGRAM), { version: FuseVersion.V1, resetAdHocDarwinSignature: MAC, [FuseV1Options.EnableNodeCliInspectArguments]: false, [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false });
   if (process.platform === 'linux') fs.chmodSync(at, 0o755);

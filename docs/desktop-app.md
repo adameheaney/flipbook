@@ -113,9 +113,11 @@ The app itself goes online only to ask GitHub whether a newer version is out ([U
 
 ## What the package leaves out
 
-`npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses and the packages' source maps, and the packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs Flipbook's program as plain Node.
+`npm run pack` leaves out the checks in `desktop/trial/`, the files only the dev server uses, and what no running program reads in the packages: source maps, type declarations and the parser's WebAssembly copy (`NEVER_READ` in `desktop/pack.mjs`). The packaged app has no dev tools. It also turns off Electron's debugging: `--inspect` and `NODE_OPTIONS` by Electron's fuses (`desktop/pack.mjs`), and `--remote-debugging-port` when the app starts (`desktop/main.js`). One switch stays on, because the connector needs it: `ELECTRON_RUN_AS_NODE` runs Flipbook's program as plain Node.
 
 Packing also joins the server's modules into a few files (`desktop/bundleServer.mjs`), so the packaged app starts sooner. The modules stay in the app as they are too: the connector, the workers and the compiler's cache read them. `npm start` in `desktop/` runs the modules themselves.
+
+The server also keeps its own code compiled, in `cache/code` in the config folder, written five seconds after a start, so the next start is sooner. It is used only while the code it came from is unchanged, what a version with another Electron kept is deleted, and it can be deleted at any time while the app is closed.
 
 ## The files
 

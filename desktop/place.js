@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -24,6 +25,13 @@ export function whyNotOpened({ code, error }, pipe) {
   if (code === 'EADDRINUSE') return 'Another copy of Flipbook is still closing, or another program uses its connection. Wait a moment and try again.';
   if (code === 'EINVAL') return `The path of its config folder is too long for this system: ${path.dirname(pipe)}. Set FLIPBOOK_CONFIG_DIR to a shorter one.`;
   return error;
+}
+
+export const codeFolder = (env = process.env) => path.join(configHome(env), 'cache', 'code');
+
+export function dropOldCode(now, folder = codeFolder()) {
+  if (!now || path.dirname(now) !== folder) return;
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) if (entry.isDirectory() && entry.name !== path.basename(now)) fs.rmSync(path.join(folder, entry.name), { recursive: true, force: true });
 }
 
 export const greetingFile = (env = process.env) => path.join(configHome(env), 'mcp-greeting.json');

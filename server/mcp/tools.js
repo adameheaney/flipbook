@@ -12,6 +12,7 @@ import { openFor } from './agentWorkspace.js';
 import { findComponent, libraryTool } from './library.js';
 import { startRound, writeVariant, approve, SCREENS, open } from './rounds.js';
 import { guide } from './guide.js';
+import { FLOW_TOOL } from './flows.js';
 import { str, KIND, ROUND_KIND, NAME, RUN, VARIANT, ok, fail } from './kit.js';
 import { overview } from './overview.js';
 import { scannedHere } from '../app/library.js';
@@ -259,10 +260,11 @@ export const TOOLS = [
   {
     name: 'flipbook_open',
     title: 'Open in Flipbook',
-    description: "Show an item (kind and name), a round (runId) or a screen in the person's Flipbook.",
-    inputSchema: { type: 'object', properties: { kind: KIND, name: NAME, runId: RUN, screen: { type: 'string', enum: SCREENS } } },
+    description: "Show an item (kind and name), a round (runId), a flow or a screen in the person's Flipbook.",
+    inputSchema: { type: 'object', properties: { kind: KIND, name: NAME, runId: RUN, flow: str('The id of a flow.'), screen: { type: 'string', enum: SCREENS } } },
     run: open,
   },
+  FLOW_TOOL,
   ...HOUSEKEEPING_TOOLS,
 ];
 

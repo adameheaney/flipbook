@@ -68,3 +68,5 @@ export { default as Undo2 } from 'lucide-react/icons/undo-2';
 export { default as Users } from 'lucide-react/icons/users';
 export { default as WholeWord } from 'lucide-react/icons/whole-word';
 export { default as X } from 'lucide-react/icons/x';
+export { default as Play } from 'lucide-react/icons/play';
+export { default as Eraser } from 'lucide-react/icons/eraser';

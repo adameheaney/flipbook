@@ -5,12 +5,16 @@ const LEAVES = new Set(['assign', 'replace', 'reload']);
 
 export function frameLocation(win: Window): Location {
   const real = win.location;
+  const lead = (to: unknown) => (win as Window & { __flipbookLead?: (to: string) => void }).__flipbookLead?.(String(to));
   const stopped = (to: unknown) => void blockedCalls.push({ kind: 'navigation', method: 'GET', url: String(to) });
   const hashOf = (to: unknown) => (/^#/.test(String(to)) ? String(to) : null);
   const go = (to: unknown) => {
     const hash = hashOf(to);
     if (hash !== null) real.hash = hash;
-    else stopped(to);
+    else {
+      stopped(to);
+      lead(to);
+    }
   };
   return new Proxy({} as Location, {
     get: (_, key) => {

@@ -12,6 +12,7 @@ import { recommendSaid } from '../rounds/recommend.js';
 import { designGuide } from '../rounds/designGuide.js';
 import { appState } from '../app/guide.js';
 import { libraryLine } from './library.js';
+import { flowsSummary } from './flows.js';
 import { flipbookOrigin, viewUrl } from './kit.js';
 import { inApp } from '../host.js';
 import { picksWithContext, withTuning, tunedWithContext } from './selection.js';
@@ -109,6 +110,7 @@ export function overview() {
     health: health(artifacts),
     views: inApp() ? { how: VIEW_IN_APP } : { item: `${origin}/view/<components|scenes|shells>/<Name>`, variant: `${origin}/view/<components|scenes|shells>/<Name>/round/<runId>/<variant>`, about: VIEW_ABOUT },
     items: itemsSummary(artifacts),
+    ...flowsSummary(),
     tokens: tokensSummary(),
     rules: S.getStandards().map((r) => ({ id: r.id, title: r.title, ...(r.scope && r.scope !== 'all' ? { scope: r.scope } : {}), level: S.ruleLevel(r), ...(S.ruleItems(r).length ? { items: S.ruleItems(r) } : {}) })),
     product: productSummary(),

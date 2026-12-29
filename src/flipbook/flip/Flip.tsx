@@ -46,6 +46,7 @@ import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemCheck
 import { FoundList, FoundMenu } from './FoundList';
 import type { Paper } from './look';
 import { goingSaid } from './going';
+import { TrustNotice, trust, trusted } from './trust';
 import { InScenes } from './InScenes';
 import { RoundMenu } from './RoundMenu';
 import { Share } from './Share';
@@ -60,14 +61,6 @@ import { useAside, useRoundActions, useSpecs } from './useRound';
 import { Change } from './Change';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
-const TRUST = 'studio.trustNotice';
-const trusted = () => {
-  try {
-    return localStorage.getItem(TRUST) === 'seen';
-  } catch {
-    return false;
-  }
-};
 const PICK_REST = 260;
 const NO_TUNES = {};
 
@@ -465,22 +458,14 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
           <Button onClick={() => setAsking(false)}>Not now</Button>
           <Button look="approve" icon={Check} onClick={() => {
             const { card: c, first, late } = ask!;
-            try {
-              if (first) localStorage.setItem(TRUST, 'seen');
-            } catch {
-            }
+            if (first) trust();
             setAsking(false);
             void act.approve(c, tuning(c).values, late);
           }}>{ask?.late ? 'Use this instead' : 'Approve'}</Button>
         </>
       }>
         {ask?.goes && <p>{ask.goes} The design you have now stays as an earlier version, with its examples.</p>}
-        {ask?.first && (
-          <>
-            <p>Flipbook runs the code your agent writes on this computer, kept apart from Flipbook and your files. It can still load pictures and fonts from the web. Use agents and workspaces you trust.</p>
-            <p>It already ran here when the designs were drawn. Approving puts it into your design system. You’re told this once.</p>
-          </>
-        )}
+        {ask?.first && <TrustNotice />}
       </Dialog>
     </>
   );

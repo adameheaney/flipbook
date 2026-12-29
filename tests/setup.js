@@ -49,7 +49,7 @@ export const STANDARDS = [
 ];
 
 export function resetRoot() {
-  for (const d of ['components', 'pages', 'shells', 'runs']) fs.rmSync(path.join(ROOT, d), { recursive: true, force: true });
+  for (const d of ['components', 'pages', 'shells', 'runs', 'flows']) fs.rmSync(path.join(ROOT, d), { recursive: true, force: true });
   for (const d of ['components', 'pages', 'shells', 'runs']) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
   put('tokens.json', TOKENS);
   put('standards.json', STANDARDS);

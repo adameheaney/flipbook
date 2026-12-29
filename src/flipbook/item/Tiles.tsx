@@ -1,23 +1,12 @@
 import { memo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Artifact, Run } from '../../types';
-import { cardsOf, examplesOf, firstCard, nowCard, type Card } from '../flip/cards';
+import { examplesOf } from '../flip/cards';
 import { Thumb } from '../flip/Design';
-import { shellPreviewKey, shellsStamp } from '../../shells';
-import { itemDrawKey } from '../../tokenShowcase';
 import { addressOf, itemPlace } from '../shell/address';
 import { useLive, useTools } from '../shell/context';
 import { spoken, waitingRounds } from '../shell/places';
+import { faceOf } from './face';
 import { StageChip } from './StageChip';
-
-const EMPTY: Card = { id: '', tag: '', name: '', idea: '', state: 'cut', dir: '', mark: '', away: '', error: '' };
-
-function faceOf(a: Artifact, run: Run | undefined, artifacts: Artifact[]): Card {
-  const now = nowCard(a);
-  if (now) return { ...now, mark: itemDrawKey(a.spec, shellPreviewKey(a.spec, artifacts, a.kind)) };
-  const cards = cardsOf(run, a);
-  const card = cards.find((c) => c.id === firstCard(cards, run));
-  return card ? { ...card, mark: `${card.mark}-${shellsStamp(artifacts, a)}` } : EMPTY;
-}
 
 type TileProps = { a: Artifact; run?: Run; artifacts: Artifact[]; tokens: string; paper: 'light' | 'dark'; current: boolean; open: () => void };
 

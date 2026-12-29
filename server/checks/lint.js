@@ -212,7 +212,7 @@ export function exportsOf(tsx) {
 
 const withoutCodeComments = (tsx) => tsx.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`)|\/\*[\s\S]*?\*\/|(?<![:"'`])\/\/[^\n]*/g, '$1');
 
-const OWN_IMPORT = /^(?:@tokens|@ds\/.+|\.\/[^/]+)$/;
+const OWN_IMPORT = /^(?:@tokens|@flow|@ds\/.+|\.\/[^/]+)$/;
 const inTheApp = (spec, root) => {
   const app = spec.startsWith(APP_PREFIX) ? repoRoot() : null;
   return Boolean(app && appTarget(spec.split('?')[0], { app, root, setup: {} }));
@@ -230,7 +230,7 @@ export function importFinding(file, from, root = getRoot()) {
   if (name && installedPackage(from.toLowerCase(), root)) return { file, rule: 'missing-package', text: `the package "${from}" is not installed, so this cannot render. Package names are case-sensitive: did you mean "${from.toLowerCase()}"?` };
   if (isBuiltinName(from) && !(name && isInstalled(name, root))) return { file, rule: 'missing-package', text: `"${from}" is a Node.js module, which a browser does not have, so this cannot render. Do without it, or install a browser package that offers what it gives` };
   if (name) return { file, rule: 'missing-package', text: `the package "${from}" is not installed, so this cannot render: add it to the workspace's package.json and run npm install in the workspace folder` };
-  return { file, rule: 'disallowed-import', text: `"${from}" is not something a design can import: it may import packages installed in the workspace or shipped with Flipbook, approved components from "@ds/<Name>/<Name>", "@tokens" and its own files with "./"${repoRoot() ? ', and the connected app\'s own files as "@app/<path>"' : ''}` };
+  return { file, rule: 'disallowed-import', text: `"${from}" is not something a design can import: it may import packages installed in the workspace or shipped with Flipbook, approved components from "@ds/<Name>/<Name>", "@tokens", "@flow" and its own files with "./"${repoRoot() ? ', and the connected app\'s own files as "@app/<path>"' : ''}` };
 }
 
 const baseName = (f) => f.split(/[\\/]/).pop();

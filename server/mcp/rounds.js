@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
+import { getFlow } from '../flows.js';
 import { atomically } from '../history/history.js';
 import { handOver } from '../app/guide.js';
 import { appStart, startRun, startTokens, finishAgentVariant, compileWritten, agentBase, setRecommend } from '../rounds/generate.js';
@@ -346,12 +347,13 @@ export async function open(args) {
   if (args.screen && !SCREENS.includes(String(args.screen))) return fail('screen is one of home, tokens or rules.');
   const run = args.runId ? S.getRun(S.checkRunId(String(args.runId))) : null;
   if (run) target = run.kind === 'tokens' ? { screen: 'tokens', round: run.id } : { kind: run.kind, name: run.name, round: run.id };
+  else if (args.flow) target = { flow: getFlow(String(args.flow)).id };
   else if (args.screen) target = { screen: String(args.screen) };
   else if (args.kind && args.name) target = { kind: kindOf(args.kind), name: S.checkName(String(args.name)) };
-  else return fail('Say what to open: kind and name for an item, runId for a round, or screen ("home", "tokens", "rules").');
-  const there = (now) => Boolean(now) && (target.screen ? now.screen === target.screen && (!target.round || now.round === target.round) : now.kind === target.kind && now.name === target.name);
+  else return fail('Say what to open: kind and name for an item, runId for a round, flow for a flow, or screen ("home", "tokens", "rules").');
+  const there = (now) => Boolean(now) && (target.flow ? now.flow === target.flow : target.screen ? now.screen === target.screen && (!target.round || now.round === target.round) : now.kind === target.kind && now.name === target.name);
   const { tabs, shown } = await openInAppConfirmed(target, there);
-  const views = run?.kind === 'tokens' ? roundViews(run) : target.screen ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
+  const views = run?.kind === 'tokens' ? roundViews(run) : target.screen || target.flow ? [] : target.round ? roundViews(S.getRun(target.round)) : itemViews(target);
   const view = views.length ? `\nIts own page${views.length > 1 ? 's' : ''}, to see it yourself: ${views.join(' ')}` : '';
   if (!tabs) return ok(`${notOpen()}. Ask the person to ${openFlipbook()}.${view}`);
   return ok(`${shown ? 'It is showing in Flipbook.' : `Asked ${inApp() ? 'Flipbook to show it, but it did not report' : `${tabs} Flipbook tab(s) to show it, but none reported`} getting there within a few seconds. The person may need to ${reloadIt()}.`}${view}`);

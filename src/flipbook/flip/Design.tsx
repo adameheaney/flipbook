@@ -7,7 +7,7 @@ import { useTools } from '../shell/context';
 import { Sheets, Torn } from '../shell/States';
 import { Preview } from '../../preview/Preview';
 import { designIn } from '../../designs/client';
-import type { Kind } from '../../types';
+import type { KeptValue, Kind } from '../../types';
 import type { Played } from '../item/play';
 import { sameThumb, type Ask, type Card, type ThumbCard } from './cards';
 import { cutOff, growIn, nextWide, zoomToFit, type Wide } from './fitting';
@@ -60,12 +60,12 @@ export function useNear(early = false) {
   return { box, near, seen, tall, blank };
 }
 
-export type ThumbProps = Omit<Drawn, 'card' | 'played'> & { card: ThumbCard; spot?: string; part?: string };
+export type ThumbProps = Omit<Drawn, 'card' | 'played'> & { card: ThumbCard; spot?: string; part?: string; width?: number; remembers?: Record<string, KeptValue> };
 
 export const Thumb = memo(function Thumb(p: ThumbProps) {
   const { failures } = useTools();
   const { box, near, seen, blank } = useNear(true);
-  const { card, kind, name, example, paper, spot, part, vars } = p;
+  const { card, kind, name, example, paper, spot, part, vars, width, remembers } = p;
   const unloaded = useFailure(card.dir);
   const crashed = useCrashes(card.dir).has(example);
   const failed = unloaded || crashed;
@@ -102,7 +102,7 @@ export const Thumb = memo(function Thumb(p: ThumbProps) {
             layersOf(now).map((version) => (
               <div key={`${place}|${version}`} className="fb-thumb-layer">
                 <Preview
-                  dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} frameWidth={wide ? DEFAULT_DEVICE : undefined}
+                  dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} remembers={remembers} frameWidth={width ?? (wide ? DEFAULT_DEVICE : undefined)}
                   onWait={(on) => {
                     if (!on) setUp(true);
                     setLayers((l) => layerWaits(l, place, version, on));

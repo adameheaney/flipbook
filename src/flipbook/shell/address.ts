@@ -1,5 +1,5 @@
 export type Room = 'activity' | 'scenes' | 'system' | 'direction' | 'help' | 'settings';
-export type Place = { room: Room; tab: string; item: string; round: string; version: string };
+export type Place = { room: Room; tab: string; item: string; round: string; version: string; flow: string };
 
 export const TABS: Record<Room, string[]> = {
   activity: [],
@@ -14,7 +14,7 @@ const isRoom = (x: string): x is Room => Object.hasOwn(TABS, x);
 const designs = (room: Room, tab: string) => room === 'scenes' || (room === 'system' && tab !== 'tokens');
 
 export const COMPARE = 'design';
-export const placeOf = (room: Room, more: Partial<Place> = {}): Place => ({ room, tab: TABS[room][0] ?? '', item: '', round: '', version: '', ...more });
+export const placeOf = (room: Room, more: Partial<Place> = {}): Place => ({ room, tab: TABS[room][0] ?? '', item: '', round: '', version: '', flow: '', ...more });
 
 const decode = (s: string) => {
   try {
@@ -23,9 +23,11 @@ const decode = (s: string) => {
     return s;
   }
 };
+const FLOW = 'flow';
 const partsOf = (hash: string) => hash.replace(/^#?\/?/, '').split('?')[0].split('/').map(decode).filter(Boolean);
 
 export function addressOf(p: Place): string {
+  if (p.flow) return `#/scenes/${FLOW}/${encodeURIComponent(p.flow)}`;
   const parts: string[] = [p.room];
   if (TABS[p.room].length && (p.tab !== TABS[p.room][0] || p.item || p.round || p.version)) parts.push(p.tab);
   if (p.item) parts.push(p.item);
@@ -42,6 +44,7 @@ export function parsePlace(hash: string): { place: Place; unknown: string } {
   if (!room) return { place: placeOf('activity'), unknown: '' };
   if (!isRoom(room)) return { place: placeOf('activity'), unknown: said };
   if (room === 'activity') return { place: placeOf(room, { round: rest[0] ?? '' }), unknown: rest.length > 1 ? said : '' };
+  if (room === 'scenes' && rest[0] === FLOW) return rest[1] ? { place: placeOf(room, { flow: rest[1] }), unknown: rest.length > 2 ? said : '' } : { place: placeOf(room), unknown: said };
   let tab = '';
   if (TABS[room].length && rest.length) {
     tab = rest.shift()!;
@@ -76,7 +79,7 @@ export function fromToday(hash: string): Place | null {
   return null;
 }
 
-type Target = { kind?: unknown; name?: unknown; round?: unknown; screen?: unknown };
+type Target = { kind?: unknown; name?: unknown; round?: unknown; screen?: unknown; flow?: unknown };
 const str = (x: unknown) => (typeof x === 'string' ? x : '');
 export const itemPlace = (kind: string, name: string, round = '') =>
   kind === 'page' || kind === 'scene' ? placeOf('scenes', { item: name, round }) : kind === 'component' || kind === 'shell' ? placeOf('system', { tab: `${kind}s`, item: name, round }) : null;
@@ -85,6 +88,7 @@ export function placeOfTarget(target: unknown): Place | null {
   if (!target || typeof target !== 'object') return null;
   const t = target as Target;
   const round = /^[\w-]{1,40}$/.test(str(t.round)) ? str(t.round) : '';
+  if (/^[a-z0-9][a-z0-9-]{0,40}$/.test(str(t.flow))) return placeOf('scenes', { flow: str(t.flow) });
   if (typeof t.screen === 'string') {
     if (t.screen === 'tokens') return placeOf('system', { tab: 'tokens', round });
     if (t.screen === 'rules') return placeOf('direction', { tab: 'rules' });
@@ -97,10 +101,11 @@ export function placeOfTarget(target: unknown): Place | null {
 export const placeOfRound = (run: { id: string; kind: string; name: string }): Place => (run.kind === 'tokens' ? placeOf('system', { tab: 'tokens', round: run.id }) : itemPlace(run.kind, run.name, run.id) ?? placeOf('activity', { round: run.id }));
 
 const SCREENS: Record<string, string> = { 'direction/product': 'product', 'direction/brief': 'product', 'direction/rules': 'rules', 'direction/mood': 'board', 'system/tokens': 'tokens', 'system/components': 'components', 'system/shells': 'shells' };
-export type Told = { kind: string; name: string; round?: string } | { screen: string; round?: string };
+export type Told = { kind: string; name: string; round?: string } | { screen: string; round?: string } | { flow: string };
 
 export function toldOf(p: Place, run?: { id: string; kind: string; name: string }): Told {
   if (p.room === 'activity') return !run ? { screen: 'home' } : run.kind === 'tokens' ? { screen: 'tokens', round: run.id } : { kind: run.kind, name: run.name, round: run.id };
+  if (p.flow) return { flow: p.flow };
   const round = p.round ? { round: p.round } : {};
   if (p.item && p.room === 'scenes') return { kind: 'page', name: p.item, ...round };
   if (p.item && designs(p.room, p.tab)) return { kind: p.tab.slice(0, -1), name: p.item, ...round };

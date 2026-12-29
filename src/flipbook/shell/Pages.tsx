@@ -12,6 +12,7 @@ import { ExploreRules } from '../direction/ExploreRules';
 import { MoodPage } from '../direction/MoodPage';
 import { RulesPage } from '../direction/RulesPage';
 import { Flip } from '../flip/Flip';
+import { FlowPage } from '../flow/FlowPage';
 import { roundPlace } from '../item/history';
 import type { Run } from '../../types';
 import { HelpPage, type HelpTab } from '../help/Help';
@@ -52,7 +53,7 @@ function LookFirst({ kind }: { kind: 'tokens' | Exclude<FirstKind, 'activity'> }
 }
 
 export const Main = memo(function Main({ shown, onList }: { shown: Shown; onList?: () => void }) {
-  const { place, run, artifact, lost, empty } = shown;
+  const { place, run, artifact, flow, lost, empty } = shown;
   const { runs, project } = useLive();
   const begin = useBegin();
   useBackToPicks(shown, runs);
@@ -67,6 +68,7 @@ export const Main = memo(function Main({ shown, onList }: { shown: Shown; onList
   if (needs && place.room === 'scenes') return <LookFirst kind="scenes" />;
   if (needs && place.room === 'system' && !place.round) return <LookFirst kind={place.tab as 'components' | 'shells' | 'tokens'} />;
   if (empty && place.room === 'activity' && project!.artifacts.length) return firstStep(project!, runs) ? <FirstAsk kind="activity" linked /> : <CaughtUp onList={onList} />;
+  if (flow) return <FlowPage flow={flow} onList={onList} />;
   if (empty) return <FirstAsk kind={(place.tab || place.room) as FirstKind} />;
   if (artifact || (run && run.kind !== 'tokens')) return <Flip key={artifact ? `${artifact.kind}/${artifact.name}` : `${run!.kind}/${run!.name}`} place={place} run={run ?? roundAt(shown, runs)} artifact={artifact} onList={onList} />;
   if (run || (place.tab === 'tokens' && place.round)) return <TokenRoundPage key={place.round} place={place} run={run ?? runs.find((r) => r.id === place.round && r.kind === 'tokens')} onList={onList} />;

@@ -85,7 +85,8 @@ export function NextPath({ path, params, children }) {
   return createElement(Place.Provider, { value }, children);
 }
 const nothing = () => {};
-const router = { push: nothing, replace: nothing, prefetch: nothing, refresh: nothing, back: nothing, forward: nothing };
+const lead = (to) => window.__flipbookLead?.(String(to));
+const router = { push: lead, replace: lead, prefetch: nothing, refresh: nothing, back: nothing, forward: nothing };
 export class ReadonlyURLSearchParams extends URLSearchParams {
   append() { throw new Error('useSearchParams gives values that cannot be changed.'); }
   delete() { throw new Error('useSearchParams gives values that cannot be changed.'); }

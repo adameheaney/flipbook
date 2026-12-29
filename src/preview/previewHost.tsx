@@ -28,6 +28,7 @@ import { moving } from './reachDom';
 import { thumbFit } from './thumbFit';
 import { CUE_MOST_MS, entranceIn } from './entrance';
 import { trackTimers } from './framePage';
+import { createFlowMemory, FlowContext } from '../flowMemory';
 import { guardNetwork } from './networkGuard';
 import { reduceMotion, whileReduced } from './stillMotion';
 import { followPageLook, themeOf, watchTheme } from './pageLook';
@@ -94,7 +95,7 @@ window.addEventListener(COMPILED_EVENT, (e) => {
   for (const reload of reloaders) reload();
 });
 
-const plain = (opts: MountOptions) => Boolean(opts.thumb && opts.mode === 'single' && !opts.probe && !opts.mapProps && !Object.keys(opts.props || {}).length && overrideKey(opts.override) === overrideKey({}) && forceKey(opts.force) === forceKey({}));
+const plain = (opts: MountOptions) => Boolean(opts.thumb && opts.mode === 'single' && !opts.probe && !opts.mapProps && !Object.keys(opts.remembers || {}).length && !Object.keys(opts.props || {}).length && overrideKey(opts.override) === overrideKey({}) && forceKey(opts.force) === forceKey({}));
 const lookKey = (opts: MountOptions, state: string, root: string) =>
   thumbKey({ root, dir: opts.dir, name: opts.name, state, version: opts.version, tokensAt: opts.tokensAt || '', theme: opts.theme, vars: opts.vars || {}, mode: opts.mode, fill: Boolean(opts.fill), framed: Boolean(opts.framed), shell: opts.shell !== false });
 
@@ -357,6 +358,9 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   void drawnOnce.then(() => win.setTimeout(show, SHOW_MAX_MS));
 
   const store = createStore({ current: opts.state, base: opts.props || {}, override: opts.override, force: opts.force });
+  const lead = opts.onLead && ((to: string) => void setTimeout(() => dead || opts.onLead?.(to)));
+  (win as Window & { __flipbookLead?: (to: string) => void }).__flipbookLead = lead;
+  const memory = opts.remembers ? createFlowMemory(opts.remembers, { kept: opts.onKeep, go: lead }) : null;
   const rootEl = doc.getElementById('root')!;
   const onCaughtError = watchErrors(doc, (boundary) => boundary instanceof Boundary || boundary instanceof Guard);
   let entrance = opts.plays && !opts.thumb && !opts.probe && opts.mode === 'single' ? entranceIn(win, doc, rootEl) : null;
@@ -476,15 +480,15 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let whole: Entry | null = null;
   const signNow = () => {
     const now = store.get();
-    return JSON.stringify([now.current || '', JSON.stringify(now.base || {}), overrideKey(now.override), forceKey(now.force)]);
+    return JSON.stringify([now.current || '', JSON.stringify(now.base || {}), overrideKey(now.override), forceKey(now.force), memory?.sign() ?? '[]']);
   };
-  const plainSign = JSON.stringify([opts.state || '', '{}', overrideKey({}), forceKey({})]);
+  const plainSign = JSON.stringify([opts.state || '', '{}', overrideKey({}), forceKey({}), '[]']);
   const keyNow = (state: string, root: string) => lookKey({ ...opts, vars: varsNow, framed: framedNow }, state, root);
   const keep = (frozen: Frozen) => {
     const own = entry;
     if (!plain(opts) || !own || own !== whole || !modules.length || !modules.every(Boolean) || liveGen !== stills.generation()) return;
     const state = store.get().current || '';
-    if (signNow() !== JSON.stringify([state, '{}', overrideKey({}), forceKey({})])) return;
+    if (signNow() !== JSON.stringify([state, '{}', overrideKey({}), forceKey({}), '[]'])) return;
     if (rootEl.querySelector('.pv-error') || Array.from(doc.body.children).some((node) => node !== rootEl)) return;
     if (Array.from(doc.head.children).some((node) => !ownHead.has(node) && !(node.tagName === 'STYLE' && (node as HTMLElement).dataset.from))) return;
     const snap = frozen.snapshot();
@@ -494,7 +498,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     stills.set(keyNow(state, own.root), looseKey(opts.dir, opts.name, state, opts.version, opts.theme, varsNow), kept, bytes, own.styles.map((s) => s.text));
   };
 
-  keepInside(doc);
+  keepInside(doc, lead);
 
   if (opts.thumb) tokens.addEventListener('load', refit);
 
@@ -580,7 +584,9 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       const tree = (
         <MotionConfig reducedMotion={opts.thumb ? 'always' : 'user'}>
           <FrameContext.Provider value={Shell ? { Shell, props: shell!.props || {} } : spec?.kind === 'shell' ? { slot: true } : null}>
-            <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} tell={tellCrash} />
+            <FlowContext.Provider value={memory}>
+              <App Demo={Demo} spec={spec || {}} mode={opts.mode} store={store} fresh={opts.thumb} restart={opts.restart} tell={tellCrash} />
+            </FlowContext.Provider>
           </FrameContext.Provider>
         </MotionConfig>
       );
@@ -708,6 +714,12 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       setVars(vars);
       varsNow = vars;
       fit.changed();
+      room.remeasure();
+    },
+    setRemembers: (values) => {
+      if (!memory) return;
+      calmly(() => memory.fill(values));
+      stir();
       room.remeasure();
     },
     setOver,

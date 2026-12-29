@@ -14,7 +14,7 @@ export function createTeller(send: (body: { open: Told | null; picks: AgentPick[
     if (timer !== null) clear(timer);
     timer = later(() => {
       timer = null;
-      const at = open && held && (open.round ?? held.round) === held.round && 'kind' in open ? { ...open, ...held } : open;
+      const at = open && held && 'kind' in open && (open.round ?? held.round) === held.round ? { ...open, ...held } : open;
       const said = JSON.stringify([at, picks, tuned]);
       if (said === sent) return;
       sent = said;

@@ -1,4 +1,4 @@
-import type { Artifact, Kind, Project, Run } from '../../types';
+import type { Artifact, Flow, Kind, Project, Run } from '../../types';
 import { isDesign, isOpenTokenRound, itemKey, openRound, runsByItem } from '../../status.ts';
 import { approvedName, cardsOf, isDone, pickOf, questionsOf } from '../flip/cards.ts';
 import { COMPARE, ROOM_NAMES, TABS, addressOf, placeOf, type Place, type Room } from './address.ts';
@@ -62,7 +62,7 @@ export function itemsOf(data: Data, kind: Kind): { waiting: Artifact[]; rest: Ar
   return { waiting: all.filter((a) => names.has(a.name)), rest: all.filter((a) => !names.has(a.name)) };
 }
 
-export type Shown = { place: Place; run?: Run; artifact?: Artifact; lost: string; empty: boolean };
+export type Shown = { place: Place; run?: Run; artifact?: Artifact; flow?: Flow; lost: string; empty: boolean };
 
 export function shownAt(p: Place, data: Data): Shown {
   const at = (place: Place, more: Partial<Shown> = {}): Shown => ({ place, lost: '', empty: false, ...more });
@@ -73,6 +73,10 @@ export function shownAt(p: Place, data: Data): Shown {
     }
     const run = data.runs.find((r) => r.id === p.round);
     return run ? at(p, { run }) : at(p, { lost: 'That round' });
+  }
+  if (p.flow) {
+    const flow = data.project.flows?.find((f) => f.id === p.flow);
+    return flow ? at(p, { flow }) : at(p, { lost: 'That flow' });
   }
   const kind = kindOfPlace(p);
   if (kind) {
@@ -89,7 +93,7 @@ export function shownAt(p: Place, data: Data): Shown {
 }
 
 export const sameShown = (last: Shown | null, next: Shown): Shown =>
-  last && last.run === next.run && last.artifact === next.artifact && last.lost === next.lost && last.empty === next.empty && addressOf(last.place) === addressOf(next.place) ? last : next;
+  last && last.run === next.run && last.artifact === next.artifact && last.flow === next.flow && last.lost === next.lost && last.empty === next.empty && addressOf(last.place) === addressOf(next.place) ? last : next;
 
 export const PAGE_NAMES: Record<string, string> = {
   product: 'Product', brief: 'Design brief', rules: 'Rules', mood: 'Mood board',
@@ -98,7 +102,8 @@ export const PAGE_NAMES: Record<string, string> = {
 };
 
 export function titleOf(shown: Shown): string {
-  const { place, run, artifact } = shown;
+  const { place, run, artifact, flow } = shown;
+  if (flow) return flow.name;
   if (artifact) return spoken(artifact.name);
   if (run) return roundName(run);
   if (place.room === 'direction' && place.item === 'explore') return place.tab === 'mood' ? 'Explore ideas' : 'Explore rules';

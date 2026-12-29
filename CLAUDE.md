@@ -109,7 +109,7 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
   `tokens.generated.css` (`npm run tokens` writes it from `.flipbook/tokens.json`), and icons through `icons.ts`. Icons sit
   left of text. The canvas shows live previews, never source.
 - **Generated designs import** any package installed where Node finds it from the workspace (Flipbook ships `react`,
-  `react-dom`, `motion` and `lucide-react`), approved components (`@ds/...`) and `motionTokens` from `@tokens`. How to write a variant states this; the linter checks missing packages, unknown lucide icons and components.
+  `react-dom`, `motion` and `lucide-react`), approved components (`@ds/...`), `motionTokens` from `@tokens`, and `useFlow` and `useGo` from `@flow` in a scene of a flow. How to write a variant states this; the linter checks missing packages, unknown lucide icons and components.
 - **Words.** American English, plain and short. No em dashes anywhere: UI text, docs, commit messages. An app is
   **linked** to Flipbook: its components are drawn from its own files and nothing is copied. Do not call this
   an import: the old feature that copied components is gone.

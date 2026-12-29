@@ -10,6 +10,7 @@ import * as W from './workspace.js';
 import * as H from './history/history.js';
 import { groupLabel, rulesLabel, specLabel, tokensLabel } from './history/labels.js';
 import * as A from './artifacts.js';
+import * as Flows from './flows.js';
 import { saidOf } from './diskErrors.js';
 import * as Store from './storage.js';
 import { refuseCrossSite, refuseForeign } from './origin.js';
@@ -69,6 +70,8 @@ const HISTORY_LABELS = {
   'POST /api/group': (b) => groupLabel(b.name, b.group),
   'POST /api/artifact': (b) => `New ${nounOf(b.kind)} ${b.name}`,
   'POST /api/approve': (b) => `Approved variant ${String(b.variant || '').toUpperCase()}${safely(() => ` of ${S.getRun(b.runId).name}`, '')}`,
+  'POST /api/flow/approve': (b) => `Approved ${Array.isArray(b.picks) && b.picks.length > 1 ? `${b.picks.length} pages` : '1 page'}${safely(() => ` of ${Flows.getFlow(b.id).name}`, '')}`,
+  'POST /api/flow/delete': (b) => `Deleted the flow ${safely(() => Flows.getFlow(b.id).name, '')}`.trim(),
   'POST /api/review': (b) => `Reviewed ${b.name}`,
   'POST /api/knobs': (b) => `Saved the tuning of ${b.name}`,
   'POST /api/dismiss': (b) => `Dismissed ${optionWords(b)}`,
@@ -93,6 +96,7 @@ function runDirsOf(route, body) {
 
 function runIdsOf(route, body) {
   if (route === 'POST /api/approve' || route === 'POST /api/approve/again') return [body.runId];
+  if (route === 'POST /api/flow/approve') return (Array.isArray(body.picks) ? body.picks : []).map((p) => p?.runId);
   if (!['POST /api/dismiss', 'POST /api/dismiss/restore', 'POST /api/rounds/delete'].includes(route)) return [];
   return safely(() => optionRunIds(body.runId), []);
 }
@@ -190,7 +194,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
         const inApp = builtState(a);
         return { ...a, ...(inApp ? { inApp } : {}), ...(a.imported ? { imported: { ...a.imported, rawLeft: liveRawLeft(a) } } : {}) };
       });
-      return { tokens: { raw: tokens.raw, flat: tokens.flat, hash: tokens.hash, checkBasis: S.checkBasis(), ...(tokens.broken ? { broken: true, error: tokens.error } : {}), problems: tokens.problems || [] }, standards: S.getStandards(), product: S.getProduct(), designBrief: S.getDesignBrief(), artifacts, approvedOnce: S.hasApproved() };
+      return { tokens: { raw: tokens.raw, flat: tokens.flat, hash: tokens.hash, checkBasis: S.checkBasis(), ...(tokens.broken ? { broken: true, error: tokens.error } : {}), problems: tokens.problems || [] }, standards: S.getStandards(), product: S.getProduct(), designBrief: S.getDesignBrief(), artifacts, flows: Flows.listFlows(), approvedOnce: S.hasApproved() };
     }
     case 'PUT /api/tokens':
       if (body.hash && body.hash !== S.getTokens().hash) throw new S.HttpError(409, 'The tokens changed since you opened them, so nothing was saved.');
@@ -281,6 +285,10 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
     case 'POST /api/approve':
       S.approveVariant(body.runId, body.variant, body.knobs);
       return { ok: true };
+    case 'POST /api/flow/approve':
+      return Flows.approvePages(String(body.id || ''), body.picks);
+    case 'POST /api/flow/delete':
+      return Flows.deleteFlow(String(body.id || ''));
     case 'GET /api/runs/quiet':
       return { quiet: quietRounds(S.listAllRuns().filter((r) => !S.isChanging(r.id)), S.getRoot()) };
     case 'GET /api/runs/tokens-since':

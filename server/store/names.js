@@ -6,6 +6,8 @@ export const KIND_DIR = Object.fromEntries(ITEM_KINDS.map((k) => [k, dirOf(k)]))
 export const RENDERED = 'rendered';
 export const NAME_RE = /^[A-Z][A-Za-z0-9]*$/;
 export const RUN_RE = /^[a-z0-9-]+$/;
+export const FLOW_DIR = 'flows';
+export const FLOW_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const VARIANT_LETTERS = 'abcd';
 const VARIANT_RE = /^[1-6]?[a-d]$/;
 export const VARIANT_ID_RE = VARIANT_RE;

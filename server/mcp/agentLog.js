@@ -33,6 +33,7 @@ export function summarize(tool, args) {
   else if (a.variant) bits.push(`variant ${oneLine(a.variant).toUpperCase()}`);
   if (a.what) bits.push(oneLine(a.what));
   if (a.topic) bits.push(`topic ${oneLine(a.topic)}`);
+  if (a.flow) bits.push(`flow ${oneLine(a.flow)}`);
   if (a.screen) bits.push(`screen ${oneLine(a.screen)}`);
   if (Number(a.count) > 0) bits.push(`${Number(a.count)} variant${Number(a.count) === 1 ? '' : 's'}`);
   for (const key of DIRECTIONS) {

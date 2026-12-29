@@ -69,6 +69,7 @@ describe('compiled designs on a plain node:http server', () => {
         'react-dom/client': '/__shared/react-dom-client.js',
         'motion/react': '/__shared/motion-react.js',
         '@flipbook/lucide-core': '/__shared/lucide-core.js',
+        '@flow': '/__shared/-flow.js',
       },
     });
     for (const spec of SHARED) {
@@ -88,6 +89,7 @@ describe('compiled designs on a plain node:http server', () => {
     assert.doesNotMatch(motion, /export default/);
     assert.match(motion, /\bAnimatePresence\b/);
     assert.equal((await (await get('/__shared/lucide-core.js')).text()).split('\n')[1], 'export const { createLucideIcon } = __flipbookModule;');
+    assert.equal((await (await get('/__shared/-flow.js')).text()).split('\n')[1], 'export const { useFlow, useGo } = __flipbookModule;');
     assert.equal((await get('/__shared/nothing.js')).status, 404);
     assert.equal(shimOf('x', { names: [], hasDefault: false }), 'const __flipbookModule = window.__flipbookShared["x"];\n');
   });

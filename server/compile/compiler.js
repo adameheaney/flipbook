@@ -28,8 +28,9 @@ import { lru } from './lru.js';
 import { namesImported, sccs } from './graph.js';
 import { slash } from '../paths.js';
 
-export const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'motion/react', '@flipbook/lucide-core'];
+export const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'motion/react', '@flipbook/lucide-core', '@flow'];
 export const COMPILED_PREFIX = '/__c/';
+const FLOW = '@flow';
 const STYLE_UNIT_ID = 'flipbook-style:';
 const OWN_ID = '\0flipbook-';
 const ASSET_ID = '\0flipbook-asset:';
@@ -222,6 +223,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     return null;
   };
   const ownFile = (file) => inside(rootOf(), file) && !inPackage(path.relative(rootOf(), file));
+  const sharedHere = (source, from) => SHARED.includes(source) && (source !== FLOW || !from || ownFile(from));
   const installPaths = () => INSTALL_STAMPS.map((rel) => path.join(rootOf(), ...rel.split('/')));
   const stampInstalls = (inputs, name) => {
     for (const f of installPaths()) inputs.set(f, stampOf(f));
@@ -538,7 +540,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
             const appFrom = Boolean(from) && inApp(from);
             const old = Boolean(from) && (appFrom || ownFile(from)) && legacyReact(source, appDir, once);
             if (old) return old;
-            if (!SHARED.includes(source)) {
+            if (!sharedHere(source, from)) {
               const [spec, asked] = source.split('?');
               const query = OWN_QUERIES.has(asked) && !importer?.startsWith('\0') ? undefined : asked;
               const beside = from && (path.isAbsolute(spec) || (appFrom && isRelative(spec))) ? path.resolve(path.dirname(from), spec) : null;
@@ -554,7 +556,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
               }
             }
           }
-          if (SHARED.includes(source)) return from && !ownFile(from) ? SHARED_ID + source : { id: source, external: true };
+          if (sharedHere(source, from)) return from && !ownFile(from) ? SHARED_ID + source : { id: source, external: true };
           if (source.startsWith('\0')) return source;
           if (source.startsWith(ICON_PREFIX)) return `\0${source}`;
           if (appDir && from && nextPart(source)) {

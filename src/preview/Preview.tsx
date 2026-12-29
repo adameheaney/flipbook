@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { FRAME_ALLOW, FRAME_SANDBOX, frameUrl } from '../designs/address';
 import { mountDesign, nextFrameName, whileUnopened, type Design } from '../designs/client';
-import type { Theme } from '../types';
+import type { KeptValue, Theme } from '../types';
 import { cropFrame, fillFrame, frameLook, frameOn, frameThumb, nextFraming, rebase, restartFraming, screenFor, startFraming, thumbFrame, type Framing } from './frameFit';
 import type { Crash, LoadFailure } from './loadProblem';
 import { useShellHidden } from '../shellView';
@@ -29,6 +29,9 @@ type Props = {
   onWait?: (waiting: boolean) => void;
   onFail?: (failure: LoadFailure | null) => void;
   onCrash?: (crash: Crash) => void;
+  remembers?: Record<string, KeptValue>;
+  onKeep?: (key: string, value: KeptValue) => void;
+  onLead?: (to: string) => void;
 };
 
 export const TokensAtContext = createContext<string | undefined>(undefined);
@@ -37,7 +40,7 @@ const lastHeights = new Map<string, number>();
 const lastFramings = new Map<string, Framing>();
 const PLACE_MOST_MS = 700;
 
-export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, plays, frameWidth = 0, onWait, onFail, onCrash }: Props) {
+export function Preview({ dir, name, mode = 'grid', state, props, override, force, vars, spotlight = '', theme, version, minHeight = 64, fill, thumb, still, restart, plays, frameWidth = 0, onWait, onFail, onCrash, remembers, onKeep, onLead }: Props) {
   const tokensAt = useContext(TokensAtContext);
   const passive = Boolean(still || thumb);
   const cues = plays === 'cued' && !fill;
@@ -49,12 +52,13 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
   const [frameName] = useState(nextFrameName);
   const opened = useRef(false);
   const onOpen = useRef(() => {});
-  const latest = useRef({ state, props, override, force, vars, spotlight, plays, frameWidth, onWait, onFail, onCrash });
-  latest.current = { state, props, override, force, vars, spotlight, plays, frameWidth, onWait, onFail, onCrash };
+  const latest = useRef({ state, props, override, force, vars, spotlight, plays, frameWidth, onWait, onFail, onCrash, remembers, onKeep, onLead });
+  latest.current = { state, props, override, force, vars, spotlight, plays, frameWidth, onWait, onFail, onCrash, remembers, onKeep, onLead };
   const varsKey = JSON.stringify(vars || {});
   const propsKey = JSON.stringify(props || {});
   const overrideKey = keyOfOverride(override);
   const forceNow = forceKey(force);
+  const remembersKey = JSON.stringify(remembers ?? null);
 
   const [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -134,6 +138,10 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
         reset: used.current,
         restart,
         plays: latest.current.plays,
+        remembers: latest.current.remembers,
+        leads: Boolean(latest.current.onLead),
+        onKeep: (key, value) => latest.current.onKeep?.(key, value),
+        onLead: (to) => latest.current.onLead?.(to),
         onSize: (seen) => setFraming((f) => (thumb ? frameThumb(f, seen, latest.current.frameWidth) : frameOn(f, seen, { tight: passive, grid: mode === 'grid' }))),
         onFail: (failure) => latest.current.onFail?.(failure),
         onCrash: (crash) => latest.current.onCrash?.(crash),
@@ -176,6 +184,9 @@ export function Preview({ dir, name, mode = 'grid', state, props, override, forc
   useEffect(() => {
     handle.current?.set({ vars: vars || {} });
   }, [varsKey]);
+  useEffect(() => {
+    if (remembers) handle.current?.set({ remembers });
+  }, [remembersKey]);
   useEffect(() => {
     handle.current?.set({ spotlight });
   }, [spotlight]);

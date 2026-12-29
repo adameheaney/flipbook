@@ -197,13 +197,52 @@ Flipbook reads the file again whenever it changes. An entry it cannot read is le
 
 Every round's brief points at the board when it has pins; it never pastes them. Read `board.json` before you write, then open the images that bear on the design. Borrow the ideas and rebuild them in the workspace's tokens; never copy a logo, a name or an asset. The request, the tokens and the rules win where they disagree. The person's changes in the app have Undo; yours do not, so take a pin back by removing its entry. Clean up removes an image in `board/` that no pin names once it is an hour old, so add the entry soon after you save the image.
 
+## flows/
+
+A flow is a set of scenes that belong together, such as signing up. Flipbook shows them on one canvas and the person walks through them by clicking the designs' own links. Each flow is one file, `flows/<id>.json`, which `flipbook_flow` writes; `<id>` is lowercase letters, digits and dashes, and does not change when the flow is renamed.
+
+```json
+{
+  "name": "Getting started",
+  "size": "phone",
+  "pages": [
+    { "scene": "SignIn", "path": "/sign-in", "next": [{ "to": "/plants", "when": "Continue" }] },
+    { "scene": "PlantList", "path": "/plants", "label": "Your plants", "next": [{ "to": "/plants/[id]", "when": "A plant" }] },
+    { "scene": "PlantDetails", "path": "/plants/[id]", "state": "thirsty" }
+  ],
+  "sample": { "name": "Maya", "invited": false }
+}
+```
+
+- `name`: what the person calls it, at most 60 characters.
+- `size`: the screen its pages are drawn at: `phone` (390 wide), `tablet` (768), `laptop` (1440, the default) or `monitor` (1920).
+- `pages`: 1 to 24 pages, in order. A walkthrough starts at the first. Each has:
+  - `scene`: the name of a scene in `pages/`. One that does not exist yet shows as a page not drawn yet. A scene can be in the flow more than once, with another `path` and `state`.
+  - `path`: its address, starting with `/`, and different for each page. A part in brackets stands for any one part: `/plants/[id]` is also `/plants/42`. A page with the exact address goes first.
+  - `label`: what it is called here. Default: the scene's name.
+  - `state`: the id of one of the scene's examples or states to show. Default: its first.
+  - `next`: where it leads, `[{ "to", "when" }]`, at most 12. `to` is an address and `when` a few words on what leads there. The canvas draws these as lines; when nearly every page leads to every other, as with a site's menu, it draws none. They change nothing about what a click does.
+- `sample`: example values of what the pages share, by key: text of at most 500 characters, a number, `true` or `false`, at most 40 of them. A key is letters, digits, `.`, `_` and `-`, at most 40 characters, and starts with a letter. The person can change these while they look, so name every key the pages use.
+
+**Links.** Write them as the app would: `<a href="/plants">`. In a walkthrough a click opens the page with that address, in the same flow. `useGo` does it from code: `const go = useGo(); go('/plants')`. A form's submit goes nowhere by itself, so call `event.preventDefault()` and `go` there. A linked app's own `next/link` and `useRouter().push` and `.replace` work too. An address no page has says so, and the person can ask for that page. An address on another site opens nothing. Links to a part of the same page (`#faq`) scroll as before.
+
+**What the pages share.** `useFlow` is `useState` with a key, and every page of the flow that uses the key sees the value:
+
+```tsx
+import { useFlow, useGo } from '@flow';
+
+const [name, setName] = useFlow('name', '');
+```
+
+Use it only for what one page passes on to another, such as a name or a choice, and `useState` for the rest. The value is text, a number or `true` or `false`; a value of another kind than the start value is ignored. In a scene's own round, on its page and in a shared file there is no flow, so `useFlow` is a plain `useState` and `useGo` does nothing. Nothing that is typed is saved.
+
 ## A component, scene or app shell folder
 
 Components live in `components/<Name>/`, scenes in `pages/<Name>/`, app shells in `shells/<Name>/`. Keep names unique across all three: the app refuses a name another kind has, but an item your agent creates is only checked against its own kind. `<Name>` is PascalCase letters and digits; when the person renames one in the app they can type any name and Flipbook converts it.
 
 | File | What it is |
 | --- | --- |
-| `<Name>.tsx` | A React function component with a named export `<Name>` and an exported props type. It may import `react`, `react-dom`, `motion/react` and `lucide-react`, which Flipbook ships; any other package Node finds from the workspace folder (its own `node_modules`, or one above it such as the app's when the workspace sits in the app's repository, but not one Flipbook's own folder also sees; Node built-ins such as `fs` are not packages here; to add one, put it in a `package.json` in the workspace folder and run `npm install` there); other approved components, with the parts their files export, as `@ds/<Other>/<Other>`; and `motionTokens` from `@tokens`. |
+| `<Name>.tsx` | A React function component with a named export `<Name>` and an exported props type. It may import `react`, `react-dom`, `motion/react` and `lucide-react`, which Flipbook ships; any other package Node finds from the workspace folder (its own `node_modules`, or one above it such as the app's when the workspace sits in the app's repository, but not one Flipbook's own folder also sees; Node built-ins such as `fs` are not packages here; to add one, put it in a `package.json` in the workspace folder and run `npm install` there); other approved components, with the parts their files export, as `@ds/<Other>/<Other>`; `motionTokens` from `@tokens`; and `useFlow` and `useGo` from `@flow` ([flows/](#flows)). |
 | `<Name>.css` | Plain CSS the component imports (`import './<Name>.css';` in `<Name>.tsx`). A `.css` with styles that no `.tsx` of the item imports never applies, and the linter reports it (`css-not-imported`). Class names start with `ds-` plus the name in kebab-case. Every color, space, radius, font, shadow, duration and easing is a `var(--token)`. In a workspace with no tokens they are plain CSS values, and a value that repeats is a private custom property, named with an underscore (`--_ink`). |
 | `<Name>.demo.tsx` | Default-exports `Demo(props)`, which renders one instance of the component with realistic content and spreads `props` onto it. Flipbook renders this once per example and once per state, passing that example's or state's props. A scene's Demo is a clickable prototype: it keeps local state and passes handlers for the page's actions, so each click shows its result (a status changes, a note joins the list, a Toast appears), with no fetching, routing or saving. A scene's Demo that handles none of the page's callback props is reported (`dead-demo`). |
 | `spec.json` | What the component is, how it can look and every state it can be in (below). |

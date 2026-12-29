@@ -41,6 +41,8 @@ src/designs/            The two sides of a preview: client.ts, on Flipbook's pag
                         Motion does, is otherwise put on screen late or not at all. Without a canvas, a step that changes only a stylesheet's rules or a
                         scroll position wakes nothing.
                         preview/designs.html is the page runtime.ts runs on.
+src/flowMemory.ts       What the pages of a flow share while someone walks through them, and which values may cross from a
+                        design. src/designFlow.ts is @flow, the useFlow and useGo a design imports.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
 src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which
                         takes them from src/preview/packed.ts instead of the server. credit.ts is the Made in Flipbook credit,
@@ -102,6 +104,9 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         written by `npm run tokens` from .flipbook/tokens.json; run it after changing Flipbook's own tokens.
                         logo/ is the animated logo Setup draws.
                         preview/parts.html shows every basic component, in the dev server only.
+                        flow/ is the page of a flow: plan.ts where its pages and lines go, pages.ts how far each is and which can
+                        be approved together, steps.ts the steps of a walkthrough, FlowMap the canvas, Walk the walkthrough,
+                        Remembers the values, FlowList its place in the list of scenes.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it
                         follows the files, shortcuts.ts the keys, singleKeys.ts the switch for keys that work on their own,
@@ -235,6 +240,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         origin Flipbook is served at).
   board.js              The mood board: reads and cleans board.json, saves and serves the images in board/, and finds
                         the images no pin uses for Clean up.
+  flows.js              The flows: reads and checks flows/<id>.json, saves, deletes, follows a renamed scene and approves
+                        pages together. flowPath.js says which page an address is, for the server and the app.
   contrastPairs.js      Which colors are read against which, and how those pairs are measured, for the app and the
                         server.
   packagePaths.js       The Flipbook folder, found from the server's own files and never from the current folder, and
@@ -423,7 +430,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
   compile/              Compiling designs.
     routes.js           GET /__c/<hash>/<path>.js and .css, compiled modules and stylesheets (cached for good, 404
                         when unknown); GET /__shared/<name>.js, a module that hands back one of the app's own shared
-                        modules (react, react-jsx-runtime, react-dom, react-dom-client, motion-react, lucide-core)
+                        modules (react, react-jsx-runtime, react-dom, react-dom-client, motion-react, lucide-core, flow)
                         from `window.__flipbookShared`; and the workspace's images, fonts and videos at the workspace's
                         base address, which compiled CSS and image imports point at. All three answer only a Host of
                         this machine and refuse pages of other sites.

@@ -4,8 +4,10 @@ import { distanceToView } from '../preview/drawQueue';
 import type { Force } from '../preview/previewLayers';
 import { COMPILED_EVENT, filesOfEvent } from '../preview/compiledDesign';
 import { comboOf } from '../flipbook/shell/shortcuts';
+import { readKept } from '../flowMemory';
+import type { KeptValue } from '../types';
 import { designsOrigin, FRAME_ALLOW, FRAME_SANDBOX, frameUrl, runtimeUrl } from './address';
-import { packOverride, readAmount, readCrash, readExtent, readFailure, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
+import { packOverride, readAmount, readCrash, readExtent, readFailure, readLink, readMeasured, readPointed, readTracked, type FromDesigns, type KeyPress, type Look, type Measured, type Mounting, type Pointed, type Settled, type ToDesigns, type Tracked, type TrackedSpot, type Values } from './wire';
 
 type Look0 = Omit<Look, 'override'> & { override?: Values };
 export type DesignOptions = Omit<Mounting, 'override'> & {
@@ -14,6 +16,8 @@ export type DesignOptions = Omit<Mounting, 'override'> & {
   onWait?: (waiting: boolean) => void;
   onFail?: (failure: LoadFailure | null) => void;
   onCrash?: (crash: Crash) => void;
+  onKeep?: (key: string, value: KeptValue) => void;
+  onLead?: (to: string) => void;
 };
 export type Design = {
   set: (look: Look0) => void;
@@ -101,7 +105,7 @@ const packed = ({ override, ...look }: Look0): Look => ({ ...look, ...(override 
 const awayOf = (frame: HTMLIFrameElement) => (frame.isConnected ? distanceToView(frame.getBoundingClientRect(), window.innerWidth, window.innerHeight) : Infinity);
 
 function mounting({ opts, look }: Live, reset: boolean): Mounting {
-  const { onSize: _size, onWait: _wait, onFail: _fail, onCrash: _crash, override: _override, ...plain } = opts;
+  const { onSize: _size, onWait: _wait, onFail: _fail, onCrash: _crash, onKeep: _keep, onLead: _lead, override: _override, ...plain } = opts;
   return { ...plain, ...packed(look), reset: reset || opts.reset };
 }
 
@@ -218,7 +222,15 @@ function hear(message: FromDesigns) {
     const { places, view } = readTracked(message.seen);
     for (const { spots, seen } of [...one.trackers]) seen({ places: places.filter((p) => spots.some((s) => s.key === p.key)), view });
   } else if (message.t === 'key') dispatchKey(one.frame, message.press);
-  else if (message.t === 'report') {
+  else if (message.t === 'went') {
+    if (one.opts.leads) one.opts.onLead?.(readLink(message.to));
+  } else if (message.t === 'report') {
+    const kept = one.look.remembers && readKept(message.name, message.value);
+    if (kept) {
+      one.look.remembers = { ...one.look.remembers, [kept[0]]: kept[1] };
+      one.opts.onKeep?.(...kept);
+      return;
+    }
     const report = one.look.override?.[message.name];
     if (typeof report === 'function') report(message.value);
   }
@@ -354,8 +366,8 @@ let frames = 0;
 export const nextFrameName = () => `design-${++frames}`;
 
 export function mountDesign(frame: HTMLIFrameElement, opts: DesignOptions): Design {
-  const { state, props, override, force, vars, framed, over, spotlight } = opts;
-  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight }, waiting: true, moves: false, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
+  const { state, props, override, force, vars, framed, over, spotlight, remembers } = opts;
+  const one: Live = { id: ++count, frame, opts, look: { state, props, override, force: force as Force | undefined, vars, framed, over, spotlight, remembers }, waiting: true, moves: false, aside: false, top: 0, back: 0, watchers: new Set(), pointers: new Set(), trackers: new Set(), scrollers: new Set() };
   live.set(one.id, one);
   frame.dataset.wait = '';
   opts.onWait?.(true);

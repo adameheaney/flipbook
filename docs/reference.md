@@ -80,7 +80,12 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         A design in a workspace without app/preview.tsx asks the page the previews share, so that page
                         gives the same answer while a thumbnail draws, and only then: the design being looked at still
                         hears the person's own setting. So does Motion's useReducedMotion in a thumbnail, because Motion
-                        asks once for the whole page, and code that asks before its design draws. A thumbnail turns into a static copy about 1.5 s after it draws (src/preview/freezeDom.ts). What the design attached to the page's
+                        asks once for the whole page, and code that asks before its design draws. A thumbnail turns into a static copy about 1.5 s after it draws (src/preview/freezeDom.ts). A thumbnail with a canvas is
+                        copied only after the browser has laid its page out, because a design often sizes and draws its canvas then.
+                        A browser empties a WebGL canvas once it has shown it and drops the oldest when a page has about 16, so
+                        thumbnails ask for drawings that are kept, hold at most 8 between them and give them back after the copy
+                        (src/preview/keptDrawings.ts). One that finds no room is told there is no WebGL, and is drawn again when
+                        there is. What the design attached to the page's
                         body, such as an open popover, is copied with it, and such a thumbnail is not kept. One that has such a part, or is still moving,
                         waits until it is on the screen, because a browser stops the animations of a frame nobody sees. Any other copy is
                         kept in memory (src/preview/thumbCache.ts: at most 600 thumbnails and 8 MB, a stylesheet they share counted once, least recently used goes

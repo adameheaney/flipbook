@@ -235,7 +235,7 @@ body { margin: 0; }
 @container site (max-width: 40rem) {
   .site-top [data-main] > i { display: inline; }
   .site-top nav a > .site-flippy { position: relative; overflow: visible; inline-size: 1.75rem; block-size: 1.75rem; clip-path: none; }
-  .site-top :is([aria-label='GitHub'], small) { display: none; }
+  .site-top small { display: none; }
 }
 @container site (max-width: 48rem) { .site-name { padding-block: calc(16cqi + 3.75rem) 16cqi; } }
 @container site (max-width: 30rem) {
@@ -247,5 +247,6 @@ body { margin: 0; }
   .site-deck .site-pile { gap: 1rem; }
   .site-deck .site-pile > div { grid-area: auto; visibility: visible; }
 }
-@container site (max-width: 21.5rem) { .site-top { padding-inline: 0; } .site-top a { padding-inline: 0.4375rem; } }
-@container site (max-width: 30rem) { .site-top :is(small, b, [aria-label='GitHub']) { display: none; } .site-top .site-logo { padding-inline: 0.4375rem; } }
+@container site (max-width: 30rem) { .site-top :is(small, b) { display: none; } .site-top .site-logo { padding-inline: 0.4375rem; } }
+@container site (max-width: 24rem) { .site-top a { padding-inline: 0.4375rem; } }
+@container site (max-width: 22rem) { .site-top [aria-label='GitHub'] { display: none; } }

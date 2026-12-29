@@ -8,7 +8,7 @@ import { niceName } from '../tokens/sheets';
 import { Button, Dialog, SearchField, Segments, Switch, TextLink } from '../ui';
 import { readSaid } from '../ui/failed';
 import { Choice, MANY, Tick } from './Picks';
-import { addRequest, addedText, byKind, changeLine, differing, differs, few, hasNews, isChoice, isTicked, matching, pickEvery, shadesOf, sideOf, startUse, stateLine, takeAll, theirValues, toggleItem, valuesLine, willAdd, type Added, type Change, type Plan, type PlanItem, type PlanToken, type State, type System, type UseChoice } from './saved';
+import { addNotes, addRequest, addedText, byKind, changeLine, differing, differs, few, hasNews, isChoice, isTicked, matching, pickEvery, shadesOf, sideOf, startUse, stateLine, takeAll, theirValues, toggleItem, valuesLine, willAdd, type Added, type Change, type Plan, type PlanItem, type PlanToken, type State, type System, type UseChoice } from './saved';
 
 type Side = 'mine' | 'theirs';
 const SIDES: { id: Side; label: string }[] = [{ id: 'mine', label: 'Keep mine' }, { id: 'theirs', label: 'Use saved' }];
@@ -39,6 +39,7 @@ export function UseDialog({ system, load, onClose }: { system: System; load: () 
   const [choice, setChoice] = useState<UseChoice | null>(null);
   const [change, setChange] = useState<Change | null>(null);
   const [find, setFind] = useState('');
+  const [made, setMade] = useState<(Added & { step?: string }) | null>(null);
   const { busy, doing, back, undoStep } = useDoing(load);
   const read = () =>
     api.get<Plan>(`systems/plan?id=${encodeURIComponent(system.id)}`).then(
@@ -62,14 +63,34 @@ export function UseDialog({ system, load, onClose }: { system: System; load: () 
     );
   }
 
+  const finish = (out: Added & { step?: string }) => {
+    onClose();
+    if (out.step) back(addedText(out), undoStep(out.step), undefined, true, hasNews(out));
+    else toasts.show({ text: addedText(out), stays: hasNews(out) });
+  };
+  if (made) {
+    return (
+      <Dialog open title={`Added ${system.name}`} onClose={() => finish(made)} actions={<Button look="main" onClick={() => finish(made)}>Done</Button>}>
+        <div className="fb-picks">
+          {addNotes(made).map((n) => (
+            <section key={n.title}>
+              <h3>{n.title}</h3>
+              <p>{n.line}</p>
+              {n.code && <code className="fb-pick-code">{n.code}</code>}
+            </section>
+          ))}
+        </div>
+      </Dialog>
+    );
+  }
+
   const { items, tokens, rules } = plan;
   const add = () =>
     doing('add', async () => {
       const made = await api.post<Added & { step?: string }>('systems/add', addRequest(plan, choice));
       await Promise.all([live.retry(), load()]);
-      onClose();
-      if (made.step) back(addedText(made), undoStep(made.step), undefined, true, hasNews(made));
-      else toasts.show({ text: addedText(made), stays: hasNews(made) });
+      if (hasNews(made)) setMade(made);
+      else finish(made);
     });
   const flip = (key: string) => {
     const next = toggleItem(items, choice.on, key);

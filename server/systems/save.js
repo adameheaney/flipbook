@@ -23,7 +23,7 @@ export function whatToSave() {
     name: projectName(),
     tokens: S.getTokens().flat.length,
     rules: S.getStandards().length,
-    product: Boolean(S.getProduct().trim()),
+    product: S.hasProductText(),
     items: [...items.values()].map((i) => ({ kind: i.kind, name: i.name, linked: Boolean(i.spec.link), needs: i.needs.filter((k) => items.has(k)) })),
   };
 }

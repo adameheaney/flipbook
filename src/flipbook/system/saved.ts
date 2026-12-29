@@ -202,8 +202,12 @@ export function shadesOf(tokens: Values[]) {
 export const theirValues = (plan: Plan): Values[] => plan.tokens.map((t) => ({ path: t.path, ...t.theirs }));
 
 const needsHands = ({ packages, lostFonts = [] }: Pick<Added, 'packages' | 'lostFonts'>) => [
-  ...(packages.length ? [`Install ${listed(packages)} to see everything drawn`] : []),
+  ...(packages.length ? [`Install ${few(packages, 1)} to see everything drawn`] : []),
   ...(lostFonts.length ? [`No file was found for the ${lostFonts.length === 1 ? 'font' : 'fonts'} ${listed(lostFonts)}`] : []),
+];
+export const addNotes = ({ packages, lostFonts = [] }: Pick<Added, 'packages' | 'lostFonts'>) => [
+  ...(packages.length ? [{ title: 'Install these to see everything drawn', line: 'Run this in the project’s folder.', code: `npm install ${packages.join(' ')}` }] : []),
+  ...(lostFonts.length ? [{ title: 'No file was found for', line: `${listed(lostFonts)}.`, code: '' }] : []),
 ];
 export const hasNews = (a: Added) => needsHands(a).length > 0;
 export function addedText(a: Added): string {

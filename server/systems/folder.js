@@ -91,9 +91,10 @@ function colorsOf(flat) {
     .slice(0, MOST_COLORS);
 }
 
+const GENERIC = /^(?:ui-)?(?:serif|sans-serif|monospace|rounded)$|^(?:system-ui|cursive|fantasy|math|emoji|inherit|initial)$/i;
 const familiesOf = (flat) => {
   const values = S.resolveTokens(flat);
-  return [...new Set(flat.filter((t) => t.type === 'fontFamily').map((t) => values[t.name].split(',')[0].trim().replace(/^["']|["']$/g, '')).filter(Boolean))];
+  return [...new Set(flat.filter((t) => t.type === 'fontFamily').map((t) => values[t.name].split(',')[0].trim().replace(/^["']|["']$/g, '')).filter((f) => f && !GENERIC.test(f)))];
 };
 
 export function listSystems() {

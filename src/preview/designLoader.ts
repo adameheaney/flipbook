@@ -7,7 +7,7 @@ import { boundedOnce, slashId } from './previewStyles';
 import { shareModules } from '../sharedModules';
 import { filesUrl } from '../viewScreens';
 
-const sources = boundedOnce<any>(100);
+const sources = boundedOnce<{ spec: any; shell: unknown }>(400);
 
 export const demoUrl = (base: string, dir: string, name: string) => `${base}/${dir}/${name}.demo.tsx`;
 
@@ -16,7 +16,7 @@ export async function loadSource(dir: string, name: string, version: string) {
   if (packed) return { ...(packed.sources[dir] as { spec: any; shell: { name: string; props: Record<string, unknown> } | null }), workspace: null, url: demoUrl('', dir, name), base: '' };
   const from = filesUrl(dir, name);
   const [{ spec, shell }, workspace] = await Promise.all([
-    sources.once(`${from}@${version}`, () => fetch(from).then((r) => r.json())),
+    sources.once(`${from}@${version}`, () => fetch(from).then((r) => r.json()).then(({ spec, shell }) => ({ spec, shell }))),
     getWorkspace(),
   ]);
   const base: string = workspace?.current?.base || '/workspace';

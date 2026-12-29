@@ -95,7 +95,13 @@ export function staticFiles({ dist = DIST } = {}) {
       res.setHeader('Content-Length', Buffer.byteLength(body));
       return res.end(req.method === 'HEAD' ? undefined : body);
     }
+    const etag = `W/"${stat.size.toString(36)}-${stat.mtimeMs.toString(36)}"`;
     res.setHeader('Cache-Control', pathname.startsWith('/assets/') ? IMMUTABLE : 'no-cache');
+    res.setHeader('ETag', etag);
+    if (req.headers['if-none-match'] === etag) {
+      res.statusCode = 304;
+      return res.end();
+    }
     res.setHeader('Content-Length', stat.size);
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);

@@ -108,6 +108,25 @@ describe('the production server', () => {
     assert.equal(head.headers.get('content-length'), String('console.log("app");\n'.length));
   });
 
+  test('a file the browser already has is not sent again until it changes', async () => {
+    const file = path.join(DIST, 'inspiration/kept.webp');
+    fs.writeFileSync(file, 'first');
+    const first = await get('/inspiration/kept.webp');
+    const etag = first.headers.get('etag');
+    assert.ok(etag);
+    assert.equal(await first.text(), 'first');
+    const again = await get('/inspiration/kept.webp', { headers: { 'If-None-Match': etag } });
+    assert.equal(again.status, 304);
+    assert.equal(again.headers.get('etag'), etag);
+    assert.equal(await again.text(), '');
+    fs.writeFileSync(file, 'other');
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
+    const changed = await get('/inspiration/kept.webp', { headers: { 'If-None-Match': etag } });
+    assert.equal(changed.status, 200);
+    assert.equal(await changed.text(), 'other');
+    assert.notEqual(changed.headers.get('etag'), etag);
+  });
+
   test('a missing asset is a 404, not the app page', async () => {
     for (const url of ['/assets/main-gone.js', '/favicon.ico', '/inspiration/nope.webp', '/__c/nope/x.js', '/api']) {
       const res = await get(url);

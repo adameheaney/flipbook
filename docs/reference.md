@@ -162,7 +162,8 @@ scripts/start.mjs       `npm start`: runs the build without Vite. A node:http se
                         /view/ address gets preview/view.html as in development, any other address with no file and no
                         extension gets index.html, and a missing asset is a 404. Each page gets the import map
                         (server/compile/sharedModules.js) right after <head>, before any module script. Pages are never cached;
-                        dist/assets/ files are cached for a year, other files revalidated. Without a build it says to
+                        dist/assets/ files are cached for a year, other files revalidated (an ETag of size and time, so an
+                        unchanged picture is a 304). Without a build it says to
                         run `npm run build` and exits. Ctrl+C or SIGTERM closes createFlipbook and the server.
 bin/flipbook.mjs          The `flipbook` command of the installed package ("bin" in package.json); bin/cli.mjs reads its
                         options (a folder, --port, --strict-port, --no-open, --help, --version) and runs it. Before any server

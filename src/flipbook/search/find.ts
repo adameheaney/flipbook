@@ -97,7 +97,8 @@ export function find(entries: Entry[], query: string): Section[] {
     if (s <= 0) continue;
     const hit: Hit = { id: e.id, group: e.group, label: e.label, note: e.note, ...(e.href === undefined ? {} : { href: e.href }), ...(e.token === undefined ? {} : { token: e.token }) };
     const list = groups.get(e.group) ?? [];
-    groups.set(e.group, [...list, { hit: { ...hit, note: whyNot(e, words) }, score: s }]);
+    if (!list.length) groups.set(e.group, list);
+    list.push({ hit: { ...hit, note: whyNot(e, words) }, score: s });
   }
   const sorted = [...groups].map(([title, list]) => ({ title, list: list.sort((a, b) => b.score - a.score).slice(0, MOST) }));
   const design = Math.max(0, ...sorted.filter((s) => DESIGNS.includes(s.title)).map((s) => s.list[0].score));

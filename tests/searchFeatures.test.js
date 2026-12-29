@@ -108,3 +108,10 @@ test('the request to build names the design, its kind and how to record it', () 
   assert.match(text, /own components and tokens/);
   assert.match(text, /flipbook_library, action "built"/);
 });
+
+test('many matches keep the best five, and equal ones stay in the order they came', () => {
+  const tokens = Array.from({ length: 40 }, (_, i) => ({ path: `brand.c${i + 10}`, name: `brand-c${i + 10}`, value: '#111', description: '', type: 'color' }));
+  const many = { project: { artifacts: [], standards: [], tokens: { flat: [...tokens, { path: 'brand', name: 'brand', value: '#222', description: '', type: 'color' }] } }, runs: [] };
+  const { hits } = find(entriesOf(many), 'brand').find((s) => s.title === 'Tokens');
+  assert.deepEqual(hits.map((h) => h.token), ['brand', 'brand.c10', 'brand.c11', 'brand.c12', 'brand.c13']);
+});

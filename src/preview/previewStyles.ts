@@ -24,6 +24,8 @@ export function boundedOnce<T>(max: number) {
 
 export const RUNTIME_STYLES = 'style[data-styled],style[data-styled-version],style[data-emotion],style[data-jss],style#_goober,style[data-stitches]';
 
+export const EDITED_STYLES = 'style[data-jss]';
+
 export const isRuntimeStyle = (node: Node | null | undefined): boolean => Boolean(node && node.nodeName === 'STYLE' && (node as Element).matches?.(RUNTIME_STYLES));
 
 export function sheetText(el: { textContent: string | null; sheet?: { cssRules?: ArrayLike<{ cssText: string }> } | null }): string {
@@ -55,6 +57,20 @@ export function hearRules(proto: RuleSheet, heard: (sheet: RuleSheet, rule: stri
     if (isRuntimeStyle(this.ownerNode as Node | null)) heard(this, rule, at);
     return at;
   };
+}
+
+export function hearSheets(proto: object, names: string[], heard: (sheet: CSSStyleSheet) => void) {
+  const methods = proto as Record<string, (...args: unknown[]) => unknown>;
+  for (const name of names) {
+    const change = methods[name];
+    if (typeof change !== 'function') continue;
+    methods[name] = function (this: { parentStyleSheet?: CSSStyleSheet | null }, ...args) {
+      const done = change.apply(this, args);
+      const sheet = 'ownerNode' in this ? (this as unknown as CSSStyleSheet) : this.parentStyleSheet;
+      if (sheet && isRuntimeStyle(sheet.ownerNode as Node | null)) heard(sheet);
+      return done;
+    };
+  }
 }
 
 export function copyRule(from: RuleSheet, to: RuleSheet | null | undefined, rule: string, at: number): boolean {

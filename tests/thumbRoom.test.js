@@ -133,6 +133,20 @@ test('a thumbnail that changes size after it settled is measured and fitted agai
   assert.equal(one.vars['--pv-fit'], undefined, 'back at its first size it is not made smaller');
 });
 
+test('a style from another design reads a settled thumbnail again only when it moves it', async (t) => {
+  const one = thumbnail(t, { w: 500, h: 200 });
+  await one.run(400);
+  const before = one.walks();
+  one.fit.recheck();
+  await one.run(100);
+  assert.equal(one.walks(), before);
+  Object.assign(one.grown, { w: 700, h: 200 });
+  one.fit.recheck();
+  await one.run(20);
+  assert.ok(one.walks() > before);
+  assert.ok(inTile(one.box()), JSON.stringify(one.box()));
+});
+
 test('a full height sidebar drawn at the thumbnail screen keeps its crop when it is measured again', async (t) => {
   const one = thumbnail(t, { w: 260, h: TILE.h });
   const crop = () => one.sizes.reduce((framing, seen) => frameThumb(framing, seen), startFraming(TILE)).crop;

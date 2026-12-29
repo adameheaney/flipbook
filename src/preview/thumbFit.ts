@@ -27,7 +27,7 @@ export function createSteady(most = PLACES_MOST) {
   };
 }
 
-export type ThumbFit = { frameThumb: (seen?: Rect | null) => void; lastly: () => void; clear: () => void; refit: () => void; changed: () => void; holds: () => boolean; onScreen: () => boolean; useScreen: (middle?: boolean) => void; leaveScreen: () => void; stop: () => void };
+export type ThumbFit = { frameThumb: (seen?: Rect | null) => void; lastly: () => void; clear: () => void; refit: () => void; recheck: () => void; changed: () => void; holds: () => boolean; onScreen: () => boolean; useScreen: (middle?: boolean) => void; leaveScreen: () => void; stop: () => void };
 
 export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead, page, unseen = () => false }: { dead: () => boolean; page: () => boolean; unseen?: () => boolean }): ThumbFit {
   let fitGen = 0;
@@ -107,6 +107,7 @@ export function thumbFit(win: Window, doc: Document, opts: MountOptions, { dead,
       delete doc.documentElement.dataset.over;
     },
     refit,
+    recheck: frameSoon,
     changed: () => {
       fitGen++;
     },

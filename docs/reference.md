@@ -62,8 +62,11 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         app) puts in every page, for preview/designs.html; those addresses hand back the page's own
                         modules, which src/sharedModules.ts sets on `window.__flipbookShared` just before the first
                         design import. When the events stream
-                        says compiled files changed, the kept thumbnails go, each live preview asks again and draws
+                        says compiled files changed, each preview asks again, draws
                         anew if its module address changed, and the CSS each preview needs is asked again.
+                        The styles a library writes while it runs are copied into every preview by src/preview/runtimeCopies.ts:
+                        each new rule at once, any other change within 0.2 s of hearing of it. Only JSS edits rules in place, which
+                        nothing announces, so its styles alone are read again every 0.4 s, while a design is live.
                         Thumbnails draw nearest to the view first (src/preview/drawQueue.ts), one after another for up to 8 ms of
                         an animation frame and then on in the next, all at once while the tab is hidden; rendered-check frames and a preview you work in draw at once.
                         While a design you opened is loading, thumbnails wait to load theirs, up to 1.5 s
@@ -87,8 +90,9 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         states draws it live as before. A design whose HTML a browser would nest differently when it reads it
                         back, such as a button inside a button, is never kept and draws live each time. While a new version draws, a thumbnail keeps the last picture
                         on top (src/flipbook/flip/layers.ts), and a first drawing finishes before the next version starts,
-                        so files that keep changing never leave it on the loading lines. Any change to a compiled file empties the cache, a design's own
-                        .css files included. A copy is not kept when the design used a canvas, its CSS list was not
+                        so files that keep changing never leave it on the loading lines. After any change to a compiled file, a design's own
+                        .css files included, a kept copy is used only once the server gives the same module addresses for its design and
+                        app shell; otherwise the design draws live. A copy is not kept when the design used a canvas, its CSS list was not
                         known yet, or it drew outside its root. Before its turn, a thumbnail checks for a kept copy at
                         the app's current theme; a copy kept at another size still misses and draws as before.
 src/flipbook/           The app's screens. ui/ has its basic components (ui.css styles them,

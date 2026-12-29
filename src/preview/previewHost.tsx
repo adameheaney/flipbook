@@ -8,7 +8,8 @@ import previewCss from '../../preview/preview.css?inline';
 import { installPseudoStates, markFocus, clearFocus } from '../../preview/pseudo';
 import { layerProps, stageClasses, focusWanted, changedFromOutside, echoedProp, plainValues, pseudosOf, stageKey, forceKey, overrideKey, type Force } from './previewLayers';
 import { harnessTheme } from './previewTheme';
-import { copyRule, hearRules, holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
+import { hearRules, hearSheets, holdStyles, RUNTIME_STYLES, sheetText, slashId, tokensVersion, touchesRuntimeStyle } from './previewStyles';
+import { runtimeCopies, type Entry } from './runtimeCopies';
 import { createDrawQueue } from './drawQueue';
 import { createOpenedFirst } from './openedFirst';
 import { isWide, kindOfDirPath, layoutKind } from '../kinds';
@@ -16,7 +17,7 @@ import { drawnBeside, whenShown, freezeCopy, placeSnapshot, snapshotBytes, type 
 import { createThumbCache, looseKey, sameRoom, thumbKey, type Room } from './thumbCache';
 import { guardClipboard } from '../clipboardGuard';
 import { describeLoadFailure, isFetchFailure, lookingUp, plainFailure, type Crash, type LoadFailure } from './loadProblem';
-import { COMPILED_EVENT, DesignProblem, filesOfEvent, needsReload } from './compiledDesign';
+import { COMPILED_EVENT, DesignProblem, filesOfEvent, needsReload, sameModules } from './compiledDesign';
 import { causeOf, forgetCompiled, importDesign, loadSource, mergeStyles, signsOf, type LoadedStyle } from './designLoader';
 import { designRoom } from './designRoom';
 import { packedNow } from './packed';
@@ -80,17 +81,16 @@ function oneAtATime(tell: (on: boolean) => void, wanted: () => boolean, draw: ()
   return mine;
 }
 
-type Entry = { doc: Document; root: string; styles: LoadedStyle[]; ready: boolean; restyled?: () => void };
-const mounted = new Set<Entry>();
+const { mounted, sync: syncAll, syncSoon, ruleAdded, sheetChanged } = runtimeCopies(document.head, { later: (run, ms) => setTimeout(run, ms), every: (run, ms) => window.setInterval(run, ms), stop: (id) => clearInterval(id) });
 let workspaceRoot = '';
 
-type Still = { snap: Snapshot; kind: string | null; page: boolean; pseudo: boolean; root: string; styles: LoadedStyle[]; room: Room; look?: unknown };
+type Still = { snap: Snapshot; kind: string | null; page: boolean; pseudo: boolean; root: string; styles: LoadedStyle[]; room: Room; look?: unknown; entries: string[]; signs: string[] };
 const stills = createThumbCache<Still>();
 const reloaders = new Set<() => void>();
 window.addEventListener(COMPILED_EVENT, (e) => {
   if (!filesOfEvent(e).length) return;
   forgetCompiled();
-  stills.clear();
+  stills.doubt();
   for (const reload of reloaders) reload();
 });
 
@@ -98,81 +98,9 @@ const plain = (opts: MountOptions) => Boolean(opts.thumb && opts.mode === 'singl
 const lookKey = (opts: MountOptions, state: string, root: string) =>
   thumbKey({ root, dir: opts.dir, name: opts.name, state, version: opts.version, tokensAt: opts.tokensAt || '', theme: opts.theme, vars: opts.vars || {}, mode: opts.mode, fill: Boolean(opts.fill), framed: Boolean(opts.framed), shell: opts.shell !== false });
 
-const runtimeStyles = () => Array.from(document.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el, i) => ({ el, id: `runtime:${i}`, text: sheetText(el) }));
-type Runtime = ReturnType<typeof runtimeStyles>;
-
-const ahead = new WeakSet<HTMLStyleElement>();
-let behind = false;
-
-function syncStyles(entry: Entry, runtime: Runtime) {
-  if (!entry.ready) return;
-  const wanted = new Map<string, string>();
-  for (const style of entry.styles) wanted.set(style.id, style.text);
-  for (const r of runtime) wanted.set(r.id, r.text);
-  const head = entry.doc.head;
-  if (!head) return;
-  let changed = false;
-  for (const el of Array.from(head.querySelectorAll<HTMLStyleElement>('style[data-from]'))) {
-    const id = el.dataset.from!;
-    if (!wanted.has(id)) {
-      el.remove();
-      changed = true;
-    } else {
-      if (ahead.delete(el) || el.textContent !== wanted.get(id)) {
-        el.textContent = wanted.get(id)!;
-        changed = true;
-      }
-      wanted.delete(id);
-    }
-  }
-  for (const [id, text] of wanted) {
-    changed = true;
-    const el = entry.doc.createElement('style');
-    el.dataset.from = id;
-    el.textContent = text;
-    head.appendChild(el);
-  }
-  if (changed) entry.restyled?.();
-}
-
-let queued = false;
-let runtimeSeen = '';
-function syncAll(only?: Entry) {
-  const runtime = runtimeStyles();
-  for (const r of runtime) if (r.el.media !== 'not all') r.el.media = 'not all';
-  const now = runtime.map((r) => r.text.length).join(',');
-  if (now !== runtimeSeen) behind = true;
-  runtimeSeen = now;
-  if (only) syncStyles(only, runtime);
-  else {
-    behind = false;
-    for (const entry of mounted) syncStyles(entry, runtime);
-  }
-}
-const RUNTIME_POLL_MS = 400;
-setInterval(() => {
-  if (!mounted.size || !document.head.querySelector(RUNTIME_STYLES)) return;
-  if (behind || runtimeStyles().map((r) => r.text.length).join(',') !== runtimeSeen) syncAll();
-}, RUNTIME_POLL_MS);
-const syncSoon = () => {
-  if (queued) return;
-  queued = true;
-  queueMicrotask(() => {
-    queued = false;
-    syncAll();
-  });
-};
-hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => {
-  const place = Array.from(document.head.querySelectorAll(RUNTIME_STYLES)).indexOf(sheet.ownerNode as Element);
-  if (place < 0) return;
-  for (const entry of mounted) {
-    if (!entry.ready) continue;
-    const copy = entry.doc.head?.querySelector<HTMLStyleElement>(`style[data-from="runtime:${place}"]`);
-    behind = true;
-    if (!copy) syncSoon();
-    else if (copyRule(sheet, copy.sheet, rule, at)) ahead.add(copy);
-  }
-});
+hearRules(CSSStyleSheet.prototype, (sheet, rule, at) => ruleAdded(sheet as CSSStyleSheet, rule, at));
+hearSheets(CSSStyleSheet.prototype, ['deleteRule', 'addRule', 'removeRule'], sheetChanged);
+for (const { prototype } of [CSSGroupingRule, CSSStyleRule]) hearSheets(prototype, ['insertRule', 'deleteRule'], sheetChanged);
 new MutationObserver((records) => {
   if (records.some(touchesRuntimeStyle)) syncSoon();
 }).observe(document.head, { childList: true, subtree: true, characterData: true });
@@ -417,6 +345,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const state = { dead: () => dead, page: () => page, ready: () => tokensReady, unseen: () => !looked && !shown };
   const fit = thumbFit(win, doc, opts, state);
   const { refit } = fit;
+  const shares = { restyled: (own: boolean) => (own ? refit() : fit.recheck()), live: () => root !== null && tree !== null, forced: () => pseudoOff.has(doc) };
   const room = designRoom(host, opts, fit, state);
   void room.first.then(() => (looked = true));
   let drew = () => {};
@@ -487,7 +416,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     calmly(() => into.render(tree));
   };
   const draw = (node: ReactNode) => {
-    if (opts.thumb && tree !== null) fit.leaveScreen();
+    if (opts.thumb && (tree !== null || copied)) fit.leaveScreen();
     tree = node;
     drawnAt = Date.now();
     paint();
@@ -551,14 +480,14 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const keyNow = (state: string, root: string) => lookKey({ ...opts, vars: varsNow, framed: framedNow }, state, root);
   const keep = (frozen: Frozen) => {
     const own = entry;
-    if (!plain(opts) || !own || liveGen !== stills.generation()) return;
+    if (!plain(opts) || !own || !modules.length || !modules.every(Boolean) || liveGen !== stills.generation()) return;
     const state = store.get().current || '';
     if (signNow() !== JSON.stringify([state, '{}', overrideKey({}), forceKey({})])) return;
     if (rootEl.querySelector('.pv-error') || Array.from(doc.body.children).some((node) => node !== rootEl)) return;
     if (Array.from(doc.head.children).some((node) => !ownHead.has(node) && !(node.tagName === 'STYLE' && (node as HTMLElement).dataset.from))) return;
     const snap = frozen.snapshot();
     if (!snap) return;
-    const kept: Still = { snap, kind: doc.documentElement.dataset.kind ?? null, page, pseudo: pseudoOff.has(doc), root: own.root, styles: own.styles, room: { w: win.innerWidth, h: win.innerHeight }, look: lookNow };
+    const kept: Still = { snap, kind: doc.documentElement.dataset.kind ?? null, page, pseudo: pseudoOff.has(doc), root: own.root, styles: own.styles, room: { w: win.innerWidth, h: win.innerHeight }, look: lookNow, entries, signs: modules };
     const bytes = snapshotBytes(snap) + own.styles.reduce((n, s) => n + s.id.length * 2, 0);
     stills.set(keyNow(state, own.root), looseKey(opts.dir, opts.name, state, opts.version, opts.theme, varsNow), kept, bytes, own.styles.map((s) => s.text));
   };
@@ -568,6 +497,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   if (opts.thumb) tokens.addEventListener('load', refit);
 
   let moduleUrl = '';
+  let copied = false;
   let entries: string[] = [];
   let modules: string[] = [];
   let loads = 0;
@@ -607,13 +537,16 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       const shellEntry = wrap ? `${base}/shells/${shell.name}/${shell.name}.demo.tsx` : '';
       entries = shellEntry ? [url, shellEntry] : [url];
       modules = [];
-      void signsOf(entries).then((signs) => load === loads && (modules = signs));
+      const signs = signsOf(entries);
+      void signs.then((now) => load === loads && (modules = now));
+      if (opts.thumb && (await sameAsKept(signs, stale))) return;
+      if (stale()) return;
       const [design, shellDesign] = await Promise.all([importDesign(url, win), shellEntry ? importDesign(shellEntry, win).catch(() => null) : null]);
       if (stale()) return;
       const mod = design.mod;
       const shellMod = shellDesign?.mod;
       const styles = mergeStyles(design.styles, shellMod?.default && shellDesign ? shellDesign.styles : []);
-      const own: Entry = { doc, root: workspaceRoot, styles, ready: false, restyled: refit };
+      const own: Entry = { doc, root: workspaceRoot, styles, ready: false, ...shares };
       entry = own;
       mounted.add(own);
       if (opts.thumb) {
@@ -673,7 +606,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     if (!plain(opts) || !workspaceRoot) return false;
     const hit = stills.get(keyNow(opts.state || '', workspaceRoot));
     if (!hit || hit.root !== workspaceRoot || !sameRoom({ w: win.innerWidth, h: win.innerHeight }, hit.room)) return false;
-    const own: Entry = { doc, root: hit.root, styles: hit.styles, ready: true, restyled: refit };
+    const own: Entry = { doc, root: hit.root, styles: hit.styles, ready: true, ...shares };
     dropLook();
     lookNow = hit.look;
     dropLook = followPageLook(doc, lookNow);
@@ -694,7 +627,9 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     void tokensIn.then(() => !dead && rescroll());
     page = page || hit.page;
     if (hit.pseudo) forcePseudo(doc);
-    cached = true;
+    cached = copied = true;
+    entries = hit.entries;
+    modules = hit.signs;
     opts.onFail?.(null);
     tellCrash({ example: opts.state || '', said: '' });
     drew();
@@ -707,15 +642,32 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     }, () => {});
     return true;
   };
+  const sameAsKept = async (signs: Promise<string[]>, stale: () => boolean) => {
+    const older = plain(opts) && tree === null && signNow() === plainSign ? stills.older(keyNow(opts.state || '', workspaceRoot)) : undefined;
+    if (!older || !sameModules(older.entries, entries)) return false;
+    const now = await signs;
+    if (stale() || liveGen !== stills.generation() || signNow() !== plainSign) return false;
+    if (!stills.sure(keyNow(opts.state || '', workspaceRoot), (kept) => sameModules(kept.signs, now)) || !fromCache()) return false;
+    wentLive = false;
+    return true;
+  };
   const reloadLive = async () => {
-    if (!wentLive || dead) return;
+    if (dead || !(wentLive || cached)) return;
     if (loading) {
       missed = true;
       return;
     }
     if (!entries.length) return;
+    const gen = stills.generation();
     const now = await signsOf(entries);
-    if (dead || loading || !needsReload(modules, now)) return;
+    if (dead || loading) return;
+    if (!needsReload(modules, now)) {
+      if (gen !== stills.generation()) return;
+      if (liveGen >= 0) liveGen = gen;
+      stills.sure(keyNow(store.get().current || '', workspaceRoot), (kept) => sameModules(kept.entries, entries) && sameModules(kept.signs, now));
+      return;
+    }
+    if (cached) return goLive();
     leaveTurn();
     if (entry) mounted.delete(entry);
     entry = null;

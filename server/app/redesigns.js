@@ -5,7 +5,7 @@ import { resolveFile } from '../resolveFile.js';
 import { APP_PREFIX, same, isSecret, standInFor, RELINK, relinked } from './files.js';
 import { frontendHome } from '../compile/packages.js';
 import { svgIsComponent } from './svg.js';
-import { slash } from '../paths.js';
+import { realPath, slash } from '../paths.js';
 import { listDir, readJsonShared } from '../store/files.js';
 
 export const SWAP_ID = '\0flipbook-app-swap:';
@@ -19,8 +19,9 @@ export function replacedFrom(text, name, { app, root }) {
   const file = given ? resolveFile(path.join(app, ...slash(given).split('/'))) : null;
   const rel = file ? slash(path.relative(app, file)) : '';
   const standIn = file && !rel.startsWith('..') ? standInFor(file, { app, root }) : null;
-  if (file && !standIn && !rel.startsWith('..') && !isSecret(file, app) && !/\.[cm]?[jt]sx?$/.test(file)) return { error: `${rel} is not a React file, so there is no code to start from. Give it a stand-in first (flipbook_guide topic "app"), then start this round again.` };
-  if (!file || rel.startsWith('..') || isSecret(file, app)) return { error: `"${given}" is not a component file in the connected app. Give its path from the app's folder, such as src/ui/Button.tsx, and #ExportName when the export is not called ${name}.` };
+  const secret = file && (isSecret(file, app) || isSecret(realPath(file) ?? file, app));
+  if (file && !standIn && !rel.startsWith('..') && !secret && !/\.[cm]?[jt]sx?$/.test(file)) return { error: `${rel} is not a React file, so there is no code to start from. Give it a stand-in first (flipbook_guide topic "app"), then start this round again.` };
+  if (!file || rel.startsWith('..') || secret) return { error: `"${given}" is not a component file in the connected app. Give its path from the app's folder, such as src/ui/Button.tsx, and #ExportName when the export is not called ${name}.` };
   const code = fs.readFileSync(standIn ?? file, 'utf8');
   const has = (n) => (n === 'default' ? /\bexport\s+default\b|\bas\s+default\b/.test(code) : namedExport(code, n));
   const name1 = wanted || (has(name) ? name : has('default') ? 'default' : '');

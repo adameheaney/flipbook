@@ -8,25 +8,35 @@ const SHEET_MS = 45_000;
 const AT_ONCE = 3;
 const JOINING_MS = 3_000;
 const NO_TIME = 'There was no time left for it. Ask for it again.';
-const LOOK_MS = 120;
+const LOOK_MS = 60;
 const BEAT_MS = 16;
-const ARRIVING = { times: 3, limit: 2_500 };
+const ARRIVING = { times: 2, limit: 2_500 };
 const SCROLLED = { times: 1, limit: 1_000 };
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const READY = `new Promise((done) => {
   const root = document.documentElement;
-  const look = () => (root.dataset.ready === '1' ? document.fonts.ready.then(() => setTimeout(done, 150)) : setTimeout(look, 50));
+  const look = () => (root.dataset.ready === '1' ? document.fonts.ready.then(() => done()) : setTimeout(look, 50));
   look();
 })`;
 const HEIGHT = 'Math.ceil(document.body.getBoundingClientRect().bottom + window.scrollY)';
 const scrollTo = (y) => `window.scrollTo({ top: ${y}, behavior: 'instant' }), Math.round(window.scrollY)`;
 
-async function keepAwake(page, over) {
+export async function keepAwake(page, over) {
   while (!over() && !page.isDestroyed()) {
     await page.capturePage({ x: 0, y: 0, width: 1, height: 1 }, { stayHidden: true }).catch(() => {});
     await wait(BEAT_MS);
+  }
+}
+
+const HELD_AT_MS = 1_000;
+const HOLD_MS = 250;
+const HOLD = `for (const one of document.getAnimations()) if (one.playState !== 'paused' && one.effect?.getComputedTiming().endTime === Infinity) { one.pause(); one.currentTime = ${HELD_AT_MS}; }`;
+async function hold(page) {
+  try {
+    await Promise.race([wait(HOLD_MS), Promise.all(page.mainFrame.framesInSubtree.map((frame) => frame.executeJavaScript(HOLD).catch(() => {})))]);
+  } catch {
   }
 }
 
@@ -36,6 +46,7 @@ async function settled(page, y, { times, limit }) {
   let same = 0;
   for (;;) {
     const top = await page.executeJavaScript(scrollTo(y));
+    await hold(page);
     const image = await page.capturePage(undefined, { stayHidden: true });
     const now = `${top} ${createHash('sha1').update(image.toBitmap()).digest('hex')}`;
     same = now === last ? same + 1 : 0;

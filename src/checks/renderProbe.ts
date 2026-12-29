@@ -4,15 +4,20 @@ import { DEFAULT_DEVICE, DEVICE_WIDTHS } from '../devices';
 import { blankIn, clippedIn, contrastIn, designWidths, drawnIn, drawnLines, errorsIn, lookLines, overflowIn, overlapIn, pinnedLefts, shapeIn, smallIn, spillText, squeezedIn, truncationIn, type Spill } from './domChecks';
 import { isWide, KINDS, kindOfDirPath } from '../kinds';
 import { whileProbing } from '../clipboardGuard';
-import { frames, mount, sleep, STAGE_MS, stopped, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
+import { atRest, frames, mount, sleep, STAGE_MS, stopped, sure, takeFrame, waitFor, type ProbeTarget } from './probeFrame';
 import { brokenLines, capped, dedupeFindings, inNarrowFrame, longTextMapper, lookKey, ratioText, takeCells, type Finding } from './renderMath';
 import { framedRect, moving, rectOf } from '../preview/reachDom';
 import { findingKey, plainFinding, ratioLine, sameLook, type Look, type Reading, type Seen, type Theme } from '../tokenShowcase';
+import { reduceMotion } from '../preview/stillMotion';
 import type { Kind } from '../types';
 import { filesUrl } from '../viewScreens';
 
+reduceMotion(window, true);
+
 const NATURAL = { component: 1000, page: DEFAULT_DEVICE };
 const NARROW = { component: 300, page: 390 };
+const RESIZED_MS = 350;
+const THEMED_MS = 160;
 const SAMPLE_WAITS = 10;
 const LATE_MS = 2000;
 const LATE_LOOK_MS = 200;
@@ -21,6 +26,8 @@ async function lateContent(blank: () => boolean, signal?: AbortSignal): Promise<
   const until = Date.now() + LATE_MS;
   while (blank() && Date.now() < until && !signal?.aborted) await sleep(LATE_LOOK_MS);
 }
+
+const nothing = (seen: Record<string, unknown[]>) => Object.values(seen).every((list) => !list.length);
 
 async function readJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { cache: 'no-store', signal });
@@ -71,27 +78,28 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
   try {
     const { doc, win, frame } = grid;
     if (target.quick) await lateContent(() => blankIn(doc, win, spec).length > 0, signal);
-    add('render-error', brokenLines(errorsIn(doc), drawnIn(doc, win)), 2);
-    add('blank', blankIn(doc, win, spec), 2);
+    const small = kind === 'component';
+    const drew = await sure(win, grid.restBy, () => ({ errors: brokenLines(errorsIn(doc), drawnIn(doc, win)), blank: blankIn(doc, win, spec) }), nothing, signal);
+    add('render-error', drew.errors, 2);
+    add('blank', drew.blank, 2);
     if (spec.link && spec.kind !== 'shell') return { findings: dedupeFindings(found.map(takeCells)), shape: [] };
+    const first = await sure(win, grid.restBy, () => ({ over: [...overflowIn(doc, win, small)], covered: overlapIn(doc, win, small), cut: truncationIn(doc, win, true), clipped: clippedIn(doc, win), squeezed: squeezedIn(doc, win) }), nothing, signal);
     shape = shapeIn(doc, win);
-    for (const [cell, px] of overflowIn(doc, win, kind === 'component')) wide.set(cell, px);
-    const covered = overlapIn(doc, win, kind === 'component');
+    for (const [cell, px] of first.over) wide.set(cell, px);
     const lefts = pinnedLefts(doc, win);
-    const cut = truncationIn(doc, win, true);
-    add('truncation', cut, 3);
-    const clipped = clippedIn(doc, win);
-    const squeezedWide = squeezedIn(doc, win);
     const inWide = designWidths(doc, win);
-    add('overflow', squeezedWide, 2);
+    add('truncation', first.cut, 3);
+    add('overflow', first.squeezed, 2);
     frame.style.inlineSize = `${NARROW[kind]}px`;
-    await sleep(350);
-    for (const [cell, px] of overflowIn(doc, win, false, lefts)) if (!wide.has(cell)) narrow.set(cell, px);
-    add('overlap', [...new Set([...covered, ...overlapIn(doc, win, kind === 'component')])], 3);
-    add('truncation', truncationIn(doc, win, false).filter((t) => !cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
-    add('clipped', [...new Set([...clipped, ...clippedIn(doc, win)])], 3);
-    add('overflow', squeezedIn(doc, win, inWide).filter((t) => !squeezedWide.includes(t.replace(' in a narrow frame', ''))), 2);
-    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind]);
+    const restBy = await atRest(doc, win, RESIZED_MS, signal);
+    if (signal?.aborted) throw stopped(signal);
+    const then = await sure(win, restBy, () => ({ over: [...overflowIn(doc, win, false, lefts)], covered: overlapIn(doc, win, small), cut: truncationIn(doc, win, false), clipped: clippedIn(doc, win), squeezed: squeezedIn(doc, win, inWide) }), nothing, signal);
+    for (const [cell, px] of then.over) if (!wide.has(cell)) narrow.set(cell, px);
+    add('overlap', [...new Set([...first.covered, ...then.covered])], 3);
+    add('truncation', then.cut.filter((t) => !first.cut.includes(t)).map((t) => inNarrowFrame(t, NARROW[kind])), 2);
+    add('clipped', [...new Set([...first.clipped, ...then.clipped])], 3);
+    add('overflow', then.squeezed.filter((t) => !first.squeezed.includes(t.replace(' in a narrow frame', ''))), 2);
+    if (target.look && !errorsIn(doc).length) look = await lookNow(grid, NATURAL[kind], signal);
   } finally {
     grid.remove();
   }
@@ -103,7 +111,8 @@ async function probeAllNow(target: ProbeTarget, signal?: AbortSignal): Promise<{
     const long = await mount(target, NARROW[kind], { mode: 'grid', mapProps }, signal);
     if (long) {
       try {
-        const lines = [...overflowIn(long.doc, long.win)].filter(([cell]) => !wide.has(cell) && !narrow.has(cell)).map(([cell, spill]) => `With long text, ${spillText(cell, spill, `a frame ${NARROW[kind]}px wide`)}: the text does not wrap or truncate`);
+        const over = await sure(long.win, long.restBy, () => [...overflowIn(long.doc, long.win)], (seen) => !seen.length, signal);
+        const lines = over.filter(([cell]) => !wide.has(cell) && !narrow.has(cell)).map(([cell, spill]) => `With long text, ${spillText(cell, spill, `a frame ${NARROW[kind]}px wide`)}: the text does not wrap or truncate`);
         add('overflow', lines, 2);
       } finally {
         long.remove();
@@ -167,7 +176,7 @@ function readShowcase(doc: Document, win: Window, kind: 'component' | 'page', th
 const SETTLE_MS = 2000;
 const STEADY_READS = 5;
 
-async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame: HTMLIFrameElement }, wide: number): Promise<string> {
+async function lookNow({ doc, win, frame, restBy }: { doc: Document; win: Window; frame: HTMLIFrameElement; restBy: number }, wide: number, signal?: AbortSignal): Promise<string> {
   const stages = () => drawnLines(doc, win);
   const steady = async () => {
     const end = Date.now() + SETTLE_MS;
@@ -185,13 +194,20 @@ async function lookNow({ doc, win, frame }: { doc: Document; win: Window; frame:
     }
     return last;
   };
+  const live = () => {
+    if (signal?.aborted) throw stopped(signal);
+  };
+  await sleep(Math.max(0, restBy - performance.now()));
   const seen = [await steady()];
+  live();
   frame.style.inlineSize = `${wide}px`;
-  await sleep(350);
+  await atRest(doc, win, RESIZED_MS, signal);
   seen.push(await steady());
+  live();
   doc.documentElement.dataset.theme = 'dark';
-  await sleep(160);
+  await atRest(doc, win, THEMED_MS, signal);
   seen.push(await steady());
+  live();
   delete doc.documentElement.dataset.theme;
   return lookKey(seen);
 }

@@ -193,8 +193,8 @@ describe('checks after a change to the setup', () => {
   });
 
   test('a stream of changes cannot put off asking what is due', () => {
-    assert.equal(askIn(1000, 1000), 1000);
-    assert.equal(askIn(3500, 1000), 500);
+    assert.equal(askIn(1000, 1000), 300);
+    assert.equal(askIn(3800, 1000), 200);
     assert.equal(askIn(9000, 1000), 0);
     assert.equal(askIn(1000, 1000, true), 0, 'a page that just opened asks at once');
   });

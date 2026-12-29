@@ -29,6 +29,7 @@ import { thumbFit } from './thumbFit';
 import { CUE_MOST_MS, entranceIn } from './entrance';
 import { trackTimers } from './framePage';
 import { guardNetwork } from './networkGuard';
+import { drawings, type CanvasPage } from './keptDrawings';
 import { reduceMotion, whileReduced } from './stillMotion';
 import { followPageLook, themeOf, watchTheme } from './pageLook';
 
@@ -265,6 +266,7 @@ function App({ Demo, spec, mode, store, fresh, restart, tell }: { tell?: (crash:
 const FREEZE_MIN_MS = 1500;
 const FREEZE_QUIET_MS = 600;
 const FREEZE_MAX_MS = 5000;
+const REDRAWS_MAX = 3;
 const ASK_AGAIN_MS = 1000;
 const SHOW_MAX_MS = 1500;
 
@@ -280,6 +282,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   guardNetwork(win as unknown as Window & typeof globalThis, { designsOnly: true });
   guardClipboard(win as unknown as Window);
   reduceMotion(win, Boolean(opts.thumb));
+  if (opts.thumb) drawings.keep(win as unknown as CanvasPage);
   const dropTimers = trackTimers(win);
   dropTimers();
   if (opts.fill) doc.documentElement.dataset.fill = '';
@@ -378,6 +381,10 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let freezeTimer = 0;
   let heldStyles: HTMLStyleElement[] = [];
   let liftCopies = () => {};
+  let laidOut = false;
+  let redrawing = false;
+  let redraws = 0;
+  const layout = opts.thumb ? new (win as unknown as typeof globalThis).ResizeObserver(() => (laidOut = true)) : null;
   const freezeSoon = () => {
     if (!opts.thumb || dead || !root || tree === null) return;
     win.clearTimeout(freezeTimer);
@@ -391,11 +398,27 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     room.settle();
     freezeSoon();
   });
+  const redraw = whenShown(win, () =>
+    drawings.whenRoom(() => {
+      if (dead) return false;
+      redrawing = false;
+      root?.unmount();
+      root = null;
+      wake();
+      return true;
+    }),
+  );
   const freeze = (onScreen = false) => {
     freezeTimer = 0;
-    if (dead || !root) return;
+    if (dead || !root || redrawing) return;
     const early = Date.now() - drawnAt < FREEZE_MAX_MS;
     if (early && doc.fonts && doc.fonts.status !== 'loaded') return freezeSoon();
+    if (redraws < REDRAWS_MAX && (drawings.refused(win) || (!laidOut && doc.querySelector('canvas')))) {
+      redraws += 1;
+      redrawing = true;
+      drawings.letGo(win);
+      return redraw();
+    }
     const beside = drawnBeside(doc.body, rootEl);
     if (!onScreen && (beside.length || moving(doc))) return onceShown();
     fit.lastly();
@@ -405,6 +428,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     const before = Array.from(doc.head.querySelectorAll<HTMLStyleElement>(RUNTIME_STYLES)).map((el) => ({ el, text: sheetText(el) }));
     root.unmount();
     root = null;
+    drawings.letGo(win);
     heldStyles = holdStyles(doc, before);
     frozen.place();
     liftCopies = frozen.lift;
@@ -415,10 +439,14 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     liftCopies = () => {};
     const into = (root ??= createRoot(rootEl, { onCaughtError }));
     calmly(() => into.render(tree));
+    laidOut = false;
+    layout?.disconnect();
+    layout?.observe(doc.documentElement);
   };
   const draw = (node: ReactNode) => {
     if (opts.thumb && (tree !== null || copied)) fit.leaveScreen();
     tree = node;
+    redraws = 0;
     drawnAt = Date.now();
     paint();
     drew();
@@ -737,7 +765,11 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       if (entry) mounted.delete(entry);
       const last = root;
       root = null;
-      if (last) queueMicrotask(() => last.unmount());
+      layout?.disconnect();
+      queueMicrotask(() => {
+        last?.unmount();
+        drawings.letGo(win);
+      });
     },
   };
 }

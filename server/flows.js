@@ -21,6 +21,17 @@ const flowFile = (id) => path.join(S.getRoot(), S.FLOW_DIR, `${id}.json`);
 const asPath = (to) => (typeof to === 'string' && to.startsWith('/') && to.length <= PATH_MAX ? flowPath(to) : null);
 export const isKept = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= TEXT_MAX);
 
+export const keptOf = (raw) => Object.fromEntries(Object.entries(isObject(raw) ? raw : {}).filter(([key, value]) => KEY.test(key) && isKept(value)).slice(0, MOST_KEPT));
+
+export function sharedPages(raw) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > MOST_PAGES) throw new S.HttpError(400, `A shared flow has 1 to ${MOST_PAGES} pages.`);
+  return raw.map((one) => {
+    const at = asPath(one?.path);
+    if (!at) throw new S.HttpError(400, 'Each page needs its address.');
+    return { path: at, label: oneLine(one.label, NAME_MAX) || at, state: STATE.test(one.state || '') ? one.state : '', design: Number.isInteger(one.design) ? one.design : -1 };
+  });
+}
+
 export function checkFlowId(id) {
   if (!S.FLOW_ID.test(id || '')) throw new S.HttpError(400, 'That is not the name of a flow file.');
   return id;

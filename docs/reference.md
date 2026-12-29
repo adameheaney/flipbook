@@ -44,6 +44,7 @@ src/designs/            The two sides of a preview: client.ts, on Flipbook's pag
                         preview/designs.html is the page runtime.ts runs on.
 src/flowMemory.ts       What the pages of a flow share while someone walks through them, and which values may cross from a
                         design. src/designFlow.ts is @flow, the useFlow and useGo a design imports.
+src/flowSteps.ts        The steps of a walkthrough, in Flipbook and in a shared flow.
 src/clipboardGuard.ts   Drops a design's clipboard writes while checks run.
 src/share/              The page inside a shared file: viewer.ts mounts the designs with the same previewHost.tsx as Flipbook, which
                         takes them from src/preview/packed.ts instead of the server. credit.ts is the Made in Flipbook credit,
@@ -118,7 +119,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         logo/ is the animated logo Setup draws.
                         preview/parts.html shows every basic component, in the dev server only.
                         flow/ is the page of a flow: plan.ts where its pages and lines go, pages.ts how far each is and which can
-                        be approved together, steps.ts the steps of a walkthrough, FlowMap the canvas, Walk the walkthrough,
+                        be approved together, sharing.ts what ShareFlow sends to be saved, FlowMap the canvas, Walk the walkthrough,
                         Remembers the values, FlowList its place in the list of scenes.
                         shell/ is the frame around its screens, address.ts the page addresses (and which page
                         an older address opens), places.ts what an address shows, live.ts the workspace data and how it

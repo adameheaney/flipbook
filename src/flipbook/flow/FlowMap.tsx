@@ -10,7 +10,7 @@ import type { Icon } from '../ui';
 import { drawAsk } from './asks';
 import type { PageState, Shown } from './pages';
 import { deviceFor, planOf, type Room } from './plan';
-import type { Kept } from './steps';
+import type { Kept } from '../../flowSteps';
 
 const FACES: Record<PageState, Icon> = { approved: Check, waiting: Pencil, drawing: LoaderCircle, broken: TriangleAlert, missing: Frame };
 

@@ -1,9 +1,11 @@
 import { DEVICES } from '../devices';
+import { hasRoom } from '../flowMemory';
+import { leadTo, openPage, startWalk, stepBack, stepOf as pageStep, type Walking } from '../flowSteps';
 import { openPacked } from '../preview/packed';
 import { frameLook } from '../preview/frameFit';
 import { mountPreview, type Mounted } from '../preview/previewHost';
 import { screensOf } from '../viewScreens';
-import { FIT, placeIn, shownState, stepIn, stepOf, type ShareFile } from './shareFile';
+import { FIT, pageOn, placeIn, shownState, stepIn, stepOf, walkSays, type SharedDesign, type ShareFile } from './shareFile';
 import { CREDIT, HOME, noteSvg } from './credit';
 import css from './viewer.css?inline';
 
@@ -19,6 +21,9 @@ let { at, state, theme } = file;
 let width = file.width;
 let mounted: Mounted | null = null;
 let draws = 0;
+const { flow } = file;
+let kept = flow?.remembers ?? {};
+let walk = flow ? startWalk(flow.pages[0].path, kept) : null;
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...inside: Node[]): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag);
@@ -50,8 +55,18 @@ const themes = (['light', 'dark'] as const).map((id) => make('button', { type: '
   draw();
 } }));
 const credit = make('a', { className: 'credit', href: HOME, target: '_blank', rel: 'noopener noreferrer', innerHTML: `${noteSvg(22)}<span>${CREDIT}</span>` });
-const stage = make('main');
-document.body.append(make('header', {}, make('h1', { textContent: file.title }), ...(options.length > 1 ? [group('Options', ...options)] : []), about, states, sizes, group('Theme', ...themes), ...(file.credit ? [credit] : [])), stage);
+const back = make('button', { type: 'button', textContent: 'Back a page', onclick: () => move(stepBack(walk!, kept)) });
+const again = make('button', { type: 'button', textContent: 'Start over', title: 'Start over, with nothing remembered', onclick: () => {
+  kept = {};
+  move(openPage({ ...walk!, trail: [] }, flow!.pages[0].path, kept));
+} });
+const pages = make('select', { ariaLabel: 'Page', onchange: () => move(openPage(walk!, pages.value, kept)) }, ...(flow?.pages ?? []).map((p, i) => new Option(`${i + 1}. ${p.label}`, p.path)));
+const word = make('p', { className: 'word' });
+word.setAttribute('role', 'status');
+const said = make('p', { className: 'said' });
+said.setAttribute('role', 'status');
+const stage = make('main', {}, ...(flow ? [said, word] : []));
+document.body.append(make('header', {}, make('h1', { textContent: file.title }), ...(flow ? [group('Walk through', back, again), pages, about] : [...(options.length > 1 ? [group('Options', ...options)] : []), about, states]), sizes, group('Theme', ...themes), ...(file.credit ? [credit] : [])), stage);
 
 let frame: HTMLIFrameElement | null = null;
 
@@ -72,18 +87,43 @@ function listStates() {
   return shown;
 }
 
+function say() {
+  if (!flow || !walk) return;
+  const page = pageOn(walk, flow.pages);
+  word.textContent = walkSays(walk, flow.pages);
+  said.textContent = `${flow.pages.indexOf(page) + 1}. ${page.label}`;
+  pages.value = page.path;
+  back.disabled = walk.trail.length < 2;
+}
+
+function move(next: Walking) {
+  const moved = pageStep(next) !== pageStep(walk!);
+  walk = next;
+  if (moved) draw();
+  else say();
+}
+
 function draw() {
-  const design = file.designs[at];
+  const page = flow && walk && pageOn(walk, flow.pages);
+  if (page) {
+    at = page.design;
+    state = page.state;
+    say();
+  }
+  const design = file.designs[at] as SharedDesign | undefined;
+  const focused = Boolean(page && frame && document.activeElement === frame);
   root.dataset.theme = theme;
   themes.forEach((el, i) => press(el, (i === 1) === (theme === 'dark')));
   options.forEach((el, i) => press(el, i === at));
   sizes.value = String(width);
-  about.textContent = design.label;
-  const shown = listStates();
   mounted?.destroy();
   mounted = null;
   frame?.remove();
-  const mine = make('iframe', { title: design.label || file.title, srcdoc: '<!doctype html>' });
+  frame = null;
+  if (!design) return;
+  about.textContent = design.label;
+  const shown = listStates();
+  const mine = make('iframe', { title: page?.label || design.label || file.title, srcdoc: '<!doctype html>' });
   frame = mine;
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   frame.allow = 'clipboard-write';
@@ -92,9 +132,10 @@ function draw() {
     const win = mine.contentWindow!;
     mounted = mountPreview(
       { win, doc: win.document, distance: () => 0, wait: () => {} },
-      { dir: design.dir, name: design.name, mode: 'single', state: states.value || shown, theme, vars: design.vars, version: String(++draws), fill: true, framed: Boolean(width), restart: design.wide, reset: true, onSize: () => {} },
+      { dir: design.dir, name: design.name, mode: 'single', state: page ? page.state : states.value || shown, theme, vars: design.vars, version: String(++draws), fill: true, framed: Boolean(width), restart: design.wide, reset: true, onSize: () => {}, ...(page ? { remembers: kept, onKeep: (key, value) => void (frame === mine && hasRoom(kept, key) && (kept = { ...kept, [key]: value })), onLead: (to) => move(leadTo(walk!, flow!.pages, to, kept)) } : {}) },
     );
     win.addEventListener('keydown', step);
+    if (focused) mine.focus();
   }, { once: true });
   stage.append(mine);
   place();
@@ -106,7 +147,7 @@ function show(i: number) {
 }
 
 function step(e: KeyboardEvent) {
-  const by = options.length > 1 ? stepOf(e) : 0;
+  const by = !flow && options.length > 1 ? stepOf(e) : 0;
   if (by) show(stepIn(at, by, options.length));
 }
 

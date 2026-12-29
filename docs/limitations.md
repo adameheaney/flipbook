@@ -30,7 +30,7 @@ What Flipbook does not do yet, and what to know before you rely on it. Back to t
 - A walkthrough forgets everything but what the pages share with `useFlow`: a page you come back to starts over, scrolled to the top.
 - A page does not know its own address, so `/plants/42` and `/plants/7` show the same example.
 - You add and order the pages by asking your agent, or in the file (`flows/<id>.json`).
-- A flow has no versions of its own, and cannot be shared as one file yet.
+- A flow has no versions of its own, and is shared as a file only, not as a picture. **Share** in Search is for one design, not a flow.
 
 ## How designs are kept apart
 

@@ -65,7 +65,7 @@ function Together({ onList }: PageProps) {
       {workspace?.current.path && <ForAgent onClick={() => void toAgent(commitAsk)} />}
       <header className="fb-doc-part">
         <h2>Someone without Flipbook</h2>
-        <p>Open a design, choose Share, then Save as a file. It opens in any browser.</p>
+        <p>Open a design or a flow, choose Share, then Save as a file. It opens in any browser.</p>
       </header>
     </>
   );

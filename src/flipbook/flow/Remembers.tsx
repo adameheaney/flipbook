@@ -2,7 +2,7 @@ import type { KeptValue } from '../../types';
 import { Eraser, RotateCcw } from '../icons';
 import { spoken } from '../shell/places';
 import { Button } from '../ui';
-import type { Kept } from './steps';
+import type { Kept } from '../../flowSteps';
 
 type OneProps = { label: string; like: KeptValue; value: KeptValue | undefined; onChange: (value: KeptValue | undefined) => void };
 

@@ -22,7 +22,7 @@ export function ExSwitch({ label, on: first = false }: { label: string; on?: boo
   );
 }
 
-const Frame = ({ at, title, action, children }: { at: string; title: string; action?: ReactNode; children: ReactNode }) => (
+export const Frame = ({ at, title, action, children }: { at: string; title: string; action?: ReactNode; children: ReactNode }) => (
   <div className="site-ex">
     <div className="site-ex-nav"><strong>Postcard</strong>{['Posts', 'Readers', 'Settings'].map((x) => <span key={x} data-on={x === at || undefined}>{x}</span>)}</div>
     <div className="site-ex-page"><header><h4 role="presentation">{title}</h4>{action}</header>{children}</div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Posts, Settings } from '../shared/Example';
+import { SCREENS } from './Screens';
 
 const COLORS = [
   { name: 'Orange', hex: '#c2410c' },
@@ -13,8 +13,6 @@ const CORNERS = [
   { name: 'Soft', size: '0.5rem' },
   { name: 'Round', size: '1.25rem' },
 ];
-const Screens = [() => <Settings of="c" />, () => <Posts />, () => <Settings of="b" />, () => <Settings of="a" />];
-const ROWS = [[0, 1, 2, 3, 0], [3, 2, 0, 1, 2]];
 
 export function Everywhere({ still }: { still: boolean }) {
   const [color, setColor] = useState(0);
@@ -75,10 +73,7 @@ export function Everywhere({ still }: { still: boolean }) {
         </fieldset>
       </form>
       <div inert aria-hidden="true">
-        {ROWS.map((row, y) => <div key={y}>{row.map((n, x) => {
-          const Screen = Screens[n];
-          return <span className="site-shot" key={x} style={{ '--wait': `${(Math.abs(x - 2) + y) * 90}ms` } as CSSProperties}><span><Screen /></span></span>;
-        })}</div>)}
+        {SCREENS.map((row, y) => <div key={y}>{row.map((Screen, x) => <span className="site-shot" key={x} style={{ '--wait': `${(Math.abs(x - 2) + y) * 90}ms` } as CSSProperties}><span><Screen /></span></span>)}</div>)}
       </div>
     </section>
   );

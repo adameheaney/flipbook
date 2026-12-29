@@ -40,6 +40,7 @@ const isWatched = (file) => {
 const LINKS_IN = new Map([...ITEM_KINDS.map((kind) => [dirOf(kind), 2]), ['runs', 3]]);
 const plainFolders = new Set();
 const plainThisTurn = new Set();
+const linksKept = new Set();
 function forgetFolders(under) {
   plainThisTurn.clear();
   if (under === undefined) return plainFolders.clear();
@@ -82,7 +83,12 @@ export function linkOutside(file, { fresh = false } = {}) {
   let at = root;
   for (const part of parts.slice(0, parts[1]?.startsWith('.') ? 1 : LINKS_IN.get(parts[0]))) {
     at += path.sep + part;
-    if (!isPlain(at, fresh) && ![root, repoRoot()].some((home) => home && staysIn(home, at))) return at;
+    if (isPlain(at, fresh)) {
+      linksKept.delete(at);
+      continue;
+    }
+    linksKept.add(at);
+    if (![root, repoRoot()].some((home) => home && staysIn(home, at))) return at;
   }
   return null;
 }
@@ -146,9 +152,14 @@ export function changed(root, rel, event = 'rename') {
   }
 }
 
+function throughLink(file) {
+  for (const at of linksKept) if (inside(at, file)) return true;
+  return false;
+}
+
 function keptEntry(cache, file) {
   const hit = cache.get(file);
-  return hit && !hit.recheck && isWatched(file) ? hit : null;
+  return hit && !hit.recheck && isWatched(file) && !throughLink(file) ? hit : null;
 }
 
 function cachedEntry(cache, file) {

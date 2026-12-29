@@ -67,6 +67,29 @@ describe('while the folder is watched', () => {
     }
   });
 
+  test('a folder that links to one in the project is looked at again on each read', () => {
+    const repo = path.join(TMP, 'linked-repo');
+    const [ui, out] = [path.join(repo, 'ui'), path.join(TMP, 'far')];
+    for (const [dir, text] of [[ui, 'in'], [out, 'out']]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'Linked.tsx'), text);
+    }
+    const linked = at('components/Linked');
+    S.setWorkspace(repo, ROOT);
+    fs.symlinkSync(ui, linked, 'junction');
+    try {
+      assert.equal(S.readText(path.join(linked, 'Linked.tsx')), 'in');
+      fs.rmSync(ui, { recursive: true });
+      fs.symlinkSync(out, ui, 'junction');
+      assert.equal(S.readText(path.join(linked, 'Linked.tsx')), null);
+      assert.deepEqual(S.listDir(linked), []);
+    } finally {
+      fs.unlinkSync(linked);
+      S.setWorkspace(null);
+      for (const dir of [repo, out]) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('a folder above everything read is forgotten whole', () => {
     S.readCode(at('components/Card'));
     fs.rmSync(at('components'), { recursive: true });

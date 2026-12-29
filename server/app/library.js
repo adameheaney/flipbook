@@ -281,12 +281,17 @@ const forgetLinking = () => {
   forgetCleaned();
 };
 
+export async function scannedHere(repo) {
+  const root = S.getRoot();
+  await libraryReady(repo);
+  sameFolder(root);
+}
+
 export const planLibrary = (options) => planned(options).finally(forgetLinking);
 
 async function planned({ ids = [], shell = '', exclude = [], settle = false, repo = S.repoRoot() } = {}) {
   const root = S.getRoot();
-  await libraryReady(repo);
-  sameFolder(root);
+  await scannedHere(repo);
   const now = libraryNow(repo);
   if (!now) throw new Error('No app is connected.');
   const lower = (list) => new Set(list.map((i) => String(i).toLowerCase()));
@@ -473,8 +478,7 @@ export function keepAsDesigned(names, builtAt, why, repo = S.repoRoot()) {
 
 async function linkedAgain(names, builtAt, repo) {
   const root = S.getRoot();
-  await libraryReady(repo);
-  sameFolder(root);
+  await scannedHere(repo);
   const now = libraryNow(repo);
   if (!now) throw new Error('No app is connected.');
   const out = { linked: [], items: [], approved: {}, notes: [], unknown: [] };

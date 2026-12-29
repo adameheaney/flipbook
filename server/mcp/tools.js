@@ -14,7 +14,7 @@ import { startRound, writeVariant, approve, SCREENS, open } from './rounds.js';
 import { guide } from './guide.js';
 import { str, KIND, ROUND_KIND, NAME, RUN, VARIANT, ok, fail } from './kit.js';
 import { overview } from './overview.js';
-import { libraryReady } from '../app/library.js';
+import { scannedHere } from '../app/library.js';
 import { read } from './read.js';
 import { CHECK_WAIT_DEFAULT, CHECK_WAIT_MAX, checks } from './checks.js';
 import { leftOut, notNamed, onPurpose, some } from './leaveOut.js';
@@ -138,7 +138,7 @@ export const TOOLS = [
     description: "What the design system holds, its health (what fails or needs review), the recent rounds and the ids of older undecided ones, the directions a round can take, what the person has open and picked, and the knobs they tuned on a round's variant or an earlier version (not on the current design). Call it first.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
-    run: () => libraryReady().then(() => ok(JSON.stringify(overview()))),
+    run: () => scannedHere().then(() => ok(JSON.stringify(overview()))),
   },
   {
     name: 'flipbook_open_workspace',

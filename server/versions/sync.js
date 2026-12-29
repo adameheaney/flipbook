@@ -316,7 +316,7 @@ export function maybeKept(kind, name) {
   };
   const trashed = trashedOf(kind, name).map((folder) => S.trashedRel(kind, folder)).find((rel) => S.problemIn(rel, S.isVersions));
   if (trashed) return trashed;
-  const other = S.listDir(kindDir(kind)).find((n) => n !== name && NAME_RE.test(n) && !exists(path.join(S.artifactDir(kind, n), 'spec.json')) && mayName(S.versionsRel(kind, n)));
+  const other = S.listDir(kindDir(kind)).find((n) => n !== name && NAME_RE.test(n) && mayName(S.versionsRel(kind, n)) && !exists(path.join(S.artifactDir(kind, n), 'spec.json')));
   return other ? S.versionsRel(kind, other) : null;
 }
 
@@ -329,8 +329,9 @@ function adopt(kind, name, files) {
   }
   for (const other of siblings) {
     if (other === name || !NAME_RE.test(other)) continue;
+    if (!S.readJsonShared(indexFile(kind, other), null)?.names?.includes(name)) continue;
     const index = readIndex(kind, other);
-    if (!index || !(index.names || []).includes(name)) continue;
+    if (!index) continue;
     if (exists(path.join(S.artifactDir(kind, other), 'spec.json'))) continue;
     if (heldIn(index)) return false;
     if (moveVersions(kind, other, name, renameInCode)) return true;

@@ -25,12 +25,14 @@ function read(dir) {
   return { dir, code, others };
 }
 
+const codeOf = (dir) => Object.fromEntries(S.listDir(dir).filter((f) => CODE.test(f)).map((f) => [f, S.readText(path.join(dir, f)) ?? '']));
+
 const partsIn = (code) => new Set(Object.values(code).flatMap((text) => [...text.matchAll(PART)].map((m) => m[2])));
 
 function planFor(name) {
   const items = S.listArtifacts();
-  const parts = new Map(items.filter((a) => a.kind === 'component').map((a) => [a.name, read(S.artifactDir('component', a.name))]));
-  const uses = new Map([...parts].map(([n, p]) => [n, partsIn(p.code)]));
+  const parts = new Map(items.filter((a) => a.kind === 'component').map((a) => [a.name, codeOf(S.artifactDir('component', a.name))]));
+  const uses = new Map([...parts].map(([n, code]) => [n, partsIn(code)]));
   const swapped = new Set([name]);
   for (let grew = true; grew;) {
     grew = false;
@@ -44,21 +46,21 @@ function planFor(name) {
   const fromApp = Boolean(own.replaces || own.link);
   const touchesApp = (code) => {
     const seen = new Set([name]);
-    const walk = (files) => Object.values(files).some((text) => text.includes('@app/')) || [...partsIn(files)].some((n) => !seen.has(n) && seen.add(n) && parts.has(n) && walk(parts.get(n).code));
+    const walk = (files) => Object.values(files).some((text) => text.includes('@app/')) || [...partsIn(files)].some((n) => !seen.has(n) && seen.add(n) && parts.has(n) && walk(parts.get(n)));
     return walk(code);
   };
-  const scenes = new Map();
+  const scenes = [];
   for (const a of items) {
     if (a.kind !== 'page' || !a.hasCode || a.spec?.status !== 'approved' || a.spec.link || a.spec.builtInApp) continue;
-    const scene = read(S.artifactDir('page', a.name));
-    if (![...partsIn(scene.code)].some((n) => swapped.has(n))) continue;
-    if (fromApp && touchesApp(scene.code)) continue;
-    scenes.set(a.name, scene);
+    const code = codeOf(S.artifactDir('page', a.name));
+    if (![...partsIn(code)].some((n) => swapped.has(n))) continue;
+    if (fromApp && touchesApp(code)) continue;
+    scenes.push(a.name);
   }
-  return { parts, swapped, scenes };
+  return { swapped, scenes };
 }
 
-export const scenesWith = (name) => [...planFor(name).scenes.keys()];
+export const scenesWith = (name) => planFor(name).scenes;
 
 function ownPlace(dir) {
   const root = S.getRoot();
@@ -100,17 +102,17 @@ function optionOf(runId, variant) {
 function lay(runId, variant, only) {
   const { run, option } = optionOf(runId, variant);
   if (!option) return [];
-  const { parts, swapped, scenes } = planFor(run.name);
-  const wanted = [...scenes].filter(([name]) => !only || name === only);
+  const { swapped, scenes } = planFor(run.name);
+  const wanted = scenes.filter((name) => !only || name === only);
   if (!wanted.length) return [];
   const root = path.join(triedBase(), run.id, variant);
   ownPlace(root);
   ignoreViews();
-  const under = [...swapped].sort().map((n) => layOut(path.join(root, 'components', n), n === run.name ? option : parts.get(n), swapped));
-  return wanted.map(([name, scene]) => ({
+  const under = [...swapped].sort().map((n) => layOut(path.join(root, 'components', n), n === run.name ? option : read(S.artifactDir('component', n)), swapped));
+  return wanted.map((name) => ({
     name,
     dir: `versions/.view/tried/${run.id}/${variant}/pages/${name}`,
-    mark: S.hash([...under, layOut(path.join(root, 'pages', name), scene, swapped)].join()),
+    mark: S.hash([...under, layOut(path.join(root, 'pages', name), read(S.artifactDir('page', name)), swapped)].join()),
   }));
 }
 

@@ -51,7 +51,11 @@
   & button:hover { background: #24507c; }
   & button[aria-current] { background: #24507c; }
   & button[aria-current]::before { content: ''; position: absolute; z-index: -1; inset: 0; background: #2f6fae; transform: scaleX(var(--ds-done)); transform-origin: 0 50%; }
-  & button:last-child { padding: 0; background: #f7e6c4; color: #0e203c; }
+  & span { display: flex; gap: 0.25rem; }
+  & span button { padding: 0; background: #f7e6c4; color: #0e203c; }
+  & span button:hover { background: #ffffff; }
+  & [data-enlarge] { display: none; }
+  & video:fullscreen { object-fit: contain; }
   & button:focus-visible { outline: var(--focus-ring-width) solid var(--color-paper); outline-offset: calc(-1 * var(--focus-ring-offset)); }
   & button svg { inline-size: 1.125rem; block-size: 1.125rem; }
 }
@@ -282,8 +286,11 @@
 @container site (max-width: 48rem) {
   .site-home-states [data-size] { display: none; }
   .site-home-states article { block-size: 49.5rem; }
-  .site-home-clip > :first-child { aspect-ratio: 1; }
-  .site-home-clip :is(img, video) { object-position: 56% 50%; }
+  .site-home-clip { inline-size: auto; margin-inline: -0.5rem; }
+  .site-home-clip > [data-parts] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); inline-size: 100%; box-sizing: border-box; }
+  .site-home-clip button { padding-inline: 0; font-size: 0.8125rem; }
+  .site-home-clip span { grid-column: 1 / -1; justify-content: center; gap: 0.5rem; margin-block: 0.25rem 0.125rem; }
+  .site-home-clip [data-enlarge] { display: flex; align-items: center; gap: 0.5rem; padding-inline: 1rem 1.125rem; }
   .site-home-every { padding-block-end: 3.5rem; }
   .site-home-every .site-shot { --s: 0.42; scroll-snap-align: center; }
   .site-home-every > div { justify-self: stretch; gap: 0.875rem; margin-block: 2rem 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0.5rem 1rem 1.5rem; rotate: none; }

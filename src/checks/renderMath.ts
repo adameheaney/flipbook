@@ -108,13 +108,23 @@ const isSet = (value?: string) => Boolean(value) && value !== 'none';
 export const placesFixed = (cs: Style): boolean =>
   [cs.transform, cs.translate, cs.rotate, cs.scale, cs.perspective, cs.filter, cs.backdropFilter].some(isSet) || /\b(?:transform|translate|rotate|scale|perspective|filter)\b/.test(cs.willChange ?? '') || /\b(?:layout|paint|strict|content)\b/.test(cs.contain ?? '') || cs.transformStyle === 'preserve-3d' || cs.contentVisibility === 'auto';
 
-export function pinnedPart<T extends Nested<T>>(el: T, stage: T, styleOf: (el: T) => Style): T | null {
-  let pinned: T | null = null;
-  for (let n: T | null = el; n && n !== stage; n = n.parentElement) {
-    const cs = styleOf(n);
-    if (pinned && placesFixed(cs)) pinned = null;
-    if (!pinned && cs.position === 'fixed') pinned = n;
+export function pinnedPart<T extends Nested<T>>(el: T, stage: T, styleOf: (el: T) => Style, known = new Map<T, T | null>()): T | null {
+  const inside = (n: T | null): n is T => n !== null && n !== stage;
+  const passed: T[] = [];
+  let n: T | null = el;
+  while (inside(n) && !known.has(n) && styleOf(n).position !== 'fixed') {
+    passed.push(n);
+    n = n.parentElement;
   }
+  let pinned: T | null = null;
+  if (inside(n) && known.has(n)) pinned = known.get(n)!;
+  else if (inside(n)) {
+    passed.push(n);
+    let holder = n.parentElement;
+    while (inside(holder) && !placesFixed(styleOf(holder))) holder = holder.parentElement;
+    pinned = inside(holder) ? pinnedPart(holder, stage, styleOf, known) : n;
+  }
+  for (const one of passed) known.set(one, pinned);
   return pinned;
 }
 

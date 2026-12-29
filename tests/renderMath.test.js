@@ -330,6 +330,26 @@ test('what sits in a part pinned to the screen is measured against the screen', 
   assert.equal(slippedOff(box(420, 620), undefined, 300), false, 'what waited off the screen all along');
 });
 
+test('the pinned parts of a whole design are found by reading each element about once', () => {
+  const walk = (el, stage) => {
+    let pinned = null;
+    for (let n = el; n && n !== stage; n = n.parentElement) {
+      if (pinned && n.transform !== 'none') pinned = null;
+      if (!pinned && n.position === 'fixed') pinned = n;
+    }
+    return pinned;
+  };
+  let seed = 7;
+  const chance = (one, of) => (seed = (seed * 48271) % 2147483647) % of < one;
+  const stage = { position: 'fixed', transform: 'none', parentElement: null };
+  const all = [stage];
+  for (let i = 0; i < 2000; i++) all.push({ position: chance(1, 12) ? 'fixed' : 'static', transform: chance(1, 12) ? 'scale(1)' : 'none', parentElement: all[Math.max(0, all.length - 1 - (seed % 3))] });
+  let reads = 0;
+  const known = new Map();
+  for (const el of all) assert.equal(pinnedPart(el, stage, (n) => (reads++, n), known), walk(el, stage));
+  assert.ok(reads < all.length * 3, `${reads} reads`);
+});
+
 test('what places a fixed part', () => {
   for (const cs of [{ transform: 'matrix(1, 0, 0, 1, 0, 0)' }, { filter: 'blur(1px)' }, { willChange: 'opacity, transform' }, { contain: 'layout style' }, { backdropFilter: 'blur(2px)' }, { transformStyle: 'preserve-3d' }, { contentVisibility: 'auto' }]) assert.equal(placesFixed(cs), true);
   assert.equal(placesFixed({ transform: 'none', filter: 'none', willChange: 'scroll-position', contain: 'size' }), false);

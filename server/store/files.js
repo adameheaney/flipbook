@@ -164,7 +164,7 @@ function keptEntry(cache, file) {
 
 function cachedEntry(cache, file) {
   const hit = cache.get(file);
-  if (isWatched(file)) {
+  if (isWatched(file) && !throughLink(file)) {
     if (!hit?.recheck) return hit || {};
     if (stampOf(file)?.stamp !== hit.stamp) {
       cache.delete(file);
@@ -404,7 +404,7 @@ export function listDir(dir) {
   const kept = keptEntry(dirCache, dir);
   if (kept) return kept.names;
   if (linkOutside(dir)) return [];
-  if (isWatched(dir)) {
+  if (isWatched(dir) && !throughLink(dir)) {
     const hit = dirCache.get(dir);
     if (hit && (!hit.recheck || dirStamp(dir)?.key === hit.key)) {
       hit.recheck = false;

@@ -168,6 +168,25 @@ describe('while the folder is watched', () => {
     }
   });
 
+  test('a file behind a link inside the project is read again when it changed there', () => {
+    const away = path.join(ROOT, 'elsewhere');
+    fs.renameSync(at('components/Card'), away);
+    fs.symlinkSync(away, at('components/Card'), 'junction');
+    const file = path.join(at('components/Card'), 'Card.tsx');
+    try {
+      S.forget();
+      assert.ok(S.readText(file));
+      assert.ok(!S.listDir(at('components/Card')).includes('More.css'));
+      fs.writeFileSync(path.join(away, 'Card.tsx'), 'export const Card = () => 1;\n');
+      fs.writeFileSync(path.join(away, 'More.css'), '.more {}');
+      assert.equal(S.readText(file), 'export const Card = () => 1;\n');
+      assert.ok(S.listDir(at('components/Card')).includes('More.css'));
+    } finally {
+      fs.unlinkSync(at('components/Card'));
+      fs.rmSync(away, { recursive: true });
+    }
+  });
+
   test('a folder above everything read is forgotten whole', () => {
     S.readCode(at('components/Card'));
     fs.rmSync(at('components'), { recursive: true });
@@ -280,6 +299,17 @@ test('the approved scenes that show a component, also through another one', () =
   put('components/Card/Card.tsx', 'export const Card = () => null;\n');
   assert.deepEqual(scenesWith('Button'), []);
   assert.deepEqual(scenesWith('Card'), ['Home']);
+});
+
+test('the options put aside can be asked for one item', async () => {
+  const round = (id, name, more) => S.saveStoredRun({ id, kind: 'component', name, createdAt: '2026-01-01T00:00:00.000Z', variants: [{ id: 'a', status: 'ready' }], ...more });
+  round('r1', 'Button', { dismissed: 1 });
+  round('r2', 'Card', { dismissed: 1 });
+  round('r3', 'Button', {});
+  const ids = (item) => S.pastOptions(item).rounds.map((r) => r.id).sort();
+  assert.deepEqual(ids(), ['r1', 'r2']);
+  assert.deepEqual(ids({ kind: 'component', name: 'Button' }), ['r1']);
+  assert.deepEqual(ids({ kind: 'page', name: 'Button' }), []);
 });
 
 test('finding the earlier name of an item reads each list once, and still brings its versions over', () => {

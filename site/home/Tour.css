@@ -150,8 +150,8 @@
 }
 .site-stage {
   position: relative;
-  inline-size: calc(760px * 0.8158);
-  block-size: calc(480px * 0.8158);
+  inline-size: calc(47.5rem * 0.8158);
+  block-size: calc(30rem * 0.8158);
 
   & .site-shot { --s: 0.8158; }
   & .site-pile { border-radius: var(--surface-radius); }
@@ -299,8 +299,8 @@
 }
 :is(.site-fly, .site-looks [data-to]) { display: grid; }
 [data-small] {
-  & .site-desk { inline-size: 400px; block-size: 33rem; }
-  & .site-win { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); inline-size: 400px; block-size: 33rem; overflow: hidden; }
+  & .site-desk { inline-size: 25rem; block-size: 33rem; }
+  & .site-win { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); inline-size: 25rem; block-size: 33rem; overflow: hidden; }
   & .site-rail { display: none; }
   & [data-view] :is(.site-list, .site-side) { border: 0; }
   & [data-view='direction'] .site-list { display: none; }
@@ -320,7 +320,7 @@
   & .site-side { border-radius: 0; }
   & [data-view='round'] :is(.site-list, .site-side) { display: none; }
   & [data-view='round'] .site-main { grid-row: 1 / -1; }
-  & .site-stage { inline-size: 368px; block-size: calc(480px * 0.4842); }
+  & .site-stage { inline-size: 23rem; block-size: calc(30rem * 0.4842); }
   & .site-stage .site-shot { --s: 0.4842; }
   & .site-main-head em { display: none; }
   & .site-strip { flex-wrap: wrap; justify-content: center; }

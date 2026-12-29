@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { unit } from './unit';
 
 const VERTEX = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }';
 const FRAGMENT = `
@@ -71,12 +72,12 @@ export function Stack() {
     let [frame, time, last, scale] = [0, 1.2, 0, 1];
     const draw = () => {
       const [w, h] = [el.width, el.height];
-      const pad = Math.min(56, hero.clientWidth / 24);
+      const pad = Math.min(56 * unit(), hero.clientWidth / 24);
       gl.viewport(0, 0, w, h);
       gl.uniform2f(at.size, w, h);
       gl.uniform4f(at.room, (room.offsetLeft - pad) * scale, (room.offsetTop - pad * 0.8) * scale, (room.offsetLeft + room.offsetWidth + pad) * scale, (room.offsetTop + room.offsetHeight + pad * 0.8) * scale);
       gl.uniform1f(at.time, time);
-      gl.uniform1f(at.unit, Math.max(0.45, Math.min(1.25, hero.clientWidth / 1440)) * scale);
+      gl.uniform1f(at.unit, Math.max(0.45 * unit(), Math.min(1.25 * unit(), hero.clientWidth / 1440)) * scale);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     const fit = () => {

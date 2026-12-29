@@ -96,6 +96,8 @@ export function createLive(env: Env) {
 
   const flush = () => {
     gather = null;
+    if (!pending.size) return;
+    gather = later(flush, GATHER);
     const topics = new Set(pending);
     pending.clear();
     const project = readsProject(topics);
@@ -105,7 +107,7 @@ export function createLive(env: Env) {
   };
   const hear = (topics: unknown[]) => {
     for (const t of topics) if (ALL_TOPICS.includes(t as Topic)) pending.add(t as Topic);
-    if (pending.size && gather === null) gather = later(flush, GATHER);
+    if (gather === null) flush();
   };
   const steady = () => {
     if (falling !== null) clear(falling);

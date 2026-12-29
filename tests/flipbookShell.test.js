@@ -275,10 +275,18 @@ describe('live data', () => {
     w.handlers.onOpen();
     await w.pass(GATHER);
     w.asked.length = 0;
+    w.handlers.onMessage({ topics: ['made-up'] });
+    w.handlers.onMessage({ topics: ['runs'] });
+    await w.pass(0);
+    assert.deepEqual(w.asked, ['workspace', 'runs?since=1'], 'the first change is asked for at once');
+    w.asked.length = 0;
     w.handlers.onMessage({ topics: ['runs'] });
     w.handlers.onMessage({ topics: ['runs', 'made-up'] });
+    await w.pass(0);
+    assert.deepEqual(w.asked, [], 'those right after it are gathered');
     await w.pass(GATHER);
     assert.deepEqual(w.asked, ['workspace', 'runs?since=1']);
+    await w.pass(GATHER);
     assert.equal(live.get().project, project);
     w.asked.length = 0;
     w.handlers.onMessage({ topics: ['board'] });

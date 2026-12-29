@@ -14,8 +14,9 @@ import { fixAsk } from './asks';
 import { FlowMap } from './FlowMap';
 import { flowSays, picksOf, shownPages, type Pick } from './pages';
 import { Remembers } from './Remembers';
+import { ShareFlow } from './ShareFlow';
 import { Walk } from './Walk';
-import type { Kept } from './steps';
+import type { Kept } from '../../flowSteps';
 
 const none = async () => {};
 const pagesSaid = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`;
@@ -90,6 +91,7 @@ export function FlowPage({ flow, onList }: { flow: Flow; onList?: () => void }) 
         }
         tools={
           <>
+            <ShareFlow flow={flow} pages={pages} kept={kept} paper={paper} />
             {picks.length > 0 && <Button look="approve" icon={Check} busy={busy === 'approve'} onClick={() => void (straight ? approve(picks) : check())}>Approve {pagesSaid(picks.length)}</Button>}
             {pages.length > 0 && <Button look="main" icon={Play} onClick={() => setFrom(flow.pages[0].path)}>Walk through</Button>}
           </>

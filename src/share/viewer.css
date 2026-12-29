@@ -8,7 +8,8 @@ h1 { margin: 0; font-size: 15px; font-weight: 650; }
 .about { flex: 1; min-inline-size: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
 [role='group'] { display: flex; gap: 2px; }
 button, select { block-size: 32px; padding-inline: 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
-button:hover { background: var(--on); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:not(:disabled):hover { background: var(--on); }
 button[aria-pressed='true'] { background: var(--on); font-weight: 650; }
 select { max-inline-size: 220px; border-color: var(--line); background: var(--bar); }
 .credit { display: flex; align-items: center; gap: 6px; block-size: 32px; padding-inline: 6px; border-radius: 8px; color: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; }
@@ -17,6 +18,9 @@ select { max-inline-size: 220px; border-color: var(--line); background: var(--ba
 main { position: relative; overflow: hidden; }
 iframe { position: absolute; inset-block-start: 0; border: 0; background: #ffffff; }
 :root[data-theme='dark'] iframe { background: #131314; }
+.word { position: absolute; z-index: 1; inset-block-end: 24px; inset-inline: 16px; inline-size: fit-content; max-inline-size: 100%; margin: 0 auto; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bar); overflow-wrap: anywhere; pointer-events: none; }
+.word:empty { opacity: 0; }
+.said { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 noscript { padding: 48px 24px; font-size: 16px; }
 @media (max-width: 640px) {
   header { padding-inline: 12px; }

@@ -206,6 +206,26 @@ test('a shared file carries the credit unless it is turned off', async () => {
   assert.equal(dataIn((await shareDesigns({ designs: [button], credit: false })).html).credit, false);
 });
 
+test('a shared flow holds its pages and values, checked, and points past a page that cannot be drawn', async () => {
+  put1('Cracked', 'export const Cracked = () => <p>{;');
+  const home = { kind: 'page', name: 'Home', tag: 'Home' };
+  const flow = {
+    remembers: { name: 'Jo', 'not a key!': 1, list: [1] },
+    pages: [
+      { path: '/', label: 'Cracked', design: 0, next: [{ to: '/home', when: PRIVATE }] },
+      { path: '/home/', label: 'Home', state: 'default', design: 1 },
+      { path: '/none', design: 9 },
+    ],
+  };
+  const { html, left } = await shareDesigns({ title: 'Start', designs: [{ kind: 'component', name: 'Cracked', tag: 'Cracked' }, home], flow });
+  const file = dataIn(html);
+  assert.deepEqual(left, ['Cracked']);
+  assert.deepEqual(file.flow, { remembers: { name: 'Jo' }, pages: [{ path: '/', label: 'Cracked', state: '', design: -1 }, { path: '/home', label: 'Home', state: 'default', design: 0 }, { path: '/none', label: '/none', state: '', design: -1 }] });
+  assert.ok(!html.includes(PRIVATE));
+  assert.equal(dataIn((await shareDesigns({ designs: [home] })).html).flow, undefined);
+  for (const pages of [[], [{ path: 'https://example.com' }], Array(25).fill({ path: '/' })]) await assert.rejects(shareDesigns({ designs: [home], flow: { pages } }), { status: 400 });
+});
+
 test('a file gets a name every system takes', () => {
   assert.equal(fileName('Orders: list/2', 'html'), 'Orders list 2.html');
   assert.equal(fileName('...', 'png'), 'Design.png');

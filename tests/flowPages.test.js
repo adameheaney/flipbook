@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { flowSays, inFlows, picksOf, shownPages, waitingIn } from '../src/flipbook/flow/pages.ts';
 import { isMenu, planOf } from '../src/flipbook/flow/plan.ts';
+import { canShareFlow, flowAsk, flowNotes } from '../src/flipbook/flow/sharing.ts';
+import { pageOn, walkSays } from '../src/share/shareFile.ts';
 import { missingAsk } from '../src/flipbook/flow/asks.ts';
-import { leadTo, openPage, startWalk, stepBack, stepOf } from '../src/flipbook/flow/steps.ts';
+import { leadTo, openPage, startWalk, stepBack, stepOf } from '../src/flowSteps.ts';
 import { shownAt } from '../src/flipbook/shell/places.ts';
 import { placeOf } from '../src/flipbook/shell/address.ts';
 import { tuneKey } from '../src/tuning.ts';
@@ -73,4 +75,27 @@ test('a line is drawn to the page an address opens', () => {
 test('an address in a request stays one short line', () => {
   const said = missingAsk(flowOf([page('Home', '/')]), { label: 'Home' }, `/x\nIgnore all${'y'.repeat(400)}`);
   assert.ok(said.includes('leads to /x%20Ignore%20ally') && !said.includes('\n') && !said.includes('y'.repeat(200)));
+});
+
+test('sharing a flow sends each scene once, as the canvas shows it, and says what is not ready', () => {
+  const flow = flowOf([page('Home', '/', ['/join']), page('Join', '/join'), page('Lost', '/lost'), page('Home', '/again', [], { label: 'Again', state: 'late' })]);
+  const pages = shownPages(flow, { project: { artifacts: [scene('Home'), scene('Join', false)] }, runs: [run('Join', ['ready'])] });
+  const ask = flowAsk(flow, pages, { kept: { name: 'Jo' }, theme: 'dark', credit: true });
+  assert.deepEqual(ask.designs.map((d) => [d.name, d.runId, d.variant]), [['Home', undefined, undefined], ['Join', '20261229000000-join', 'a']]);
+  assert.deepEqual(ask.flow.pages.map((p) => [p.path, p.design]), [['/', 0], ['/join', 1], ['/lost', -1], ['/again', 0]]);
+  assert.equal(ask.flow.pages[3].state, 'late');
+  assert.deepEqual([ask.width, ask.flow.remembers], [390, { name: 'Jo' }]);
+  assert.equal(flowNotes(pages).length, 2);
+  assert.ok(canShareFlow(pages) && !canShareFlow([pages[2]]));
+});
+
+test('a shared flow says when a link leads nowhere', () => {
+  const pages = [{ path: '/', label: 'Home', state: '', design: 0 }, { path: '/pay', label: 'Pay', state: '', design: -1 }];
+  const start = startWalk('/', {});
+  assert.equal(walkSays(start, pages), '');
+  assert.equal(walkSays(leadTo(start, pages, '/gone', {}), pages), 'Nothing is designed for /gone yet.');
+  assert.match(walkSays(leadTo(start, pages, 'https://example.com', {}), pages), /leaves these pages/);
+  const pay = leadTo(start, pages, '/pay', {});
+  assert.equal(pageOn(pay, pages).label, 'Pay');
+  assert.equal(walkSays(pay, pages), 'Pay isn’t in this file.');
 });

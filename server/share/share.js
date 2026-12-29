@@ -2,6 +2,7 @@ import path from 'node:path';
 import { rolldown } from 'rolldown';
 import { minify } from 'rolldown/utils';
 import * as S from '../store.js';
+import { keptOf, sharedPages } from '../flows.js';
 import { isWide } from '../kinds.js';
 import { moduleBase } from '../workspace.js';
 import { appEnv } from '../app/files.js';
@@ -186,12 +187,14 @@ export async function shareDesigns(body, { compiler = activeCompiler(), app = S.
   const asked = Array.isArray(body.designs) ? body.designs : [];
   if (!asked.length || asked.length > MOST_DESIGNS) throw new S.HttpError(400, `Choose 1 to ${MOST_DESIGNS} designs to share.`);
   if (!compiler) throw new S.HttpError(503, 'Flipbook is not ready yet.');
+  const pages = body.flow ? sharedPages(body.flow.pages) : null;
   const wanted = asked.map(chosen);
   const missing = new Set();
   const { pack, designs, left } = await packed(wanted, compiler, app);
   const viewer = await viewerCode({ motion: usesMotion(pack.modules) });
   const title = text(body.title, 120) || designs[0].name;
   const opens = wanted[Math.min(wanted.length - 1, Math.max(0, Math.round(Number(body.at)) || 0))];
-  const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at: Math.max(0, designs.indexOf(opens)), state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, credit: body.credit !== false, ...selfContained(pack, missing) };
+  const flow = pages && { pages: pages.map((page) => ({ ...page, design: designs.indexOf(wanted[page.design]) })), remembers: keptOf(body.flow.remembers) };
+  const file = { title, designs: designs.map(({ at: _at, ...design }) => design), at: Math.max(0, designs.indexOf(opens)), state: text(body.state, 100), theme: body.theme === 'dark' ? 'dark' : 'light', width: clampWidth(body.width) ?? 0, credit: body.credit !== false, ...(flow ? { flow } : {}), ...selfContained(pack, missing) };
   return { html: pageOf(file, viewer), missing: [...missing], left };
 }

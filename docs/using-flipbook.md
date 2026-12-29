@@ -140,6 +140,7 @@ Opening a flow shows all its pages on one canvas, joined by lines that say what 
 - **Walk through** fills the window with the first page and lets you use it: its links open the other pages. **From here**, on a page, starts there. The bar at the bottom goes back, starts over with nothing filled in, jumps to any page, and closes with **All pages** (or Esc). A link to a page nobody designed yet says so, with a button that asks your agent for it.
 - **Remembers**, under the canvas, holds what the pages share, such as the name typed on the first one. Change a value and every page shows it. **Clear** empties them all, to see the pages as someone new does, and **Fill in** puts the examples back. It is there only when the flow has such values, and nothing you type is saved.
 - **Approve 2 pages** approves every page of the flow that has a single finished option waiting. A page with several options, with questions to settle, or one you tuned is approved on its own page.
+- **Share** saves the whole flow as one file that someone can click through ([Sharing a flow](#sharing-a-flow)).
 - **...** has **Delete this flow**. Its scenes stay.
 
 ## System: components and app shells
@@ -249,6 +250,17 @@ In the desktop app you choose where the file goes, and **Show in folder** opens 
 - The preview in a mail or chat app on a phone may show only a line asking to open the file in a browser. A picture is better there.
 
 Earlier versions, comparisons, dismissed options and rounds of tokens have no **Share**.
+
+### Sharing a flow
+
+**Share**, at the top of a flow, saves all its pages as one HTML file. It opens on the first page, and the links open the other pages, as in **Walk through**. What the pages share, such as a name typed on the first one, is there on the next.
+
+- The bar at the top has **Back a page**, **Start over**, a list of the pages, the size, and light or dark.
+- The file starts with what **Remembers** holds when you save it. **Start over** empties that.
+- Each page goes in as the flow shows it, so a page that is waiting for you goes in with the option on the canvas. The dialog says how many pages are not approved yet.
+- A page that is not drawn, or cannot be, is still in the list, and the file says it isn’t there. A link to an address no page has says so too, and a link to another website opens nothing.
+
+The file also holds the names and addresses of the pages. The rest of [what the other person gets](#sharing-a-design) is the same. A flow has no picture.
 
 ## History
 

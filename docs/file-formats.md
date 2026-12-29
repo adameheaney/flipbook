@@ -261,7 +261,7 @@ import { useFlow, useGo } from '@flow';
 const [name, setName] = useFlow('name', '');
 ```
 
-Use it only for what one page passes on to another, such as a name or a choice, and `useState` for the rest. The value is text, a number or `true` or `false`; a value of another kind than the start value is ignored. In a scene's own round, on its page and in a shared file there is no flow, so `useFlow` is a plain `useState` and `useGo` does nothing. Nothing that is typed is saved.
+Use it only for what one page passes on to another, such as a name or a choice, and `useState` for the rest. The value is text, a number or `true` or `false`; a value of another kind than the start value is ignored. In a scene's own round, on its page and in the shared file of a single design or round there is no flow, so `useFlow` is a plain `useState` and `useGo` does nothing. Nothing that is typed is saved.
 
 ## A component, scene or app shell folder
 

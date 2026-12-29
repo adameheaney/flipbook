@@ -10,7 +10,7 @@ import { Modal } from '../ui';
 import { drawAsk, missingAsk } from './asks';
 import type { Shown } from './pages';
 import { deviceFor } from './plan';
-import { leadTo, openPage, startWalk, stepBack, stepOf, type Kept, type Step } from './steps';
+import { leadTo, openPage, startWalk, stepBack, stepOf, type Kept, type Step } from '../../flowSteps';
 
 const SLOW_MS = 4000;
 

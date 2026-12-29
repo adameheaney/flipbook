@@ -6,24 +6,11 @@ import { useDoor, useLive, useTools } from '../shell/context';
 import { inDesktop } from '../shell/desktop';
 import { Button, Dialog, IconButton, Segments } from '../ui';
 import { drawWhichOne } from './drawWhichOne';
+import { save, useSaved } from './saving';
 import { buildOf, choiceAsks, drawnChoices, fileAsk, fileName, lostLine, pictureAsk, shareable, type Scope, type Sharing } from './sharing';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const again = async () => {};
-
-async function save(blob: Blob, name: string): Promise<string> {
-  const url = URL.createObjectURL(blob);
-  const at = `/saved?of=${encodeURIComponent(url)}`;
-  const saved = inDesktop() ? fetch(at).then((r) => r.json() as Promise<{ saved: string }>) : null;
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  try {
-    const how = saved ? (await saved).saved : 'completed';
-    if (how !== 'completed' && how !== 'cancelled') throw new Error('The file could not be saved. Check that there is room for it, then try again.');
-    return how === 'completed' ? at : '';
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-}
 
 const bitmapOf = async (data: string) => createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
 const pngOf = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, failed) => canvas.toBlob((blob) => (blob ? done(blob) : failed(new Error('The picture could not be made.'))), 'image/png'));
@@ -55,11 +42,7 @@ export function Share({ sharing }: { sharing: Sharing }) {
   useDoor('share', () => (card ? setOpen(true) : toasts.show({ text: `${title} isn’t ready to share yet` })));
   const several = ready.length > 1;
   const desktop = inDesktop();
-  const told = (text: string, saved: string) => {
-    if (!saved) return;
-    setOpen(false);
-    toasts.show({ text, ...(desktop ? { action: { label: 'Show in folder', run: () => fetch(saved, { method: 'POST' }) } } : {}) });
-  };
+  const told = useSaved(() => setOpen(false));
   const asFile = () =>
     void doing('file', async () => {
       const { html, ...lost } = await api.post<{ html: string; missing: string[]; left: string[] }>('share', fileAsk(sharing, several ? scope : 'one', credited));

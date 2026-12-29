@@ -1,5 +1,5 @@
-import { flowPath, pageAt } from '../../../server/flowPath.js';
-import type { FlowPage, KeptValue } from '../../types';
+import { flowPath, pageAt } from '../server/flowPath.js';
+import type { KeptValue } from './types';
 
 export type Kept = Record<string, KeptValue>;
 export type Step = { n: number; path: string; at: string; remembers: Kept };
@@ -14,7 +14,7 @@ export function openPage(w: Walking, path: string, remembers: Kept, at = path): 
   return { trail: [...w.trail, { n: w.next, path, at, remembers }], next: w.next + 1, word: null };
 }
 
-export function leadTo(w: Walking, pages: FlowPage[], to: string, remembers: Kept): Walking {
+export function leadTo(w: Walking, pages: { path: string }[], to: string, remembers: Kept): Walking {
   const here = stepOf(w);
   const at = flowPath(to, here.at);
   if (at === null) return { ...w, word: { outside: to } };

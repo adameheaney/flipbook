@@ -43,6 +43,7 @@ void main() {
   color += (hash(gl_FragCoord.xy + 0.5) - 0.5) * 0.012;
   gl_FragColor = vec4(color, 1.0);
 }`;
+const EVERY = 60;
 const NAMES = ['size', 'room', 'time', 'unit'] as const;
 
 export function Stack() {
@@ -88,6 +89,7 @@ export function Stack() {
     };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
+      if (now - last < EVERY) return;
       const past = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (hero.hasAttribute('data-covered')) return;

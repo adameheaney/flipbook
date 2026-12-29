@@ -151,6 +151,14 @@ test('the site is not published while a link does not answer', async () => {
   assert.deepEqual(await unreachable(ready, answers(asked)), [`${asked} answered 404`]);
 });
 
+test('every logo of another product draws something', () => {
+  for (const [id, least] of [['home', 6], ['compare', 16], ['download', 3]]) {
+    const logos = [...drawn[id].matchAll(/<span class="site-brand" aria-hidden="true">(.{4})/g)].map(([, first]) => first);
+    assert.ok(logos.length >= least, id);
+    for (const first of logos) assert.match(first, /^<(svg|img)/, id);
+  }
+});
+
 test('Home has a first picture of its film for light and for dark', () => {
   const pictures = [...drawn.home.matchAll(/<img\b[^>]*film\/app[^>]*>/g)].map(([a]) => a);
   assert.deepEqual(pictures.map((a) => a.includes('data-dark')), [false, true]);

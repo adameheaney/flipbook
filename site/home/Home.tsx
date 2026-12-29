@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Component, Folder, SwatchBook } from 'lucide-react';
 import { Page } from '../shared/Page';
-import { Logo } from '../shared/Logos';
+import { AgentLogo } from '../shared/AgentLogos';
 import { ExButton, ExSwitch, Posts } from '../shared/Example';
 import './home.css';
 import { Asked } from './Asked';
@@ -93,7 +93,7 @@ function Notes({ still }: { still: boolean }) {
           <div>
             <h2>{title}</h2>
             <p>{about}</p>
-            {id === 'agent' && <ul>{['Claude Code', 'ChatGPT', 'T3', 'Hermes', 'Antigravity'].map((x) => <li key={x}><Logo of={x} /></li>)}</ul>}
+            {id === 'agent' && <ul>{['Claude Code', 'ChatGPT', 'T3', 'Hermes', 'Antigravity'].map((x) => <li key={x}><AgentLogo of={x} /></li>)}</ul>}
             <div>{object(still)}</div>
           </div>
         </section>

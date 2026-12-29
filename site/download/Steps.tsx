@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LayoutGrid, Package } from 'lucide-react';
 import { Flippy } from '../shared/Flippy';
-import { Logo } from '../shared/Logos';
+import { AgentLogo } from '../shared/AgentLogos';
 import { SIZES } from '../release';
 import { NAMES, type System } from './Systems';
 
@@ -35,7 +35,7 @@ export function Draw({ of, system }: { of: Step; system: System }) {
   if (of === 'connect') {
     return (
       <div className="site-draw" data-of={of}>
-        {AGENTS.map(([name, logo]) => <p key={name}><Logo of={logo} />{name}<button type="button" aria-label={`Connect ${name}`} aria-pressed={on === name} onClick={() => setOn(on === name ? '' : name)}>{on === name ? 'Connected' : 'Connect'}</button></p>)}
+        {AGENTS.map(([name, logo]) => <p key={name}><AgentLogo of={logo} />{name}<button type="button" aria-label={`Connect ${name}`} aria-pressed={on === name} onClick={() => setOn(on === name ? '' : name)}>{on === name ? 'Connected' : 'Connect'}</button></p>)}
       </div>
     );
   }

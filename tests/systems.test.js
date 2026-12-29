@@ -149,6 +149,23 @@ test('adding again brings what changed and leaves what was edited or deleted her
   assert.deepEqual([value('color.accent'), value('color.bg')], ['#00ff00', '#222222']);
 });
 
+test('what was deleted here stays deleted until it is picked or needed', async () => {
+  await saveSystem({ name: 'Kit' });
+  empty();
+  put('tokens.json', {});
+  addSystem('kit');
+  fs.rmSync(path.join(ROOT, 'components/Button'), { recursive: true });
+  const tokens = JSON.parse(read('tokens.json'));
+  delete tokens.space;
+  put('tokens.json', tokens);
+  put('standards.json', S.getStandards().slice(1));
+  const has = () => [fs.existsSync(path.join(ROOT, 'components/Button')), S.getTokens().flat.some((t) => t.path === 'space.2'), S.getStandards().length];
+  assert.deepEqual(names(addSystem('kit').kept), ['Button']);
+  assert.deepEqual(has(), [false, false, 1]);
+  addSystem('kit', { items: ['component/Card'], take: ['token/space.2', 'rule/focus-visible'] });
+  assert.deepEqual(has(), [true, true, 2]);
+});
+
 test('a token that cannot go where a group is, and what points at it, still leaves sound tokens', async () => {
   await saveSystem({ name: 'Kit' });
   empty();

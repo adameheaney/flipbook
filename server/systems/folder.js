@@ -35,12 +35,12 @@ export function needsOf({ kind, name, spec, files }) {
   return [...out];
 }
 
-export function withNeeds(keys, byKey) {
+export function withNeeds(keys, byKey, follow = () => true) {
   const out = new Set();
   const visit = (key) => {
     if (out.has(key) || !byKey.has(key)) return;
     out.add(key);
-    byKey.get(key).needs.forEach(visit);
+    if (follow(key)) byKey.get(key).needs.forEach(visit);
   };
   keys.forEach(visit);
   return out;

@@ -131,19 +131,20 @@ export function addSystem(id, { items, tokens = true, rules = true, take = [] } 
   const theirs = new Set(Array.isArray(take) ? take : []);
   const plans = new Map(plan.items.map((p) => [p.key, p]));
   const first = asked ?? new Set(plan.items.filter((p) => p.state !== 'removed').map((p) => p.key));
-  const chosen = withNeeds([...first], system.items);
   const wants = ({ key, state }) => state === 'new' || state === 'update' || state === 'removed' || (theirs.has(key) && state !== 'same' && state !== 'blocked');
+  const wantsValue = (p) => wants(p) && (p.state !== 'removed' || theirs.has(p.key));
+  const chosen = withNeeds([...first], system.items, (key) => Boolean(asked) || wants(plans.get(key)));
   const writes = [...chosen].map((k) => plans.get(k)).filter(wants).map((p) => ({ ...system.items.get(p.key), state: p.state }));
   const kept = plan.items.filter((p) => (chosen.has(p.key) ? !wants(p) && p.state !== 'same' : p.state === 'removed' && !asked)).map((p) => ({ kind: p.kind, name: p.name, why: WHY[p.state] }));
   for (const { kind, name } of writes) S.refuseUnreadable(S.specRel(kind, name));
 
   const used = tokensOf(writes, system.flat);
-  const paths = new Set(plan.tokens.filter((t) => (used.has(t.path) && ['new', 'removed'].includes(t.state)) || (tokens && t.state !== 'removed' && wants(t))).map((t) => t.path));
+  const paths = new Set(plan.tokens.filter((t) => (used.has(t.path) && ['new', 'removed'].includes(t.state)) || (tokens && wantsValue(t))).map((t) => t.path));
   const merged = mergeTokens(system, paths);
   const fonts = tokens ? mergeFonts(merged.raw, system) : { fonts: [], lost: [] };
   if (merged.placed.length || fonts.fonts.length) S.saveTokens(merged.raw);
 
-  const newRules = rules ? plan.rules.filter((r) => r.state !== 'removed' && wants(r)) : [];
+  const newRules = rules ? plan.rules.filter(wantsValue) : [];
   if (newRules.length) {
     const byId = new Map(system.rules.map((r) => [r.id, r]));
     const incoming = new Set(newRules.map((r) => r.id));

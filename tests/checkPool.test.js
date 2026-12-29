@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeChecks, idleFirst, couldNotCheck, IMPORT_TRIES } from '../src/checks/checkHealth.ts';
-import { pendingChecks, checksBody } from '../src/checks/renderMath.ts';
+import { pendingChecks, checksBody, forgetOlder } from '../src/checks/renderMath.ts';
 import { approvedJobs, approvedKey, mayRecheck, openFirst, recheckKeys } from '../src/checks/recheck.ts';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -109,6 +109,25 @@ test('a landed import port is still checked and its result says what it landed a
 test('import ports are not cut to the design backlog', () => {
   const variants = Array.from({ length: 20 }, (_, i) => ({ id: `v${i}`, status: 'ready', writtenAt: i + 1 }));
   assert.equal(pendingChecks([{ id: 'imp', kind: 'component', name: 'Chip', import: { from: 'x' }, variants }], new Set(), 'h').length, 20);
+});
+
+test('an option is checked again when the tokens go back to what they were', () => {
+  const taken = new Set();
+  const runs = (checkedTokens) => [{ id: 'r1', kind: 'component', name: 'Chip', variants: [{ id: 'a', status: 'ready', checked: 1, checkedTokens }] }];
+  const check = (was, now) => {
+    const jobs = pendingChecks(runs(was), taken, now);
+    for (const { key } of jobs) {
+      taken.add(key);
+      forgetOlder(taken, key);
+    }
+    return jobs.length;
+  };
+  taken.add('r10/a/new@one');
+  assert.equal(check('', 'one'), 1);
+  assert.equal(check('', 'one'), 0, 'not twice while its result is on the way');
+  assert.equal(check('one', 'two'), 1);
+  assert.equal(check('two', 'one'), 1);
+  assert.ok(taken.has('r10/a/new@one'), 'another round is left alone');
 });
 
 describe('rechecking approved items in the background', () => {

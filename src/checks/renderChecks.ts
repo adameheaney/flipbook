@@ -2,7 +2,7 @@ import { missedChecks } from '../liveTopics.ts';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useRuns } from './runs';
-import { checksBody, pendingChecks, type CheckJob, type Checked } from './renderMath';
+import { checksBody, forgetOlder, pendingChecks, type CheckJob, type Checked } from './renderMath';
 import type { Kind, Project, ShowcaseEntry } from '../types';
 import { callDesigns, designsAnswer, heardDesignsAt } from '../designs/client';
 import type { ProbeTarget } from './probeFrame';
@@ -211,6 +211,7 @@ async function draw(job: CheckJob) {
   } else gate.drew();
   try {
     await withinLimit(() => api('POST', 'checks', checksBody(job, found)));
+    forgetOlder(taken, job.key);
   } catch {
     if (!tryAgain(job)) taken.delete(job.key);
   }

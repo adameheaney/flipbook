@@ -9,7 +9,7 @@ import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { soonest } from './coverOrder.js';
 import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped, whyNotOpened } from './place.js';
-import { comparePages, inTime, sheetPages, sheetUntil, shootPage } from './shoot.js';
+import { comparePages, inTime, keepAwake, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
 import { SAVED, createSaved } from './saved.js';
@@ -283,6 +283,7 @@ const jobs = {
     const win = hiddenWindow({ url });
     checks.set(id, win);
     win.webContents.once('render-process-gone', () => win.destroy());
+    void keepAwake(win.webContents, () => win.isDestroyed());
     win.once('closed', () => {
       checks.delete(id);
       server?.postMessage({ type: 'check-gone', id });

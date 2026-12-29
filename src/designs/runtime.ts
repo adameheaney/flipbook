@@ -1,12 +1,13 @@
 import { wakeOnChange } from './clock';
 import { shownDesigns } from './startClock';
 import { announceCompiled } from '../preview/compiledDesign';
+import { calm } from '../preview/calm';
 import { untilFilled } from '../preview/filled';
 import { shouldForwardKey } from '../preview/previewFrame';
 import { pointingIn } from '../preview/pointing';
 import { mountPreview, type Mounted } from '../preview/previewHost';
 import { reactionsOf, type Reaction } from '../../preview/pseudo';
-import { inFlow } from '../preview/reachDom';
+import { inFlow, moving } from '../preview/reachDom';
 import { comboOf } from '../flipbook/shell/shortcuts';
 import { appOrigin } from './address';
 import { KEEP } from '../flowMemory';
@@ -17,6 +18,7 @@ type Here = { id: number; win: Window; doc: Document; mounted: Mounted; away: nu
 const FIND_MS = 5_000;
 const DRAW_MS = 25_000;
 const STILL_MS = 600;
+const STILL_QUIET_MS = 120;
 const PLAYING_LOOK_MS = 60;
 const DRAWN_MS = 100;
 
@@ -118,7 +120,7 @@ async function settled(id: number, signal: AbortSignal): Promise<Settled> {
   const drawn = drawnIn(one.doc);
   await untilFilled(() => [one.doc], going);
   await one.doc.fonts.ready.catch(() => {});
-  await sleep(STILL_MS);
+  await calm(one.doc, () => moving(one.doc), { quiet: STILL_QUIET_MS, most: STILL_MS });
   return { drawn, failure: failureIn(one.doc), height: one.doc.documentElement.scrollHeight };
 }
 

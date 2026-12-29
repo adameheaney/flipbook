@@ -270,6 +270,7 @@ describe('several pictures on one sheet', () => {
     const image = { toBitmap: () => Buffer.from([1]), getSize: () => ({ width: 10 }), crop: () => ({ toPNG: () => Buffer.from('p') }) };
     const webContents = {
       isDestroyed: () => closed,
+      mainFrame: { framesInSubtree: [] },
       debugger: { attach() {}, sendCommand: async () => {} },
       capturePage: async (area) => (calls.push(area ? 'beat' : 'look'), image),
       executeJavaScript: async (code) => {
@@ -298,6 +299,7 @@ describe('several pictures on one sheet', () => {
         windows.push(seen);
         const webContents = {
           isDestroyed: () => seen.closed,
+          mainFrame: { framesInSubtree: [] },
           debugger: { attach() {}, sendCommand: async () => {} },
           capturePage: async () => ({}),
           executeJavaScript: (code) => (seen.at.endsWith('/app') && /dataset\.ready/.test(code) ? new Promise(() => {}) : Promise.resolve(/dataset\.error/.test(code) ? 'Missing icon Foo' : 5)),
@@ -342,6 +344,7 @@ describe('several pictures on one sheet', () => {
         const stuck = () => windows.some((w) => w.apart === seen.apart && !w.closed && w.at.endsWith(endless));
         const webContents = {
           isDestroyed: () => seen.closed,
+          mainFrame: { framesInSubtree: [] },
           debugger: { attach() {}, sendCommand: async () => {} },
           capturePage: async () => image,
           executeJavaScript: async (code) => (stuck() ? new Promise(() => {}) : /dataset\.error/.test(code) ? '' : 5),
@@ -378,6 +381,7 @@ describe('several pictures on one sheet', () => {
       const stuck = () => windows.some((w) => w.apart === seen.apart && !w.closed && w.at.endsWith('/endless'));
       const webContents = {
         isDestroyed: () => seen.closed,
+        mainFrame: { framesInSubtree: [] },
         debugger: { attach() {}, sendCommand: async () => {} },
         capturePage: async () => image,
         executeJavaScript: async (code) => (stuck() ? new Promise(() => {}) : /dataset\.error/.test(code) ? '' : 5),

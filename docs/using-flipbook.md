@@ -13,6 +13,7 @@ Every screen, and what you can do there. You guide the design in your agent's ch
 - [History](#history)
 - [System: tokens](#system-tokens)
 - [A tokens round](#a-tokens-round)
+- [System: saved systems](#system-saved-systems)
 - [Direction](#direction)
 - [Help](#help)
 - [Settings](#settings)
@@ -71,7 +72,7 @@ Setup fills the window the first time Flipbook starts, and when you choose **Sta
 **Start something new** has four steps:
 
 1. **Your agent.** Claude Code, Codex and Antigravity are listed, with whether each is on this computer. For Claude Code and Codex it also says which account is signed in there, when it can tell, so you can tell a work account from your own. To change it, sign in again in the agent. Antigravity does not keep its account where Flipbook can read it. **Connect** adds Flipbook to that agent's own settings; then open a new chat with it. **Use a different agent** shows what to add to any other MCP client. Flipbook is unusable until an agent is connected, and this step says so until one is; you can skip it and connect one later in Settings.
-2. **Your product.** Its name, and what it is and who it is for. A new product gets its own folder, and **Change** picks where. The words go into `product.md`.
+2. **Your product.** Its name, and what it is and who it is for. A new product gets its own folder, and **Change** picks where. The words go into `product.md`. It can start from one of your [saved design systems](#system-saved-systems): all of it is added to the new product, except its product description. If that goes wrong, the product is still made, and you can add the design system later in System.
 3. **The feeling.** Pick up to three flavors, which go on your mood board. **Deal six more** shows others.
 4. **First look.** Copy the request for three looks and paste it in your agent's chat. The looks appear here as they are drawn. **Approve** makes one your tokens; **None of these** dismisses them. When your agent approves one for you, setup closes by itself.
 
@@ -143,7 +144,7 @@ Opening a flow shows all its pages on one canvas, joined by lines that say what 
 
 ## System: components and app shells
 
-System has three tabs: **Components**, **App shells** and [**Tokens**](#system-tokens). A component is a piece you use again, such as a button. An app shell is the frame around your scenes, such as the header and the menu.
+System has four tabs: **Components**, **App shells**, [**Tokens**](#system-tokens) and [**Saved systems**](#system-saved-systems). A component is a piece you use again, such as a button. An app shell is the frame around your scenes, such as the header and the menu.
 
 Both lists work like Scenes, except that a [stage](#the-stage-of-a-design) shows only for a design that is **Designing** or **Not built**, since most of a linked app’s components are in it already. Components also has **New component** and **Find a component**. When something changed in a linked app, a notice at the top says so. **Bring up to date** updates the components that changed. When components are only new in the app or gone from it, the notice has **Sync with your app** instead, which opens the same window as the round arrows.
 
@@ -301,6 +302,27 @@ A tokens round has options for your colors, type or spacing, drawn on your own d
 - The side panel lists each token the option changes, before and after.
 - **N problems** lists the pairs that become **Harder to read than now** and what the checks found in your designs. **Ask it to fix A** copies a request with both lists.
 - **Approve** changes your tokens, and every design that uses them. The options you did not pick stay to look at, without **Use this instead**: go back in the history. **Keep these**, on **Now**, dismisses the round.
+
+## System: saved systems
+
+A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved systems** lists yours.
+
+**Save as a design system** makes one from the open project. Give it a name and pick what goes in:
+
+- **Tokens, rules, components, scenes and app shells.** Only finished designs are offered, not drafts. A design you pick brings the components it uses, and a scene also brings the app shell it is drawn in. A rule made only for designs you did not pick stays out.
+- **The product description** goes in only when you switch it on. It is there when you open the design system as a project, and is never added to another project.
+- **Linked components are copied,** with the code and styles they are drawn with, so they work without your app. This is the only time Flipbook copies them: in this project they stay linked. Some cannot be copied. Those are left out, with the reason, and so are the designs that use them ([Known limitations](limitations.md#saved-design-systems)).
+- **A name you used before** asks whether to replace that design system. The tokens, rules, product description and designs in it, also ones you made or changed while it was open as a project, are then only what you save this time. Everything else in its folder stays, such as its design brief, mood board, flows, versions and rounds.
+
+**Use in this project** adds a saved design system to the open project, all of it or only what you pick:
+
+- **What you have stays.** Where both have something different under the same name, yours is kept unless you choose the design system's. A design cannot be added when one of another kind has its name, and neither can a design that uses it. A token is left out when its name, or the CSS variable it would write, is taken here.
+- **What a design needs comes along:** the components and app shell it uses, and the tokens it uses that you don't have, also when you add no tokens.
+- **One Undo** takes it all back, except font files.
+- **Packages** are not installed. Flipbook names the ones that are missing, with the command that installs them.
+- **Adding it again** brings what changed in the design system since. What you edited or deleted here is left alone, unless you pick it, and a component you deleted also comes back when a design being added uses it.
+
+A project never follows a saved design system by itself: nothing changes until you add it again. Deleting one is for good, with no Undo, and projects that use it keep what they have. You can also open a saved design system as a project of its own, to look at it or work on it ([where it is](workspaces.md#saved-design-systems)). While it is open, it cannot be replaced, deleted or added to itself.
 
 ## Direction
 

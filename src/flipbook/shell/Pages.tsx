@@ -18,6 +18,7 @@ import type { Run } from '../../types';
 import { HelpPage, type HelpTab } from '../help/Help';
 import { SettingsPage, type SettingsTab } from '../settings/Settings';
 import { Button } from '../ui';
+import { SavedPage } from '../system/SavedPage';
 import { TokenRoundPage } from '../tokens/TokenRoundPage';
 import { TokensPage } from '../tokens/TokensPage';
 import { ROOM_NAMES, placeOf } from './address';
@@ -66,6 +67,7 @@ export const Main = memo(function Main({ shown, onList }: { shown: Shown; onList
   );
   if (place.room === 'activity' && (empty ? needs || linking : needs && begin.path !== 'app' && run?.kind === 'tokens')) return <Setup full={false} run={run} />;
   if (needs && place.room === 'scenes') return <LookFirst kind="scenes" />;
+  if (place.tab === 'saved') return <SavedPage at={place.item} onList={onList} />;
   if (needs && place.room === 'system' && !place.round) return <LookFirst kind={place.tab as 'components' | 'shells' | 'tokens'} />;
   if (empty && place.room === 'activity' && project!.artifacts.length) return firstStep(project!, runs) ? <FirstAsk kind="activity" linked /> : <CaughtUp onList={onList} />;
   if (flow) return <FlowPage flow={flow} onList={onList} />;

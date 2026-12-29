@@ -52,6 +52,7 @@
 .fb-list > header > :is(.fb-seg, .fb-find) { grid-column: 1 / -1; }
 .fb-list > header > .fb-find { justify-self: stretch; margin-block-end: 0; }
 .fb-list-do { display: flex; gap: var(--control-gap); }
+.fb-list-do:has(> :nth-child(5)) { gap: 2px; }
 .fb-list section > div:has(> .fb-tiles) { margin-inline: 0; }
 .fb-win[data-wall] > .fb-list { grid-column: 2 / -1; grid-row: 1; z-index: 1; border-inline-end: 0; padding-inline: var(--page-padding); }
 .fb-win[data-wall] > .fb-main { grid-column: 3; grid-row: 1; opacity: 0; pointer-events: none; }

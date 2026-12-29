@@ -24,9 +24,10 @@ import type { Cheer } from './cheer';
 import type { Door, Doors } from './doors';
 import type { Undoing } from './undoing';
 import type { ThemeStore } from './theme';
+import type { Systems } from '../system/saved';
 import type { SyncStore } from '../sync/syncing';
 
-export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; singleKeys: SingleKeys; credit: KeptSwitch; theme: ThemeStore; start: StartStore; agentApp: AgentAppStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; doors: Doors; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
+export type Tools = { live: LiveStore; toasts: Toasts; shortcuts: Shortcuts; singleKeys: SingleKeys; credit: KeptSwitch; theme: ThemeStore; start: StartStore; agentApp: AgentAppStore; news: NewsStore; look: LookStore; tunes: Tunes; teller: Teller; undoing: Undoing; cheer: Cheer; doors: Doors; failures: Failures; quiet: Quiet; drafts: Drafts; board: KeptStore<Board>; ideas: KeptStore<Catalog>; catalog: KeptStore<RuleCatalog>; systems: KeptStore<Systems>; agents: KeptStore<AgentsNow>; setup: SetupStore; sync: SyncStore; api: Pick<Env, 'get' | 'post' | 'put'> };
 export const ToolsContext = createContext<Tools | null>(null);
 
 export function useTools(): Tools {

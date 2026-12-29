@@ -23,10 +23,11 @@ export function useDoing(again: () => Promise<void>) {
       setBusy('');
     }
   };
-  const back = (text: string, undo: Undo, then?: () => void, anywhere = false) => {
+  const back = (text: string, undo: Undo, then?: () => void, anywhere = false, stays = false) => {
     const here = window.location.hash;
     toasts.show({
       text,
+      stays,
       action: {
         label: 'Undo',
         step: undo.step,

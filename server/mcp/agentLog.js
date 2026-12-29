@@ -26,7 +26,7 @@ const DIRECTIONS = ['flavors', 'libraries', 'references', 'patterns'];
 
 export function summarize(tool, args) {
   const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
-  const bits = [];
+  const bits = tool === 'flipbook_systems' ? [oneLine(a.action), oneLine(a.id)].filter(Boolean) : [];
   const item = [a.kind && a.name ? `${oneLine(a.kind)} ${oneLine(a.name)}` : oneLine(a.name)].filter(Boolean);
   bits.push(...item);
   if (a.runId) bits.push(`round ${oneLine(a.runId)}${a.variant ? `, variant ${oneLine(a.variant).toUpperCase()}` : ''}`);

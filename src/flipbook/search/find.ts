@@ -11,7 +11,7 @@ export type Entry = Hit & { more: string; parts?: string[]; aside?: boolean };
 const NOUNS: Record<Kind, string> = { page: 'Scene', component: 'Component', shell: 'App shell' };
 const ALSO: Record<string, string> = {
   activity: 'home inbox waiting review start', scenes: 'pages screens', components: 'system parts library', shells: 'system frame layout navigation',
-  tokens: 'system colors type fonts spacing motion foundations brand logo contrast readable accessibility', product: 'direction audience voice', brief: 'direction look feel brand logo', rules: 'direction standards', mood: 'direction pins inspiration references brand logo',
+  saved: 'system design system reuse share save projects template kit start', tokens: 'system colors type fonts spacing motion foundations brand logo contrast readable accessibility', product: 'direction audience voice', brief: 'direction look feel brand logo', rules: 'direction standards', mood: 'direction pins inspiration references brand logo',
   how: 'help', together: 'help share team teammate friend invite collaborate git github commit push', told: 'help prompt instructions tools', fix: 'help broken problem error stopped', words: 'help glossary', keys: 'help shortcuts keyboard',
   agent: 'settings connect mcp claude codex antigravity', app: 'settings theme dark light checks', space: 'settings folder storage clean up disk',
 };

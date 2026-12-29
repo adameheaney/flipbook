@@ -40,6 +40,8 @@ export function createLive(env: Env) {
   let version = '';
   let answered: Project | null = null;
   let left = false;
+  let staying = 0;
+  let due = false;
   let connected = false;
   let gather: unknown = null;
   let falling: unknown = null;
@@ -60,7 +62,8 @@ export function createLive(env: Env) {
   const leave = () => {
     if (left) return;
     left = true;
-    env.leave();
+    if (staying) due = true;
+    else env.leave();
   };
 
   async function readRuns(since = version): Promise<{ runs: Run[]; version: string }> {
@@ -180,6 +183,18 @@ export function createLive(env: Env) {
     async retry() {
       await queue({ project: true, runs: true });
       return !left && (now.phase === 'gone' || (now.phase === 'ready' && !now.error && !now.stopped));
+    },
+    async before<T>(act: () => Promise<T>): Promise<T> {
+      staying++;
+      try {
+        return await act();
+      } finally {
+        staying--;
+        if (due && !staying) {
+          due = false;
+          env.leave();
+        }
+      }
     },
     async switchTo(path: string | null) {
       await env.post('workspace', { path });

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Bell, Compass, Copy, Frame, History, Laptop, ListChecks, Monitor, Moon, Plus, Redo2, RefreshCw, Search as Glass, Send, Smartphone, Sun, SwatchBook, Tablet, Undo2 } from '../icons';
+import { Bell, Compass, Copy, Frame, History, Laptop, ListChecks, Monitor, Moon, Plus, Redo2, RefreshCw, Save, Search as Glass, Send, Smartphone, Sun, SwatchBook, Tablet, Undo2 } from '../icons';
 import { useLive, useTools } from '../shell/context';
 import type { Shown } from '../shell/places';
 import { inWords, type HistoryNow } from '../shell/undoing';
@@ -11,7 +11,7 @@ import { askHit, askText, atRest, countSaid, entriesOf, find, type Entry, type G
 import { useAgentApp, useToAgent } from '../shell/ForAgent';
 
 const ICONS: Record<Group, Icon> = { 'Waiting for you': Bell, Designs: Frame, Pages: Compass, Rounds: History, Tokens: SwatchBook, Rules: ListChecks, Do: Moon, 'Your agent': Copy };
-const FEATURES: Record<string, Icon> = { 'new-scene': Plus, 'new-component': Plus, 'new-rule': Plus, share: Send, versions: History, phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor, dark: Moon, light: Sun };
+const FEATURES: Record<string, Icon> = { 'new-scene': Plus, 'new-component': Plus, 'new-rule': Plus, 'save-system': Save, share: Send, versions: History, phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor, dark: Moon, light: Sun };
 
 export function Search({ shown, onFeature, onClose }: { shown: Shown | null; onFeature: (feature: Feature) => void; onClose: () => void }) {
   const { undoing, theme, sync } = useTools();

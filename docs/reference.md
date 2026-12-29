@@ -8,7 +8,7 @@ Environment variables, the project layout and the tests. Back to the [README](..
 | --- | --- |
 | `FLIPBOOK_WORKSPACE` | The folder to use as the sample workspace instead of `workspace/` (relative paths are resolved from the Flipbook folder; for the `flipbook` command, from where it runs). The `flipbook` command and the packaged desktop app set it to `workspace` in the config folder when it is not set. The tests use it to work in a temporary folder. |
 | `FLIPBOOK_SAMPLE` | `empty` starts a new sample workspace with no tokens, no rules and no components instead of the demo design system in `server/sample/`. It changes nothing in a sample workspace that already has files. The tests set it so their workspaces start empty. |
-| `FLIPBOOK_CONFIG_DIR` | The folder for `config.json` (the open and recent folders, whether the design guide is off, and whether background checks are off) and `agents.json` (when each agent last called) instead of `~/.flipbook`, and for the `flipbook` command also its sample workspace. The tests use it so they never touch your real configuration. |
+| `FLIPBOOK_CONFIG_DIR` | The folder for `config.json` (the open and recent folders, whether the design guide is off, and whether background checks are off), `agents.json` (when each agent last called) and `systems/` (your [saved design systems](workspaces.md#saved-design-systems)) instead of `~/.flipbook`, and for the `flipbook` command also its sample workspace. The tests use it so they never touch your real configuration. |
 | `FLIPBOOK_BROWSER` | The Chromium browser that runs the [background checks](briefs-and-checks.md#background-checks), as a full path, instead of the Edge or Chrome Flipbook finds. `off` turns them off, whatever Settings says; the tests set it so they never start a browser. |
 | `PORT` | The port `npm start` and the `flipbook` command listen on, 5199 by default. When it is taken, the next free one is used and printed; `npm start -- --strictPort` or `flipbook --strict-port` stops instead. `flipbook --port <n>` wins over it. |
 | `FLIPBOOK_AGENT_NAME` | The name of Flipbook's entry in your agents' MCP settings when Flipbook adds or removes it, `flipbook` by default. Small letters, digits and hyphens, up to 40, not starting with a hyphen. Use it to connect a second Flipbook beside the first. |
@@ -529,6 +529,13 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     transplant.js       That source as one Flipbook design: its code and imports.
     spec.js, compound.js  Its spec.json and demo; the parts of a compound put together. Linking a component uses these
                         for its examples.
+  systems/              Saved design systems, kept in systems/ of the settings folder.
+    folder.js           Where they are, reading, listing and deleting them, what each design in one needs, and
+                        systems.json, the workspace's record of what it added.
+    save.js             Saving the open project as one, with its font files, and replacing one.
+    copyLinked.js       A linked component as a design of its own, without the app: its code, demo and styles.
+    portableCss.js, selectors.js  The part of the app's styles that such a component uses.
+    add.js              Comparing one with the workspace, and adding it.
 tests/fixtures/         What the tests read and write: small repositories to scan (tw-app, tw3-app), stock designs (sample.js) and what
                         several test files share.
 workspace/              The sample workspace of a checkout: not in Git, created on first start from server/sample/. The typecheck
@@ -559,6 +566,8 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | `live=0` | Draw once, at the left edge rather than centered, and do not follow the files. A headless browser needs it: the live connection stays open, so a virtual time budget never runs out. |
 
 When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. A variant of a tokens round sets it only when nothing drew: a showcase entry that is gone or fails says so in its own place, beside the others. Over MCP, `flipbook_write_variant`, `flipbook_open` and, for a design, `flipbook_start_round` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.
+
+Flipbook's own screens have addresses after a `#` (`src/flipbook/shell/address.ts`), such as `#/system/tokens` for the tokens and `#/system/saved` for the saved design systems.
 
 ## Tests
 

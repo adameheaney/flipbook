@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import type { Artifact } from '../../types';
 import { toComponentName } from '../../names';
 import { GROUP_MAX, groupNames, groupOf } from '../../groups';
@@ -17,6 +17,18 @@ import { ForAgent, useToAgent } from '../shell/ForAgent';
 
 const NOUNS = { page: 'scene', component: 'component', shell: 'app shell' };
 
+const Users = memo(function Users({ users }: { users: Artifact[] }) {
+  return (
+    <ul className="fb-links">
+      {users.map((a) => (
+        <li key={`${a.kind}/${a.name}`}>
+          <TextLink href={addressOf(itemPlace(a.kind, a.name)!)}>{spoken(a.name)}</TextLink>
+        </li>
+      ))}
+    </ul>
+  );
+});
+
 export function ItemMenu({ artifact, place, again, first, last }: { artifact: Artifact; place: Place; again: () => Promise<void>; first: MenuItem[]; last: MenuItem[] }) {
   const { api, live } = useTools();
   const { project } = useLive();
@@ -31,7 +43,7 @@ export function ItemMenu({ artifact, place, again, first, last }: { artifact: Ar
   const artifacts = project!.artifacts;
   const group = groupOf(artifact);
   const groups = groupNames(artifacts.filter((a) => a.kind === kind));
-  const users = usersOf(artifact, artifacts);
+  const users = useMemo(() => usersOf(artifact, artifacts), [artifact, artifacts]);
   const others = kind === 'shell' && defaultShellName(artifacts) !== name;
   const show = (what: 'rename' | 'group' | 'delete') => {
     setNext(what === 'group' ? group : spoken(name));
@@ -142,13 +154,7 @@ export function ItemMenu({ artifact, place, again, first, last }: { artifact: Ar
         </>
       }>
         <p>{kind === 'shell' ? `${users.length === 1 ? 'This scene sits' : `These ${users.length} scenes sit`} in it:` : `${users.length === 1 ? 'This design is' : `These ${users.length} designs are`} built with it, and would break without it:`}</p>
-        <ul className="fb-links">
-          {users.map((a) => (
-            <li key={`${a.kind}/${a.name}`}>
-              <TextLink href={addressOf(itemPlace(a.kind, a.name)!)}>{spoken(a.name)}</TextLink>
-            </li>
-          ))}
-        </ul>
+        <Users users={users} />
         <p>{kind === 'shell' ? `Open ${users.length === 1 ? 'it' : 'each one'} and choose another app shell, or None, under About this scene in the side panel. Then you can delete this one.` : `${users.length === 1 ? 'Its' : 'Their'} code has to change first, which your agent can do. Once ${users.length === 1 ? 'it no longer uses' : 'none of them use'} it, you can delete it here.`}</p>
       </Dialog>
     </>

@@ -18,7 +18,7 @@ Look at a change on the built site too. There the browser takes over HTML that w
 
 | Path | Holds |
 | --- | --- |
-| `site/release.ts` | Every launch detail: the site's address, whether a version is out, the repository and license links, the prompt for agents, the download links and sizes |
+| `site/release.ts` | Every launch detail: the site's address, whether a version is out, the repository and license links, the prompt for agents, the download links and sizes, and the Cloudflare token that counts visits |
 | `site/pages.ts` | Each page's address, title and description, and the tags in its head |
 | `site/publish.ts` | What is still missing before the site can be published |
 | `site/shared/` | What pages share: the header, footer and buttons (`Page.tsx`, `shared.css`), the moving tiles behind each opening (`Stack.tsx`) and the footer’s name (`Tiles.tsx`), the pill controls (`Pick.tsx`), the pile of notes that flips (`Pile.tsx`), the logos of other products, Flippy and the example app |
@@ -33,6 +33,12 @@ The site says Flipbook is a beta in the header, the footer, the title of Downloa
 The documentation is for people using Flipbook, and says only what they need. Each page ends with a link to the page here that has the detail. When Flipbook changes, change both.
 
 The colors come from `src/flipbook/tokens.generated.css` and the version from `package.json`. Light or dark follows the visitor's computer, and so does the film on Home. The two films show the same steps at the same moments, so changing the theme while one plays goes on from the same place, and the chapters in `site/home/Clip.tsx` fit both. Record both again when the app they show has changed much.
+
+From 768 pixels wide, `shared.css` sets the root text size to 80%, so the whole site is drawn at four fifths of its design size. Sizes are therefore written in `rem`, and a script that needs pixels multiplies by `unit()` from `site/shared/unit.ts`. Phones keep the full size.
+
+On a computer, the notes on Home slide over each other as you scroll, and the screens under them drift. On phones, touch screens and for someone who asked for less motion, nothing moves with the scroll: the notes are a still stack, and on phones the screens are a row to swipe. `STILL` in `site/home/still.ts` says when, and `site/home/home.css` repeats it.
+
+On phones, the film shows the whole app and has a **Full screen** button, which opens Safari's own player on an iPhone. Compare puts the chosen tool and Flipbook in two columns, and the header shows the symbol without the name so that Compare, Docs and GitHub fit. Below 352 pixels GitHub is only in the footer.
 
 The pages were designed in Flipbook, and each has a scene in `.flipbook/pages/` that is linked to its code here: `Website` to `home/Home.tsx`, and `WebsiteCompare`, `WebsitePricing`, `WebsiteDownload`, `WebsiteChangelog` and `WebsiteDocs` to the page of that name. Open this repository in Flipbook to see them. `site/` is the only copy of the code, so a change there shows in the scene. The page for an address that does not exist has no scene.
 
@@ -51,5 +57,7 @@ The opening animation plays when the site is opened or refreshed, on whichever p
 Start **Publish the website** by hand on the Actions tab (`.github/workflows/site.yml`). Nothing else starts it, so a change to `site/` is live only after that. It runs `npm run site:build -- --publish`, which stops and lists what is missing while there is a placeholder, while a download names another version than `package.json`, while GitHub Pages would serve the site at another address than `SITE`, or while the repository, the license or, with `OUT` on, a download or the release of this version does not answer.
 
 After publishing the first release ([Make a release](releases.md#make-a-release)), put the sizes GitHub prints for each installer in `site/release.ts`, set `OUT` to `true` and publish the site again.
+
+**Visits.** The published site counts visits with Cloudflare Web Analytics, which uses no cookies. Its script is `COUNTER` in `site/pages.ts`, with the public token `VISITS` from `site/release.ts`. Only the publishing build adds it, so working on the site and previewing it count nothing. The numbers are in Adam's Cloudflare account, under **Web Analytics**. The Help page of the documentation tells visitors.
 
 **The address.** `useflipbook.app` is registered at GoDaddy and set as the custom domain in the repository's settings, under **Pages**, which also makes its certificate. Its DNS has GitHub's four `A` and four `AAAA` records for `@`, and a `CNAME` from `www` to `adameheaney.github.io`. A `.app` address opens over HTTPS only, so without the certificate nobody can open the site.

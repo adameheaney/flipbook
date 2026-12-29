@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { unit } from './unit';
 import './Pile.css';
 
 const STEPS = 32;
 const TUCK = 400;
 
 function tuck(width: number) {
-  const reach = Math.min(width * 0.36, 380);
+  const reach = Math.min(width * 0.36, 380 * unit());
   return Array.from({ length: STEPS + 1 }, (_, n) => {
     const p = (1 - Math.cos((Math.PI * n) / STEPS)) / 2;
     const x = reach * Math.sin(Math.PI * p);

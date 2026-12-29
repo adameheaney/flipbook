@@ -17,7 +17,7 @@
   inset: 0;
   pointer-events: none;
 
-  & > div { position: absolute; inset: 0 auto auto 0; inline-size: 72px; block-size: 72px; transform-origin: 0 0; }
-  & .site-flippy { inline-size: 72px; block-size: 72px; }
+  & > div { position: absolute; inset: 0 auto auto 0; inline-size: 4.5rem; block-size: 4.5rem; transform-origin: 0 0; }
+  & .site-flippy { inline-size: 4.5rem; block-size: 4.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .site-flippy[data-awake] [data-tone='eyes'] { animation: none; } }

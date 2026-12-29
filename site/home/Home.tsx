@@ -6,6 +6,8 @@ import { ExButton, ExSwitch, Posts } from '../shared/Example';
 import './home.css';
 import { Asked } from './Asked';
 import { Desk, useShow } from './Desk';
+import { unit } from '../shared/unit';
+import { STILL } from './still';
 import { Everywhere } from './Everywhere';
 import { Hero } from './Hero';
 import { States } from './States';
@@ -55,8 +57,8 @@ function Notes({ still }: { still: boolean }) {
     const all = pile.current!;
     const view = all.ownerDocument.defaultView!;
     const move = () => {
-      const calm = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const tall = Math.min(view.innerHeight, 1088);
+      const calm = view.matchMedia(STILL).matches;
+      const tall = Math.min(view.innerHeight, 1088 * unit());
       const hero = all.previousElementSibling as HTMLElement;
       hero.style.insetBlockStart = `${Math.min(0, view.innerHeight - hero.offsetHeight)}px`;
       const tops = [...all.children].map((el) => el.getBoundingClientRect().top);
@@ -64,9 +66,10 @@ function Notes({ still }: { still: boolean }) {
       hero.toggleAttribute('data-covered', !calm && tops[0] <= 1);
       [...all.children].forEach((el, i) => {
         el.toggleAttribute('data-covered', !calm && tops[i + 1] <= 1);
-        const t = calm ? 1 : came[i];
-        const under = calm ? 0 : came[i + 1] ?? 0;
         const sheet = el.firstElementChild as HTMLElement;
+        if (calm) return void (sheet.style.transform = '');
+        const t = came[i];
+        const under = came[i + 1] ?? 0;
         const side = i % 2 ? -1 : 1;
         sheet.style.transform = `translateX(${side * 7 * Math.sin(Math.PI * t)}cqi) rotate(${side * 5 * (1 - t) - side * 2.5 * under}deg) scale(${1 - under * 0.06})`;
       });

@@ -239,8 +239,8 @@ function pastRun(stored) {
   return { ...run, variants, ...(Array.isArray(run.plan) ? { plan: run.plan.filter((p) => ids.has(p?.id)) } : {}) };
 }
 
-export function pastOptions() {
-  return { rounds: listStoredRuns().filter((run) => isDismissed(run) || run.variants.some(isDropped)).map(pastRun) };
+export function pastOptions({ kind, name } = {}) {
+  return { rounds: listStoredRuns().filter((run) => (!kind || (run.kind === kind && run.name === name)) && (isDismissed(run) || run.variants.some(isDropped))).map(pastRun) };
 }
 
 export function runsSince(since) {

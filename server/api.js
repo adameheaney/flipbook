@@ -286,7 +286,7 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
     case 'GET /api/runs/tokens-since':
       return { since: q.run ? tokensSince(S.getStoredRun(S.checkRunId(q.run))) : {} };
     case 'GET /api/runs/past':
-      return S.pastOptions();
+      return S.pastOptions(q);
     case 'POST /api/approve/again':
       return useOption(body.runId, String(body.variant || ''), body.knobs);
     case 'POST /api/dismiss/restore':

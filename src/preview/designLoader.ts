@@ -14,7 +14,7 @@ export const demoUrl = (base: string, dir: string, name: string) => `${base}/${d
 export async function loadSource(dir: string, name: string, version: string) {
   const packed = packedNow();
   if (packed) return { ...(packed.sources[dir] as { spec: any; shell: { name: string; props: Record<string, unknown> } | null }), workspace: null, url: demoUrl('', dir, name), base: '' };
-  const from = filesUrl(dir, name);
+  const from = `${filesUrl(dir, name)}&only=spec`;
   const [{ spec, shell }, workspace] = await Promise.all([
     sources.once(`${from}@${version}`, () => fetch(from).then((r) => r.json()).then(({ spec, shell }) => ({ spec, shell }))),
     getWorkspace(),

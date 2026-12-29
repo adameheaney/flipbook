@@ -26,13 +26,13 @@
   --s: 1.3;
   display: grid;
   gap: 1rem;
-  inline-size: calc(760px * var(--s));
+  inline-size: calc(47.5rem * var(--s));
 
   & .site-shot { --s: inherit; }
-  & > div { position: relative; block-size: calc(480px * var(--s)); overflow: hidden; border-radius: 1.25rem; box-shadow: var(--shadow-popover); text-align: start; }
-  & > div > div { position: absolute; inset: 0 0 0 calc(152px * var(--s)); overflow: hidden; }
-  & .site-pile .site-shot { margin-inline-start: calc(-152px * var(--s)); }
-  & > p { display: grid; grid-template-columns: calc(152px * var(--s) - 0.5rem) minmax(0, 1fr); gap: 0.5rem; font-weight: 600; line-height: 1.3; }
+  & > div { position: relative; block-size: calc(30rem * var(--s)); overflow: hidden; border-radius: 1.25rem; box-shadow: var(--shadow-popover); text-align: start; }
+  & > div > div { position: absolute; inset: 0 0 0 calc(9.5rem * var(--s)); overflow: hidden; }
+  & .site-pile .site-shot { margin-inline-start: calc(-9.5rem * var(--s)); }
+  & > p { display: grid; grid-template-columns: calc(9.5rem * var(--s) - 0.5rem) minmax(0, 1fr); gap: 0.5rem; font-weight: 600; line-height: 1.3; }
   & > p > span { padding-block-start: 0.625rem; border-block-start: 0.25rem solid var(--color-ink); }
   & > p > span:last-child { border-color: var(--color-paper); }
 }

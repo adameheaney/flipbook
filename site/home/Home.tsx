@@ -6,6 +6,7 @@ import { ExButton, ExSwitch, Posts } from '../shared/Example';
 import './home.css';
 import { Asked } from './Asked';
 import { Desk, useShow } from './Desk';
+import { unit } from '../shared/unit';
 import { Everywhere } from './Everywhere';
 import { Hero } from './Hero';
 import { States } from './States';
@@ -56,7 +57,7 @@ function Notes({ still }: { still: boolean }) {
     const view = all.ownerDocument.defaultView!;
     const move = () => {
       const calm = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const tall = Math.min(view.innerHeight, 1088);
+      const tall = Math.min(view.innerHeight, 1088 * unit());
       const hero = all.previousElementSibling as HTMLElement;
       hero.style.insetBlockStart = `${Math.min(0, view.innerHeight - hero.offsetHeight)}px`;
       const tops = [...all.children].map((el) => el.getBoundingClientRect().top);

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { FLIPBOOK_DIR } from './setup.js';
-import { BASE, EARLY, PAGES, headOf } from '../site/pages.ts';
+import { BASE, COUNTER, EARLY, PAGES, headOf } from '../site/pages.ts';
 import { DOCS } from '../site/docs/content.ts';
 import { RELEASE, unfinished, unreachable } from '../site/publish.ts';
 
@@ -117,6 +117,13 @@ test('every page has its own title and description, and pictures that exist', ()
   assert.equal(new Set(about).size, about.length);
   for (const text of about) assert.ok(text.length <= 160, text);
   for (const name of ['card.png', 'icon.svg', 'icon.png']) assert.ok(fs.existsSync(path.join(SITE, 'public', name)), name);
+});
+
+test('visits are counted with a token Cloudflare can read, and only by the publishing build', () => {
+  const [, beacon] = COUNTER.match(/ data-cf-beacon='([^']*)'/);
+  assert.match(JSON.parse(beacon).token, /^[0-9a-f]{32}$/);
+  assert.doesNotMatch(JSON.stringify(Object.keys(PAGES).map((id) => headOf(id))), /cloudflareinsights/);
+  assert.match(fs.readFileSync(path.join(FLIPBOOK_DIR, 'scripts', 'build-site.mjs'), 'utf8'), /values\.publish \? html\.replace\('<\/body>'/);
 });
 
 test('the site is not published while a launch detail is missing', () => {

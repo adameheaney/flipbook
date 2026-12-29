@@ -21,7 +21,7 @@ Look at a change on the built site too. There the browser takes over HTML that w
 | `site/release.ts` | Every launch detail: the site's address, whether a version is out, the repository and license links, the prompt for agents, the download links and sizes, and the Cloudflare token that counts visits |
 | `site/pages.ts` | Each page's address, title and description, and the tags in its head |
 | `site/publish.ts` | What is still missing before the site can be published |
-| `site/shared/` | What pages share: the header, footer and buttons (`Page.tsx`, `shared.css`), the moving tiles behind each opening (`Stack.tsx`) and the footer’s name (`Tiles.tsx`), the pill controls (`Pick.tsx`), the pile of notes that flips (`Pile.tsx`), the logos of other products, Flippy and the example app |
+| `site/shared/` | What pages share: the header, footer and buttons (`Page.tsx`, `shared.css`), the moving tiles behind each opening (`Stack.tsx`) and the footer’s name (`Tiles.tsx`), the pill controls (`Pick.tsx`), the pile of notes that flips (`Pile.tsx`), the logos of other products (`Logos.tsx`, and `AgentLogos.tsx` for pages that show only agents), Flippy and the example app |
 | `site/home/`, `compare/`, `pricing/`, `download/`, `changelog/`, `missing/` | One folder per page, with its own CSS |
 | `site/home/film/` | The film of the app on Home, once in light and once in dark, with the first picture of each |
 | `site/docs/` | The documentation: all its text in `content.ts`, drawn by one `Docs.tsx`. Each page also has an `index.html`, whose `data-page` says which one it is |
@@ -35,6 +35,8 @@ The documentation is for people using Flipbook, and says only what they need. Ea
 The colors come from `src/flipbook/tokens.generated.css` and the version from `package.json`. Light or dark follows the visitor's computer, and so does the film on Home. The two films show the same steps at the same moments, so changing the theme while one plays goes on from the same place, and the chapters in `site/home/Clip.tsx` fit both. Record both again when the app they show has changed much.
 
 From 768 pixels wide, `shared.css` sets the root text size to 80%, so the whole site is drawn at four fifths of its design size. Sizes are therefore written in `rem`, and a script that needs pixels multiplies by `unit()` from `site/shared/unit.ts`. Phones keep the full size.
+
+The tiles behind each opening are drawn about fifteen times a second and those in the footer about thirty, whatever the screen’s rate, because their colors change slowly. Neither is drawn while it is out of view, and the opening of Home also stops while the notes cover it.
 
 On a computer, the notes on Home slide over each other as you scroll, and the screens under them drift. On phones, touch screens and for someone who asked for less motion, nothing moves with the scroll: the notes are a still stack, and on phones the screens are a row to swipe. `STILL` in `site/home/still.ts` says when, and `site/home/home.css` repeats it.
 

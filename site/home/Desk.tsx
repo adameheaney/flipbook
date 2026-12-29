@@ -4,7 +4,7 @@ import { Mark } from '../../.flipbook/components/FlipbookSymbol/FlipbookSymbol';
 import { unit } from '../shared/unit';
 import { PICKS, PLANS, Posts, Settings } from '../shared/Example';
 import { Flippy } from '../shared/Flippy';
-import { Logo } from '../shared/Logos';
+import { AgentLogo } from '../shared/AgentLogos';
 import { Pile } from '../shared/Pile';
 import { NOTE, ASK, blend, ease, flightOf, frameAt, pressAt, type Moment } from './Story';
 import './Tour.css';
@@ -136,7 +136,7 @@ function App({ now }: { now: Moment }) {
 
       {(step === 3 || step === 4) && (
         <div className="site-term" data-aside={on(step === 4)} data-to="term">
-          <header><i /><i /><i /><Logo of="Claude Code" /><b>Claude Code</b></header>
+          <header><i /><i /><i /><AgentLogo of="Claude Code" /><b>Claude Code</b></header>
           <div>
             <p><b>&gt;</b> {ASK.slice(0, typed)}{step === 3 && <i />}</p>
             {LOG.slice(0, lines).map(([tool, what]) => <p key={what}><u /><b>{tool}</b> {what}</p>)}

@@ -32,6 +32,17 @@ What Flipbook does not do yet, and what to know before you rely on it. Back to t
 - You add and order the pages by asking your agent, or in the file (`flows/<id>.json`).
 - A flow has no versions of its own, and cannot be shared as one file yet.
 
+## Saved design systems
+
+- **Some linked components cannot be copied** into one: those styled with CSS modules, those whose code or demo needs the app, those that are not React, and those whose files are gone or cannot be read. They are left out with the reason. So are approved designs that import the app's files, and any design that uses something left out or a draft.
+- **Projects do not follow it.** A change in a saved design system reaches a project only when you add it again.
+- **A renamed design is not recognized.** After you rename one that came from a design system, adding again treats the old name as deleted. It comes back under the old name, beside yours, when you pick it or when a design being added uses it there.
+- **A deleted rule or token stays deleted** when you add the design system again, unless you pick it, or a design being added uses that token.
+- **Packages are not installed.** Flipbook names the npm packages that are missing, for designs and for fonts.
+- **Font files need a project folder.** The sample workspace gets the rest of a design system, without them. A font whose family the project already has is not replaced.
+- **Undo leaves font files behind** in `.flipbook/fonts/`.
+- **On this computer only.** To take one to another computer, copy its folder ([where it is](workspaces.md#saved-design-systems)).
+
 ## How designs are kept apart
 
 **Two addresses.** Flipbook is served from `http://127.0.0.1:5199` and the designs from `http://localhost:5199`: one server, two addresses a browser treats as different sites. In [the desktop app](desktop-app.md) they are `flipbook://localhost` and `flipbook://designs`. One hidden page on the designs' address (`preview/designs.html`, `src/designs/runtime.ts`) loads React, Motion, the icons and every design once, and draws each design into its own frame. Flipbook's page never runs a design's code and cannot see inside the frames: it sends messages saying what to draw and hears back sizes, failures, what the checks measured and, while you comment, which element you clicked and where it is (`src/designs/client.ts`, `src/designs/wire.ts`), and reads those as plain text and numbers. Opening the designs' address yourself takes you to Flipbook's.

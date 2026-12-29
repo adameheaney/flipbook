@@ -92,6 +92,33 @@ Flipbook compiles `tokens.json` into two files beside it. Do not edit them by ha
 
 Which of the connected app's components stay off the Components page: `{ "leaveOut": ["src/ui/Old.tsx#Old"] }`, each the file from the app's folder and the export. Flipbook writes it when a linked component is deleted, and when `flipbook_library` links the ones you picked: the others go on the list. Adding one by name takes it off. A component of the app that is neither linked nor on the list counts as new. Designs can import the ones on the list all the same.
 
+## systems.json
+
+Which saved design systems were added to this workspace, and what each brought. Flipbook writes it; do not edit it.
+
+```json
+{
+  "night-market": {
+    "name": "Night Market",
+    "at": "2026-12-29T10:00:00.000Z",
+    "items": { "component/Button": "88522916dc", "page/Home": "168aa5f2f8" },
+    "tokens": { "color.accent": "01f624cbad" },
+    "rules": { "focus-visible": "bd7d32595d" }
+  }
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| the key | The design system's folder name, its id |
+| `name` | Its name |
+| `at` | When it was last added here |
+| `items` | `component/<Name>`, `page/<Name>` or `shell/<Name>`, with a hash of the design's `.tsx` and `.css` files as the design system had them |
+| `tokens` | A token's path, with a hash of its value, dark value and type. Two hashes, here and in the design system, when it was written here with the plain value because the token it points at could not be added |
+| `rules` | A rule's `id`, with a hash of the rule |
+
+Something is listed once it was added, or was already the same here. When the design system is added again, a hash that still matches what is here means nobody edited it, so it can be updated; something listed that is no longer here counts as deleted. A renamed design is not followed: its old name counts as deleted.
+
 ## standards.json
 
 The rules, as an array. A new workspace starts with an empty one:

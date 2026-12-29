@@ -114,7 +114,8 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
 - **Generated designs import** any package installed where Node finds it from the workspace (Flipbook ships `react`,
   `react-dom`, `motion` and `lucide-react`), approved components (`@ds/...`), `motionTokens` from `@tokens`, and `useFlow` and `useGo` from `@flow` in a scene of a flow. How to write a variant states this; the linter checks missing packages, unknown lucide icons and components.
 - **Words.** American English, plain and short. No em dashes anywhere: UI text, docs, commit messages. An app is
-  **linked** to Flipbook: its components are drawn from its own files and nothing is copied. Do not call this
+  **linked** to Flipbook: its components are drawn from its own files and nothing is copied, except when the
+  person saves a design system, which copies the linked components they picked into it. Do not call linking
   an import: the old feature that copied components is gone.
 
 ## No code comments
@@ -149,7 +150,7 @@ comments means clearing it in the same change.
   of an item; `history/` undo; `rounds/` opening rounds, storing what the agent writes, the brief and how to write a
   variant; `checks/` the linter and the background checker; `directions/`; `mcp/` the MCP server and its tools;
   `compile/` the design compiler; `app/` the connected app; `scan/` reading its code; `port/` writing a component of it
-  as a design. No module may import itself in a circle (`tests/moduleCycles.test.js`).
+  as a design; `systems/` saved design systems, kept in `~/.flipbook/systems/`. No module may import itself in a circle (`tests/moduleCycles.test.js`).
 
 ## Preferences go in this file
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Preview } from '../../preview/Preview';
 import type { Flow, KeptValue } from '../../types';
@@ -12,12 +12,22 @@ import type { Shown } from './pages';
 import { deviceFor } from './plan';
 import { leadTo, openPage, startWalk, stepBack, stepOf, type Kept, type Step } from './steps';
 
-const SLOW_MS = 900;
+const SLOW_MS = 4000;
 
 type SheetProps = { flow: Flow; step: Step; shown: Shown; card: Card; tokens: string; paper: 'light' | 'dark'; on: boolean; onUp: () => void; onKeep: (key: string, value: KeptValue) => void; onLead: (to: string) => void };
 
 function Sheet({ flow, step, shown, card, tokens, paper, on, onUp, onKeep, onLead }: SheetProps) {
   const { width } = deviceFor(flow.size);
+  const box = useRef<HTMLDivElement>(null);
+  const [grow, setGrow] = useState(1);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const read = () => setGrow(Math.max(1, el.clientWidth / width));
+    read();
+    const sizes = new ResizeObserver(read);
+    sizes.observe(el);
+    return () => sizes.disconnect();
+  }, [width]);
   const drawing = useDrawing(card.dir, shown.page.scene, shown.example);
   const { waiting, failed } = drawing;
   const [slow, setSlow] = useState(false);
@@ -30,9 +40,9 @@ function Sheet({ flow, step, shown, card, tokens, paper, on, onUp, onKeep, onLea
     if (up) onUp();
   }, [up]);
   return (
-    <div className="fb-walk-sheet" data-paper={paper} data-up={up || undefined} inert={!on}>
+    <div ref={box} className="fb-walk-sheet" data-paper={paper} data-up={up || undefined} inert={!on}>
       <Cover name={shown.page.scene} dir={card.dir} drawing={drawing} />
-      <div inert={Boolean(failed)}>
+      <div inert={Boolean(failed)} style={grow > 1 ? { width, height: `${100 / grow}%`, transform: `scale(${grow})` } : undefined}>
         <Preview key={drawing.turn} dir={card.dir} name={shown.page.scene} mode="single" state={shown.example} version={`${tokens}-walk-${card.mark}`} theme={paper} fill restart plays="shown" frameWidth={width} remembers={step.remembers} onKeep={(key, value) => on && onKeep(key, value)} onLead={(to) => on && onLead(to)} onWait={drawing.onWait} onFail={drawing.onFail} onCrash={drawing.onCrash} />
       </div>
     </div>

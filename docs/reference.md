@@ -403,8 +403,12 @@ server/                 The local API, run inside the Vite dev server (vite.conf
   share/                Saving a design to send (POST /api/share, POST /api/share/picture). share.js packs the compiled designs,
                         their styles, tokens and examples into one HTML page, inline.js puts pictures and fonts in as data,
                         env.js takes out the app's settings that the code does not read,
-                        viewer.js builds the page's code from src/share/ (from the code), or reads dist/share-viewer.js, which
-                        `npm run build` makes with the same function, and picture.js asks the desktop app for a picture.
+                        viewer.js builds the page's code from src/share/ (from the code), or reads it from dist/, where
+                        `npm run build` puts what the same function makes, and picture.js asks the desktop app for a picture.
+                        There are two: share-viewer.js has everything, and share-viewer-still.js, half its size, has no Motion.
+                        imports.js reads what the packed code requires. The smaller one goes in only when none of it asks
+                        for `motion/react` and every import could be read. A copy of Motion that a design bundles
+                        itself (`motion`) is in the design's own code and needs neither.
   compile/              Compiling designs.
     routes.js           GET /__c/<hash>/<path>.js and .css, compiled modules and stylesheets (cached for good, 404
                         when unknown); GET /__shared/<name>.js, a module that hands back one of the app's own shared

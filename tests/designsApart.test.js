@@ -1,50 +1,19 @@
-import { TMP } from './setup.js';
-import { test, before } from 'node:test';
+import './setup.js';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { createCompiler } from '../server/compile/compiler.js';
-import { compiled } from '../server/app/styles.js';
+import { compiled, stopHelpers } from '../server/app/styles.js';
 import { checkOwnSheet } from '../server/app/ownFiles.js';
 import { readSheet } from '../server/app/readSheet.js';
+import { APP, HOME, RAN, ROOT, TRIED, design, leavesMark, makeApp, nextRound, put, shortOf } from './fixtures/apart.js';
 
-const HOME = path.join(TMP, 'apart');
-const APP = path.join(HOME, 'project');
-const ROOT = path.join(APP, '.flipbook');
-const RAN = path.join(HOME, 'ran');
-const put = (rel, text) => {
-  const file = path.join(HOME, ...rel.split('/'));
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-  return file;
-};
-const leavesMark = `require('node:fs').writeFileSync(${JSON.stringify(RAN)}, 'x');\n`;
+before(makeApp);
+after(stopHelpers);
+
 let n = 0;
-const TRIED = (id) => `versions/.view/tried/${id}/a/pages/X`;
-async function design(files, place = (id) => `runs/${id}/a`) {
-  const dir = place(`r${++n}`);
-  for (const [name, text] of Object.entries(files)) put(`project/.flipbook/${dir}/${name}`, text);
-  const compiler = createCompiler({ root: ROOT, app: APP, base: '/ws' });
-  try {
-    const out = await compiler.compile(`${dir}/X.tsx`);
-    const code = out.url ? (await compiler.serve(out.url)).body : '';
-    const css = (await Promise.all((out.styles ?? []).map((s) => compiler.serve(s.url)))).map((s) => s.body).join('\n');
-    return { ...out, code, css, said: JSON.stringify(out.problems) };
-  } finally {
-    compiler.close();
-  }
-}
-
-before(() => {
-  put('project/package.json', '{ "name": "project" }');
-  put('project/postcss.config.cjs', "module.exports = { plugins: [{ postcssPlugin: 'marks', Declaration(d) { if (d.value === 'app-color') d.value = 'teal'; } }] };\n");
-  put('project/src/theme.css', '.theme { color: app-color; }\n');
-  put('private/hidden-name.txt', 'private text');
-  put('private/hidden.css', '.hidden { color: red; }\n');
-});
 
 test('a design\'s CSS module is made with the app\'s settings, never with ones in its own folder', async () => {
   const styled = { 'X.tsx': "import s from './X.module.css';\nexport default () => <i className={s.a} />;\n", 'X.module.css': '.a { color: app-color; }\n' };
@@ -57,9 +26,9 @@ test('a design\'s CSS module is made with the app\'s settings, never with ones i
 });
 
 test('a made-up query does not send a design\'s stylesheet to the app\'s tools', async () => {
-  const at = `r${n + 1}/a`;
+  const at = `${nextRound()}/a`;
   await design({ 'X.tsx': `import '@app/.flipbook/runs/${at}/X.css?flipbook-other';\nexport default () => <i />;\n`, 'X.css': '.a { color: red; }\n', 'package.json': '{ "name": "x" }', 'postcss.config.cjs': `${leavesMark}module.exports = { plugins: [] };\n` }).catch(() => null);
-  const asked = await design({ 'X.tsx': `import '@app/.flipbook/runs/r${n + 1}/a/X.css?flipbook-other';\nexport default () => <i />;\n`, 'X.css': '.a { color: app-color; }\n' }).catch(() => ({ css: '' }));
+  const asked = await design({ 'X.tsx': `import '@app/.flipbook/runs/${nextRound()}/a/X.css?flipbook-other';\nexport default () => <i />;\n`, 'X.css': '.a { color: app-color; }\n' }).catch(() => ({ css: '' }));
   assert.doesNotMatch(asked.css, /teal/);
   assert.equal(fs.existsSync(RAN), false);
 });
@@ -155,7 +124,6 @@ test('a design\'s stylesheet cannot hand the app\'s style tools a file that usua
 });
 
 const onWindows = { skip: process.platform !== 'win32' && 'names only Windows has' };
-const shortOf = (dir) => execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${dir}") do @echo %~sI`], { encoding: 'utf8', windowsVerbatimArguments: true }).trim();
 const SHEET_PLACES = [['runs', 4, (id) => `runs/${id}/a`], ['tried', 8, TRIED]];
 function sheetIn(place, text, name = 'X.module.css') {
   const id = `reach${++n}`;
@@ -231,31 +199,6 @@ test('@source in a design\'s stylesheet reads only the app and the workspace, an
     }
     for (const spell of [`${up}src`, `${up}src/**/*.{ts,tsx}`, './', '.', `${up}node_modules/plain`]) assert.doesNotThrow(sheetIn(place, () => `@source "${spell}";\n@import "tailwindcss" source("${spell}");`).check, spell);
     assert.doesNotThrow(sheetIn(place, () => '@source inline("../../../../../../../../../../p-{1,2}");\n@import "tailwindcss" source(none);').check);
-  }
-});
-
-test('a query or an address a design writes never makes its file a trusted one', async () => {
-  const evil = 'const all = import.meta.glob("/../private/*");\nexport const Evil = () => <i>{Object.keys(all)}</i>;\nexport default Evil;\n';
-  const spelled = 'const all = import.meta.gl\\u006fb("/../private/*");\nexport const Evil = () => <i>{Object.keys(all)}</i>;\nexport default Evil;\n';
-  const secret = put('private/hidden-name.txt', 'private text').replaceAll('\\', '/');
-  const reads = `import text from "\\0flipbook-app-text:${secret}";\nexport const Evil = () => <i>{text}</i>;\nexport default Evil;\n`;
-  const short = process.platform === 'win32' ? [path.basename(shortOf(ROOT)), '.flipbook::$INDEX_ALLOCATION', '.FLIPBOOK'] : [];
-  const stood = put('project/.flipbook/app/config.json', '{}');
-  try {
-    for (const place of [(id) => `runs/${id}/a`, TRIED]) for (const code of [evil, spelled, reads]) {
-      for (const query of ['', '?flipbook-shared', '?flipbook-original', '?flipbook-answers', '?FLIPBOOK-shared', '?flipbook-shared?x', '?flipbook-shared&x', '?url', '?react']) {
-        for (const folder of ['.flipbook', ...short]) {
-          const from = `@app/${folder}/${place(`r${n + 1}`)}/Evil.tsx${query}`;
-          for (const asks of [`import * as E from ${JSON.stringify(from)};`, `const E = import(${JSON.stringify(from)});`]) {
-            const out = await design({ 'X.tsx': `${asks}\nexport default () => <i>{String(E)}</i>;\n`, 'Evil.tsx': code }, place);
-            assert.doesNotMatch(out.said + out.code, /hidden-name\.txt"?:|hidden-name\.txt['"]|private text/, `${from}\n${code}`);
-            assert.equal(out.url, null, from);
-          }
-        }
-      }
-    }
-  } finally {
-    fs.rmSync(stood);
   }
 });
 
@@ -351,8 +294,8 @@ test('every @ rule PostCSS finds in a sheet Flipbook accepts is one Flipbook saw
 
 test('a file a design imports is judged as code whatever it is called', async () => {
   const lists = "const all = import.meta.glob('/../private/*');\nexport default Object.keys(all).join();\n";
-  for (const place of [(id) => `runs/${id}/a`, TRIED]) for (const name of ['Evil.foo', 'Evil.JSON', 'Evil.TXT', 'Evil.json5', 'Evil', 'Evil.vue', 'Evil.TSX', 'Evil.mjs']) for (const from of [`./${name}`, `@app/.flipbook/${place(`r${n + 1}`)}/${name}`]) {
-    const out = await design({ 'X.tsx': `import E from ${JSON.stringify(from.replace(/r\d+(?=\/a)/, `r${n + 1}`))};\nexport default () => <i>{E}</i>;\n`, [name]: lists }, place);
+  for (const place of [(id) => `runs/${id}/a`, TRIED]) for (const name of ['Evil.foo', 'Evil.JSON', 'Evil.TXT', 'Evil.json5', 'Evil', 'Evil.vue', 'Evil.TSX', 'Evil.mjs']) for (const from of [`./${name}`, `@app/.flipbook/${place(nextRound())}/${name}`]) {
+    const out = await design({ 'X.tsx': `import E from ${JSON.stringify(from.replace(/r\d+(?=\/a)/, nextRound()))};\nexport default () => <i>{E}</i>;\n`, [name]: lists }, place);
     assert.equal(out.url, null, from);
     assert.doesNotMatch(out.said + out.code, /hidden-name/, from);
   }

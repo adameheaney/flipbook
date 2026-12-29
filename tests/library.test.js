@@ -10,6 +10,7 @@ import { clearScanCache, scanRepo } from '../server/scan/scan.js';
 import { learnShortcuts } from '../server/scan/shortcuts.js';
 import { nameFromFile } from '../server/scan/source.js';
 import { addToLibrary, planLibrary, writeLibrary, groupOf, libraryNow, libraryProblems, linkCode, madeUp, searchLibrary } from '../server/app/library.js';
+import { stopHelpers } from '../server/app/styles.js';
 import { causeOf } from '../server/app/causes.js';
 import { builtState } from '../server/app/builtState.js';
 import { librarySummary } from '../server/mcp/library.js';
@@ -61,7 +62,10 @@ before(() => {
   put('src/odd/hoc.jsx', 'export const withTone = (Inner) => (props) => <Inner {...props} tone="x" />;\n');
   put('src/odd/old.js', "const React = require('react');\nfunction DueDate({ days }) { return <span>{days} days overdue</span>; }\nmodule.exports = { DueDate };\n");
 });
-after(() => S.setWorkspace(null));
+after(() => {
+  stopHelpers();
+  S.setWorkspace(null);
+});
 
 test('import shortcuts are worked out from the imports themselves', () => {
   const files = ['src/ui/Card.jsx', 'src/ui/Pill/index.jsx', 'src/areas/shop/Tile.jsx', 'packages/x/lib/deep/Thing.tsx'];

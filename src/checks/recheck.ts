@@ -2,7 +2,7 @@ export type Against = Record<string, unknown>;
 export type DueItem = { kind: string; name: string; against: Against; first?: boolean; linked?: boolean };
 export type ApprovedJob = DueItem & { key: string };
 
-export const RECHECK_DEBOUNCE_MS = 1_000;
+export const RECHECK_DEBOUNCE_MS = 300;
 export const RECHECK_LONGEST_MS = 3_000;
 const FINISHED_MS = 60_000;
 export const LINKED_AT_ONCE = 8;

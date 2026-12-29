@@ -92,7 +92,7 @@ src/preview/previewHost.tsx, preview/  Renders mockups: each in its own iframe d
                         on top (src/flipbook/flip/layers.ts), and a first drawing finishes before the next version starts,
                         so files that keep changing never leave it on the loading lines. After any change to a compiled file, a design's own
                         .css files included, a kept copy is used only once the server gives the same module addresses for its design and
-                        app shell; otherwise the design draws live. A copy is not kept when the design used a canvas, its CSS list was not
+                        app shell; otherwise the design draws live. A copy is not kept when its app shell or part of its CSS did not load, the design used a canvas, its CSS list was not
                         known yet, or it drew outside its root. Before its turn, a thumbnail checks for a kept copy at
                         the app's current theme; a copy kept at another size still misses and draws as before.
 src/flipbook/           The app's screens. ui/ has its basic components (ui.css styles them,

@@ -265,6 +265,7 @@ function App({ Demo, spec, mode, store, fresh, restart, tell }: { tell?: (crash:
 const FREEZE_MIN_MS = 1500;
 const FREEZE_QUIET_MS = 600;
 const FREEZE_MAX_MS = 5000;
+const ASK_AGAIN_MS = 1000;
 const SHOW_MAX_MS = 1500;
 
 export const PREVIEW_DOC = '<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Preview</title></head><body><div id="root"></div></body></html>';
@@ -472,6 +473,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let dropLook = () => {};
   let lookNow: unknown;
   let liveGen = -1;
+  let whole: Entry | null = null;
   const signNow = () => {
     const now = store.get();
     return JSON.stringify([now.current || '', JSON.stringify(now.base || {}), overrideKey(now.override), forceKey(now.force)]);
@@ -480,7 +482,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   const keyNow = (state: string, root: string) => lookKey({ ...opts, vars: varsNow, framed: framedNow }, state, root);
   const keep = (frozen: Frozen) => {
     const own = entry;
-    if (!plain(opts) || !own || !modules.length || !modules.every(Boolean) || liveGen !== stills.generation()) return;
+    if (!plain(opts) || !own || own !== whole || !modules.length || !modules.every(Boolean) || liveGen !== stills.generation()) return;
     const state = store.get().current || '';
     if (signNow() !== JSON.stringify([state, '{}', overrideKey({}), forceKey({})])) return;
     if (rootEl.querySelector('.pv-error') || Array.from(doc.body.children).some((node) => node !== rootEl)) return;
@@ -506,6 +508,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let missed = false;
   const loadLive = async () => {
     const load = ++loads;
+    whole = null;
     const stale = () => dead || load !== loads;
     loading = true;
     try {
@@ -584,6 +587,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       if (host.drawing) await oneAtATime(host.drawing, () => !stale(), () => draw(tree));
       else draw(tree);
       if (stale()) return;
+      if (design.whole && (!shellEntry || shellDesign?.whole)) whole = own;
       opts.onFail?.(null);
       if (opts.thumb) doc.fonts?.ready.then(refit, () => {});
     } catch (e) {
@@ -651,7 +655,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     wentLive = false;
     return true;
   };
-  const reloadLive = async () => {
+  const reloadLive = async (asked = false) => {
     if (dead || !(wentLive || cached)) return;
     if (loading) {
       missed = true;
@@ -661,6 +665,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     const gen = stills.generation();
     const now = await signsOf(entries);
     if (dead || loading) return;
+    if (cached && !asked && now.includes('')) return void win.setTimeout(() => void reloadLive(true), ASK_AGAIN_MS);
     if (!needsReload(modules, now)) {
       if (gen !== stills.generation()) return;
       if (liveGen >= 0) liveGen = gen;
@@ -673,7 +678,8 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     entry = null;
     void loadLive();
   };
-  reloaders.add(reloadLive);
+  const reload = () => void reloadLive();
+  reloaders.add(reload);
   const goLive = () => {
     if (wentLive || dead) return;
     wentLive = true;
@@ -716,7 +722,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     },
     destroy: () => {
       dead = true;
-      reloaders.delete(reloadLive);
+      reloaders.delete(reload);
       leaveTurn();
       win.clearTimeout(freezeTimer);
       win.clearTimeout(cueLate);

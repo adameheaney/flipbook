@@ -110,7 +110,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     sizes.disconnect();
     looked.clear();
     if (doc.body) for (const el of [doc.body, ...stages()]) {
-      if (opts.thumb) looked.set(el, sizeOf(el));
+      if (opts.thumb && (placed || !fit.onScreen())) looked.set(el, sizeOf(el));
       sizes.observe(el);
     }
   };

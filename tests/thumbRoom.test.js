@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designRoom } from '../src/preview/designRoom.ts';
+import { THUMB_SCREEN, frameThumb, startFraming } from '../src/preview/frameFit.ts';
 import { thumbFit } from '../src/preview/thumbFit.ts';
 
 const PARTS = 60;
@@ -14,6 +15,7 @@ function page(t, { w, h }) {
   let watching = [];
   let reads = 0;
   let count = 0;
+  let resized = () => {};
   const later = (fn, ms) => (timers.push({ id: ++count, at: clock + ms, fn }), count);
   const cancel = (id) => (timers = timers.filter((one) => one.id !== id));
   const vars = {};
@@ -21,8 +23,8 @@ function page(t, { w, h }) {
   const fit = () => Number(vars['--pv-fit'] || 1);
   const box = () => {
     const [bw, bh] = [grown.w * fit(), grown.h * fit()];
-    const left = (TILE.w - bw) / 2 + parseFloat(vars['--pv-fx'] || 0);
-    const top = (TILE.h - bh) / 2 + parseFloat(vars['--pv-fy'] || 0);
+    const left = (doc.documentElement.dataset.over === 'screen' ? 0 : (win.innerWidth - bw) / 2) + parseFloat(vars['--pv-fx'] || 0);
+    const top = (win.innerHeight - bh) / 2 + parseFloat(vars['--pv-fy'] || 0);
     return { left, top, right: left + bw, bottom: top + bh, width: bw, height: bh };
   };
   const style = { display: 'block', position: 'static', visibility: 'visible', opacity: '1', overflowX: 'visible', overflowY: 'visible', backgroundColor: 'rgb(1, 2, 3)', transform: 'none' };
@@ -43,7 +45,7 @@ function page(t, { w, h }) {
     clearTimeout: cancel,
     requestAnimationFrame: (fn) => later(fn, 15),
     cancelAnimationFrame: cancel,
-    addEventListener() {},
+    addEventListener: (name, fn) => void (resized = fn),
     removeEventListener() {},
     MutationObserver: class {
       observe() {}
@@ -80,7 +82,11 @@ function page(t, { w, h }) {
       if (clock % 15 === 0) paint();
     }
   };
-  return { win, doc, vars, box, run, grown, walks: () => Math.round(reads / PARTS) };
+  const resize = ({ w, h }) => {
+    Object.assign(win, { innerWidth: w, innerHeight: h });
+    resized();
+  };
+  return { win, doc, vars, box, run, grown, resize, walks: () => Math.round(reads / PARTS) };
 }
 
 function thumbnail(t, size) {
@@ -125,4 +131,21 @@ test('a thumbnail that changes size after it settled is measured and fitted agai
   one.fit.refit();
   await one.run(200);
   assert.equal(one.vars['--pv-fit'], undefined, 'back at its first size it is not made smaller');
+});
+
+test('a full height sidebar drawn at the thumbnail screen keeps its crop when it is measured again', async (t) => {
+  const one = thumbnail(t, { w: 260, h: TILE.h });
+  const crop = () => one.sizes.reduce((framing, seen) => frameThumb(framing, seen), startFraming(TILE)).crop;
+  await one.run(200);
+  one.grown.h = THUMB_SCREEN.h;
+  one.resize(THUMB_SCREEN);
+  await one.run(200);
+  const sidebar = { left: 0, top: 0, right: 260, bottom: THUMB_SCREEN.h };
+  assert.equal(one.doc.documentElement.dataset.over, 'screen');
+  assert.deepEqual(crop(), sidebar);
+  const before = one.sizes.length;
+  one.room.remeasure();
+  await one.run(400);
+  assert.ok(one.sizes.length > before);
+  assert.deepEqual(crop(), sidebar);
 });

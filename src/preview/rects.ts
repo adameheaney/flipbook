@@ -62,3 +62,5 @@ const hundredths = (n: number) => Math.round(n * 100) / 100 || 0;
 export function centerShift(room: Size, rect: Rect): { x: number; y: number } {
   return { x: hundredths(room.w / 2 - (rect.left + rect.right) / 2), y: hundredths(room.h / 2 - (rect.top + rect.bottom) / 2) };
 }
+
+export const allInPlace = (positions: string[]) => positions.length > 0 && positions.every((at) => at === 'static' || at === 'relative');

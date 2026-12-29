@@ -3,7 +3,7 @@ import type { Extent } from './frameFit';
 import { THUMB_SCREEN } from './frameFit.ts';
 import { moving, reachOf, rectOf, restingRect } from './reachDom.ts';
 import { untilPlayed } from './entrance.ts';
-import { anyPast, beyond, unionRects } from './rects.ts';
+import { allInPlace, anyPast, beyond, unionRects } from './rects.ts';
 import type { ThumbFit } from './thumbFit';
 
 const SOON_MS = 16;
@@ -40,7 +40,8 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
     const { rect, whole, layers } = reachOf(stage, win);
     const rest = restingRect(stage, win);
     const onScreen = fit.onScreen();
-    const middle = layers.length > 0 && !layers.some((one) => one.backed);
+    const dialogs = Array.from(stage.querySelectorAll('dialog[open]'));
+    const middle = layers.length ? !layers.some((one) => one.backed) : !whole && allInPlace(dialogs.map((el) => win.getComputedStyle(el).position));
     if (!onScreen) placed = false;
     else if (!placed && win.innerWidth === THUMB_SCREEN.w) {
       placed = true;
@@ -48,7 +49,7 @@ export function designRoom(host: MountHost, opts: MountOptions, fit: ThumbFit, {
       fit.useScreen(middle);
       if (doc.documentElement.dataset.over !== was) return readThumb(stage);
     }
-    if (!onScreen && (whole || layers.length || stage.querySelector('dialog[open]') || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen(middle);
+    if (!onScreen && (whole || layers.length || dialogs.length > 0 || (rest && Math.abs(rest.bottom - rest.top - win.innerHeight) <= 1))) fit.useScreen(middle);
     tell({ flow: rest, all: rect || rest, whole: fit.onScreen() });
     if (fit.onScreen()) return onScreen;
     fit.frameThumb(rect || rest);

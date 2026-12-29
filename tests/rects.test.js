@@ -1,7 +1,7 @@
 import './setup.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { beyond, centerShift, clipRect, expand, fitScale, frameEdge, FRAME_EDGE_MAX, NO_CLIP, NO_PADS, outset, unionRects, viewReach, viewSpans } from '../src/preview/rects.ts';
+import { allInPlace, beyond, centerShift, clipRect, expand, fitScale, frameEdge, FRAME_EDGE_MAX, NO_CLIP, NO_PADS, outset, unionRects, viewReach, viewSpans } from '../src/preview/rects.ts';
 import { DESIGN_FORMAT } from '../server/rounds/context.js';
 
 const systemPrompt = () => DESIGN_FORMAT;
@@ -52,6 +52,14 @@ describe('nobody is asked to make room for the preview', () => {
 });
 
 describe('a thumbnail frames what it shows open with its trigger', () => {
+  it('a dialog shown in the page itself is centered; one that places itself is left where it is', () => {
+    assert.equal(allInPlace(['static']), true);
+    assert.equal(allInPlace(['relative', 'static']), true);
+    assert.equal(allInPlace(['static', 'fixed']), false);
+    assert.equal(allInPlace(['absolute']), false);
+    assert.equal(allInPlace([]), false);
+  });
+
   it('the edge kept free grows with the frame, up to a cap', () => {
     assert.equal(frameEdge(50), 2);
     assert.equal(frameEdge(200), 8);

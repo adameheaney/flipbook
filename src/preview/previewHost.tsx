@@ -386,9 +386,14 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
   let heldStyles: HTMLStyleElement[] = [];
   let liftCopies = () => {};
   let laidOut = false;
+  let awaitsLayout = false;
   let redrawing = false;
   let redraws = 0;
-  const layout = opts.thumb ? new (win as unknown as typeof globalThis).ResizeObserver(() => (laidOut = true)) : null;
+  const layout = opts.thumb ? new (win as unknown as typeof globalThis).ResizeObserver(() => {
+    laidOut = true;
+    if (awaitsLayout) redraw();
+    awaitsLayout = false;
+  }) : null;
   const freezeSoon = () => {
     if (!opts.thumb || dead || !root || tree === null) return;
     win.clearTimeout(freezeTimer);
@@ -403,7 +408,7 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
     freezeSoon();
   });
   const redraw = whenShown(win, () =>
-    drawings.whenRoom(() => {
+    drawings.whenRoom(win, () => {
       if (dead) return false;
       redrawing = false;
       root?.unmount();
@@ -412,17 +417,25 @@ export function mountPreview(host: MountHost, opts: MountOptions): Mounted {
       return true;
     }),
   );
+  const rest = () => {
+    redrawing = true;
+    drawings.rest(win);
+  };
   const freeze = (onScreen = false) => {
     freezeTimer = 0;
     if (dead || !root || redrawing) return;
     const early = Date.now() - drawnAt < FREEZE_MAX_MS;
     if (early && doc.fonts && doc.fonts.status !== 'loaded') return freezeSoon();
-    if (redraws < REDRAWS_MAX && (drawings.refused(win) || (!laidOut && doc.querySelector('canvas')))) {
+    if (!laidOut && doc.querySelector('canvas')) {
+      awaitsLayout = true;
+      return rest();
+    }
+    if (redraws < REDRAWS_MAX && drawings.refused(win)) {
       redraws += 1;
-      redrawing = true;
-      drawings.letGo(win);
+      rest();
       return redraw();
     }
+    drawings.settled(win);
     const beside = drawnBeside(doc.body, rootEl);
     if (!onScreen && (beside.length || moving(doc))) return onceShown();
     fit.lastly();

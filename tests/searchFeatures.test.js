@@ -53,7 +53,7 @@ test('with no design on screen it uses the first scene, and leaves out what has 
   assert.equal(the(at('#/system/tokens'), 'versions').note, 'Tokens');
   assert.equal(the(at('#/system/tokens'), 'phone').note, 'Home feed');
   const none = dataOf([item('PostCard', 'component')]);
-  assert.deepEqual(at('#/settings/app', none).map((f) => f.label), ['New scene', 'New component', 'New rule']);
+  assert.deepEqual(at('#/settings/app', none).map((f) => f.label), ['New scene', 'New component', 'New rule', 'Save as a design system']);
   assert.deepEqual(featuresOf(null, null), []);
   const undrawn = dataOf([item('Empty', 'page', {}, { hasCode: false }), item('HomeFeed')]);
   assert.equal(the(at('#/scenes/Empty', undrawn), 'share').note, 'Home feed');

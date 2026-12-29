@@ -18,6 +18,7 @@ import '../settings/settings.css';
 import '../help/help.css';
 import '../search/search.css';
 import '../sync/sync.css';
+import '../system/saved.css';
 import './forced.css';
 import { createSync } from '../sync/syncing';
 import { tunedList } from '../../tuning';
@@ -93,6 +94,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
     board: createKept(() => env.get('board')),
     ideas: createKept(() => env.get('flavors')),
     catalog: createKept(() => env.get('standards/catalog')),
+    systems: createKept(() => env.get('systems')),
     agents: createKept(async () => {
       const [{ agents, link }, status] = await Promise.all([env.get<Pick<AgentsNow, 'agents' | 'link'>>('agents'), env.get<Status>('agent/status')]);
       return { agents, link, status };
@@ -136,6 +138,7 @@ export function startShell(env: Env, box = document.getElementById('root')!) {
   const offBack = live.onConnect(tools.failures.back);
   const offTopics = live.onTopics((topics) => {
     if (topics.has('board') && tools.board.get().data) void tools.board.load();
+    if (tools.systems.get().data && (['artifacts', 'tokens', 'standards'] as const).some((t) => topics.has(t))) void tools.systems.load();
   });
   let drawn = live.get().runs;
   const offRuns = live.subscribe(() => {

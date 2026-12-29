@@ -15,6 +15,7 @@ import { said } from '../item/useDoing';
 import { useCopy, useLive, useTools } from '../shell/context';
 import { Sheets, Trouble, TryAgain } from '../shell/States';
 import { Button, Field, TextLink } from '../ui';
+import { StartFrom } from '../system/StartFrom';
 import { FolderDialog } from './FolderDialog';
 import { foundLine, slugHint, whyNotApp, type Checked } from './folders';
 import type { Link } from '../agents/connect';
@@ -65,6 +66,7 @@ export function ProductStep({ product, making, next }: { product: Product; makin
       <p>Say it the way you’d tell a friend. Your agent reads this before it draws anything.</p>
       <Field label="Name" value={name} placeholder="The Margin" maxLength={100} error={error} onChange={(v) => set({ name: v })} onEnter={next} />
       <Field label="What it is, and who it’s for" rows={4} value={words} placeholder="A blog for a small writing collective. People come to read long posts to the end, and stay for the next one." onChange={(v) => set({ words: v })} onEnter={next} />
+      {making && <StartFrom id={product.system} onPick={product.startFrom} />}
       <small className="fb-setup-where">
         <FolderOpen aria-hidden />
         {making ? (

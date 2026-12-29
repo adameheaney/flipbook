@@ -2,9 +2,9 @@ import type { Workspace } from '../shell/live.ts';
 
 export type Path = '' | 'new' | 'app';
 export type StepId = 'agent' | 'product' | 'feeling' | 'look' | 'folder' | 'link';
-export type Begin = { full: boolean; path: Path; step: number; fresh: boolean; linking: boolean; asked: number; waited: number; at: string; name: string; words: string; parent: string };
+export type Begin = { full: boolean; path: Path; step: number; fresh: boolean; linking: boolean; asked: number; waited: number; at: string; name: string; words: string; parent: string; system: string; told: string; bad: boolean };
 
-export const BEGIN: Begin = { full: false, path: '', step: 0, fresh: false, linking: false, asked: 0, waited: 0, at: '', name: '', words: '', parent: '' };
+export const BEGIN: Begin = { full: false, path: '', step: 0, fresh: false, linking: false, asked: 0, waited: 0, at: '', name: '', words: '', parent: '', system: '', told: '', bad: false };
 export const STEPS: Record<'new' | 'app', [StepId, string][]> = {
   new: [['agent', 'Your agent'], ['product', 'Your product'], ['feeling', 'The feeling'], ['look', 'First look']],
   app: [['agent', 'Your agent'], ['folder', 'Your app'], ['link', 'Link it']],

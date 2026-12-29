@@ -1,4 +1,4 @@
-export type Door = 'new-scene' | 'new-component' | 'new-rule' | 'share' | 'history' | 'one';
+export type Door = 'new-scene' | 'new-component' | 'new-rule' | 'save-system' | 'share' | 'history' | 'one';
 const SOON = 10_000;
 
 export function createDoors(clock: () => number = Date.now) {

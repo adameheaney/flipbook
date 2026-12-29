@@ -18,6 +18,7 @@ export function useProduct(making: boolean) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  const system = making ? begin.system : '';
   const parent = begin.parent || workspace!.newIn || '';
   const name = typed.name ?? kept.name;
   const words = typed.words ?? kept.words;
@@ -25,7 +26,7 @@ export function useProduct(making: boolean) {
   const send = async (): Promise<string> => {
     if (making) {
       if (!name.trim()) return 'Give it a name first. You can change it later.';
-      return make(parent, name, words);
+      return make(parent, name, words, system);
     }
     if (name === kept.name && words === kept.words) return '';
     if (kept.name && !name.trim()) return 'It needs a name. You can change it later.';
@@ -39,6 +40,7 @@ export function useProduct(making: boolean) {
     name,
     words,
     parent,
+    system,
     error,
     busy,
     any: Boolean(name.trim() || words.trim()),
@@ -46,6 +48,10 @@ export function useProduct(making: boolean) {
     set(more: Partial<Intro>) {
       setTyped((t) => ({ ...t, ...more }));
       setup.set(more);
+      setError('');
+    },
+    startFrom(id: string) {
+      setup.set({ system: id });
       setError('');
     },
     async place(path: string) {

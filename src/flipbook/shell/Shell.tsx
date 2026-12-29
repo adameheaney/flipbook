@@ -50,6 +50,17 @@ function useBack() {
   }, [stopped, phase, toasts]);
 }
 
+function useTold() {
+  const { setup, toasts } = useTools();
+  const { phase } = useLive();
+  const { told, bad } = useBegin();
+  useEffect(() => {
+    if (phase !== 'ready' || !told) return;
+    setup.set({ told: '', bad: false });
+    toasts.show({ text: told, bad, stays: true });
+  }, [phase, told, bad, setup, toasts]);
+}
+
 function Frame() {
   const { toasts, live, teller, undoing, look, doors } = useTools();
   const { phase, project, runs, workspace } = useLive();
@@ -234,6 +245,7 @@ function Body() {
   const { place } = parsePlace(hash);
   const full = useFull(workspace) && phase === 'ready' && place.room === 'activity' && !place.round;
   useAgentNews(full, path === 'new');
+  useTold();
   useEffect(() => {
     if (phase !== 'opening') document.documentElement.dataset.opened = '';
   }, [phase]);

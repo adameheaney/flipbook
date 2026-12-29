@@ -3,6 +3,7 @@ import { anyConnected } from '../agents/connect';
 import { said } from '../item/useDoing';
 import { useLive, useTools } from '../shell/context';
 import type { Workspace } from '../shell/live';
+import { afterStart, type Started } from '../system/saved';
 import { firstStart, isMaking, stepOf, type Begin } from './begin';
 import { lookSettled, needsLook } from './look';
 
@@ -27,20 +28,26 @@ export function useStep(given = false) {
   return { begin, making, ...stepOf(begin, making) };
 }
 
-type Moved = { current: { root: string } };
-const AFRESH: Partial<Begin> = { linking: false, asked: 0, waited: 0, at: '', name: '', words: '', parent: '' };
+type Moved = { current: { root: string } } & Started;
+const AFRESH: Partial<Begin> = { linking: false, asked: 0, waited: 0, at: '', name: '', words: '', parent: '', system: '', told: '', bad: false };
 
 export function useSpaces() {
   const { api, live, setup, agents } = useTools();
-  const move = async (more: Partial<Begin> | null, path: string, body: unknown) => {
+  const move = async (more: Partial<Begin> | null, path: string, body: unknown, after?: (answer: Moved) => Partial<Begin>) => {
     const from = live.get().workspace?.current.root;
     if (more) setup.carry(more);
     else setup.stay();
+    let next = more;
+    const send = async () => {
+      const answer = await api.post<Moved>(path, body);
+      if (after) setup.carry((next = after(answer)));
+      return answer;
+    };
     try {
-      const { current } = await api.post<Moved>(path, body);
+      const { current } = await (after ? live.before(send) : send());
       if (current.root === from) {
         setup.stay();
-        if (more) setup.set(more);
+        if (next) setup.set(next);
       }
       await live.retry();
       return '';
@@ -53,7 +60,10 @@ export function useSpaces() {
   return {
     open: (path: string) => move(null, 'workspace', { path }),
     openApp: (path: string) => move({ ...AFRESH, step: 2, fresh: false }, 'workspace', { path }),
-    make: (parent: string, name: string, about: string) => move({ ...AFRESH, step: 3, fresh: false }, 'workspace/create', { parent, name, about }),
+    make: (parent: string, name: string, about: string, system = '') => {
+      const onward = { ...AFRESH, step: 3, fresh: false };
+      return move(onward, 'workspace/create', { parent, name, about, ...(system && { system }) }, system ? (answer) => afterStart(answer, onward) : undefined);
+    },
     startNew: async () => {
       if (!agents.get().data) await agents.load();
       setup.set({ ...AFRESH, full: true, path: 'new', step: anyConnected(agents.get().data) ? 2 : 1, fresh: true });

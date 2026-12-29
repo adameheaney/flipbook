@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { CaughtUp } from '../activity/CaughtUp';
 import { FIRST_ASKS, FirstAsk, type FirstKind } from '../activity/FirstAsk';
 import { firstStep, inSetup } from '../activity/steps';
@@ -51,7 +51,7 @@ function LookFirst({ kind }: { kind: 'tokens' | Exclude<FirstKind, 'activity'> }
   );
 }
 
-export function Main({ shown, onList }: { shown: Shown; onList?: () => void }) {
+export const Main = memo(function Main({ shown, onList }: { shown: Shown; onList?: () => void }) {
   const { place, run, artifact, lost, empty } = shown;
   const { runs, project } = useLive();
   const begin = useBegin();
@@ -76,4 +76,4 @@ export function Main({ shown, onList }: { shown: Shown; onList?: () => void }) {
   if (place.tab === 'mood') return place.item === 'explore' ? <ExploreIdeas /> : <MoodPage onList={onList} />;
   if (place.room === 'settings') return <SettingsPage tab={place.tab as SettingsTab} onList={onList} />;
   return <HelpPage tab={place.tab as HelpTab} at={place.item} onList={onList} />;
-}
+});

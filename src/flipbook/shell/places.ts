@@ -88,6 +88,9 @@ export function shownAt(p: Place, data: Data): Shown {
   return at(p);
 }
 
+export const sameShown = (last: Shown | null, next: Shown): Shown =>
+  last && last.run === next.run && last.artifact === next.artifact && last.lost === next.lost && last.empty === next.empty && addressOf(last.place) === addressOf(next.place) ? last : next;
+
 export const PAGE_NAMES: Record<string, string> = {
   product: 'Product', brief: 'Design brief', rules: 'Rules', mood: 'Mood board',
   how: 'How a round works', together: 'Working with someone', told: 'What your agent is told', fix: 'When something’s wrong', words: 'Words', keys: 'Keys',

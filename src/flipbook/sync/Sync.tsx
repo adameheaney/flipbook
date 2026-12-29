@@ -17,7 +17,7 @@ const Spinning = ({ className = '' }: { className?: string }) => <LoaderCircle c
 
 const useLink = () => {
   const { agents } = useTools();
-  return useSyncExternalStore(agents.subscribe, agents.get).data?.link;
+  return useSyncExternalStore(agents.subscribe, () => agents.get().data?.link);
 };
 
 export function SyncButton() {

@@ -148,6 +148,8 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         agent refines (picked ones, or ones you wrote about, kept in run.json as `yourNotes`), Change is the box for that, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
+                        List and Main are memoized on what Shell shows, so opening Search or an agent's status does not draw them again.
+                        A component inside them reads anything else it shows from a store it subscribes to, never from Shell drawing again.
                         The list beside the rail has `contain: strict` (shell/shell.css), so a thumbnail that is drawn or replaced in it
                         never lays out the open screen again. Around a design being drawn, avoid a `:has()` that a new child can match:
                         the browser then works out the styles of everything it covers for each frame that comes and goes.

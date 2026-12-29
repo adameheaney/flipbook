@@ -20,7 +20,7 @@ export function createKept<T>(read: () => Promise<T>) {
       const mine = ++asked;
       try {
         const data = await read();
-        if (mine === asked) put({ data, error: '' });
+        if (mine === asked && (data !== now.data || now.error)) put({ data, error: '' });
       } catch (e) {
         if (mine === asked) put({ ...now, error: e instanceof TypeError ? 'Flipbook didn’t answer.' : e instanceof Error ? e.message : String(e) });
       }

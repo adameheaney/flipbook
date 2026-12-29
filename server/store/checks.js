@@ -9,7 +9,7 @@ import { artifactDir } from './names.js';
 import { dependenciesOf, drawnRecord, nextDrawn, partsHash, partsLines, partsOf, sceneNow } from './drawn.js';
 import { lookOf, saveLook, sawIt } from './looks.js';
 import { shellIndex, shellStamp, listArtifacts } from './items.js';
-import { hash, forget, readJson, refuseOutside, writeText, readCode, drawnCodeHash } from './files.js';
+import { hash, forget, readCode, readCodeShared, readJson, readJsonShared, refuseOutside, writeText, drawnCodeHash } from './files.js';
 import { listAllRuns } from './runs.js';
 
 export function readChecks(kind, name) {
@@ -59,15 +59,15 @@ function appSourceHash(sets) {
   return used.size ? hash([...used].sort().join('\n')) : '';
 }
 
-export function checkInputs(kind, name, files = readCode(artifactDir(kind, name))) {
+export function checkInputs(kind, name, files = readCodeShared(artifactDir(kind, name)), shells = null) {
   const deps = dependenciesOf(files);
   const code = drawnCodeHash(files);
   const uses = partsLines(partsOf(deps));
   const inputs = tokensInputOf(files, deps, `${getTokens().hash}\n${code}\n${uses}`);
   const against = { tokens: inputs.light };
   if (kind === 'page') {
-    const spec = readJson(path.join(artifactDir(kind, name), 'spec.json'), {}) || {};
-    const shell = shellStamp(kind, spec, shellIndex());
+    const spec = readJsonShared(path.join(artifactDir(kind, name), 'spec.json'), null) || {};
+    const shell = shellStamp(kind, spec, shells ?? shellIndex());
     if (shell) against.shell = shell.hash;
     if (deps.size) against.sees = hash(JSON.stringify([inputs.dark, spec.examples ?? null, spec.states ?? null]));
   }
@@ -85,18 +85,18 @@ export function checkInputs(kind, name, files = readCode(artifactDir(kind, name)
 
 const cleanFindings = (list) => list.filter((f) => isCurrentFinding(f) && typeof f.text === 'string');
 
-export const checksState = (kind, name) => checksStateWith(kind, name).state;
+export const checksState = (kind, name, shells) => checksStateWith(kind, name, shells).state;
 
-function checksStateWith(kind, name) {
+function checksStateWith(kind, name, shells) {
   const dir = artifactDir(kind, name);
-  const kept = readJson(path.join(dir, 'checks.json'), null);
-  const files = readCode(dir);
+  const kept = readJsonShared(path.join(dir, 'checks.json'), null);
+  const files = readCodeShared(dir);
   if (!kept || !Array.isArray(kept.findings) || kept.code !== drawnCodeHash(files)) return { files, state: { checked: false, current: false, findings: [], at: null, changed: [] } };
-  const findings = cleanFindings(kept.findings);
+  const findings = structuredClone(cleanFindings(kept.findings));
   const at = typeof kept.at === 'string' ? kept.at : null;
   const was = kept.against;
   if (!was || typeof was !== 'object') return { files, state: { checked: true, current: false, findings, at, changed: [] } };
-  const now = checkInputs(kind, name, files);
+  const now = checkInputs(kind, name, files, shells);
   const changed = [];
   if (!getTokens().broken && was.tokens !== now.tokens) changed.push('tokens');
   if ((was.shell ?? null) !== (now.shell ?? null)) changed.push('shell');
@@ -153,13 +153,15 @@ export const checksDue = () => sharingLookups(dueNow);
 
 function dueNow() {
   const out = [];
-  for (const a of listArtifacts()) {
+  const items = listArtifacts();
+  const shells = shellIndex();
+  for (const a of items) {
     if (!a.hasCode || a.spec.status !== 'approved') continue;
-    const { state, files, now } = checksStateWith(a.kind, a.name);
+    const { state, files, now } = checksStateWith(a.kind, a.name, shells);
     const unseen = a.kind === 'page' && !a.spec.link && Boolean(now?.uses) && !sawIt(a.name, drawnRecord(a.name)?.last.id, now, { anyInputs: Boolean(getTokens().broken) });
     if (state.current && !unseen) continue;
     const drew = Boolean(a.spec.link) && drewBefore(state);
-    out.push({ kind: a.kind, name: a.name, against: now || checkInputs(a.kind, a.name, files), ...(drew || (state.checked && !a.spec.link) ? {} : { first: true }), ...(a.spec.link ? { linked: true } : {}) });
+    out.push({ kind: a.kind, name: a.name, against: now || checkInputs(a.kind, a.name, files, shells), ...(drew || (state.checked && !a.spec.link) ? {} : { first: true }), ...(a.spec.link ? { linked: true } : {}) });
   }
   return out.sort((a, b) => Number(Boolean(b.first)) - Number(Boolean(a.first)));
 }

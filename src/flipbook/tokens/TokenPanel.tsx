@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { hex6, themed, tokenIndex } from '../../tokenRowView';
+import { hex6, themed, type TokenIndex } from '../../tokenRowView';
 import { shellPreviewKey } from '../../shells';
 import { itemDrawKey } from '../../tokenShowcase';
 import { tokenVars } from '../../tokenRound';
 import type { Artifact, Token } from '../../types';
 import { worstOf } from '../../../server/contrastPairs.js';
-import { roleOf, rolesIn } from '../../../server/tokenRoles.js';
+import { roleOf } from '../../../server/tokenRoles.js';
 import { examplesOf, nowCard } from '../flip/cards';
 import { Thumb } from '../flip/Design';
 import { Pencil, Trash2, Undo2 } from '../icons';
@@ -16,10 +16,11 @@ import { turnOf } from '../shell/shortcuts';
 import { Button, Dialog, Field, Segments, Slider, TextLink } from '../ui';
 import { fixFor, matchAccent, readyColors, type Match } from './colors';
 import { dialOf, niceName } from './sheets';
-import { hardIn } from './contrast';
+import { hardPairs } from './contrast';
 import { FollowToken, RenameToken } from './Dialogs';
 import { designsWith, draftOf, followed, followersOf, isAsBefore, isOwn, keepingDark, ownValue, putBack, removeToken, setValue, wrongWith, type Draft, type Mode } from './edits';
 import { painted, supports } from './paint';
+import { indexOf, rolesOf } from './perFlat';
 import type { Edits } from './useEdits';
 import { ForAgent, useToAgent } from '../shell/ForAgent';
 
@@ -35,7 +36,7 @@ export function TokenPanel({ path, flat, mode: wanted, setMode, edits, was, star
   const saved = project!.tokens.flat.find((t) => t.path === path);
   const type = (token?.type !== 'other' && token?.type) || role?.type || 'other';
   const name = niceName(path);
-  const index = useMemo(() => tokenIndex(flat), [flat]);
+  const index = indexOf(flat);
   const twoWays = Boolean(saved) && themed({ ...saved!, type });
   const mode: Mode = twoWays ? wanted : 'light';
   const own = ownValue(token, mode);
@@ -177,7 +178,7 @@ function Swatch({ name, mode, value, set }: { name: string; mode: Mode; value: s
   );
 }
 
-function Ready({ tokens, index, mode, pick }: { tokens: Token[]; index: ReturnType<typeof tokenIndex>; mode: Mode; pick: (t: Token) => void }) {
+function Ready({ tokens, index, mode, pick }: { tokens: Token[]; index: TokenIndex; mode: Mode; pick: (t: Token) => void }) {
   return (
     <div className="fb-ready" role="group" aria-label="Colors to try">
       {tokens.map((t) => (
@@ -239,7 +240,7 @@ type ReadingProps = { path: string; role: string; flat: Token[]; matching: boole
 
 function Reading({ path, role, flat, matching, matchUp, open, use }: ReadingProps) {
   const pairs = useMemo(() => {
-    const hard = role ? worstOf(hardIn(flat, painted, role)) : [];
+    const hard = role ? worstOf(hardPairs(flat, painted).filter((p) => p.fg === role || p.bg === role)) : [];
     return hard.map((p, i) => {
       const last = !hard.slice(i + 1).some((x) => x.mode === p.mode && x.fg === p.fg);
       return { ...p, last, fixed: fixFor(flat, p.fg, p.mode, painted) };
@@ -247,7 +248,7 @@ function Reading({ path, role, flat, matching, matchUp, open, use }: ReadingProp
   }, [flat, role]);
   if (!pairs.length) return null;
   const two = flat.some((t) => t.dark !== undefined);
-  const at = (p: string) => rolesIn(flat).get(p)?.path ?? p;
+  const at = (p: string) => rolesOf(flat).get(p)?.path ?? p;
   return (
     <section>
       <h3>Hard to read</h3>

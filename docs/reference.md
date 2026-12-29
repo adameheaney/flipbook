@@ -123,7 +123,7 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         needs. shell/quiet.ts asks
                         `GET /api/runs/quiet`, while something is being drawn, which rounds went quiet. tokens/ is the token
                         sheets and token rounds: sheets.ts what is on each sheet, edits.ts what an edit, rename or delete does
-                        to the file, useEdits.ts when an edit is a draft and when it is saved, contrast.ts the pairs that are
+                        to the file, useEdits.ts when an edit is a draft and when it is saved, perFlat.ts what is worked out once for each list of tokens (an edit makes a new list), contrast.ts the pairs that are
                         hard to read, options.ts what a round's option changes, colors.ts the colors to try, what goes with a new accent and the fix for text that is hard to read. direction/ is what the agent goes by: DocPage
                         edits product.md and design-brief.md part by part (parts.ts what is asked and where an answer goes,
                         markdown.ts what is drawn), RulesPage and ExploreRules the rules (rules.ts), MoodPage and ExploreIdeas

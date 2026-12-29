@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { fontLines } from '../../fontLines';
 import { bezier } from '../../roleBoard';
@@ -28,7 +28,7 @@ function Pace({ time }: { time: string }) {
 
 type FaceProps = { path: string; type: string; light: string; dark: string };
 
-export function Face({ path, type, light, dark }: FaceProps) {
+export const Face = memo(function Face({ path, type, light, dark }: FaceProps) {
   const kind = faceOf(path, type);
   const draw = () => {
     if (kind === 'color') return <><i style={{ background: light }} /><i style={{ background: dark || light }} /></>;
@@ -48,7 +48,7 @@ export function Face({ path, type, light, dark }: FaceProps) {
     return <b>{light.slice(0, 6)}</b>;
   };
   return <span className="fb-face" data-face={kind} aria-hidden="true">{draw()}</span>;
-}
+});
 
 export function TokenFonts({ href }: { href: string }) {
   const [faces, setFaces] = useState('');

@@ -2,7 +2,8 @@ import { parseAnyColor } from '../../anyColor.ts';
 import { toHex } from '../../colorMath.ts';
 import type { Token } from '../../types';
 import { toMs } from '../../newToken.ts';
-import { ROLE_GROUPS, roleOf, rolesIn } from '../../../server/tokenRoles.js';
+import { ROLE_GROUPS, roleOf } from '../../../server/tokenRoles.js';
+import { rolesOf } from './perFlat.ts';
 
 export type SheetId = 'color' | 'type' | 'space' | 'motion' | 'other';
 type SheetInfo = { id: SheetId; title: string; groups: string[]; first: string };
@@ -52,7 +53,7 @@ export type BoardGroup = { id: string; title: string; about: string; rows: Board
 
 export function boardOf(flat: Token[], sheet: string): BoardGroup[] {
   const { id, groups } = sheetInfo(sheet);
-  const roles = rolesIn(flat);
+  const roles = rolesOf(flat);
   if (id !== 'other') {
     return groups.map((g) => {
       const group = ROLE_GROUPS.find((x) => x.id === g)!;
@@ -84,12 +85,16 @@ export function boardOf(flat: Token[], sheet: string): BoardGroup[] {
 
 export const SHOWN = new Set(sheetInfo('color').groups);
 
-export function findTokens(flat: Token[], words: string, say: (t: Token) => string, keep = ''): BoardGroup[] {
-  const asked = words.trim().toLowerCase();
-  const hit = ({ path, use, token }: BoardRow) => path === keep || `${niceName(path)} ${path} ${nameOf(path)} ${use} ${token ? say(token) : ''}`.toLowerCase().includes(asked);
-  return SHEETS.flatMap((s) => boardOf(flat, s.id))
-    .map((g) => ({ ...g, rows: [...g.rows, ...g.ramps.flatMap((r) => r.rows)].filter(hit), ramps: [], missing: 0 }))
-    .filter((g) => g.rows.length);
+export function finderOf(flat: Token[], say: (t: Token) => string): (words: string, keep?: string) => BoardGroup[] {
+  const heard = ({ path, use, token }: BoardRow) => `${niceName(path)} ${path} ${nameOf(path)} ${use} ${token ? say(token) : ''}`.toLowerCase();
+  const read = () => SHEETS.flatMap((s) => boardOf(flat, s.id)).map((group) => ({ group, rows: [...group.rows, ...group.ramps.flatMap((r) => r.rows)].map((row) => ({ row, heard: heard(row) })) }));
+  let all: ReturnType<typeof read> | undefined;
+  return (words, keep = '') => {
+    const asked = words.trim().toLowerCase();
+    return (all ??= read())
+      .map(({ group, rows }) => ({ ...group, rows: rows.filter((r) => r.row.path === keep || r.heard.includes(asked)).map((r) => r.row), ramps: [], missing: 0 }))
+      .filter((g) => g.rows.length);
+  };
 }
 
 export function firstToken(flat: Token[], sheet: string): string {

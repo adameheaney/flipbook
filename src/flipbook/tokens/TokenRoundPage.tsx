@@ -37,7 +37,7 @@ import { go } from '../shell/useAddress';
 import { Button, IconButton, More, Popover, Segments, TextLink } from '../ui';
 import { nameOf, niceName } from './sheets';
 import { goToTokens } from './landing';
-import { hardToRead, worseThan } from './contrast';
+import { tooFaint, worseThan } from './contrast';
 import { Face, TokenFonts } from './Face';
 import { changesIn, drawVars, tokenCards, valuesOf, variantIn } from './options';
 import { painted, sayValue } from './paint';
@@ -55,12 +55,11 @@ const MOST = 12;
 
 export function TokenRoundPage({ place, run, onList }: PageProps) {
   const { project, runs } = useLive();
-  const story = useStory(TOKENS.kind, TOKENS.name, undefined);
-  const { again } = story;
   const { hash, broken } = project!.tokens;
+  const story = useStory(TOKENS.kind, TOKENS.name, hash);
+  const { again } = story;
   const [details, setDetails] = useState<HTMLElement | null>(null);
   const [landing, setLanding] = useState<Landing>(() => carried);
-  useEffect(() => void again(), [again, hash]);
   const gone = place.round && !run ? putAwayRounds(story.past?.rounds ?? [], TOKENS, runs).find((r) => r.id === place.round) : undefined;
   const shown = run ?? gone;
   if (broken) return <TokensLost story={story} />;
@@ -201,7 +200,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
     return (['light', 'dark'] as const).flatMap((theme) => {
       const read = (v: Variant | null) => {
         const values = valuesOf(run, v, flat, theme);
-        return hardToRead((p) => painted(values[nameOf(p)] ?? ''), theme === 'dark');
+        return tooFaint((p) => painted(values[nameOf(p)] ?? ''), theme === 'dark');
       };
       return worseThan(read(null), read(variant)).map((p) => ({ ...p, theme }));
     });

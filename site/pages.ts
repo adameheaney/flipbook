@@ -1,4 +1,4 @@
-import { OUT, SITE } from './release.ts';
+import { OUT, SITE, VISITS } from './release.ts';
 
 export const PAGES = {
   home: { path: '', file: 'index.html', title: 'Flipbook, a free workspace for your app’s design', description: 'It keeps your colors, components, screens and design rules in your project. Your own AI agent designs from them, and you pick. Free, with no account.' },
@@ -31,6 +31,8 @@ export const EARLY = `(function () {
   var inside = document.referrer.indexOf(location.origin + '/') === 0;
   if (how === 'back_forward' || (how === 'navigate' && inside)) root.dataset.arrived = '';
 })();`;
+
+export const COUNTER = `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: VISITS })}'></script>`;
 
 type Tag = { tag: string; attrs?: Record<string, string>; children?: string; injectTo?: 'head' };
 

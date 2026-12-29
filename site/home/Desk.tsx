@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Bell, Check, ChevronLeft, ChevronRight, CircleHelp, Compass, CornerDownLeft, FileCode2, Frame, LoaderCircle, MessageSquare, Pin, Search, Settings as Cog, SwatchBook, ThumbsUp } from 'lucide-react';
 import { Mark } from '../../.flipbook/components/FlipbookSymbol/FlipbookSymbol';
+import { unit } from '../shared/unit';
 import { PICKS, PLANS, Posts, Settings } from '../shared/Example';
 import { Flippy } from '../shared/Flippy';
 import { Logo } from '../shared/Logos';
@@ -154,7 +155,7 @@ export type DeskHandle = { go: (p: number) => void };
 export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at = 0 }, handle) {
   const p = useRef(at);
   const [now, setNow] = useState(() => frameAt(at));
-  const [size, setSize] = useState({ zoom: 0.8, small: false });
+  const [size, setSize] = useState({ zoom: 0.8, small: false, one: 1 });
   const room = useRef<HTMLDivElement>(null);
   const desk = useRef<HTMLDivElement>(null);
   const mover = useRef<HTMLDivElement>(null);
@@ -168,7 +169,8 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
     const next = frameAt(p.current);
     setNow((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     const all = el.getBoundingClientRect();
-    const k = all.width / (sized.current.small ? 400 : 1152);
+    const { small, one } = sized.current;
+    const k = all.width / ((small ? 400 : 1152) * one);
     for (const to of el.querySelectorAll<HTMLElement>('[data-to], [data-id="b"] [data-at="save"]')) {
       const r = to.getBoundingClientRect();
       seen.current[to.dataset.to ?? 'save'] = { x: (r.left - all.left) / k, y: (r.top - all.top) / k, w: r.width / k, h: r.height / k };
@@ -179,8 +181,8 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
       const b = seen.current[key];
       if (!b) return null;
       const [w, h] = [all.width / k, all.height / k];
-      const s = 72 * (sized.current.small ? Math.min(1.1, scale) : scale);
-      if (key === 'term') return { x: b.x + b.w - s - 24, y: b.y - s * 0.86, s };
+      const s = 72 * one * (small ? Math.min(1.1, scale) : scale);
+      if (key === 'term') return { x: b.x + b.w - s - 24 * one, y: b.y - s * 0.86, s };
       if (key === 'stage') return { x: b.x + b.w - s * 1.1, y: b.y + b.h - s * 0.72, s };
       return { x: Math.min(w - s * 0.9, b.x + b.w - s * 0.2), y: Math.min(h - s * 0.8, b.y + b.h - s * 0.3), s };
     };
@@ -189,10 +191,10 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
     if (a && b) {
       const u = calm() ? Math.round(t) : ease(t);
       const far = Math.hypot(b.x - a.x, b.y - a.y);
-      const up = calm() || far < 4 ? 0 : (18 + far * 0.2) * Math.sin(Math.PI * t);
+      const up = calm() || far < 4 ? 0 : (18 * one + far * 0.2) * Math.sin(Math.PI * t);
       const push = calm() ? 0 : pressAt(p.current);
       const turn = calm() || far < 4 ? 0 : Math.sign(b.x - a.x) * 10 * Math.sin(2 * Math.PI * t);
-      mover.current!.style.transform = `translate(${blend(a.x, b.x, u)}px, ${blend(a.y, b.y, u) - up}px) scale(${blend(a.s, b.s, u) / 72}) translate(36px, 72px) rotate(${turn}deg) scale(${1 + push * 0.1}, ${1 - push * 0.18}) translate(-36px, -72px)`;
+      mover.current!.style.transform = `translate(${blend(a.x, b.x, u)}px, ${blend(a.y, b.y, u) - up}px) scale(${blend(a.s, b.s, u) / (72 * one)}) translate(2.25rem, 4.5rem) rotate(${turn}deg) scale(${1 + push * 0.1}, ${1 - push * 0.18}) translate(-2.25rem, -4.5rem)`;
     }
 
     const fly = el.querySelector<HTMLElement>('[data-fly]')!;
@@ -203,7 +205,7 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
       const raw = (p.current - 1.32) / 0.4;
       const u = calm() ? Math.round(raw) : ease(raw);
       const far = Math.hypot(slot.x - look.x, slot.y - look.y);
-      const lift = calm() ? 0 : (18 + far * 0.2) * Math.sin(Math.PI * raw);
+      const lift = calm() ? 0 : (18 * one + far * 0.2) * Math.sin(Math.PI * raw);
       fly.style.transform = `translate(${blend(look.x, slot.x, u)}px, ${blend(look.y, slot.y, u) - lift}px) rotate(${calm() ? 0 : -7 * Math.sin(Math.PI * raw)}deg)`;
       fly.style.inlineSize = `${blend(look.w, slot.w, u)}px`;
       fly.style.blockSize = `${blend(look.h, slot.h, u)}px`;
@@ -215,7 +217,7 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
       bits.forEach((bit, i) => {
         const seenBy = coming ? Math.min(1, Math.max(0, next.reveal * (bits.length + 3) - i) / 3) : 1;
         bit.style.opacity = seenBy < 1 ? String(seenBy) : '';
-        bit.style.translate = seenBy < 1 && !calm() ? `0 ${(1 - ease(seenBy)) * 18}px` : '';
+        bit.style.translate = seenBy < 1 && !calm() ? `0 ${(1 - ease(seenBy)) * 1.125}rem` : '';
       });
     }
   }, []);
@@ -226,9 +228,10 @@ export const Desk = forwardRef<DeskHandle, { at?: number }>(function Desk({ at =
     const view = room.current!.ownerDocument.defaultView! as Window & typeof globalThis;
     const fit = () => {
       const all = room.current!.clientWidth;
-      const small = all < 700;
-      const next = { zoom: all / (small ? 400 : 1152), small };
-      setSize((was) => (was.zoom === next.zoom && was.small === small ? was : next));
+      const one = unit();
+      const small = all < 700 * one;
+      const next = { zoom: all / ((small ? 400 : 1152) * one), small, one };
+      setSize((was) => (was.zoom === next.zoom && was.small === small && was.one === one ? was : next));
     };
     fit();
     const sizes = new view.ResizeObserver(fit);

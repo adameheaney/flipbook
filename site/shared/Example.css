@@ -3,19 +3,19 @@
   --s: 0.25;
   display: block;
   flex: none;
-  inline-size: calc(760px * var(--s));
-  block-size: calc(480px * var(--s));
+  inline-size: calc(47.5rem * var(--s));
+  block-size: calc(30rem * var(--s));
   overflow: hidden;
 
-  & > span { display: block; inline-size: 760px; block-size: 480px; transform: scale(var(--s)); transform-origin: 0 0; }
+  & > span { display: block; inline-size: 47.5rem; block-size: 30rem; transform: scale(var(--s)); transform-origin: 0 0; }
 }
 .site-ex * { transition: background-color var(--motion-duration-move), color var(--motion-duration-move), border-color var(--motion-duration-move); }
 .site-ex {
   display: grid;
   grid-template-columns: 9.5rem minmax(0, 1fr);
   box-sizing: border-box;
-  inline-size: 760px;
-  block-size: 480px;
+  inline-size: 47.5rem;
+  block-size: 30rem;
   background: #ffffff;
   color: #1c2430;
   font: 500 0.9375rem / 1.4 var(--font-family-sans);

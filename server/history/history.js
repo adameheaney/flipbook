@@ -8,7 +8,7 @@ import { isPlainName, staysIn } from '../paths.js';
 
 const MAX = 40;
 const TRACKED_DIRS = [...ITEM_KINDS.map(dirOf), S.FLOW_DIR];
-const TRACKED_FILES = ['tokens.json', 'standards.json', 'product.md', 'design-brief.md', 'design-guide.md', 'flavors.json', 'libraries.json', 'references.json', 'patterns.json', 'board.json', 'library.json'];
+const TRACKED_FILES = ['tokens.json', 'standards.json', 'product.md', 'design-brief.md', 'design-guide.md', 'flavors.json', 'libraries.json', 'references.json', 'patterns.json', 'board.json', 'library.json', 'systems.json'];
 export const TEXT = /\.(tsx?|jsx?|css|json|md)$/;
 
 const dir = () => path.join(S.getRoot(), 'runs', '.history');

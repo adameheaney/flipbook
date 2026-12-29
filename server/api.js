@@ -46,6 +46,9 @@ import { agentFor, agentJobs, chooseAgent } from './agents/models.js';
 import { takeFromApp } from './app/merge.js';
 import { shareDesigns } from './share/share.js';
 import { sharePicture } from './share/picture.js';
+import { addSystem, systemPlan } from './systems/add.js';
+import { aboutSystem, checkSystem, deleteSystem, listSystems } from './systems/folder.js';
+import { saveSystem, whatToSave } from './systems/save.js';
 
 const safely = (fn, fallback) => {
   try {
@@ -85,6 +88,7 @@ const HISTORY_LABELS = {
   'PUT /api/flavors': (b) => `${b.id ? 'Changed' : 'Added'} the ${directionNoun(b.type)} ${String(b.name || '').slice(0, 40)}`,
   'POST /api/flavors/remove': (b) => `Removed a ${directionNoun(b.type)} of your own (${String(b.id || '')})`,
   'PUT /api/board': (b) => (b.id ? `Changed the pin ${pinWord(b)}` : `Pinned ${pinWord(b)} to the mood board`),
+  'POST /api/systems/add': (b) => `Added ${safely(() => aboutSystem(checkSystem(b.id)).name, 'a design system')}`,
   'POST /api/board/remove': (b) => `Removed a pin from the mood board (${String(b.id || '')})`,
 };
 
@@ -99,6 +103,17 @@ function runIdsOf(route, body) {
   if (route === 'POST /api/flow/approve') return (Array.isArray(body.picks) ? body.picks : []).map((p) => p?.runId);
   if (!['POST /api/dismiss', 'POST /api/dismiss/restore', 'POST /api/rounds/delete'].includes(route)) return [];
   return safely(() => optionRunIds(body.runId), []);
+}
+
+function startProduct({ parent, name, about: words, system }) {
+  const id = system ? checkSystem(String(system)) : null;
+  const info = W.createWorkspace({ parent, name, about: words });
+  if (!id) return info;
+  try {
+    return { ...info, system: addSystem(id) };
+  } catch (e) {
+    return { ...info, systemError: saidOf(e) };
+  }
 }
 
 let lastShown = '';
@@ -390,7 +405,19 @@ async function handle(route, q, body, { loadProblem, compiled, ahead, itemsRead,
     case 'POST /api/storage/cleanup':
       return Store.cleanup();
     case 'POST /api/workspace/create':
-      return W.createWorkspace({ parent: body.parent, name: body.name, about: body.about });
+      return startProduct(body);
+    case 'GET /api/systems':
+      return { systems: listSystems() };
+    case 'GET /api/systems/offer':
+      return whatToSave();
+    case 'GET /api/systems/plan':
+      return systemPlan(String(q.id || ''));
+    case 'POST /api/systems/save':
+      return saveSystem({ name: body.name, items: body.items, tokens: body.tokens !== false, rules: body.rules !== false, product: body.product === true, replace: body.replace === true });
+    case 'POST /api/systems/add':
+      return addSystem(String(body.id || ''), { items: body.items, tokens: body.tokens !== false, rules: body.rules !== false, take: body.take });
+    case 'POST /api/systems/delete':
+      return deleteSystem(String(body.id || ''));
     case 'GET /api/workspace/check':
       return checkFolderApart(q.path || '');
     case 'POST /api/workspace/reveal':

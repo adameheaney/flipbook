@@ -48,12 +48,20 @@ function readsNow(text, sound) {
   }
 }
 
+const foundSound = new WeakMap();
+function isSound(entry, sound) {
+  if (foundSound.get(entry) === sound) return true;
+  if (!sound(entry.value)) return false;
+  foundSound.set(entry, sound);
+  return true;
+}
+
 export function problemIn(rel, sound = isObject) {
   const file = path.join(getRoot(), ...rel.split('/'));
   const link = linkOutside(file);
   if (link) return { file: rel, error: linkSaid(link), link: true };
   const entry = jsonEntry(file);
-  if (!entry || (entry.ok && sound(entry.value))) return null;
+  if (!entry || (entry.ok && isSound(entry, sound))) return null;
   const text = readText(file);
   if (text === null) return heldShut(file) ? { file: rel, error: 'it cannot be opened. Another program may hold it, or the folder may not allow it' } : null;
   if (!readsNow(text, sound)) return { file: rel, error: whyNot(text) };

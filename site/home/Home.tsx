@@ -43,7 +43,7 @@ const Files = () => (
 
 const NOTES: { id: string; title: string; about: string; object: (still: boolean) => ReactNode }[] = [
   { id: 'parts', title: 'It uses what’s already in your app', about: 'Your own colors, buttons and screens, drawn from your React project’s files.', object: () => <Parts /> },
-  { id: 'agent', title: 'Your own agent works in it', about: 'Claude Code, T3, Hermes, Antigravity or another, with the skills you’ve already given it.', object: (still) => <Show from={3.1} to={4.96} seconds={9} still={still} /> },
+  { id: 'agent', title: 'Your own agent works in it', about: 'Claude Code, Codex, T3, Hermes, Antigravity or another, with the skills you’ve already given it.', object: (still) => <Show from={3.1} to={4.96} seconds={9} still={still} /> },
   { id: 'words', title: 'There’s no canvas', about: 'Click what you want changed, and say how. You don’t need to know design software.', object: (still) => <Show from={6.15} to={6.98} seconds={6} still={still} /> },
   { id: 'files', title: 'It’s a folder in your project', about: 'Your designs are ordinary files you can read, commit and take with you. Every version is kept, so you can always go back.', object: () => <Files /> },
 ];
@@ -90,7 +90,7 @@ function Notes({ still }: { still: boolean }) {
           <div>
             <h2>{title}</h2>
             <p>{about}</p>
-            {id === 'agent' && <ul>{['Claude Code', 'T3', 'Hermes', 'Antigravity'].map((x) => <li key={x}><Logo of={x} /></li>)}</ul>}
+            {id === 'agent' && <ul>{['Claude Code', 'ChatGPT', 'T3', 'Hermes', 'Antigravity'].map((x) => <li key={x}><Logo of={x} /></li>)}</ul>}
             <div>{object(still)}</div>
           </div>
         </section>

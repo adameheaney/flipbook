@@ -4,6 +4,7 @@ export type Installer = System | 'macIntel';
 export const SITE = 'https://useflipbook.app/';
 export const REPO = 'https://github.com/adameheaney/flipbook';
 export const OUT: boolean = false;
+export const VISITS = '5ebd4b65e827413aa72826b3a7a5db78';
 export const LICENSE = `${REPO}/blob/main/LICENSE.md`;
 
 const LATEST = `${REPO}/releases/latest/download`;

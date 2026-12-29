@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
-import { PAGES } from '../site/pages.ts';
+import { COUNTER, PAGES } from '../site/pages.ts';
 import { RELEASE, unfinished, unreachable } from '../site/publish.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,7 +31,9 @@ for (const [id, { file }] of Object.entries(PAGES)) {
   const at = path.join(DIST, file);
   const html = fs.readFileSync(at, 'utf8');
   if (!html.includes(EMPTY)) throw new Error(`${file} has no empty page to fill`);
-  fs.writeFileSync(at, html.replace(EMPTY, () => `<div id="root">${render(id)}</div>`));
+  if (!html.includes('</body>')) throw new Error(`${file} has no end to its body`);
+  const page = values.publish ? html.replace('</body>', () => `  ${COUNTER}\n  </body>`) : html;
+  fs.writeFileSync(at, page.replace(EMPTY, () => `<div id="root">${render(id)}</div>`));
 }
 fs.writeFileSync(path.join(DIST, '.nojekyll'), '');
 fs.rmSync(RENDER, { recursive: true, force: true });

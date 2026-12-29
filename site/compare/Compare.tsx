@@ -24,7 +24,7 @@ function Sheet({ name }: { name: string }) {
     <div className="site-sheet">
       <table>
         <thead><tr><td /><th scope="col"><span><Logo of={name} />{name}</span></th><th scope="col" data-ours>Flipbook</th></tr></thead>
-        <tbody>{ROWS.map((row, i) => <tr key={row}><th scope="row">{row}</th><td data-of={name}>{theirs[i]}</td><td data-of="Flipbook" data-ours>{OURS[i]}</td></tr>)}</tbody>
+        <tbody>{ROWS.map((row, i) => <tr key={row}><th scope="row">{row}</th><td>{theirs[i]}</td><td data-ours>{OURS[i]}</td></tr>)}</tbody>
         <tfoot><tr><td colSpan={2}><b>Stay with {name} if</b> {instead}</td><td data-ours><b>Pick Flipbook if</b> you want to see a few designs of your own app, and choose one before any code changes.</td></tr></tfoot>
       </table>
     </div>

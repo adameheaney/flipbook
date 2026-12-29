@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const NONE = '-';
+export const NONE = '-';
 export const CHANGED = 'changed while it was read';
 
 export const inFolder = (dir) => path.join(dir, '*');

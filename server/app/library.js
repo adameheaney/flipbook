@@ -162,10 +162,10 @@ function withPageParts(scan) {
   return { ...scan, components: scan.components.map((c) => (PAGES.test(c.file) && c.role !== 'page' && (routed || inside.has(c.id)) ? { ...c, partOfPage: true } : c)) };
 }
 
-export async function libraryReady() {
+export async function libraryReady(repo = S.repoRoot()) {
   for (let tries = 0; tries < 2; tries += 1) {
     forgetOldScan();
-    await scanSoon(S.repoRoot());
+    await scanSoon(repo);
   }
 }
 
@@ -281,10 +281,17 @@ const forgetLinking = () => {
   forgetCleaned();
 };
 
+export async function scannedHere(repo) {
+  const root = S.getRoot();
+  await libraryReady(repo);
+  sameFolder(root);
+}
+
 export const planLibrary = (options) => planned(options).finally(forgetLinking);
 
 async function planned({ ids = [], shell = '', exclude = [], settle = false, repo = S.repoRoot() } = {}) {
   const root = S.getRoot();
+  await scannedHere(repo);
   const now = libraryNow(repo);
   if (!now) throw new Error('No app is connected.');
   const lower = (list) => new Set(list.map((i) => String(i).toLowerCase()));
@@ -471,6 +478,7 @@ export function keepAsDesigned(names, builtAt, why, repo = S.repoRoot()) {
 
 async function linkedAgain(names, builtAt, repo) {
   const root = S.getRoot();
+  await scannedHere(repo);
   const now = libraryNow(repo);
   if (!now) throw new Error('No app is connected.');
   const out = { linked: [], items: [], approved: {}, notes: [], unknown: [] };

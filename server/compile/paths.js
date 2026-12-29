@@ -41,6 +41,22 @@ const realNow = (file) => {
   if (!reals.has(file)) reals.set(file, realPath(file) ?? file);
   return reals.get(file);
 };
+const isPlainEntry = (file) => {
+  try {
+    return !fs.lstatSync(file).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+const PLAIN_NAME = /^[\w.@()[\]+-]*\w$/;
+export const realWith = (file, folders) => {
+  const name = path.basename(file);
+  if (!PLAIN_NAME.test(name) || !isPlainEntry(file)) return realPath(file);
+  const dir = path.dirname(file);
+  if (!folders.has(dir)) folders.set(dir, realPath(dir));
+  const real = folders.get(dir);
+  return real && path.join(real, name);
+};
 export const within = (dir, file) => inside(dir, file) && inside(realOf(dir), realOf(file));
 
 export const hashOf = (text) => createHash('sha256').update(text).digest('base64url').slice(0, 12);

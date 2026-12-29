@@ -472,9 +472,10 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         the app's own after a redesign.
   scan/                 Reading the app's code.
     scan.js             scanRepo(repo): what the app's code is made of, without running it. scanSoon(repo) makes a
-                        scan that is not kept yet in a worker (scanWorker.js), at start, for /api/library and for a build
+                        scan that is not kept yet in a worker (scanWorker.js), at start, for /api/library, for adding or updating the app's components, and for a build
                         that needs it, so the server answers meanwhile; scanReady(repo) also waits for the next one when a
-                        change in the app stopped the first; if the worker fails, or something needs the scan sooner, scanRepo scans directly. It reads as the list of
+                        change in the app stopped the first; the worker rests for two minutes after a scan and keeps the text of
+                        the files, so the next scan reads only those whose time or size changed; if the worker fails, or something needs the scan sooner, scanRepo scans directly. It reads as the list of
                         steps, each in a file: walk.js the files, resolve.js import paths, entryStyles.js the stylesheets
                         the entry files import, readModules.js and
                         analyze.js each file (candidates.js, routeSpecs.js, switches.js, shadows.js and tops.js are
@@ -484,7 +485,8 @@ server/                 The local API, run inside the Vite dev server (vite.conf
     ast.js              Helpers for the syntax tree.
     source.js, propHints.js, shortcuts.js, otherComponents.js  Unusual ways to write a component; prop types from code
                         without types; import shortcuts no config names; Vue, Svelte and Astro files.
-    search.js           Finding a component by words, for flipbook_find_component.
+    search.js           Finding a component by words, for flipbook_find_component. What a file says is read again only when
+                        the file changed.
     safeRead.js, repoOverview.js  Reading one file of the app safely (inside the folder, never a secret), and the app
                         at a glance.
   port/                 Writing a component of the app as a Flipbook design.

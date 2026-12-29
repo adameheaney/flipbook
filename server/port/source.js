@@ -43,7 +43,7 @@ function cacheFor(scan) {
       if (!byFile.has(comp.file)) byFile.set(comp.file, []);
       byFile.get(comp.file).push(comp);
     }
-    c = { mods: new Map(), sheets: new Map(), blocks: new Map(), classes: new Map(), byFile };
+    c = { mods: new Map(), sheets: new Map(), blocks: new Map(), classes: new Map(), byFile, reals: new Map() };
     scanCaches.set(scan, c);
   }
   return c;
@@ -52,7 +52,7 @@ function cacheFor(scan) {
 function moduleAt(ctx, p) {
   const mods = cacheFor(ctx.scan).mods;
   if (mods.has(p)) return mods.get(p);
-  const r = safeRead(ctx.repo, p, SLICED_READ_BYTES);
+  const r = safeRead(ctx.repo, p, SLICED_READ_BYTES, { reals: cacheFor(ctx.scan).reals });
   const m = r.text === undefined ? { path: r.path, skipped: r.skipped } : { path: r.path, text: r.text, big: byteLen(r.text) > WHOLE_READ_BYTES, mod: CODE_EXT.test(r.path) ? parseModule(r.path, r.text) : null };
   mods.set(p, m);
   if (!mods.has(m.path)) mods.set(m.path, m);
@@ -272,7 +272,7 @@ export function sourceOf(repo, scan, id, { maxBytes = DEFAULT_MAX_BYTES } = {}) 
   const comp = scan.components.find((c) => c.id === id);
   const empty = { id, name: comp?.name ?? id, role: comp?.role ?? 'component', files: [], uses: [], skipped: [] };
   if (!comp) return { ...empty, skipped: [{ path: id, reason: 'not in the scan' }] };
-  const own = safeRead(repo, comp.file);
+  const own = safeRead(repo, comp.file, undefined, { reals: cacheFor(scan).reals });
   if (own.text === undefined) return { ...empty, skipped: [{ path: comp.file, reason: own.skipped }] };
 
   const got = gather({ repo, scan }, comp, own.text);

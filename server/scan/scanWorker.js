@@ -1,4 +1,6 @@
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort } from 'node:worker_threads';
+import { keptTexts } from './safeRead.js';
 import { scanFresh } from './scan.js';
 
-parentPort.postMessage(scanFresh(workerData));
+const texts = keptTexts();
+parentPort.on('message', (key) => parentPort.postMessage(scanFresh(key, texts)));

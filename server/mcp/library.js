@@ -1,5 +1,5 @@
 import * as S from '../store.js';
-import { backToTheApp, hasShell, isFromTheApp, keepAsDesigned, libraryNow, libraryProblems, madeUp, planLibrary, searchLibrary, writeLibrary } from '../app/library.js';
+import { backToTheApp, hasShell, isFromTheApp, keepAsDesigned, libraryNow, libraryProblems, madeUp, planLibrary, scannedHere, searchLibrary, writeLibrary } from '../app/library.js';
 import { candidateList, hasPicked } from '../app/candidates.js';
 import { acceptShell, writtenShell } from '../app/ownShell.js';
 import { appReady } from '../app/guide.js';
@@ -18,8 +18,9 @@ import { activeCompiler } from '../compile/compiler.js';
 const NO_APP = 'No app is connected to this workspace, so it has no components of its own to look through.';
 const some = (list, most = 40) => (list.length > most ? [...list.slice(0, most), `and ${list.length - most} more`] : list);
 
-export function findComponent(args) {
+export async function findComponent(args) {
   if (!S.repoRoot()) return fail(NO_APP);
+  await scannedHere();
   const query = String(args.query || '').trim();
   const found = searchLibrary(query, { limit: Math.max(1, Math.min(20, Number(args.limit) || 6)) });
   if (!query) return ok(`# All components of the app, by folder (name: what its code says or shows)\n${found.catalog()}\n\nJudge by what each is for, then search by its name for its import line and props.`);
@@ -215,6 +216,7 @@ function turnedDown(ids, now) {
 
 export async function libraryTool(args, { job } = {}) {
   if (!S.repoRoot()) return fail(args.action === 'built' ? 'No app is connected to this workspace, so there is no app code to show. The approved design stays.' : NO_APP);
+  await scannedHere();
   if (args.action === 'built') return job?.items ? fail('A sync leaves the designs that are here as they are. Only the person has a design go back to the app.') : built(args);
   if (args.action !== 'add') {
     const seconds = Math.max(0, Math.min(50, args.waitSeconds === undefined ? 40 : Number(args.waitSeconds) || 0));

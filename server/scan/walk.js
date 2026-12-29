@@ -28,15 +28,16 @@ const stampAt = (root, rel) => {
 };
 const stampedIn = (root) => {
   const tree = walkTree(root);
-  return [...tree.files, ...tree.deferredCode, ...tree.deferredStyle].filter((rel) => STAMPED.test(rel));
+  return { tree, files: [...tree.files, ...tree.deferredCode, ...tree.deferredStyle].filter((rel) => STAMPED.test(rel)) };
 };
 
 export function treeStamps(root) {
-  const files = stampedIn(root).map((rel) => [rel, stampAt(root, rel)]);
-  return { stamp: files.map(([, at]) => at).join('|'), places: files.map(([rel, at]) => (PLACES.test(rel) ? at : rel)).join('|') };
+  const { tree, files: rels } = stampedIn(root);
+  const files = rels.map((rel) => [rel, stampAt(root, rel)]);
+  return { tree, stamp: files.map(([, at]) => at).join('|'), places: files.map(([rel, at]) => (PLACES.test(rel) ? at : rel)).join('|') };
 }
 
-export const placesStamp = (root) => stampedIn(root).map((rel) => (PLACES.test(rel) ? stampAt(root, rel) : rel)).join('|');
+export const placesStamp = (root) => stampedIn(root).files.map((rel) => (PLACES.test(rel) ? stampAt(root, rel) : rel)).join('|');
 
 export function walkTree(root) {
   const out = { files: [], code: [], style: [], pkgs: [], tsconfigs: [], bundlerConfigs: [], tailwindConfigs: [], deferredCode: [], deferredStyle: [], galleries: [], truncated: false };

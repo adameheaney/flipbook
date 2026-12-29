@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseSync } from 'oxc-parser';
+import { onceEach, stampOf } from '../fileStamp.js';
 import { plainSource } from './source.js';
 
 const STOP = new Set('a an the of to in on at for from with without by and or but is are was were be been being it its this that these those there here i me my we our you your they them their he she his her who whom which what when where why how can could should would will shall may might must do does did done have has had not no so if then than as into onto about over under up down out off again just only very really some any each every all both more most other such own same too also one two get got let lets make makes made show shows showing shown see sees seeing look looks put puts need needs want wants give gives add thing things something someone somebody anyone people person using use used way like next'.split(' '));
@@ -164,7 +165,9 @@ function textIn(program, name, comments, source) {
 
 const WEIGHT = { name: 6, doc: 4, shown: 2.2, folder: 1.6, props: 1.8, values: 1.2, attrs: 0.7, parents: 0.8, about: 3 };
 
+let saidBefore = new Map();
 export function buildIndex(repo, scan, about = new Map()) {
+  const said = new Map();
   const parents = new Map();
   for (const c of scan.components) for (const u of c.uses) (parents.get(u) ?? parents.set(u, []).get(u)).push(c.name);
   const read = new Map();
@@ -182,9 +185,20 @@ export function buildIndex(repo, scan, about = new Map()) {
     }
     return read.get(file);
   };
+  const stampAt = onceEach();
+  const saidBy = (c) => {
+    const at = path.join(repo, c.file);
+    const name = c.exportName === 'default' ? c.name : c.exportName;
+    const key = `${at}\n${name}`;
+    const stamp = stampAt(at, () => stampOf(at));
+    const had = saidBefore.get(key);
+    const from = had?.stamp === stamp ? null : programOf(c.file);
+    const text = had?.stamp === stamp ? had.text : from ? textIn(from.program, name, from.comments, from.text) : { shown: '', attrs: '', doc: '' };
+    said.set(key, { stamp, text });
+    return text;
+  };
   const docs = scan.components.map((c) => {
-    const at = c.other ? null : programOf(c.file);
-    const text = c.other ? { shown: c.shown, attrs: '', doc: '' } : at ? textIn(at.program, c.exportName === 'default' ? c.name : c.exportName, at.comments, at.text) : { shown: '', attrs: '', doc: '' };
+    const text = c.other ? { shown: c.shown, attrs: '', doc: '' } : saidBy(c);
     const fields = {
       name: [c.name, c.exportName === 'default' ? '' : c.exportName, ...(c.parts ?? []).map((p) => p.name)].join(' '),
       doc: text.doc,
@@ -209,6 +223,7 @@ export function buildIndex(repo, scan, about = new Map()) {
   });
   const seenIn = new Map();
   for (const d of docs) for (const w of d.weights.keys()) seenIn.set(w, (seenIn.get(w) ?? 0) + 1);
+  saidBefore = said;
   const average = docs.reduce((n, d) => n + d.length, 0) / (docs.length || 1);
   return { docs, seenIn, average, size: docs.length };
 }

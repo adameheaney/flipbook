@@ -3,7 +3,7 @@ import path from 'node:path';
 import { apart, assembled, inputsByModule, namedIn, noting, reachedFrom } from './buildTogether.js';
 import { rolldown } from 'rolldown';
 import { viteImportGlobPlugin } from 'rolldown/experimental';
-import { CHANGED, inFolder, onceEach, readStamped, stampOf } from '../fileStamp.js';
+import { CHANGED, NONE, inFolder, onceEach, readStamped, stampOf } from '../fileStamp.js';
 import * as S from '../store.js';
 import { moduleBase } from '../workspace.js';
 import { resolveFile } from '../resolveFile.js';
@@ -23,10 +23,10 @@ import { ORIGINAL, SHARED_WITH_REDESIGN, swapId, redesignOf, redesigns } from '.
 import { escapeRe } from '../text.js';
 import { NEXT_ID, nextCode, nextPart, readyMade } from '../app/next.js';
 import { dataUrlOf, ASSET, designCss, cssText } from './css.js';
-import { forgetReals, key, inside, packageReals, realOf, within, hashOf, inPackage, readText } from './paths.js';
+import { forgetReals, key, inside, packageReals, realOf, realWith, within, hashOf, inPackage, readText } from './paths.js';
 import { lru } from './lru.js';
 import { namesImported, sccs } from './graph.js';
-import { realPath, slash } from '../paths.js';
+import { slash } from '../paths.js';
 
 export const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'motion/react', '@flipbook/lucide-core'];
 export const COMPILED_PREFIX = '/__c/';
@@ -213,9 +213,9 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     const at = id.startsWith(ASSET_ID) ? id.slice(ASSET_ID.length) : appImporter(id) ?? id;
     return [...new Set([at, at.replace(/\?.*$/, ''), at.replace(/[?#].*$/, '')])].filter((f) => path.isAbsolute(f));
   };
-  const secretIn = (id) => {
+  const secretIn = (id, folders) => {
     for (const at of spelled(id)) {
-      const real = realPath(at) ?? at;
+      const real = realWith(at, folders) ?? at;
       const home = [appOf(), rootOf(), ...linkedRoots, packageRootOf(real)].find((dir) => dir && inside(realOf(dir), real));
       if (isSecret(real, home ? realOf(home) : path.dirname(real))) return slash(home ? path.relative(realOf(home), real) : path.basename(real));
     }
@@ -341,7 +341,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
   };
   const stampNow = stampsFor(setImmediate);
   const stampSoon = follow ? stampsFor((clear) => setTimeout(clear, STAMPS_MS).unref()) : stampOf;
-  const fresh = (unit, stampFor = stampNow) => Boolean(unit) && (unit.swaps ?? swapsNow) === swapsNow && [...unit.inputs].every(([file, at]) => stampFor(file) === at) && unit.deps.every((d) => fs.existsSync(d));
+  const fresh = (unit, stampFor = stampNow) => Boolean(unit) && (unit.swaps ?? swapsNow) === swapsNow && [...unit.inputs].every(([file, at]) => stampFor(file) === at) && unit.deps.every((d) => stampFor(d) !== NONE);
 
   const sheets = lru(MOST_SHEETS, (sheet) => sheet.css.length, MOST_SHEET_BYTES);
   function inlined(file, text, inputs) {
@@ -377,8 +377,9 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     const together = files.length > 1;
     const reals = new Map();
     const secrets = new Map();
+    const folders = new Map();
     const secretAt = (id) => {
-      if (!secrets.has(id)) secrets.set(id, secretIn(id));
+      if (!secrets.has(id)) secrets.set(id, secretIn(id, folders));
       return secrets.get(id);
     };
     const realAt = (f) => {
@@ -718,7 +719,7 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     return { file, rel: relOf(file), code: '', exports: [], css: [], deps: [], inputs, problems: list.map((e) => loadProblemOf(e, rootOf())), unresolved: [] };
   }
 
-  const guardStamps = () => workspaceModuleDirs(rootOf()).flatMap((dir) => ['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'].map((n) => [path.join(dir, n), stampOf(path.join(dir, n))])).filter(([, at]) => at !== '-');
+  const guardStamps = () => workspaceModuleDirs(rootOf()).flatMap((dir) => ['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'].map((n) => [path.join(dir, n), stampOf(path.join(dir, n))])).filter(([, at]) => at !== NONE);
   function restored(file, k, stampFor) {
     const kept = cache?.read(file);
     if (!kept || !kept.framed || !appOf() || !appPreview(rootOf())) return undefined;
@@ -866,8 +867,8 @@ export function createCompiler({ root = () => S.getRoot(), projectRoot = PROJECT
     }
     const watched = new Map();
     for (const u of used) {
-      for (const [f, at] of u.inputs) watched.set(f, at === CHANGED ? stampOf(f) : at);
-      for (const f of [...u.deps, ...u.unresolved.map(targetOf).filter(Boolean)]) if (!watched.has(f)) watched.set(f, stampOf(f));
+      for (const [f, at] of u.inputs) watched.set(f, at === CHANGED ? stampNow(f) : at);
+      for (const f of [...u.deps, ...u.unresolved.map(targetOf).filter(Boolean)]) if (!watched.has(f)) watched.set(f, stampNow(f));
     }
     entries.set(key(file), { file, rel: result.entry, keys: new Set(all.keys()), watched, broken: problems.length > 0 });
     result.ms = performance.now() - started;

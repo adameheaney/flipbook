@@ -150,11 +150,12 @@ function AppPage({ onList }: PageProps) {
   const opens = useSyncExternalStore(start.subscribe, start.get);
   const checks = useAnswer<BackgroundChecks>('background-checks');
   const { data, load } = checks;
+  const running = data?.running;
   useEffect(() => {
-    if (!data?.running) return;
-    const soon = setTimeout(() => void load(), 4000);
-    return () => clearTimeout(soon);
-  }, [data, load]);
+    if (!running) return;
+    const every = setInterval(() => void load(), 4000);
+    return () => clearInterval(every);
+  }, [running, load]);
   const { doing } = useDoing(load);
   const turn = (on: boolean) =>
     doing('turn', async () => {

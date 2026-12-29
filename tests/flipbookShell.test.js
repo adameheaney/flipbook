@@ -1,13 +1,14 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TABS, addressOf, fromToday, parsePlace, placeOf, placeOfRound, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
-import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
+import { createTrail, drawingRounds, initialsOf, shortPath, itemsOf, roundLine, sameShown, settledRounds, shownAt, spoken, titleOf, waitingRounds } from '../src/flipbook/shell/places.ts';
 import { DOWN_AFTER, GATHER, createLive } from '../src/flipbook/shell/live.ts';
 import { comboOf, createShortcuts, pressTurn, turnOf } from '../src/flipbook/shell/shortcuts.ts';
 import { createSingleKeys } from '../src/flipbook/shell/singleKeys.ts';
 import { designKeys } from '../src/flipbook/help/words.ts';
 import { comesUpItself } from '../src/flipbook/shell/started.ts';
 import { createTheme } from '../src/flipbook/shell/theme.ts';
+import { createKept } from '../src/flipbook/shell/kept.ts';
 import { createTeller } from '../src/flipbook/shell/teller.ts';
 
 const ID = '20261214215257-apv9';
@@ -176,6 +177,48 @@ describe('what a place shows', () => {
   });
 });
 
+test('the address a page settles on shows the very same thing, so nothing is drawn again', () => {
+  const data = dataOf([art('Button'), art('Card')], []);
+  const opened = shownAt(placeOf('system'), data);
+  assert.equal(sameShown(null, opened), opened);
+  assert.equal(sameShown(opened, shownAt(opened.place, data)), opened);
+  const others = [
+    shownAt(placeOf('system', { item: 'Card' }), data),
+    shownAt(placeOf('system', { item: 'Button', version: '2' }), data),
+    shownAt(opened.place, dataOf([art('Button'), art('Card')], [])),
+    shownAt(placeOf('system', { item: 'Gone' }), data),
+  ];
+  for (const other of others) assert.equal(sameShown(opened, other), other);
+});
+
+test('an answer that is still the same tells nobody, and a failure, a new one or a new day does', async (t) => {
+  let answer = { n: 1 };
+  let told = 0;
+  const kept = createKept(async () => {
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  kept.subscribe(() => told++);
+  await kept.load();
+  await kept.load();
+  assert.equal(told, 1);
+  const same = answer;
+  answer = new Error('No');
+  await kept.load();
+  assert.deepEqual([told, kept.get().error, kept.get().data], [2, 'No', same]);
+  answer = same;
+  await kept.load();
+  assert.deepEqual([told, kept.get().error], [3, '']);
+  answer = { n: 1 };
+  await kept.load();
+  assert.equal(told, 4);
+  assert.equal(kept.get().data, answer);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 864e5 });
+  await kept.load();
+  await kept.load();
+  assert.equal(told, 5, 'Today and Yesterday are drawn again once the day changed');
+});
+
 test('a long path keeps its end, which is the part that tells folders apart', () => {
   assert.equal(shortPath('C:\\Repos\\margin'), 'C:\\Repos\\margin');
   assert.equal(shortPath('C:\\Users\\someone\\Repos\\scratch\\deep\\the-margin'), '…\\Repos\\scratch\\deep\\the-margin');
@@ -241,6 +284,34 @@ describe('live data', () => {
     w.handlers.onMessage({ topics: ['board'] });
     await w.pass(GATHER);
     assert.deepEqual(w.asked, []);
+  });
+
+  test('the answer it already has is not compared again, and a new one is never missed', async () => {
+    const { w, live } = await opened();
+    const project = (note) => ({ ...dataOf([art('Button')], []).project, note });
+    let reads = 0;
+    const watched = new Proxy(project('one'), { ownKeys: (it) => (reads++, Reflect.ownKeys(it)) });
+    const plain = w.env.get;
+    let answer = watched;
+    w.env.get = (path) => (path === 'project' ? (w.asked.push(path), Promise.resolve(answer)) : plain(path));
+    await live.retry();
+    const shown = live.get().project;
+    assert.equal(shown.note, 'one');
+    const once = reads;
+    await live.retry();
+    assert.equal(reads, once);
+    assert.equal(live.get().project, shown);
+    const two = project('two');
+    answer = two;
+    w.answers.runs = new Error('No rounds');
+    assert.equal(await live.retry(), false);
+    assert.equal(live.get().project, shown);
+    w.answers.runs = { version: '1', runs: [] };
+    assert.equal(await live.retry(), true);
+    assert.equal(live.get().project.note, 'two', 'an answer that came with a failure still counts');
+    answer = watched;
+    await live.retry();
+    assert.equal(live.get().project.note, 'one');
   });
 
   test('when Flipbook stops, what was open stays, and it comes back by itself', async () => {

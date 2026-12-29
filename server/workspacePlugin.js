@@ -3,8 +3,7 @@ import path from 'node:path';
 import { getRoot } from './store/root.js';
 import { realPath, slash } from './paths.js';
 
-const NOT_SERVER_CODE = ['sample', 'starter'];
-const UNSERVED_DIRS = ['tests', 'docs', 'scripts'];
+const UNSERVED_DIRS = ['tests', 'docs', 'scripts', 'site', 'desktop', '.flipbook', '.claude', '.github', 'server/sample', 'server/starter'];
 const WATCH_HOLD_MS = 10000;
 const WATCH_SETTLE_MS = 1000;
 const norm = (p) => {
@@ -80,7 +79,7 @@ export function workspacePlugin() {
       const serverDir = norm(path.join(projectRoot, 'server'));
       server.watcher.on('change', (file) => {
         const at = norm(file);
-        if (!/\.[cm]?js$/.test(at) || !at.startsWith(`${serverDir}/`) || NOT_SERVER_CODE.some((dir) => at.startsWith(`${serverDir}/${dir}/`))) return;
+        if (!/\.[cm]?js$/.test(at) || !at.startsWith(`${serverDir}/`)) return;
         if (server.config.configFileDependencies.some((dep) => norm(dep) === norm(file))) return;
         server.config.logger.info(`${slash(path.relative(projectRoot, file))} changed, restarting server...`, { clear: true, timestamp: true });
         server.restart();

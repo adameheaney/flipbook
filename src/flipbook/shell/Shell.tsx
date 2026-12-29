@@ -6,7 +6,7 @@ import { ROOM_NAMES, addressOf, parsePlace, placeOf, placeOfTarget, toldOf, type
 import { NARROW, ToolsContext, useLive, useNarrow, useShortcuts, useTools, type Tools } from './context';
 import { List, NoList, listsPages } from './Lists';
 import { Main } from './Pages';
-import { createTrail, kindOfPlace, shownAt, spoken, titleOf, type Data } from './places';
+import { createTrail, kindOfPlace, sameShown, shownAt, spoken, titleOf, type Data, type Shown } from './places';
 import { Rail } from './Rail';
 import type { Feature } from '../search/features';
 import { Search } from '../search/Search';
@@ -71,11 +71,13 @@ function Frame() {
     setDrawer(false);
     setWall(false);
   }, []);
+  const openList = useCallback(() => setDrawer(true), []);
   const unknown = useCallback((what: string, at: Place) => toasts.show({ text: `There is no page called ${what}. This is ${ROOM_NAMES[at.room]}.` }), [toasts]);
   const place = useAddress(unknown);
   const address = addressOf(place);
   const data = useMemo<Data | null>(() => (project ? { project, runs } : null), [project, runs]);
-  const shown = useMemo(() => (data ? shownAt(place, data) : null), [place, data]);
+  const last = useRef<Shown | null>(null);
+  const shown = useMemo(() => (last.current = data ? sameShown(last.current, shownAt(place, data)) : null), [place, data]);
   const title = shown ? titleOf(shown) : ROOM_NAMES[place.room];
   const ready = phase === 'ready' && data && shown;
   useBack();
@@ -186,7 +188,7 @@ function Frame() {
         </section>
         <main ref={main} tabIndex={-1} aria-label={title} className="fb-main" inert={spread} data-ground="gray" onPointerDown={() => drawer && close()}>
           <Safe at={address} name={title}>
-            {ready ? <Main key={`${place.room}/${place.tab}/${shown.place.item}`} shown={shown} onList={narrow ? () => setDrawer(true) : undefined} /> : phase === 'gone' ? <FolderGone key={workspace?.missing?.path ?? workspace?.current.path} /> : phase === 'lost' ? <Lost /> : listsPages(place.room) ? <DocWait /> : <MainWait />}
+            {ready ? <Main key={`${place.room}/${place.tab}/${shown.place.item}`} shown={shown} onList={narrow ? openList : undefined} /> : phase === 'gone' ? <FolderGone key={workspace?.missing?.path ?? workspace?.current.path} /> : phase === 'lost' ? <Lost /> : listsPages(place.room) ? <DocWait /> : <MainWait />}
           </Safe>
         </main>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useState, useSyncExternalStore } from 'react';
 import { BookOpen, Frame, Image, Keyboard, LayoutGrid, ListChecks, MessageSquareText, NotebookPen, Settings, TriangleAlert, Users, WholeWord } from '../icons';
 import { librarySections } from '../../libraryList';
 import type { Artifact, Kind } from '../../types';
@@ -21,7 +21,7 @@ type ListProps = { shown: Shown; data: Data };
 
 const NONE = { page: 'Whole pages of your product will be listed here.', component: 'The pieces your scenes are built from.', shell: 'The frames your scenes sit in.' };
 
-function Designs({ shown, data, wall, kind, find = '' }: ListProps & { wall: Wall; kind: Kind; find?: string }) {
+const Designs = memo(function Designs({ shown, data, wall, kind, find = '' }: ListProps & { wall: Wall; kind: Kind; find?: string }) {
   const { failures } = useTools();
   const failed = useSyncExternalStore(failures.subscribe, failures.all);
   const all = itemsOf(data, kind);
@@ -41,7 +41,7 @@ function Designs({ shown, data, wall, kind, find = '' }: ListProps & { wall: Wal
       })}
     </>
   );
-}
+});
 
 const total = (data: Data, kind: Kind) => data.project.artifacts.filter((a) => a.kind === kind).length;
 const ShowAll = ({ wall }: { wall: Wall }) => <IconButton label={wall.on ? 'Back to the list' : 'Show them all'} icon={LayoutGrid} pressed={wall.on} onClick={() => wall.set(!wall.on)} />;
@@ -130,10 +130,10 @@ export const NoList = ({ room, line }: { room: Room; line: string }) => (
 
 export const listsPages = (room: Room): room is 'direction' | 'help' | 'settings' => Object.hasOwn(PAGES, room);
 
-export function List({ shown, data, wall }: ListProps & { wall: Wall }) {
+export const List = memo(function List({ shown, data, wall }: ListProps & { wall: Wall }) {
   const { place } = shown;
   if (place.room === 'activity') return <Activity shown={shown} data={data} />;
   if (place.room === 'system') return <System shown={shown} data={data} wall={wall} />;
   if (listsPages(place.room)) return <Pages room={place.room} tab={place.tab} rules={data.project.standards.length} />;
   return <Scenes shown={shown} data={data} wall={wall} />;
-}
+});

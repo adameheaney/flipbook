@@ -148,6 +148,8 @@ src/flipbook/           The app's screens. ui/ has its basic components (ui.css 
                         agent refines (picked ones, or ones you wrote about, kept in run.json as `yourNotes`), Change is the box for that, and
                         found.ts and FoundList show what the checks found on the design in view.
                         The screens draw no checks: the background checker does.
+                        List and Main are memoized on what Shell shows, so opening Search or an agent's status does not draw them again.
+                        A component inside them reads anything else it shows from a store it subscribes to, never from Shell drawing again.
                         The list beside the rail has `contain: strict` (shell/shell.css), so a thumbnail that is drawn or replaced in it
                         never lays out the open screen again. Around a design being drawn, avoid a `:has()` that a new child can match:
                         the browser then works out the styles of everything it covers for each frame that comes and goes.
@@ -162,7 +164,8 @@ scripts/start.mjs       `npm start`: runs the build without Vite. A node:http se
                         /view/ address gets preview/view.html as in development, any other address with no file and no
                         extension gets index.html, and a missing asset is a 404. Each page gets the import map
                         (server/compile/sharedModules.js) right after <head>, before any module script. Pages are never cached;
-                        dist/assets/ files are cached for a year, other files revalidated. Without a build it says to
+                        dist/assets/ files are cached for a year, other files revalidated (an ETag of size and time, so an
+                        unchanged picture is a 304). Without a build it says to
                         run `npm run build` and exits. Ctrl+C or SIGTERM closes createFlipbook and the server.
 bin/flipbook.mjs          The `flipbook` command of the installed package ("bin" in package.json); bin/cli.mjs reads its
                         options (a folder, --port, --strict-port, --no-open, --help, --version) and runs it. Before any server
@@ -195,8 +198,9 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         to any .js file under server/ restarts the dev server, also to one the API only loads when first needed.
                         The dev server compiles the app's screens ahead at start. Vite serves only Flipbook's own screens: designs are
                         compiled by compile/compiler.js, so Vite neither serves nor watches the workspace (server/watch.js
-                        follows it), and in Flipbook's own folder it does not watch tests/, docs/, or
-                        scripts/. Until the first app tab connects to /api/events (and a second after), or
+                        follows it), and in Flipbook's own folder it does not watch what it never serves (UNSERVED_DIRS in
+                        server/workspacePlugin.js: tests/, docs/, scripts/, site/, desktop/, .flipbook/, server/sample/ and a few
+                        more). Until the first app tab connects to /api/events (and a second after), or
                         for 10 seconds when none does, Vite does not look through Flipbook's folder, so that work does not
                         slow the first screen; meanwhile it watches only server/, and once it looks, any file it served
                         that changed meanwhile is updated as if just saved (server/workspacePlugin.js).

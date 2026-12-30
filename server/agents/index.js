@@ -157,3 +157,15 @@ export const disconnectAgent = (id, given) =>
     dropAgent(id);
     return look(id, place).agent;
   });
+
+export async function disconnectAll(connector, given) {
+  const failed = [];
+  for (const id of AGENT_IDS) {
+    const place = placeFrom({ ...given, connector });
+    const entry = readEntry(id, place.name, place);
+    const own = { ...connector, env: entry?.env };
+    if (!sameConnector(entry, own, place.platform)) continue;
+    await disconnectAgent(id, { ...given, connector: own }).catch((err) => failed.push(err.message));
+  }
+  return failed;
+}

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TMP } from './setup.js';
 import { getAgentStatus, noteAgentHello, resetAgentStatus } from '../server/mcp/agentState.js';
-import { connectAgent, disconnectAgent, listAgents } from '../server/agents/index.js';
+import { connectAgent, disconnectAgent, disconnectAll, listAgents } from '../server/agents/index.js';
 import { configFile, safeAddress, sameAddress, tomlEntry } from '../server/agents/config.js';
 
 const HERE = 'http://127.0.0.1:5199/mcp';
@@ -260,5 +260,40 @@ describe('connect and disconnect', () => {
     assert.deepEqual([a.status, b.status, c.status], ['rejected', 'fulfilled', 'fulfilled']);
     assert.equal(most, 1);
     assert.equal(calls.length, 1);
+  });
+});
+
+describe('uninstalling', () => {
+  const app = { command: 'C:\\Apps\\Flipbook\\Flipbook.exe', args: ['C:\\Apps\\Flipbook\\resources\\app.asar\\desktop\\flipbook-connector.mjs'] };
+  const start = (id, { command, args }, env = { ELECTRON_RUN_AS_NODE: '1' }) => {
+    const file = configFile(id, { home, env: {} });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const q = JSON.stringify;
+    fs.writeFileSync(file, id === 'codex' ? `[mcp_servers.flipbook]\ncommand = ${q(command)}\nargs = ${q(args)}\n[mcp_servers.flipbook.env]\n${Object.entries(env).map(([k, v]) => `${k} = ${q(v)}`).join('\n')}\n` : q({ mcpServers: { flipbook: { command, args, env } } }));
+  };
+  const all = (run) => disconnectAll(app, place({ platform: 'win32', env: { PATH: 'C:\\bin' }, disk: { isFile: (f) => /^C:\\bin\\(?:claude|codex|agy)\.exe$/i.test(f), folders: () => [] }, run }));
+
+  test('every agent connected to this copy is disconnected, whatever config folder it uses', async () => {
+    start('claude-code', app);
+    start('codex', app, { ELECTRON_RUN_AS_NODE: '1', FLIPBOOK_CONFIG_DIR: 'D:\\other' });
+    start('antigravity', app);
+    const ran = [];
+    assert.deepEqual(await all(async (_file, args) => ran.push(args.join(' ')) && { ok: true }), []);
+    assert.deepEqual(ran, ['mcp remove --scope user flipbook', 'mcp remove flipbook', 'mcp remove flipbook']);
+  });
+
+  test('another copy, a server on a port and an agent with no entry are left alone', async () => {
+    start('claude-code', { ...app, command: 'C:\\Other\\Flipbook\\Flipbook.exe' });
+    put('codex', HERE);
+    assert.deepEqual(await all(async () => assert.fail('nothing should run')), []);
+  });
+
+  test('one that fails is told, and the others are still disconnected', async () => {
+    for (const id of IDS) start(id, app);
+    let ran = 0;
+    const failed = await all(async () => ({ ok: ++ran > 1 }));
+    assert.equal(ran, 3);
+    assert.equal(failed.length, 1);
+    assert.match(failed[0], /^Claude Code could not make the change/);
   });
 });

@@ -39,7 +39,8 @@ GitHub makes all four (`.github/workflows/installers.yml`): when a pull request 
 - **To update, run a newer installer.** It keeps the folder and the shortcuts you have, so your agents stay connected. Choosing another folder moves Flipbook there. Then press **Connect** again for each agent, because agents remember the old one.
 - **Without questions:** `/S` installs with the same answers, or keeps yours in an update. `/D=C:\Apps\Flipbook`, last and without quotes, sets the folder; `\Flipbook` is added here too when it is missing. It ends with code 2 when it cannot use that folder, and with `/allusers`, which is refused.
 - **It closes Flipbook first.** It ends the connectors that open agent chats started, because they run from the same `Flipbook.exe`, then closes the app as closing its window does, and by force only if it is still open after several seconds. In those chats, reconnect Flipbook or start a new chat. A copy of Flipbook in another folder is left alone.
-- **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay. So does Flipbook's entry in your agents' settings: press **Disconnect** first to remove it.
+- **Uninstalling keeps your work.** Your workspaces and the config folder (`~/.flipbook`) stay.
+- **Uninstalling disconnects your agents.** It runs each connected agent's own remove command, as **Disconnect** does, and removes only entries that start the copy being uninstalled. When one cannot be removed, it says so and goes on. An update, or a move to another folder, leaves the entries alone.
 - **It is not signed yet**, so Windows may say it protected your PC. **More info**, then **Run anyway**, goes on.
 
 ### Mac
@@ -53,7 +54,7 @@ GitHub makes all four (`.github/workflows/installers.yml`): when a pull request 
 - `sudo apt install ./Flipbook-Linux.deb` installs it in `/opt/Flipbook`, or open the file with your software installer. A newer one installs over it. `sudo apt remove flipbook` removes it.
 - Quit Flipbook before you update it.
 
-On both, updating and uninstalling keep your workspaces and `~/.flipbook`.
+On both, updating and uninstalling keep your workspaces and `~/.flipbook`. Neither has an uninstaller that can disconnect your agents, so press **Disconnect** for each one before you remove Flipbook.
 
 ## Updates
 
@@ -142,10 +143,11 @@ desktop/appLinks.js             Which links may leave the app: web links, and th
 desktop/zoom.js                 The zoom keys.
 desktop/stuck.js                Finds the processes designs run in, for ending one that never stops.
 desktop/flipbook-connector.mjs  The MCP server an agent starts.
+desktop/disconnect.js           Disconnects every agent from this copy. The Windows uninstaller runs it.
 desktop/pack.mjs, icon.mjs      Make the packaged app, and its icon from the Flipbook symbol.
 desktop/bundleServer.mjs        Joins the server's modules into a few files while packing.
 desktop/installer.mjs           Wraps the packaged app in an installer for the system it runs on, with electron-builder.
-desktop/installer.nsh           What the Windows installer does its own way: closing Flipbook before it changes any files.
+desktop/installer.nsh           What the Windows installer does its own way: closing Flipbook before it changes any files, and disconnecting agents when it is uninstalled.
 desktop/closeFlipbook.ps1       How it closes Flipbook. installer.mjs puts it in the installer as one line, so each line must
                                 be a whole statement, without double quotes or backticks.
 desktop/trial/probe.js          Checks the app from inside.

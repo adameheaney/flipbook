@@ -25,7 +25,7 @@ const ASKED = [
   ['Why does my computer warn me?', 'Windows and Mac warn about apps from makers they don’t know, and Flipbook isn’t signed yet. The code is on GitHub if you want to read it before you open the app.'],
   ['Do I need an app already?', 'No. You can link one you have, or start something new.'],
   ['How do I update it?', 'When a new version is out, a button at the top of Flipbook downloads it and checks that it’s the real one. Then you install it over the old one. Your designs stay.', 'See what changed'],
-  ['How do I remove it?', 'Disconnect your agent in Flipbook’s settings, then uninstall Flipbook like any other app. Your designs stay in your app’s folder until you delete them.'],
+  ['How do I remove it?', 'On Windows, uninstall Flipbook like any other app, and it disconnects your agents too. On Mac and Linux, disconnect them in Flipbook’s settings first. Your designs stay in your app’s folder until you delete them.'],
 ];
 
 function Yourself({ system, onSystem }: { system: System; onSystem: (to: System) => void }) {

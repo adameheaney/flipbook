@@ -43,5 +43,6 @@ export const withScreen = (env, kept) => (env.DISPLAY || env.WAYLAND_DISPLAY ? e
 export const FROM_AGENT = '--from-agent';
 
 export const TO_QUIT = '--quit';
+export const STILL_OPEN = 3;
 
 export const runsFromDownload = (program, writable) => program.includes('/AppTranslocation/') || (program.startsWith('/Volumes/') && !writable);

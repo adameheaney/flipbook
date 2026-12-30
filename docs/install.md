@@ -52,6 +52,7 @@ To work on Flipbook itself, run `npm run dev` instead: the same app and API in a
 | --- | --- |
 | `npm run build` | Builds the app into `dist/` (`vite.build.config.js`), in a few seconds |
 | `npm start` | Flipbook from that build: a plain Node server with the API inside it (`scripts/start.mjs`). Without a build it says to run `npm run build` first |
+| `npm run desktop` | The desktop app from this checkout, built first, with a config folder and workspace of its own ([The desktop app](desktop-app.md#try-a-change)). It needs `npm install` in `desktop/` once |
 | `npm run dev` | Flipbook for working on it: a Vite development server with the API inside it |
 | `npm run typecheck` | `tsc --noEmit` over the app, the preview harness and the sample workspace's components |
 | `npm test` | The unit tests in `tests/`, with Node's built-in test runner |

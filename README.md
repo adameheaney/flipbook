@@ -120,7 +120,7 @@ The ideas and the research behind them: [flavors](docs/flavors.md), [libraries](
 
 Found a problem, or have an idea? [Open an issue](https://github.com/adameheaney/flipbook/issues/new/choose). [Helping with Flipbook](CONTRIBUTING.md) says how they are handled. Security problems go [here, in private](SECURITY.md).
 
-Working on Flipbook itself? Run `npm run dev`, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)), and [Versions and releases](docs/releases.md) says how a new version is made.
+Working on Flipbook itself? Run `npm run dev` for quick edits and `npm run desktop` to see them in the desktop app, and read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) or [GEMINI.md](GEMINI.md) first. Its website is in `site/` ([The website](docs/website.md)), and [Versions and releases](docs/releases.md) says how a new version is made.
 
 ## License
 

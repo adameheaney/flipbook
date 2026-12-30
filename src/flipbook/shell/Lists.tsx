@@ -48,7 +48,10 @@ const Designs = memo(function Designs({ shown, data, wall, kind, find = '', skip
 const total = (data: Data, kind: Kind) => data.project.artifacts.filter((a) => a.kind === kind).length;
 const ShowAll = ({ wall }: { wall: Wall }) => <IconButton label={wall.on ? 'Back to the list' : 'Show them all'} icon={LayoutGrid} pressed={wall.on} onClick={() => wall.set(!wall.on)} />;
 
+const useInside = () => Boolean(useLive().workspace?.current.saved);
+
 function Scenes(props: ListProps & { wall: Wall }) {
+  const inside = useInside();
   const flows = props.wall.on ? [] : (props.data.project.flows ?? []);
   const skip = useMemo(() => inFlows(flows), [props.wall.on, props.data.project.flows]);
   return (
@@ -56,7 +59,7 @@ function Scenes(props: ListProps & { wall: Wall }) {
       <Head title="Scenes">
         <div className="fb-list-do">
           {total(props.data, 'page') > 0 && <ShowAll wall={props.wall} />}
-          <New noun="scene" />
+          {!inside && <New noun="scene" />}
         </div>
       </Head>
       {flows.length > 0 && <FlowList flows={flows} shown={props.shown} data={props.data} />}
@@ -73,9 +76,11 @@ const GROUPS: [string, string, string][] = [
   ['other', 'Other', 'Your own, outside the standard'],
 ];
 
+const TAB_NAMES: Record<string, string> = { components: 'Components', shells: 'App shells', tokens: 'Tokens' };
+
 function System(props: ListProps & { wall: Wall }) {
   const { doors } = useTools();
-  const inside = Boolean(useLive().workspace?.current.saved);
+  const inside = useInside();
   const { place } = props.shown;
   const kind = kindOfPlace(place);
   const { artifacts, tokens } = props.data.project;
@@ -88,14 +93,14 @@ function System(props: ListProps & { wall: Wall }) {
   const searchable = kind === 'component' && (total(props.data, kind) > 0 || Boolean(linked?.ready && linked.leftOut.length));
   return (
     <>
-      <Head title="System">
+      <Head title={inside ? TAB_NAMES[place.tab] : 'System'}>
         <div className="fb-list-do">
           {kind && total(props.data, kind) > 0 && <ShowAll wall={props.wall} />}
-          <SyncButton />
+          {!inside && <SyncButton />}
           {!inside && (artifacts.length > 0 || tokens.flat.length > 0) && <IconButton label="Save as a design system" icon={Save} onClick={save} />}
-          {kind === 'component' && <New noun="component" />}
+          {!inside && kind === 'component' && <New noun="component" />}
         </div>
-        <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }]} />
+        {!inside && <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={Object.entries(TAB_NAMES).map(([id, label]) => ({ id, label }))} />}
         {searchable && <SearchField label="Find a component" value={find} onChange={setFind} />}
       </Head>
       {kind === 'component' && <LinkedNews linked={linked} again={again} />}

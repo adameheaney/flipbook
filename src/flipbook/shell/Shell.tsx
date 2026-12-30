@@ -13,6 +13,7 @@ import { Search } from '../search/Search';
 import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar, UnreadBar } from './States';
 import { SyncDialog, useSyncNews } from '../sync/Sync';
 import { comesUpItself } from './started';
+import { ofProject, placeInside } from '../system/inside';
 import { InsideBar } from '../system/InsideBar';
 import { TitleBar } from './TitleBar';
 import { go, useAddress, useHash } from './useAddress';
@@ -85,7 +86,9 @@ function Frame() {
   }, []);
   const openList = useCallback(() => setDrawer(true), []);
   const unknown = useCallback((what: string, at: Place) => toasts.show({ text: `There is no page called ${what}. This is ${ROOM_NAMES[at.room]}.` }), [toasts]);
-  const place = useAddress(unknown);
+  const asked = useAddress(unknown);
+  const inside = Boolean(workspace?.current.saved);
+  const place = useMemo(() => (inside ? placeInside(asked, project) : asked), [inside, asked, project]);
   const address = addressOf(place);
   const data = useMemo<Data | null>(() => (project ? { project, runs } : null), [project, runs]);
   const last = useRef<Shown | null>(null);
@@ -95,6 +98,11 @@ function Frame() {
   useBack();
   useSyncNews();
 
+  useEffect(() => {
+    if (place === asked || !ready) return;
+    if (ofProject(asked)) toasts.show({ text: `${ROOM_NAMES[asked.room]} is not part of a saved design system. Go back to your project to open it.` });
+    go(place, { replace: true });
+  }, [place, asked, ready, toasts]);
   useEffect(() => {
     trail.note(place);
     if (settling.current === address) settling.current = '';
@@ -167,21 +175,21 @@ function Frame() {
   };
 
   const hrefOf = (room: Room) => trail.hrefOf(room, data);
-  const alone = place.room === 'saved';
+  const alone = place.room === 'saved' || (inside && place.room === 'direction');
   const open = !narrow || drawer;
   const spread = wallOn && open && Boolean(shown && kindOfPlace(shown.place)) && Boolean(ready);
   const keys = useMemo(
     () => [
-      { keys: 'Ctrl+K', label: 'Search everything', typing: true, run: () => setSeeking(true) },
+      ...(inside ? [] : [{ keys: 'Ctrl+K', label: 'Search everything', typing: true, run: () => setSeeking(true) }]),
       { keys: 'Ctrl+Z', label: 'Undo the last change', run: () => void undoing.undo() },
       { keys: 'Ctrl+Shift+Z', label: 'Redo it', run: () => void undoing.redo() },
       { keys: 'Ctrl+Y', label: '', run: () => void undoing.redo() },
-      ...ROOMS.map((room, i) => ({ keys: `Alt+${i + 1}`, label: `Go to ${ROOM_NAMES[room]}`, run: () => void (window.location.hash = trail.hrefOf(room, live.get().project ? { project: live.get().project!, runs: live.get().runs } : null)) })),
+      ...(inside ? [] : ROOMS).map((room, i) => ({ keys: `Alt+${i + 1}`, label: `Go to ${ROOM_NAMES[room]}`, run: () => void (window.location.hash = trail.hrefOf(room, live.get().project ? { project: live.get().project!, runs: live.get().runs } : null)) })),
       { keys: '/', label: 'Find a component', run: () => { finding.current = true; setDrawer(true); setFinds((n) => n + 1); if (!list.current?.querySelector('input')) go(placeOf('system')); } },
-      { keys: '?', label: 'See every key', run: () => go(placeOf('help', { tab: 'keys' })) },
+      ...(inside ? [] : [{ keys: '?', label: 'See every key', run: () => go(placeOf('help', { tab: 'keys' })) }]),
       { keys: 'Escape', label: 'Close what is open', run: close },
     ],
-    [trail, live, close, undoing],
+    [trail, live, close, undoing, inside],
   );
   useShortcuts(keys);
 
@@ -189,12 +197,12 @@ function Frame() {
     <>
       <StopBar />
       <UnreadBar off={place.tab === 'tokens' ? ['tokens.json'] : place.tab === 'mood' ? ['board.json'] : []} />
-      <InsideBar />
+      {inside && <InsideBar place={place} />}
       <SyncDialog key={workspace?.current.root} />
       {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
-      <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined} data-alone={alone || undefined}>
+      <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined} data-alone={alone || undefined} data-inside={inside || undefined}>
         {!spread && <button type="button" className="fb-skip" onClick={() => { close(); main.current?.focus(); }}>Skip to the page</button>}
-        <Rail room={place.room} hrefOf={hrefOf} onSame={() => (shown?.lost ? go(placeOf(place.room, { tab: place.tab })) : setDrawer(narrow && !drawer))} onSearch={() => setSeeking(true)} />
+        {!inside && <Rail room={place.room} hrefOf={hrefOf} onSame={() => (shown?.lost ? go(placeOf(place.room, { tab: place.tab })) : setDrawer(narrow && !drawer))} onSearch={() => setSeeking(true)} />}
         {!alone && (
           <section ref={list} aria-label={`${ROOM_NAMES[place.room]} list`} className="fb-list" data-ground="panel" inert={!open} key={place.room} onKeyDown={(e) => { if (e.key === 'Escape' && narrow && !e.defaultPrevented && !list.current?.querySelector(':popover-open')) close(); }}>
             <Safe name="The list" at={address}>
@@ -248,7 +256,7 @@ function Body() {
   const hash = useHash();
   const { path } = useBegin();
   const { place } = parsePlace(hash);
-  const full = useFull(workspace) && phase === 'ready' && place.room === 'activity' && !place.round;
+  const full = useFull(workspace) && !workspace?.current.saved && phase === 'ready' && place.room === 'activity' && !place.round;
   useAgentNews(full, path === 'new');
   useTold();
   useEffect(() => {

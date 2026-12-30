@@ -12,6 +12,7 @@ import { BEGIN } from '../src/flipbook/setup/begin.ts';
 import { addressOf, parsePlace, placeOf, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
 import { createLive } from '../src/flipbook/shell/live.ts';
 import { kindOfPlace, shownAt, titleOf } from '../src/flipbook/shell/places.ts';
+import { ofProject, placeInside, tabsInside } from '../src/flipbook/system/inside.ts';
 import { addRequest, addNotes, addedText, afterStart, bringsLine, byKind, canSave, changeLine, countsLine, hasNews, nothingToSave, pickEvery, saveNotes, saveRequest, savedAloud, savedLine, shadesOf, sideOf, startUse, stateLine, takeAll, takenBy, toggleItem, toggled, usedLine, valuesLine, willAdd, wayOut, withKeys } from '../src/flipbook/system/saved.ts';
 
 const item = (key, state, ...needs) => ({ key, kind: key.split('/')[0], name: key.split('/')[1], needs, state });
@@ -155,6 +156,27 @@ test('its address is a page of its own and never a design', () => {
   assert.deepEqual([shown.lost, shown.empty, titleOf(shown)], ['', false, 'Saved design systems']);
   assert.deepEqual(toldOf(place), { screen: 'saved' });
   assert.deepEqual(placeOfTarget({ screen: 'saved' }), placeOf('saved'));
+});
+
+describe('inside a saved design system', () => {
+  const holds = (kinds, tokens = 0, rules = 0) => ({ artifacts: kinds.map((kind) => ({ kind })), tokens: { flat: Array(tokens).fill({}) }, standards: Array(rules).fill({}) });
+  const tabs = (project) => tabsInside(project).map((t) => t.id);
+
+  test('there is a tab for each kind of thing it holds, and always one', () => {
+    assert.deepEqual(tabs(holds(['component', 'component', 'shell', 'page'], 2, 1)), ['components', 'shells', 'scenes', 'tokens', 'rules']);
+    assert.deepEqual(tabs(holds([], 3)), ['tokens']);
+    assert.deepEqual(tabs(holds([])), ['components']);
+  });
+
+  test('the rest of the app is out of reach', () => {
+    const project = holds(['page'], 1, 1);
+    for (const at of ['#/scenes/Home', '#/scenes/flow/buy', '#/system/components/Button/round/r1', '#/system/tokens/color', '#/direction/rules']) {
+      const { place } = parsePlace(at);
+      assert.equal(placeInside(place, project), place, at);
+    }
+    for (const at of ['#/activity', '#/activity/r1', '#/saved', '#/help/keys', '#/settings', '#/direction', '#/direction/mood']) assert.deepEqual(placeInside(parsePlace(at).place, project), placeOf('scenes'), at);
+    assert.deepEqual(['#/activity', '#/saved', '#/settings', '#/direction', '#/direction/rules', '#/scenes'].filter((at) => ofProject(parsePlace(at).place)), ['#/settings', '#/direction']);
+  });
 });
 
 test('leaving one goes back to where you came from', () => {

@@ -1,19 +1,24 @@
-import { ArrowLeft, SwatchBook } from '../icons';
+import { ArrowLeft } from '../icons';
+import type { Place } from '../shell/address';
 import { useLive } from '../shell/context';
-import { Button } from '../ui';
+import { go } from '../shell/useAddress';
+import { Button, Segments } from '../ui';
+import { tabAt, tabsInside } from './inside';
 import { useEntered } from './useEntered';
 
-export function InsideBar() {
-  const { workspace } = useLive();
-  const { inside, out, busy, leave } = useEntered();
-  if (!inside || !out) return null;
+export function InsideBar({ place }: { place: Place }) {
+  const { workspace, project } = useLive();
+  const { out, busy, leave } = useEntered();
+  if (!workspace || !out) return null;
+  const tabs = project ? tabsInside(project) : [];
   return (
-    <aside className="fb-inside-bar" aria-label="Saved design system" data-ground="panel">
-      <SwatchBook aria-hidden />
-      <p>
-        <b>You’re inside {workspace!.current.name}, a saved design system.</b> What you change here changes the saved one.
-      </p>
+    <header className="fb-inside-bar" data-ground="panel">
       <Button icon={ArrowLeft} busy={busy === 'leave'} onClick={leave}>Back to {out.name}</Button>
-    </aside>
+      <div>
+        <h1>{workspace.current.name}</h1>
+        <p>Saved design system. Changes here change the saved one.</p>
+      </div>
+      {tabs.length > 0 && <Segments label="What it has" value={tabAt(place)} options={tabs} onChange={(id) => go(tabs.find((t) => t.id === id)!.place)} />}
+    </header>
   );
 }

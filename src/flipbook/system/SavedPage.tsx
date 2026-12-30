@@ -15,11 +15,10 @@ import { useSystems } from './useSystems';
 
 const WHAT = 'Save this project’s tokens, rules and designs under a name, and use them in your other projects.';
 const PICK = 'Open one to look around in it, or use it in this project.';
-const INSIDE = 'Open one to look around in it.';
 
-type CardProps = { system: System; at: boolean; busy: string; inside: boolean; onUse: () => void; onOpen: () => void; onDelete: () => void };
+type CardProps = { system: System; at: boolean; busy: string; onUse: () => void; onOpen: () => void; onDelete: () => void };
 
-function Card({ system: s, at, busy, inside, onUse, onOpen, onDelete }: CardProps) {
+function Card({ system: s, at, busy, onUse, onOpen, onDelete }: CardProps) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (at) box.current?.scrollIntoView({ block: 'nearest' });
@@ -45,7 +44,7 @@ function Card({ system: s, at, busy, inside, onUse, onOpen, onDelete }: CardProp
         </h2>
         <p>{shortCounts(s)}</p>
         <small title={s.from?.path}>{s.open ? 'You’re inside this one' : used || savedLine(s)}</small>
-        {!s.open && !inside && (
+        {!s.open && (
           <div className="fb-doc-do">
             <Button icon={Plus} aria-label={`Use in this project: ${s.name}`} onClick={onUse}>Use in this project</Button>
           </div>
@@ -63,7 +62,7 @@ function Card({ system: s, at, busy, inside, onUse, onOpen, onDelete }: CardProp
 export function SavedPage({ at }: { at: string }) {
   const { api, live, toasts } = useTools();
   const { data, error, load } = useSystems();
-  const { inside, busy: entering, enter } = useEntered();
+  const { busy: entering, enter } = useEntered();
   const { busy, doing } = useDoing(load);
   const [saving, setSaving] = useState(false);
   const [using, setUsing] = useState<System | null>(null);
@@ -114,10 +113,10 @@ export function SavedPage({ at }: { at: string }) {
         <Blank kind="tokens" title="No saved design systems yet" line={WHAT}>{save}</Blank>
       ) : (
         <article className="fb-doc" data-ground="panel">
-          <DocHead title="Saved design systems" line={!systems.length ? WHAT : inside ? INSIDE : PICK}>{!inside && save}</DocHead>
+          <DocHead title="Saved design systems" line={systems.length ? PICK : WHAT}>{save}</DocHead>
           {data ? (
             <div className="fb-systems">
-              {systems.map((s) => <Card key={s.id} system={s} at={at === s.id} busy={entering} inside={Boolean(inside)} onUse={() => setUsing(s)} onOpen={() => enter(s)} onDelete={() => setGoing(s)} />)}
+              {systems.map((s) => <Card key={s.id} system={s} at={at === s.id} busy={entering} onUse={() => setUsing(s)} onOpen={() => enter(s)} onDelete={() => setGoing(s)} />)}
             </div>
           ) : (
             <p role="status">Looking for your saved design systems.</p>

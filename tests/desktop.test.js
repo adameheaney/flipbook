@@ -54,7 +54,7 @@ test('on Linux, an agent that does not say which screen to use gets the last one
 test('the package holds every file of the desktop app that the app opens', () => {
   const read = (name) => fs.readFileSync(new URL(`../desktop/${name}`, import.meta.url), 'utf8');
   const packed = read('pack.mjs');
-  const seen = new Set(['main.js', 'server.js', 'start.html']);
+  const seen = new Set(['main.js', 'server.js', 'start.html', 'disconnect.js']);
   for (const name of seen) {
     assert.ok(packed.includes(`'desktop/${name}'`), `${name} is not in the package`);
     for (const [, next] of read(name).matchAll(/from '\.\/([\w-]+\.m?js)'/g)) seen.add(next);

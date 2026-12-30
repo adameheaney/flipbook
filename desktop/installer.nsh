@@ -17,6 +17,18 @@
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    DetailPrint "Disconnecting your agents"
+    System::Call 'kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+    nsExec::Exec /TIMEOUT=120000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\app.asar\desktop\disconnect.js"`
+    Pop $R0
+    ${if} $R0 != 0
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Flipbook could not disconnect every agent. To finish, remove $\"flipbook$\" from the MCP servers in your agent's settings." /SD IDOK
+    ${endIf}
+  ${endIf}
+!macroend
+
 !ifndef BUILD_UNINSTALLER
   !define MUI_FINISHPAGE_TITLE "Flipbook is installed"
   !define MUI_FINISHPAGE_TEXT "Next, connect your agent. Press Connect beside it in Flipbook, then start a new chat in your agent."

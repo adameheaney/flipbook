@@ -94,7 +94,8 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
 
 - **Flipbook runs no model.** The person's own agent designs over MCP. Never add a path where Flipbook calls a model or
   starts an agent CLI. Four exceptions, each only when the person asks for it: Connect or Disconnect may run that
-  agent's own command that adds or removes Flipbook as an MCP server (such as `claude mcp add`); **Link it with** an
+  agent's own command that adds or removes Flipbook as an MCP server (such as `claude mcp add`), and
+  uninstalling on Windows runs the remove command of each connected one; **Link it with** an
   agent in Setup, or **Sync with** it in a workspace already in use, may run Claude Code or Codex once per click to link
   the app (`server/agents/link.js`), with writes only in the workspace folder; a **comment** on an element of a
   design, or a reply to one, may run one of them once (`server/agents/comment.js`), with writes only in one variant's

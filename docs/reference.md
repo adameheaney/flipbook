@@ -192,6 +192,8 @@ scripts/start.mjs       `npm start`: runs the build without Vite. A node:http se
                         dist/assets/ files are cached for a year, other files revalidated (an ETag of size and time, so an
                         unchanged picture is a 304). Without a build it says to
                         run `npm run build` and exits. Ctrl+C or SIGTERM closes createFlipbook and the server.
+scripts/desktop.mjs     `npm run desktop`: closes the copy it opened before, builds, and opens the desktop app from the checkout
+                        with its config folder and workspace in desktop/dist/dev/ (desktop-app.md, Try a change).
 bin/flipbook.mjs          The `flipbook` command of the installed package ("bin" in package.json); bin/cli.mjs reads its
                         options (a folder, --port, --strict-port, --no-open, --help, --version) and runs it. Before any server
                         module loads, it sets FLIPBOOK_CONFIG_DIR and FLIPBOOK_WORKSPACE (the sample workspace goes to

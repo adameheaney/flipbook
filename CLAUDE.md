@@ -7,6 +7,19 @@ The [README](README.md) says what it does for a person; `docs/` says how each pa
 [AGENTS.md](AGENTS.md) (Codex) and [GEMINI.md](GEMINI.md) (Gemini CLI, Antigravity) mirror this file. When a repository rule
 changes, change all three.
 
+## The desktop app is the product
+
+People use Flipbook as the desktop app. The browser version is how we work on it, and a second way to run it from the
+code. When a request does not say which one it means, it means the desktop app.
+
+- **Design for its window:** the title bar with **Menu**, its zoom, its links and windows, saving, and checks in a hidden
+  window ([What differs](docs/desktop-app.md#what-differs-from-the-browser-version)). Nearly all the code is shared, so a
+  change in `src/flipbook/` or `server/` reaches both.
+- **Finish in the desktop app.** Edit with `npm run dev` if it helps, but look at a finished change to a screen with
+  `npm run desktop`. Do not call it done from the browser alone; if you could not open the app, say so.
+- **Say what the person has to do to see it.** The installed app does not change until it is built and installed again.
+  End by saying whether that is needed.
+
 ## Trust the code, not memory
 
 The code is the only source of truth. There are no ADRs, and no changelog in the docs, on purpose: they described the past
@@ -43,18 +56,24 @@ Node 22.12 or newer.
 
 ```
 npm install
-npm run dev      # http://127.0.0.1:5199 (Vite picks the next free port if taken)
+npm run desktop  # builds, then opens the desktop app from this checkout, with its own config folder and workspace
+npm run dev      # the browser version, for quick edits: http://127.0.0.1:5199 (Vite picks the next free port if taken)
 npm run check    # tsc --noEmit, then node --test "tests/*.test.js"; CI runs the same on every pull request and push to main
 npm run build    # the production build into dist/ (vite.build.config.js); dist/ is gitignored
 npm start        # that build on a plain Node server (scripts/start.mjs), PORT or 5199, next free port if taken
 npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
 ```
 
-- Work on Flipbook in the Vite dev server: it mounts the API (plain request handlers, `server/handlers.js`) and
+- `npm run desktop` (`scripts/desktop.mjs`) can run beside the installed app: it keeps its files in `desktop/dist/dev/`. Run
+  it again after a change: it closes its last copy, builds and opens. It needs `npm install` in `desktop/` once. Run it in
+  the background, since it ends when the window closes. Options go after `--`: `--from-agent` opens it without taking
+  the keyboard, `--remote-debugging-port=9333` lets a script take a picture of the window, and `--quit` only closes it.
+  Close it when you are done, and do not press **Connect** in it: that points the person's agents at this copy.
+- For quick edits, use the Vite dev server: it mounts the API (plain request handlers, `server/handlers.js`) and
   reloads as you edit. Editing `server/` or `vite.config.js` restarts it. The built app runs the
   same handlers without Vite and does not reload: in a browser with `npm run build` then `npm start`, or as the desktop
   app below. Designs are compiled by Flipbook itself (`server/compile/compiler.js`) in all of them.
-- **To rebuild the desktop app** (Electron, in `desktop/`), close it, run `npm install` and `npm run build` in the
+- **To package the desktop app** (Electron, in `desktop/`), close it, run `npm install` and `npm run build` in the
   Flipbook folder, then `npm install` and `npm run pack` in `desktop/`. That writes `desktop/dist/Flipbook-win32-x64/`;
   `npm run installer` also makes the installer for the system it runs on (`Flipbook-Setup.exe` on Windows).
   `npm start` in `desktop/` runs the last build without packing.
@@ -68,7 +87,8 @@ npm run site:dev # Flipbook's website (site/), http://127.0.0.1:5210/
 - Logic a test can reach lives in plain `.ts` or `.js` modules with no React imports (`src/status.ts`,
   `src/names.ts`, `src/flipbook/shell/address.ts`, everything in `server/`); Node runs the `.ts` files directly. Screens
   in `src/flipbook/` keep their React parts and call those modules. Add a test for new logic.
-- Check UI changes in a browser at 1920 by 1080, in light and dark, and changes to `desktop/` in the desktop app.
+- Check UI changes in the desktop app (`npm run desktop`) at 1920 by 1080, in light and dark. Look in a browser too when the
+  change behaves differently there.
 
 ## Rules the product keeps
 

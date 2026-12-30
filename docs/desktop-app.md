@@ -19,6 +19,16 @@ npm run pack                     # writes the app to a folder in desktop/dist/, 
 
 `npm start` in `desktop/` runs it from the checkout instead. To update a copy you built, pull, then run `npm run build` and `npm run pack` again with the app closed.
 
+### Try a change
+
+```
+npm run desktop                  # in the Flipbook folder, after npm install there and in desktop/
+```
+
+It builds Flipbook and opens the app from the checkout, and ends when you close the window. It uses a config folder and a sample workspace of its own, in `desktop/dist/dev/`, so it can be open beside the installed app and never touches your work. Delete that folder, with the app closed, to start fresh. `FLIPBOOK_CONFIG_DIR` and `FLIPBOOK_WORKSPACE` choose other folders. Run it again after a change: it closes the copy it opened before, then builds and opens.
+
+What follows `--` goes to the app: `npm run desktop -- --from-agent` opens the window without taking the keyboard, and `--remote-debugging-port=9333` opens a port on this computer through which a script can look at the window, until the app closes. `npm run desktop -- --quit` only closes the copy it opened. Do not press **Connect** in it, unless you want your agents to use this copy: it replaces their entry for the installed app.
+
 ## The installers
 
 `npm run installer` in `desktop/` does what `npm run pack` does, then makes an installer for the computer it runs on, in `desktop/dist/`. It takes a few minutes. The version comes from `package.json` in the Flipbook folder.

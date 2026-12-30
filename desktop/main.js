@@ -8,7 +8,7 @@ import { MENU, allowScreens, createMenuAnswers, menuPoint, menuTemplate } from '
 import { opensOutside } from './appLinks.js';
 import { START, coverWindow, startPage } from './opening.js';
 import { soonest } from './coverOrder.js';
-import { DESIGNS, FROM_AGENT, ORIGIN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped, whyNotOpened } from './place.js';
+import { DESIGNS, FROM_AGENT, ORIGIN, STILL_OPEN, TO_QUIT, configHome, pipePath, runsFromDownload, whyItStopped, whyNotOpened } from './place.js';
 import { comparePages, inTime, keepAwake, sheetPages, sheetUntil, shootPage } from './shoot.js';
 import { KEYS } from './keys.js';
 import { NEWS, newsIn } from './news.js';
@@ -47,7 +47,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'flipbook', privileges: { standa
 
 const quits = process.argv.includes(TO_QUIT);
 const first = app.requestSingleInstanceLock({ quits: quits && process.execPath });
-if (!first || quits) app.exit(0);
+if (!first || quits) app.exit(quits && !first ? STILL_OPEN : 0);
 
 const online = app.isPackaged && !TRIAL;
 const get = (ms) => (url) => net.fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(ms) });

@@ -60,7 +60,7 @@ export function featuresOf(data: Data | null, shown: Shown | null): Feature[] {
   const savable = data.project.artifacts.length > 0 || data.project.tokens.flat.length > 0;
   return [
     ...made,
-    ...(savable ? [feature('save-system', 'Save as a design system', 'To use in other projects', 'reuse export share template kit library', placeOf('system', { tab: 'saved' }), { door: 'save-system' })] : []),
+    ...(savable ? [feature('save-system', 'Save as a design system', 'To use in other projects', 'reuse export share template kit library', placeOf('saved'), { door: 'save-system' })] : []),
     ...(whole && sharing ? [feature('share', 'Share', spoken(sharing.name), 'export send download save file picture png html developer handoff hand off code build implement', whole, { door: 'share' })] : []),
     ...(past ? [feature('versions', 'Earlier versions', past.name, 'history restore old previous rounds go back changes', past.place, { door: 'history' })] : []),
     ...(target ? DEVICES.map((d) => feature(d.id, `See it on a ${d.id}`, spoken(target.name), `${SIZES[d.id]} ${SIZED}`, target.place, { door: 'one', look: target.kind === 'component' ? { part: d.width } : { scene: d.width }, told: `Shown on a ${d.id}, ${d.width} wide` })) : []),

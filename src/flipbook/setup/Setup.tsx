@@ -12,10 +12,12 @@ import { useDoing } from '../item/useDoing';
 import { placeOf } from '../shell/address';
 import { useLive, useTools } from '../shell/context';
 import { go } from '../shell/useAddress';
+import { StartStep } from '../system/StartFrom';
+import { usable } from '../system/saved';
 import { TokenFonts } from '../tokens/Face';
 import { tokenCards } from '../tokens/options';
 import { Button, TextLink } from '../ui';
-import { STEPS, lastOpen } from './begin';
+import { STEPS, lastOpen, stepsOf } from './begin';
 import { Cards } from './Cards';
 import { ASK_TO_LINK, askForLooks, linkAt, lookRound, needsLook, phaseOf } from './look';
 import { LookFrames, LookSheet } from './Looks';
@@ -41,9 +43,9 @@ function useLibrary() {
 }
 
 export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
-  const { api, live, setup, agents: known, cheer, quiet: silence } = useTools();
+  const { api, live, setup, agents: known, systems, cheer, quiet: silence } = useTools();
   const { runs, project, workspace } = useLive();
-  const { begin, making, id, step } = useStep(Boolean(opened));
+  const { begin, making, offers, id, step, unsure } = useStep(Boolean(opened));
   const { path } = begin;
   const product = useProduct(making);
   const { data: agents } = useAgents(id !== 'agent');
@@ -79,16 +81,16 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
   const agent = linker(agents);
   const linking = id === 'link' ? linkAt({ link, shown, asked: begin.asked, phase, can: !agents || Boolean(agent) }) : '';
   const linked = linking === 'linked';
-  const at = picking ? `look:${card.id}` : id === 'look' ? `look-${phase}` : linking || id;
-  const order = ['hello', 'agent', 'product', 'feeling', 'look-ask', 'look-busy', 'look-quiet', 'look-cut', ...cards.map((c) => `look:${c.id}`), 'folder', 'link-offer', 'link-ask', 'link-busy', 'link-quiet', 'link-run', 'link-failed', 'linked'];
+  const at = unsure ? 'wait' : picking ? `look:${card.id}` : id === 'look' ? `look-${phase}` : linking || id;
+  const order = ['hello', 'agent', 'wait', 'start', 'product', 'feeling', 'look-ask', 'look-busy', 'look-quiet', 'look-cut', ...cards.map((c) => `look:${c.id}`), 'folder', 'link-offer', 'link-ask', 'link-busy', 'link-quiet', 'link-run', 'link-failed', 'linked'];
 
   const intro = { name: product.name.trim(), words: product.words.trim() };
   const ask = askForLooks(intro.name || workspace!.current.name);
-  const steps = path ? STEPS[path] : [];
+  const steps = path ? stepsOf(path, offers) : [];
   const end = step === steps.length;
-  const open = path ? lastOpen(path, making) : 0;
+  const open = path ? lastOpen(path, making, offers) : 0;
   const flavors = (board.data?.pins ?? []).filter((p) => p.kind === 'pick').length;
-  const done: Record<string, boolean> = { agent: connected, product: !making && product.kept, feeling: !making && flavors > 0, folder: !making, link: linked };
+  const done: Record<string, boolean> = { agent: connected, start: Boolean(product.system), product: !making && product.kept, feeling: !making && flavors > 0, folder: !making, link: linked };
   const steady = making || needsLook(project!, runs);
 
   const goTo = async (n: number) => {
@@ -104,6 +106,10 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
     else if (begin.fresh || !steady) setup.clear();
     else setup.set({ full: false });
     go(placeOf('activity'));
+  };
+  const toSaved = () => {
+    if (full) later();
+    go(placeOf('saved'));
   };
   const finish = () => {
     setup.see();
@@ -135,7 +141,9 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
   const drawn = (x: string) => {
     if (x === 'hello') return <Hello onNew={() => start('new')} onApp={() => start('app')} />;
     if (x === 'agent') return <AgentStep connected={connected} none={Boolean(agents && !connected && !anyInstalled(agents))} />;
-    if (x === 'product') return <ProductStep product={product} making={making} next={() => void goTo(step + 1)} />;
+    if (x === 'product') return <ProductStep product={product} making={making} next={() => void goTo(step + 1)} onStart={() => void goTo(step - 1)} />;
+    if (x === 'wait') return <Drawing text="Looking for your saved design systems" />;
+    if (x === 'start') return <StartStep id={product.system} onPick={product.startFrom} />;
     if (x === 'feeling') return <FeelingStep />;
     if (x === 'folder') return <FolderStep making={making} next={() => void goTo(step + 1)} />;
     if (x === 'linked') return <LinkedStep link={link} first={firstStep(project!, runs) === 'ask'} onDesign={() => leaveTo('activity')} onSee={() => leaveTo('system')} />;
@@ -157,6 +165,7 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
         connected={connected}
         onCopy={() => setup.set({ asked: Date.now() })}
         onConnect={() => void goTo(1)}
+        onSaved={looks && usable(systems.get().data?.systems).length ? toSaved : undefined}
       />
     );
   };
@@ -183,9 +192,9 @@ export function Setup({ full, run: opened }: { full: boolean; run?: Run }) {
       );
     if (linked) return <span />;
     if (end) return full || (!steady && linking !== 'link-run') ? <Button onClick={later}>{linking === 'link-run' ? 'Leave it running' : 'Do this later'}</Button> : <span />;
-    const skips = id === 'product' ? !making && !product.any : !done[id];
+    const skips = id === 'start' ? false : id === 'product' ? !making && !product.any : !done[id];
     return (
-      <Button look={skips ? 'plain' : 'main'} busy={id === 'product' && product.busy} disabled={id === 'folder' && making} onClick={() => void goTo(step + 1)}>
+      <Button look={skips ? 'plain' : 'main'} busy={id === 'product' && product.busy} disabled={unsure || (id === 'folder' && making)} onClick={() => void goTo(step + 1)}>
         {skips && id !== 'folder' ? 'Skip for now' : 'Next'}
         <ArrowRight aria-hidden />
       </Button>

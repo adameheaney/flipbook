@@ -38,7 +38,7 @@ const fill = () => {
   clean();
   item('component', 'Button', "import './Button.css';\nexport const Button = () => <button className=\"b\">Go</button>;\n", '.b { color: var(--color-accent); }\n');
   item('component', 'Card', "import { Button } from '@ds/Button/Button';\nexport const Card = () => <div><Button /></div>;\n");
-  item('page', 'Home', "import { Card } from '@ds/Card/Card';\nexport const Home = () => <Card />;\n");
+  item('component', 'Home', "import { Card } from '@ds/Card/Card';\nexport const Home = () => <Card />;\n");
 };
 const MINE = 'export const Button = () => <b>Mine</b>;\n';
 const project = () => {
@@ -74,7 +74,7 @@ test('list says what each saved design system holds and whether it was used here
   await saveSystem({ name: 'Night Market' });
   const { systems: [one] } = await okJson({ action: 'list' });
   assert.deepEqual([one.id, one.name, one.designs, one.tokens, one.rules, one.usedHere], ['night-market', 'Night Market', 3, S.getTokens().flat.length, 2, undefined]);
-  assert.deepEqual(one.items, { component: ['Button', 'Card'], page: ['Home'] });
+  assert.deepEqual(one.items, { component: ['Button', 'Card', 'Home'] });
   project();
   await okJson({ action: 'add', id: 'night-market' });
   assert.ok((await okJson({ action: 'list' })).systems[0].usedHere);
@@ -109,7 +109,7 @@ test('plan groups by state, gives both values where they differ, and changes not
   project();
   const before = files();
   const plan = await okJson({ action: 'plan', id: 'kit' });
-  assert.deepEqual(plan.items, { clash: ['component/Button'], new: ['component/Card', 'page/Home'] });
+  assert.deepEqual(plan.items, { clash: ['component/Button'], new: ['component/Card', 'component/Home'] });
   assert.deepEqual(plan.tokens.clash, [{ token: 'token/color.accent', here: '#ff0000', saved: '{color.blue.600}' }]);
   assert.ok(plan.tokens.new.includes('token/space.2'));
   assert.deepEqual(plan.rules, { new: ['rule/focus-visible', 'rule/page-only'] });
@@ -124,7 +124,7 @@ test('add keeps what differs here, says why, and makes no Undo step', async () =
   project();
   const history = H.history();
   const out = await okJson({ action: 'add', id: 'kit' });
-  assert.ok(['component/Card', 'page/Home', 'token/space.2', 'rule/page-only'].every((k) => out.added.includes(k)));
+  assert.ok(['component/Card', 'component/Home', 'token/space.2', 'rule/page-only'].every((k) => out.added.includes(k)));
   assert.equal(out.updated, undefined);
   assert.deepEqual(out.kept, [{ why: 'the one here is different', keys: ['component/Button', 'token/color.accent'] }]);
   assert.equal(read('components/Button/Button.tsx'), MINE);
@@ -161,17 +161,17 @@ test('what was deleted here stays out until items or take names it', async () =>
   await saveSystem({ name: 'Kit' });
   project();
   await okJson({ action: 'add', id: 'kit' });
-  fs.rmSync(path.join(ROOT, 'pages/Home'), { recursive: true });
+  fs.rmSync(path.join(ROOT, 'components/Home'), { recursive: true });
   const tokens = JSON.parse(read('tokens.json'));
   delete tokens.space;
   put('tokens.json', tokens);
   put('standards.json', S.getStandards().filter((r) => r.id !== 'page-only'));
   const plan = await okJson({ action: 'plan', id: 'kit' });
-  assert.deepEqual([plan.items.removed, plan.tokens.removed, plan.rules.removed], [['page/Home'], ['token/space.2'], ['rule/page-only']]);
+  assert.deepEqual([plan.items.removed, plan.tokens.removed, plan.rules.removed], [['component/Home'], ['token/space.2'], ['rule/page-only']]);
   const left = await okJson({ action: 'add', id: 'kit' });
-  assert.deepEqual(left.kept.find((k) => /gone since/.test(k.why)).keys, ['page/Home', 'token/space.2', 'rule/page-only']);
-  const back = await okJson({ action: 'add', id: 'kit', items: ['scene/Home'], take: ['token/space.2', 'rule/page-only'] });
-  assert.deepEqual(back.added, ['page/Home', 'token/space.2', 'rule/page-only']);
+  assert.deepEqual(left.kept.find((k) => /gone since/.test(k.why)).keys, ['component/Home', 'token/space.2', 'rule/page-only']);
+  const back = await okJson({ action: 'add', id: 'kit', items: ['component/Home'], take: ['token/space.2', 'rule/page-only'] });
+  assert.deepEqual(back.added, ['component/Home', 'token/space.2', 'rule/page-only']);
   assert.equal(token('space.2'), '8px');
 });
 
@@ -206,7 +206,7 @@ test('save says what it holds and what was left out, and replaces only when told
   item('component', 'Own', "import { x } from '@app/src/x';\nexport const Own = () => <i>{x}</i>;\n");
   const out = await okJson({ action: 'save', name: 'Kit' });
   assert.equal(out.id, 'kit');
-  assert.deepEqual(out.designs.sort(), ['component/Button', 'component/Card', 'page/Home']);
+  assert.deepEqual(out.designs.sort(), ['component/Button', 'component/Card', 'component/Home']);
   assert.deepEqual(out.leftOut, [{ design: 'component/Own', why: "it uses the app's own files" }]);
   await refused({ action: 'save', name: 'kit' }, /already saved a design system named Kit/);
   const again = await okJson({ action: 'save', name: 'Kit', items: ['component/Card'], replace: true });
@@ -239,6 +239,17 @@ test('the runs Flipbook starts itself cannot use it', async () => {
   for (const editor of Object.values(EDITORS)) assert.ok(!editor.args(at).join(' ').includes('flipbook_'));
   assert.ok(EDITORS['claude-code'].args(at).includes('--strict-mcp-config'));
   assert.ok(EDITORS.codex.args(at).includes('--ignore-user-config'));
+});
+
+test('an empty workspace is told about the saved ones, and one with a look is not', async () => {
+  const { overview } = await import('../server/mcp/overview.js');
+  await saveSystem({ name: 'Kit', items: ['component/Button'] });
+  assert.equal(overview().savedSystems, undefined);
+  clean();
+  put('tokens.json', {});
+  const said = overview().savedSystems;
+  assert.ok(said.list.some((x) => x.id === 'kit' && x.name === 'Kit'));
+  assert.match(said.next, /ask whether to start from one of these/);
 });
 
 test('the agent is pointed at it in few words', () => {

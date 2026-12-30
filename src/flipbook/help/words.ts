@@ -84,6 +84,7 @@ export const WORDS: { word: string; text: string }[] = [
   { word: 'App shell', text: 'The frame around your scenes: the navigation and the top bar.' },
   { word: 'Rule', text: 'Something your agent always, never or preferably does. A design round gets the rules that apply to it.' },
   { word: 'Idea', text: 'A look, a library, an app or a way of moving that you can pin to your mood board and ask your agent to follow.' },
+  { word: 'Saved design system', text: 'A copy of a project’s tokens, rules and designs, kept on this computer to use in your other projects.' },
   { word: 'Linked', text: 'An app whose components Flipbook draws from its own files. Nothing is copied.' },
 ];
 

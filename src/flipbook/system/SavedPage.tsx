@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { DocHead } from '../direction/Heads';
-import { FolderOpen, Plus, Save, Trash2 } from '../icons';
+import { Ellipsis, Plus, Save, Trash2 } from '../icons';
 import { useDoing } from '../item/useDoing';
-import { useSpaces } from '../setup/useSetup';
 import { Blank } from '../shell/Blank';
 import { useDoor, useTools } from '../shell/context';
-import { shortPath, spoken } from '../shell/places';
 import { Trouble, TryAgain } from '../shell/States';
-import { Button, Dialog, More } from '../ui';
-import { Colors } from './Colors';
+import { Button, Dialog, Menu } from '../ui';
+import { Cover } from './Cover';
 import { SaveDialog } from './SaveDialog';
 import { UseDialog } from './UseDialog';
-import { byKind, countsLine, listed, savedLine, usedLine, type System } from './saved';
+import { savedLine, shortCounts, usedLine, type System } from './saved';
+import { useEntered } from './useEntered';
 import { useSystems } from './useSystems';
 
 const WHAT = 'Save this project’s tokens, rules and designs under a name, and use them in your other projects.';
+const PICK = 'Open one to look around in it, or use it in this project.';
 
 type CardProps = { system: System; at: boolean; busy: string; onUse: () => void; onOpen: () => void; onDelete: () => void };
 
@@ -24,42 +24,45 @@ function Card({ system: s, at, busy, onUse, onOpen, onDelete }: CardProps) {
     if (at) box.current?.scrollIntoView({ block: 'nearest' });
   }, [at]);
   const used = usedLine(s.usedHere);
-  const parts = byKind(s.items).find((g) => g.kind === 'component')?.items ?? [];
-  return (
-    <article ref={box} className="fb-system" data-at={at || undefined} aria-label={s.name}>
-      {s.colors.length > 0 && <Colors colors={s.colors} />}
-      <h2>{s.name}</h2>
-      {s.broken ? (
-        <p className="fb-bad">It can’t be read. {s.broken}</p>
-      ) : (
-        <>
-          <p>{countsLine(s)}</p>
-          {s.fonts.length > 0 && <p>Set in {listed(s.fonts)}</p>}
-          {parts.length > 0 && <More lines={2}>{parts.map((x) => spoken(x.name)).join(', ')}</More>}
-        </>
-      )}
-      <small>
-        {savedLine(s)}
-        {s.from?.path && <span title={s.from.path}>{shortPath(s.from.path, 48)}</span>}
-        {used && <span>{used}</span>}
-      </small>
-      {s.open ? (
-        <p className="fb-system-open">This is the project that is open. What you change here is saved in it.</p>
-      ) : (
-        <div className="fb-doc-do">
-          {!s.broken && <Button look="main" icon={Plus} aria-label={`Use in this project: ${s.name}`} onClick={onUse}>Use in this project</Button>}
-          {!s.broken && <Button icon={FolderOpen} busy={busy === `open ${s.id}`} aria-label={`Open ${s.name}`} onClick={onOpen}>Open</Button>}
-          <Button icon={Trash2} look="danger" aria-label={`Delete ${s.name}`} onClick={onDelete}>Delete</Button>
+  if (s.broken) {
+    return (
+      <article ref={box} className="fb-system" data-at={at || undefined} aria-label={s.name}>
+        <div className="fb-system-about">
+          <h2>{s.name}</h2>
+          <p className="fb-bad">It can’t be read. {s.broken}</p>
+          {!s.open && <div className="fb-doc-do"><Button icon={Trash2} look="danger" aria-label={`Delete ${s.name}`} onClick={onDelete}>Delete</Button></div>}
         </div>
-      )}
+      </article>
+    );
+  }
+  return (
+    <article ref={box} className="fb-system" data-at={at || undefined} data-opening={busy === `open ${s.id}` || undefined} aria-label={s.name}>
+      <Cover system={s} />
+      <div className="fb-system-about">
+        <h2>
+          <button type="button" aria-label={`Open ${s.name}`} aria-busy={busy === `open ${s.id}` || undefined} onClick={onOpen}>{s.name}</button>
+        </h2>
+        <p>{shortCounts(s)}</p>
+        <small title={s.from?.path}>{s.open ? 'You’re inside this one' : used || savedLine(s)}</small>
+        {!s.open && (
+          <div className="fb-doc-do">
+            <Button icon={Plus} aria-label={`Use in this project: ${s.name}`} onClick={onUse}>Use in this project</Button>
+          </div>
+        )}
+        {!s.open && (
+          <div className="fb-system-more">
+            <Menu label={`More for ${s.name}`} icon={Ellipsis} end items={[{ id: 'delete', label: 'Delete', icon: Trash2, danger: true, run: onDelete }]} />
+          </div>
+        )}
+      </div>
     </article>
   );
 }
 
-export function SavedPage({ at, onList }: { at: string; onList?: () => void }) {
+export function SavedPage({ at }: { at: string }) {
   const { api, live, toasts } = useTools();
   const { data, error, load } = useSystems();
-  const spaces = useSpaces();
+  const { busy: entering, enter } = useEntered();
   const { busy, doing } = useDoing(load);
   const [saving, setSaving] = useState(false);
   const [using, setUsing] = useState<System | null>(null);
@@ -71,11 +74,6 @@ export function SavedPage({ at, onList }: { at: string; onList?: () => void }) {
     return () => window.removeEventListener('focus', again);
   }, [load]);
 
-  const open = (s: System) =>
-    doing(`open ${s.id}`, async () => {
-      const problem = await spaces.open(s.path);
-      if (problem) throw new Error(problem);
-    });
   const remove = (s: System) =>
     doing('delete', async () => {
       await api.post('systems/delete', { id: s.id });
@@ -115,10 +113,10 @@ export function SavedPage({ at, onList }: { at: string; onList?: () => void }) {
         <Blank kind="tokens" title="No saved design systems yet" line={WHAT}>{save}</Blank>
       ) : (
         <article className="fb-doc" data-ground="panel">
-          <DocHead title="Saved design systems" line={WHAT} onList={onList}>{save}</DocHead>
+          <DocHead title="Saved design systems" line={systems.length ? PICK : WHAT}>{save}</DocHead>
           {data ? (
             <div className="fb-systems">
-              {systems.map((s) => <Card key={s.id} system={s} at={at === s.id} busy={busy} onUse={() => setUsing(s)} onOpen={() => void open(s)} onDelete={() => setGoing(s)} />)}
+              {systems.map((s) => <Card key={s.id} system={s} at={at === s.id} busy={entering} onUse={() => setUsing(s)} onOpen={() => enter(s)} onDelete={() => setGoing(s)} />)}
             </div>
           ) : (
             <p role="status">Looking for your saved design systems.</p>

@@ -101,7 +101,7 @@ Which saved design systems were added to this workspace, and what each brought. 
   "night-market": {
     "name": "Night Market",
     "at": "2026-12-29T10:00:00.000Z",
-    "items": { "component/Button": "88522916dc", "page/Home": "168aa5f2f8" },
+    "items": { "component/Button": "88522916dc", "shell/Main": "168aa5f2f8" },
     "tokens": { "color.accent": "01f624cbad" },
     "rules": { "focus-visible": "bd7d32595d" }
   }
@@ -113,7 +113,7 @@ Which saved design systems were added to this workspace, and what each brought. 
 | the key | The design system's folder name, its id |
 | `name` | Its name |
 | `at` | When it was last added here |
-| `items` | `component/<Name>`, `page/<Name>` or `shell/<Name>`, with a hash of the design's `.tsx` and `.css` files and what its `spec.json` says about the design (description, props, examples, states and so on; not its group, status or what it replaces). Two hashes, here and in the design system, when it was written here slightly differently |
+| `items` | `component/<Name>` or `shell/<Name>`, with a hash of the design's `.tsx` and `.css` files and what its `spec.json` says about the design (description, props, examples, states and so on; not its group, status or what it replaces). Two hashes, here and in the design system, when it was written here slightly differently |
 | `tokens` | A token's path, with a hash of its value, dark value and type. Two hashes, here and in the design system, when it was written here with the plain value because the token it points at could not be added, or points back at it |
 | `rules` | A rule's `id`, with a hash of the rule |
 

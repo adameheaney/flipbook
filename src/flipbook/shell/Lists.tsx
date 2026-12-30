@@ -14,8 +14,7 @@ import { ROOM_NAMES, addressOf, placeOf, type Room } from './address';
 import { LeftOut } from './LeftOut';
 import { Group, Head, None } from './ListParts';
 import { PAGE_NAMES, itemsOf, kindOfPlace, spoken, type Data, type Shown } from './places';
-import { useTools } from './context';
-import { SavedList } from '../system/SavedList';
+import { useLive, useTools } from './context';
 import { SyncButton } from '../sync/Sync';
 import { go } from './useAddress';
 import { isBroken } from '../flip/failures';
@@ -74,13 +73,16 @@ const GROUPS: [string, string, string][] = [
   ['other', 'Other', 'Your own, outside the standard'],
 ];
 
+const TAB_NAMES: Record<string, string> = { components: 'Components', shells: 'App shells', tokens: 'Tokens' };
+
 function System(props: ListProps & { wall: Wall }) {
   const { doors } = useTools();
+  const inside = Boolean(useLive().workspace?.current.saved);
   const { place } = props.shown;
   const kind = kindOfPlace(place);
   const { artifacts, tokens } = props.data.project;
   const save = () => {
-    go(placeOf('system', { tab: 'saved' }));
+    go(placeOf('saved'));
     doors.ask('save-system');
   };
   const [find, setFind] = useState('');
@@ -88,20 +90,18 @@ function System(props: ListProps & { wall: Wall }) {
   const searchable = kind === 'component' && (total(props.data, kind) > 0 || Boolean(linked?.ready && linked.leftOut.length));
   return (
     <>
-      <Head title="System">
+      <Head title={inside ? TAB_NAMES[place.tab] : 'System'}>
         <div className="fb-list-do">
           {kind && total(props.data, kind) > 0 && <ShowAll wall={props.wall} />}
-          <SyncButton />
-          {(artifacts.length > 0 || tokens.flat.length > 0) && <IconButton label="Save as a design system" icon={Save} onClick={save} />}
-          {kind === 'component' && <New noun="component" />}
+          {!inside && <SyncButton />}
+          {!inside && (artifacts.length > 0 || tokens.flat.length > 0) && <IconButton label="Save as a design system" icon={Save} onClick={save} />}
+          {!inside && kind === 'component' && <New noun="component" />}
         </div>
-        <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }, { id: 'saved', label: 'Saved systems' }]} />
+        {!inside && <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={Object.entries(TAB_NAMES).map(([id, label]) => ({ id, label }))} />}
         {searchable && <SearchField label="Find a component" value={find} onChange={setFind} />}
       </Head>
       {kind === 'component' && <LinkedNews linked={linked} again={again} />}
-      {place.tab === 'saved' ? (
-        <SavedList at={place.item} />
-      ) : kind ? (
+      {kind ? (
         <Designs key={kind} {...props} kind={kind} find={kind === 'component' ? find : ''} />
       ) : (
         <Group>

@@ -26,7 +26,8 @@ const fill = () => {
   item('components', 'Card', "import { Button } from '@ds/Button/Button';\nexport const Card = () => <div><Button /></div>;\n");
   item('components', 'Draft', 'export const Draft = () => null;\n', '', { status: 'draft' });
   item('shells', 'Frame', 'export const Frame = ({ children }: any) => <main>{children}</main>;\n', '', { default: true, slots: [] });
-  item('pages', 'Home', "import { Card } from '@ds/Card/Card';\nexport const Home = () => <Card />;\n", '', { shell: { name: 'Frame', props: {} } });
+  item('components', 'Home', "import { Card } from '@ds/Card/Card';\nexport const Home = () => <Card />;\n");
+  item('pages', 'Checkout', "import { Card } from '@ds/Card/Card';\nexport const Checkout = () => <Card />;\n", '', { shell: { name: 'Frame', props: {} } });
 };
 const empty = () => {
   resetRoot();
@@ -47,7 +48,7 @@ beforeEach(() => {
 test('what can be saved leaves drafts out and says what each design needs', () => {
   const offer = whatToSave();
   assert.deepEqual(names(offer.items), ['Button', 'Card', 'Frame', 'Home']);
-  assert.deepEqual(offer.items.find((i) => i.name === 'Home').needs.sort(), ['component/Card', 'shell/Frame']);
+  assert.deepEqual(offer.items.find((i) => i.name === 'Home').needs, ['component/Card']);
 });
 
 test('a saved design system is an ordinary Flipbook folder without the history of its project', async () => {
@@ -94,7 +95,7 @@ test('adding keeps what the project has, and is one Undo step', async () => {
   assert.ok(S.getTokens().flat.some((t) => t.path === 'space.2'));
   assert.equal(S.getStandards().length, 2);
   assert.equal(S.getArtifact('shell', 'Frame').spec.default, true);
-  assert.deepEqual(S.getArtifact('page', 'Home').stale, []);
+  assert.deepEqual(S.getArtifact('component', 'Home').stale, []);
   await H.undo();
   assert.equal(read('tokens.json'), before);
   assert.ok(!fs.existsSync(path.join(ROOT, 'components/Card')));
@@ -126,7 +127,7 @@ test('adding again brings what changed and leaves what was edited or deleted her
   put('tokens.json', {});
   addSystem('kit');
   const here = fs.mkdtempSync(path.join(TMP, 'project-'));
-  for (const name of ['components', 'pages', 'shells', 'tokens.json', 'standards.json', 'systems.json']) fs.cpSync(path.join(ROOT, name), path.join(here, name), { recursive: true });
+  for (const name of ['components', 'shells', 'tokens.json', 'standards.json', 'systems.json']) fs.cpSync(path.join(ROOT, name), path.join(here, name), { recursive: true });
   fill();
   put('components/Button/Button.css', '.b { color: red; }\n');
   put('components/Card/Card.tsx', "import { Button } from '@ds/Button/Button';\nexport const Card = () => <section><Button /></section>;\n");
@@ -135,7 +136,7 @@ test('adding again brings what changed and leaves what was edited or deleted her
   resetRoot();
   for (const name of fs.readdirSync(here)) fs.cpSync(path.join(here, name), path.join(ROOT, name), { recursive: true });
   put('components/Card/Card.tsx', 'export const Card = () => <i>Edited</i>;\n');
-  fs.rmSync(path.join(ROOT, 'pages/Home'), { recursive: true });
+  fs.rmSync(path.join(ROOT, 'components/Home'), { recursive: true });
   const tokens = JSON.parse(read('tokens.json'));
   tokens.color.bg.$value = '#222222';
   put('tokens.json', tokens);
@@ -206,6 +207,24 @@ test('only a saved design system can be read or deleted, and never the open one'
   assert.deepEqual(deleteSystem('kit'), { deleted: 'Kit' });
   assert.deepEqual(listSystems(), []);
   assert.ok(!S.readConfig().recent.some((p) => p.endsWith('kit')));
+});
+
+test('being inside a saved design system is said, and it is not one of your projects', async () => {
+  await saveSystem({ name: 'Kit' });
+  assert.equal(W.workspaceInfo().current.saved, undefined);
+  const { current, recent } = W.openWorkspace(systemFolder('kit'));
+  assert.equal(current.saved, 'kit');
+  assert.ok(!recent.some((x) => x.path === systemFolder('kit')));
+  assert.equal(S.readConfig().current, systemFolder('kit'), 'a restart comes back to it');
+  W.openWorkspace(null);
+});
+
+test('a card is drawn only with plain values', async () => {
+  put('tokens.json', { color: { bg: { $value: '#fff', $type: 'color' }, accent: { $value: 'url(https://example.com/x)', $type: 'color' }, text: { $value: '{color.bg}', $type: 'color' } } });
+  S.forget?.();
+  await saveSystem({ name: 'Plain' });
+  const { look } = listSystems().find((s) => s.id === 'plain');
+  assert.deepEqual(look.light, { 'color-bg': '#fff', 'color-text': '#fff' });
 });
 
 const APP = path.join(TMP, 'linked-app');
@@ -350,11 +369,13 @@ test('a design is left out when one it uses cannot be added', async () => {
   assert.equal(systemPlan('kit').items.find((i) => i.name === 'Home').uses, 'Card');
 });
 
-test('a scene in the usual app shell brings it, and names it', async () => {
-  const spec = JSON.parse(read('pages/Home/spec.json'));
-  delete spec.shell;
-  put('pages/Home/spec.json', spec);
-  const out = await saveSystem({ name: 'Kit', items: ['page/Home'] });
-  assert.deepEqual(names(out.saved), ['Button', 'Card', 'Frame', 'Home']);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(systemRoot('kit'), 'pages/Home/spec.json'), 'utf8')).shell.name, 'Frame');
+test('scenes stay in their project, also ones already in the folder', async () => {
+  assert.ok(!whatToSave().items.some((i) => i.kind === 'page'));
+  await assert.rejects(saveSystem({ name: 'Kit', items: ['page/Checkout'] }), says(400, /Scenes stay/));
+  await saveSystem({ name: 'Kit' });
+  assert.ok(!fs.existsSync(path.join(systemRoot('kit'), 'pages/Checkout')));
+  fs.cpSync(path.join(ROOT, 'pages/Checkout'), path.join(systemRoot('kit'), 'pages/Checkout'), { recursive: true });
+  S.forgetTree(systemRoot('kit'));
+  assert.deepEqual(names(listSystems()[0].items), ['Button', 'Card', 'Frame', 'Home']);
+  assert.ok(!systemPlan('kit').items.some((i) => i.name === 'Checkout'));
 });

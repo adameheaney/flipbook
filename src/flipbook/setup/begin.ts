@@ -1,7 +1,7 @@
 import type { Workspace } from '../shell/live.ts';
 
 export type Path = '' | 'new' | 'app';
-export type StepId = 'agent' | 'product' | 'feeling' | 'look' | 'folder' | 'link';
+export type StepId = 'agent' | 'start' | 'product' | 'feeling' | 'look' | 'folder' | 'link';
 export type Begin = { full: boolean; path: Path; step: number; fresh: boolean; linking: boolean; asked: number; waited: number; at: string; name: string; words: string; parent: string; system: string; told: string; bad: boolean };
 
 export const BEGIN: Begin = { full: false, path: '', step: 0, fresh: false, linking: false, asked: 0, waited: 0, at: '', name: '', words: '', parent: '', system: '', told: '', bad: false };
@@ -9,14 +9,16 @@ export const STEPS: Record<'new' | 'app', [StepId, string][]> = {
   new: [['agent', 'Your agent'], ['product', 'Your product'], ['feeling', 'The feeling'], ['look', 'First look']],
   app: [['agent', 'Your agent'], ['folder', 'Your app'], ['link', 'Link it']],
 };
+const START: [StepId, string] = ['start', 'Starting point'];
 const NEEDS_PLACE = 2;
 
-export const lastOpen = (path: 'new' | 'app', making: boolean) => (making ? NEEDS_PLACE : STEPS[path].length);
+export const stepsOf = (path: 'new' | 'app', offers: boolean) => (offers && path === 'new' ? STEPS.new.toSpliced(1, 0, START) : STEPS[path]);
+export const lastOpen = (path: 'new' | 'app', making: boolean, offers = false) => (making ? NEEDS_PLACE + Number(offers && path === 'new') : STEPS[path].length);
 
-export function stepOf(begin: Begin, making: boolean): { id: StepId | 'hello'; step: number } {
+export function stepOf(begin: Begin, making: boolean, offers = false): { id: StepId | 'hello'; step: number } {
   if (!begin.path) return { id: 'hello', step: 0 };
-  const step = Math.min(Math.max(1, begin.step), lastOpen(begin.path, making));
-  return { id: STEPS[begin.path][step - 1][0], step };
+  const step = Math.min(Math.max(1, begin.step), lastOpen(begin.path, making, offers));
+  return { id: stepsOf(begin.path, offers)[step - 1][0], step };
 }
 
 export const staysOpen = ({ path, asked, linking }: Pick<Begin, 'path' | 'asked' | 'linking'>) => path === 'app' && (asked > 0 || linking);

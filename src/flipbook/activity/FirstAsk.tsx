@@ -3,6 +3,10 @@ import { useAgents } from '../agents/Agents';
 import { lastHeard } from '../agents/connect';
 import { isDescribed } from '../setup/product';
 import { useProduct } from '../setup/useProduct';
+import { holding } from '../system/saved';
+import { useSystems } from '../system/useSystems';
+import { placeOf } from '../shell/address';
+import { go } from '../shell/useAddress';
 import { useLive, useTools } from '../shell/context';
 import { Sheets, Trouble } from '../shell/States';
 import { Button, Chip, Field, TextLink } from '../ui';
@@ -27,9 +31,12 @@ const FOR_AN_APP: Record<string, string> = {
 const APP_ASKS: Asks = { title: 'What should we design first?', line: 'Your agent draws it with the components you linked.', ideas: Object.keys(FOR_AN_APP), say: (x) => FOR_AN_APP[x] };
 
 export type FirstKind = 'activity' | 'scenes' | 'components' | 'shells';
+const HELD = { components: 'component', shells: 'shell' } as const;
 
 export function FirstAsk({ kind, linked }: { kind: FirstKind; linked?: boolean }) {
   const toAgent = useToAgent();
+  const { data: saved } = useSystems();
+  const offered = kind !== 'activity' && kind !== 'scenes' && holding(saved?.systems, HELD[kind]).length > 0;
   const { drafts, live, toasts } = useTools();
   const { runs, project } = useLive();
   const product = useProduct(false);
@@ -87,6 +94,7 @@ export function FirstAsk({ kind, linked }: { kind: FirstKind; linked?: boolean }
           </div>
           {about && <Field label="What your app is and who it’s for (optional)" value={product.words} error={product.error} onChange={(words) => product.set({ words })} />}
           <ForAgent look="main" disabled={!text.trim()} onClick={() => void ask()} />
+          {offered && <TextLink onClick={() => go(placeOf('saved'))}>Or add some from a design system you saved</TextLink>}
         </section>
       </div>
     </div>

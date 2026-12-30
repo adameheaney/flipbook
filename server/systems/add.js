@@ -200,7 +200,7 @@ export function addSystem(id, { items, tokens = true, rules = true, take = [] } 
   const hadShell = S.shellIndex().defaultName;
   const before = new Map(writes.map((w) => [itemKey(w), S.readJson(path.join(S.artifactDir(w.kind, w.name), 'spec.json'), null)]));
   for (const { kind, name, files } of writes) S.replaceCode(S.artifactDir(kind, name), files);
-  for (const w of [...writes].sort((a, b) => Number(a.kind === 'page') - Number(b.kind === 'page'))) {
+  for (const w of writes) {
     const was = before.get(itemKey(w));
     const replaces = was?.replaces ?? was?.link;
     const spec = {

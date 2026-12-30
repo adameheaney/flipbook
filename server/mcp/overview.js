@@ -14,6 +14,7 @@ import { appState } from '../app/guide.js';
 import { libraryLine } from './library.js';
 import { flowsSummary } from './flows.js';
 import { flipbookOrigin, viewUrl } from './kit.js';
+import { aboutSystem, savedIds } from '../systems/folder.js';
 import { inApp } from '../host.js';
 import { picksWithContext, withTuning, tunedWithContext } from './selection.js';
 
@@ -119,6 +120,7 @@ export function overview() {
     moodBoard: moodBoardSummary(),
     ...appState(),
     ...libraryLine(),
+    ...savedSystemsSummary(artifacts),
     ...foundationsSummary(),
     flavors: flavorSummary(),
     libraries: librarySummary(),
@@ -130,6 +132,15 @@ export function overview() {
     ...(olderOpen.length ? { olderOpenRounds: olderOpen.slice(0, OLDER_OPEN_ROUNDS).map(openRoundLine) } : {}),
     ...(olderOpen.length > OLDER_OPEN_ROUNDS ? { moreOlderOpenRounds: olderOpen.length - OLDER_OPEN_ROUNDS } : {}),
   };
+}
+
+const SAVED_LISTED = 12;
+
+function savedSystemsSummary(artifacts) {
+  if (artifacts.length || !S.hasNoTokens()) return {};
+  const ids = savedIds();
+  if (!ids.length) return {};
+  return { savedSystems: { list: ids.slice(0, SAVED_LISTED).map((id) => ({ id, name: aboutSystem(id).name })), ...(ids.length > SAVED_LISTED ? { more: ids.length - SAVED_LISTED } : {}), next: 'This workspace is empty and the person has saved design systems. Before a tokens round, ask whether to start from one of these or make a new look. flipbook_systems plan shows what one would add, and add brings it.' } };
 }
 
 function flavorSummary() {

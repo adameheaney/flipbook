@@ -3,7 +3,8 @@ import { anyConnected } from '../agents/connect';
 import { said } from '../item/useDoing';
 import { useLive, useTools } from '../shell/context';
 import type { Workspace } from '../shell/live';
-import { afterStart, type Started } from '../system/saved';
+import { afterStart, usable, type Started } from '../system/saved';
+import { useSystems } from '../system/useSystems';
 import { firstStart, isMaking, stepOf, type Begin } from './begin';
 import { lookSettled, needsLook } from './look';
 
@@ -25,7 +26,10 @@ export function useStep(given = false) {
   const begin = useBegin();
   const { workspace } = useLive();
   const making = !given && isMaking(begin, workspace!);
-  return { begin, making, ...stepOf(begin, making) };
+  const { data, error } = useSystems();
+  const offers = making && usable(data?.systems).length > 0;
+  const { id, step } = stepOf(begin, making, offers);
+  return { begin, making, offers, id, step, unsure: making && begin.path === 'new' && begin.step > 1 && !data && !error };
 }
 
 type Moved = { current: { root: string } } & Started;
@@ -58,7 +62,7 @@ export function useSpaces() {
     }
   };
   return {
-    open: (path: string) => move(null, 'workspace', { path }),
+    open: (path: string | null) => move(null, 'workspace', { path }),
     openApp: (path: string) => move({ ...AFRESH, step: 2, fresh: false }, 'workspace', { path }),
     make: (parent: string, name: string, about: string, system = '') => {
       const onward = { ...AFRESH, step: 3, fresh: false };

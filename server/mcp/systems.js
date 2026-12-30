@@ -118,7 +118,7 @@ function plan(id) {
   }));
 }
 
-const keysOf = (value) => value.map((k) => String(k).trim().replace(/^scene\//, 'page/'));
+const keysOf = (value) => value.map((k) => String(k).trim());
 
 function listProblem(args, names) {
   const bad = names.find((n) => args[n] !== undefined && !Array.isArray(args[n]));
@@ -264,7 +264,7 @@ export const SYSTEMS_TOOL = {
       action: str('list, plan, add or save', { enum: ['list', 'plan', 'add', 'save'] }),
       id: str('With plan or add: the id of the saved system, from list.'),
       name: str('With save: what the person calls it. A name already used is refused unless replace is true.'),
-      items: { type: 'array', items: { type: 'string' }, description: 'With add or save: only these designs and the ones they use, such as ["component/Button", "page/Checkout", "shell/Main"]. [] is none. Left out: add takes all but those deleted here since they were added, and save takes all that are approved or linked.' },
+      items: { type: 'array', items: { type: 'string' }, description: 'With add or save: only these designs and the ones they use, such as ["component/Button", "shell/Main"]. Scenes are never part of one. [] is none. Left out: add takes all but those deleted here since they were added, and save takes all that are approved or linked.' },
       tokens: { type: 'boolean', description: 'With add or save: false leaves the tokens out, but add still brings missing ones that the designs it writes use, and save still saves them all when items has a design. Default true.' },
       rules: { type: 'boolean', description: 'With add or save: false leaves the rules out. Default true.' },
       take: { type: 'array', items: { type: 'string' }, description: 'With add: keys from plan, such as "component/Button" or "token/color.accent". For clash and edited, the saved one replaces the one here; a removed token or rule comes back. Only what the person chose.' },

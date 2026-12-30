@@ -54,7 +54,7 @@ export function roundLine(run: Run, quiet = false): string {
 
 export const roundName = (run: Run) => (run.kind === 'tokens' ? 'Tokens' : spoken(run.name));
 
-export const kindOfPlace = (p: Place): Kind | null => (p.room === 'scenes' ? 'page' : p.room !== 'system' || p.tab === 'tokens' || p.tab === 'saved' ? null : p.tab === 'shells' ? 'shell' : 'component');
+export const kindOfPlace = (p: Place): Kind | null => (p.room === 'scenes' ? 'page' : p.room !== 'system' || p.tab === 'tokens' ? null : p.tab === 'shells' ? 'shell' : 'component');
 
 export function itemsOf(data: Data, kind: Kind): { waiting: Artifact[]; rest: Artifact[] } {
   const all = data.project.artifacts.filter((a) => a.kind === kind).sort((a, b) => a.name.localeCompare(b.name));
@@ -98,7 +98,7 @@ export const sameShown = (last: Shown | null, next: Shown): Shown =>
 export const PAGE_NAMES: Record<string, string> = {
   product: 'Product', brief: 'Design brief', rules: 'Rules', mood: 'Mood board',
   how: 'How a round works', together: 'Working with someone', told: 'What your agent is told', fix: 'When something’s wrong', words: 'Words', keys: 'Keys',
-  agent: 'Your agent', app: 'App', space: 'Workspace', tokens: 'Tokens', saved: 'Saved systems',
+  agent: 'Your agent', app: 'App', space: 'Workspace', tokens: 'Tokens',
 };
 
 export function titleOf(shown: Shown): string {

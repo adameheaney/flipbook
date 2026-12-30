@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as S from '../store.js';
 import { configDir } from '../brand.js';
 import { folderSlug } from '../folderSlug.js';
-import { ITEM_KINDS, dirOf, isItemKind } from '../kinds.js';
+import { dirOf } from '../kinds.js';
 import { samePath, staysIn } from '../paths.js';
 
 export const systemsDir = () => path.join(configDir(), 'systems');
@@ -15,22 +15,27 @@ const isId = (id) => typeof id === 'string' && id !== '' && folderSlug(id) === i
 export const isSaved = (id) => isId(id) && fs.existsSync(path.join(systemRoot(id), 'tokens.json')) && fs.existsSync(aboutFile(id));
 export const isOpen = (id) => Boolean(S.repoRoot()) && samePath(path.resolve(S.repoRoot()), path.resolve(systemFolder(id)));
 
+export function openSystem() {
+  const id = S.repoRoot() ? path.basename(S.repoRoot()) : '';
+  return isSaved(id) && isOpen(id) ? id : null;
+}
+
 export function checkSystem(id) {
   if (!isSaved(id)) throw new S.HttpError(404, 'There is no saved design system with that name.');
   return id;
 }
 
+const SAVED_KINDS = ['component', 'shell'];
 export const itemKey = ({ kind, name }) => `${kind}/${name}`;
 export function itemOf(key) {
   const [kind, name, ...rest] = String(key).split('/');
-  if (rest.length || !isItemKind(kind) || !S.NAME_RE.test(name ?? '')) throw new S.HttpError(400, `"${key}" is not an item. Write it as component/Button, page/Checkout or shell/Main.`);
+  if (rest.length || !SAVED_KINDS.includes(kind) || !S.NAME_RE.test(name ?? '')) throw new S.HttpError(400, `"${key}" is not a design a saved design system can hold. Write it as component/Button or shell/Main. Scenes stay in their project.`);
   return { kind, name };
 }
 
 const IMPORTED = /["']@ds\/([A-Za-z0-9]+)\/\1["']/g;
-export function needsOf({ kind, name, spec, files }) {
+export function needsOf({ kind, name, files }) {
   const out = new Set(Object.values(files).flatMap((text) => [...text.matchAll(IMPORTED)].map((m) => `component/${m[1]}`)));
-  if (kind === 'page' && S.isObject(spec.shell) && typeof spec.shell.name === 'string') out.add(`shell/${spec.shell.name}`);
   out.delete(itemKey({ kind, name }));
   return [...out];
 }
@@ -50,7 +55,7 @@ export const isFinished = (item) => item?.spec.status === 'approved' || Boolean(
 
 export function itemsIn(root) {
   const out = new Map();
-  for (const kind of ITEM_KINDS) {
+  for (const kind of SAVED_KINDS) {
     for (const name of S.listDir(path.join(root, dirOf(kind)))) {
       const dir = path.join(root, dirOf(kind), name);
       const spec = S.NAME_RE.test(name) ? S.readJson(path.join(dir, 'spec.json'), null) : null;
@@ -59,14 +64,7 @@ export function itemsIn(root) {
       out.set(itemKey({ kind, name }), { kind, name, spec, files });
     }
   }
-  const shells = [...out.values()].filter((i) => i.kind === 'shell');
-  const usual = shells.find((i) => i.spec.default === true) ?? shells[0];
-  const known = new Set(shells.map((i) => i.name));
-  for (const [key, item] of out) {
-    const { shell } = item.spec;
-    const spec = item.kind === 'page' && shell !== 'none' && !known.has(shell?.name) && isFinished(usual) ? { ...item.spec, shell: { ...(S.isObject(shell) ? shell : {}), name: usual.name } } : item.spec;
-    out.set(key, { ...item, spec, needs: needsOf({ ...item, spec }) });
-  }
+  for (const item of out.values()) item.needs = needsOf(item);
   return out;
 }
 
@@ -100,15 +98,27 @@ function colorsOf(flat) {
     .slice(0, MOST_COLORS);
 }
 
+const LOOK = ['color-bg', 'color-surface', 'color-text', 'color-text-muted', 'color-accent', 'color-on-accent', 'color-border', 'surface-radius', 'control-radius', 'font-family-heading', 'font-family-sans'];
+const PLAIN_VALUE = /^(?!.*(?:url|image|image-set|src)\()[^;{}<>\\]{1,300}$/i;
+function lookOf(flat) {
+  const of = (mode) => {
+    const values = S.resolveTokens(flat, mode);
+    return Object.fromEntries(LOOK.filter((n) => typeof values[n] === 'string' && PLAIN_VALUE.test(values[n])).map((n) => [n, values[n]]));
+  };
+  return { light: of('light'), dark: of('dark') };
+}
+
 const GENERIC = /^(?:ui-)?(?:serif|sans-serif|monospace|rounded)$|^(?:system-ui|cursive|fantasy|math|emoji|inherit|initial)$/i;
 const familiesOf = (flat) => {
   const values = S.resolveTokens(flat);
   return [...new Set(flat.filter((t) => t.type === 'fontFamily').map((t) => values[t.name].split(',')[0].trim().replace(/^["']|["']$/g, '')).filter((f) => f && !GENERIC.test(f)))];
 };
 
+export const savedIds = () => S.listDir(systemsDir()).filter(isSaved);
+
 export function listSystems() {
   const used = S.isObject(usedHere()) ? usedHere() : {};
-  return S.listDir(systemsDir()).filter(isSaved).map((id) => {
+  return savedIds().map((id) => {
     let system;
     try {
       system = readSystem(id);
@@ -119,6 +129,7 @@ export function listSystems() {
       ...aboutSystem(id),
       path: systemFolder(id),
       colors: colorsOf(system.flat),
+      look: lookOf(system.flat),
       fonts: familiesOf(system.flat),
       items: [...system.items.values()].map(({ kind, name, spec }) => ({ kind, name, description: typeof spec.description === 'string' ? spec.description : '' })),
       tokens: system.flat.length,

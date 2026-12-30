@@ -18,6 +18,8 @@ import type { Run } from '../../types';
 import { HelpPage, type HelpTab } from '../help/Help';
 import { SettingsPage, type SettingsTab } from '../settings/Settings';
 import { Button } from '../ui';
+import { usable } from '../system/saved';
+import { useSystems } from '../system/useSystems';
 import { SavedPage } from '../system/SavedPage';
 import { TokenRoundPage } from '../tokens/TokenRoundPage';
 import { TokensPage } from '../tokens/TokensPage';
@@ -41,6 +43,7 @@ function useBackToPicks({ place }: Shown, runs: Run[]) {
 
 function LookFirst({ kind }: { kind: 'tokens' | Exclude<FirstKind, 'activity'> }) {
   const { setup } = useTools();
+  const saved = usable(useSystems().data?.systems).length > 0;
   const choose = () => {
     if (setup.get().path !== 'app') setup.set({ path: 'new', step: 4 });
     go(placeOf('activity'));
@@ -49,6 +52,7 @@ function LookFirst({ kind }: { kind: 'tokens' | Exclude<FirstKind, 'activity'> }
   return (
     <Blank kind={kind} {...about}>
       <Button look="main" onClick={choose}>Choose a look</Button>
+      {saved && <Button onClick={() => go(placeOf('saved'))}>Use a saved design system</Button>}
     </Blank>
   );
 }
@@ -66,8 +70,8 @@ export const Main = memo(function Main({ shown, onList }: { shown: Shown; onList
     </Trouble>
   );
   if (place.room === 'activity' && (empty ? needs || linking : needs && begin.path !== 'app' && run?.kind === 'tokens')) return <Setup full={false} run={run} />;
+  if (place.room === 'saved') return <SavedPage at={place.item} />;
   if (needs && place.room === 'scenes') return <LookFirst kind="scenes" />;
-  if (place.tab === 'saved') return <SavedPage at={place.item} onList={onList} />;
   if (needs && place.room === 'system' && !place.round) return <LookFirst kind={place.tab as 'components' | 'shells' | 'tokens'} />;
   if (empty && place.room === 'activity' && project!.artifacts.length) return firstStep(project!, runs) ? <FirstAsk kind="activity" linked /> : <CaughtUp onList={onList} />;
   if (flow) return <FlowPage flow={flow} onList={onList} />;

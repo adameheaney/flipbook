@@ -75,9 +75,9 @@ export function saveConfig(config) {
   writeWhole(CONFIG_FILE, JSON.stringify(config, null, 2) + '\n');
 }
 
-export function rememberWorkspace(repo) {
+export function rememberWorkspace(repo, { listed = true } = {}) {
   const config = readConfig();
-  const recent = repo ? [repo, ...config.recent.filter((p) => !samePath(p, repo))].slice(0, MAX_RECENT) : config.recent;
+  const recent = repo && listed ? [repo, ...config.recent.filter((p) => !samePath(p, repo))].slice(0, MAX_RECENT) : config.recent;
   saveConfig({ ...config, current: repo, recent });
   missing = null;
 }

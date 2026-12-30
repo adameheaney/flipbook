@@ -2,6 +2,16 @@ export type Version = { id: string; date: string; about: string; groups: { title
 
 export const VERSIONS: Version[] = [
   {
+    id: '0.2.0',
+    date: 'December 2026',
+    about: 'Save a design system once and use it in all your projects.',
+    groups: [
+      { title: 'New', items: ['Save a project’s colors, type, rules, components and app shells as a design system, and use all or part of it in another project.', 'Start a new product from a design system you saved, or open one to look around in it.', 'Components linked from your app are copied into a saved design system with their styles, so they work without the app.', 'Add a saved design system again to get what changed in it. What you edited yourself stays as it is, unless you pick the saved one.', 'Your agent can save design systems and add them too.', 'Share a whole flow as one file that anyone can open in a browser and click through.'] },
+      { title: 'Better', items: ['A page made for a phone or a tablet opens at that size. For one you already have, ask your agent to set its size once.', 'Uninstalling Flipbook on Windows also disconnects it from your agents.'] },
+      { title: 'Good to know', items: ['Some linked components can’t be copied yet, such as those styled with CSS modules. Flipbook says which ones, and why.', 'Saved design systems stay on your computer.', 'Pages stay in their project: a saved design system doesn’t hold them.'] },
+    ],
+  },
+  {
     id: '0.1.0',
     date: 'December 2026',
     about: 'The first version anyone can download.',

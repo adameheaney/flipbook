@@ -1,7 +1,7 @@
 {
   "name": "flipbook",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "SEE LICENSE IN LICENSE.md",
   "description": "A local design tool: your own agent designs over MCP, Flipbook renders, checks and keeps every version.",
   "type": "module",

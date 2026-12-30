@@ -7,12 +7,16 @@ import { BEGIN, type Begin } from '../setup/begin.ts';
 
 export type Named = { kind: Kind; name: string };
 export type Color = { name: string; light: string; dark: string };
-export type System = { id: string; name: string; savedAt: string | null; from: { name: string; path?: string } | null; path: string; colors: Color[]; fonts: string[]; items: (Named & { description: string })[]; tokens: number; rules: number; open: boolean; usedHere?: string; broken?: string };
+export type System = { id: string; name: string; savedAt: string | null; from: { name: string; path?: string } | null; path: string; colors: Color[]; look?: Record<Mode, Record<string, string>>; fonts: string[]; items: (Named & { description: string })[]; tokens: number; rules: number; open: boolean; usedHere?: string; broken?: string };
 export type Systems = { systems: System[] };
 export const usable = (systems: System[] | undefined) => (systems ?? []).filter((s) => !s.broken);
 export const holding = (systems: System[] | undefined, kind: Kind) => usable(systems).filter((s) => !s.open && s.items.some((x) => x.kind === kind));
-const plain = (path: string) => path.replace(/\\/g, '/').toLowerCase();
-export const lastProject = (workspace: Workspace | null, systems: System[]) => workspace?.recent.find((x) => x.path && x.exists !== false && x.path !== workspace.current.path && !systems.some((s) => plain(s.path) === plain(x.path!)));
+export type Way = { path: string | null; name: string };
+export function wayOut({ recent }: Pick<Workspace, 'recent'>, from: string | null | undefined): Way {
+  const there = recent.filter((x) => x.path && x.exists !== false);
+  const at = from === null ? undefined : (there.find((x) => x.path === from) ?? there[0]);
+  return at ? { path: at.path, name: at.name } : { path: null, name: 'the sample workspace' };
+}
 export type Offer = { name: string; tokens: number; rules: number; product: boolean; items: (Named & { linked: boolean; needs: string[] })[] };
 export type Saved = { id: string; name: string; replaced: boolean; saved: Named[]; leftOut: (Named & { why: string })[]; lostFonts?: string[]; unstyled: { name: string; missing: string[]; byName?: boolean }[] };
 export type State = 'new' | 'same' | 'update' | 'edited' | 'clash' | 'removed' | 'blocked';
@@ -31,6 +35,7 @@ const KINDS: { kind: Kind; title: string; one: string; many: string }[] = [
   { kind: 'page', title: 'Scenes', one: 'scene', many: 'scenes' },
 ];
 
+export const shortCounts = (s: System) => [...countParts(s.items), ...(s.tokens ? [some(s.tokens, 'token')] : []), ...(s.items.length || s.tokens || !s.rules ? [] : [some(s.rules, 'rule')])].slice(0, 3).join(' · ') || 'Nothing in it';
 const some = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? ''));
 export const few = (names: string[], most = 4) => listed(names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names);

@@ -18,7 +18,7 @@
   .fb-switch i { background: ButtonText; }
   .fb-switch[aria-checked='true'] { forced-color-adjust: none; background: Highlight; & i { background: HighlightText; } }
 
-  :is(.fb-face, .fb-swatch label, .fb-ready button, .fb-shown, .fb-dot, .fb-system-colors i, .fb-pick-value i) { forced-color-adjust: none; }
+  :is(.fb-face, .fb-swatch label, .fb-ready button, .fb-shown, .fb-dot, .fb-system-colors i, .fb-system-cover, .fb-pick-value i) { forced-color-adjust: none; }
   .fb-dot { background: Highlight; }
   .fb-slider input {
     &::-webkit-slider-runnable-track { background: ButtonText; }

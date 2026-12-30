@@ -208,6 +208,24 @@ test('only a saved design system can be read or deleted, and never the open one'
   assert.ok(!S.readConfig().recent.some((p) => p.endsWith('kit')));
 });
 
+test('being inside a saved design system is said, and it is not one of your projects', async () => {
+  await saveSystem({ name: 'Kit' });
+  assert.equal(W.workspaceInfo().current.saved, undefined);
+  const { current, recent } = W.openWorkspace(systemFolder('kit'));
+  assert.equal(current.saved, 'kit');
+  assert.ok(!recent.some((x) => x.path === systemFolder('kit')));
+  assert.equal(S.readConfig().current, systemFolder('kit'), 'a restart comes back to it');
+  W.openWorkspace(null);
+});
+
+test('a card is drawn only with plain values', async () => {
+  put('tokens.json', { color: { bg: { $value: '#fff', $type: 'color' }, accent: { $value: 'url(https://example.com/x)', $type: 'color' }, text: { $value: '{color.bg}', $type: 'color' } } });
+  S.forget?.();
+  await saveSystem({ name: 'Plain' });
+  const { look } = listSystems().find((s) => s.id === 'plain');
+  assert.deepEqual(look.light, { 'color-bg': '#fff', 'color-text': '#fff' });
+});
+
 const APP = path.join(TMP, 'linked-app');
 let compiler;
 before(() => {

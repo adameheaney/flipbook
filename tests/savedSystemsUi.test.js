@@ -12,7 +12,7 @@ import { BEGIN } from '../src/flipbook/setup/begin.ts';
 import { addressOf, parsePlace, placeOf, placeOfTarget, toldOf } from '../src/flipbook/shell/address.ts';
 import { createLive } from '../src/flipbook/shell/live.ts';
 import { kindOfPlace, shownAt, titleOf } from '../src/flipbook/shell/places.ts';
-import { addRequest, addNotes, addedText, afterStart, bringsLine, byKind, canSave, changeLine, countsLine, hasNews, nothingToSave, pickEvery, saveNotes, saveRequest, savedAloud, savedLine, shadesOf, sideOf, startUse, stateLine, takeAll, takenBy, toggleItem, toggled, usedLine, valuesLine, willAdd, withKeys } from '../src/flipbook/system/saved.ts';
+import { addRequest, addNotes, addedText, afterStart, bringsLine, byKind, canSave, changeLine, countsLine, hasNews, nothingToSave, pickEvery, saveNotes, saveRequest, savedAloud, savedLine, shadesOf, sideOf, startUse, stateLine, takeAll, takenBy, toggleItem, toggled, usedLine, valuesLine, willAdd, wayOut, withKeys } from '../src/flipbook/system/saved.ts';
 
 const item = (key, state, ...needs) => ({ key, kind: key.split('/')[0], name: key.split('/')[1], needs, state });
 const token = (path, state, theirs = '#fff', mine) => ({ key: `token/${path}`, path, name: path, type: 'color', theirs: { value: theirs }, ...(mine && { mine: { value: mine } }), state });
@@ -155,6 +155,14 @@ test('its address is a page of its own and never a design', () => {
   assert.deepEqual([shown.lost, shown.empty, titleOf(shown)], ['', false, 'Saved design systems']);
   assert.deepEqual(toldOf(place), { screen: 'saved' });
   assert.deepEqual(placeOfTarget({ screen: 'saved' }), placeOf('saved'));
+});
+
+test('leaving one goes back to where you came from', () => {
+  const recent = [{ path: '/a', name: 'A' }, { path: '/b', name: 'B' }, { path: '/gone', name: 'G', exists: false }];
+  assert.deepEqual(wayOut({ recent }, '/b'), { path: '/b', name: 'B' });
+  assert.deepEqual(wayOut({ recent }, null), { path: null, name: 'the sample workspace' });
+  for (const from of [undefined, '/gone']) assert.deepEqual(wayOut({ recent }, from), { path: '/a', name: 'A' });
+  assert.equal(wayOut({ recent: [] }, undefined).path, null);
 });
 
 describe('starting a product from one', () => {

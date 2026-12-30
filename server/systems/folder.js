@@ -15,6 +15,11 @@ const isId = (id) => typeof id === 'string' && id !== '' && folderSlug(id) === i
 export const isSaved = (id) => isId(id) && fs.existsSync(path.join(systemRoot(id), 'tokens.json')) && fs.existsSync(aboutFile(id));
 export const isOpen = (id) => Boolean(S.repoRoot()) && samePath(path.resolve(S.repoRoot()), path.resolve(systemFolder(id)));
 
+export function openSystem() {
+  const id = S.repoRoot() ? path.basename(S.repoRoot()) : '';
+  return isSaved(id) && isOpen(id) ? id : null;
+}
+
 export function checkSystem(id) {
   if (!isSaved(id)) throw new S.HttpError(404, 'There is no saved design system with that name.');
   return id;
@@ -100,6 +105,16 @@ function colorsOf(flat) {
     .slice(0, MOST_COLORS);
 }
 
+const LOOK = ['color-bg', 'color-surface', 'color-text', 'color-text-muted', 'color-accent', 'color-on-accent', 'color-border', 'surface-radius', 'control-radius', 'font-family-heading', 'font-family-sans'];
+const PLAIN_VALUE = /^(?!.*(?:url|image|image-set|src)\()[^;{}<>\\]{1,300}$/i;
+function lookOf(flat) {
+  const of = (mode) => {
+    const values = S.resolveTokens(flat, mode);
+    return Object.fromEntries(LOOK.filter((n) => typeof values[n] === 'string' && PLAIN_VALUE.test(values[n])).map((n) => [n, values[n]]));
+  };
+  return { light: of('light'), dark: of('dark') };
+}
+
 const GENERIC = /^(?:ui-)?(?:serif|sans-serif|monospace|rounded)$|^(?:system-ui|cursive|fantasy|math|emoji|inherit|initial)$/i;
 const familiesOf = (flat) => {
   const values = S.resolveTokens(flat);
@@ -121,6 +136,7 @@ export function listSystems() {
       ...aboutSystem(id),
       path: systemFolder(id),
       colors: colorsOf(system.flat),
+      look: lookOf(system.flat),
       fonts: familiesOf(system.flat),
       items: [...system.items.values()].map(({ kind, name, spec }) => ({ kind, name, description: typeof spec.description === 'string' ? spec.description : '' })),
       tokens: system.flat.length,

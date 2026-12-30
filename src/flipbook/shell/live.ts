@@ -4,7 +4,7 @@ import { ALL_TOPICS, readsProject, type Topic } from '../../liveTopics.ts';
 import { shareStructure } from '../../shareStructure.ts';
 
 export type Space = { path: string | null; name: string; exists?: boolean };
-export type Workspace = { current: { path: string | null; name: string; isDefault: boolean; root: string; gone?: boolean }; recent: Space[]; missing: { path: string; name: string } | null; newIn?: string };
+export type Workspace = { current: { path: string | null; name: string; isDefault: boolean; root: string; gone?: boolean; saved?: string }; recent: Space[]; missing: { path: string; name: string } | null; newIn?: string };
 export type Live = {
   phase: 'opening' | 'ready' | 'closed' | 'lost' | 'gone';
   project: Project | null;

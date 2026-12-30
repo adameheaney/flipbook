@@ -317,7 +317,7 @@ A tokens round has options for your colors, type or spacing, drawn on your own d
 
 ## Saved design systems
 
-A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved design systems**, in the menu of the workspace button at the bottom left, opens a page with all of yours: the colors, fonts and components of each. Search finds it too. **Look inside** opens one as a project of its own, with everything in it drawn live, to look at it or work on it ([where it is](workspaces.md#saved-design-systems)). While it is open, it cannot be replaced, deleted or added to itself, and its card has a button back to the project you had open before.
+A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved design systems**, in the menu of the workspace button at the bottom left, opens a page with a card for each of yours, in its own colors and type. Search finds it too. Click a card to go inside: you see its components, scenes, app shells and tokens drawn live, as in a project. A bar at the top says which design system you are in, and its **Back to** button returns you to the project you came from. What you change in there changes the saved one ([where it is](workspaces.md#saved-design-systems)), and it never shows among your projects in the workspace menu. While you are inside one, it cannot be replaced, deleted or added to itself.
 
 **Save as a design system** makes one from the open project. Give it a name and pick what goes in:
 

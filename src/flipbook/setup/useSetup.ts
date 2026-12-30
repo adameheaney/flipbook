@@ -62,7 +62,7 @@ export function useSpaces() {
     }
   };
   return {
-    open: (path: string) => move(null, 'workspace', { path }),
+    open: (path: string | null) => move(null, 'workspace', { path }),
     openApp: (path: string) => move({ ...AFRESH, step: 2, fresh: false }, 'workspace', { path }),
     make: (parent: string, name: string, about: string, system = '') => {
       const onward = { ...AFRESH, step: 3, fresh: false };

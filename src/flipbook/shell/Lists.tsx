@@ -14,7 +14,7 @@ import { ROOM_NAMES, addressOf, placeOf, type Room } from './address';
 import { LeftOut } from './LeftOut';
 import { Group, Head, None } from './ListParts';
 import { PAGE_NAMES, itemsOf, kindOfPlace, spoken, type Data, type Shown } from './places';
-import { useTools } from './context';
+import { useLive, useTools } from './context';
 import { SyncButton } from '../sync/Sync';
 import { go } from './useAddress';
 import { isBroken } from '../flip/failures';
@@ -75,6 +75,7 @@ const GROUPS: [string, string, string][] = [
 
 function System(props: ListProps & { wall: Wall }) {
   const { doors } = useTools();
+  const inside = Boolean(useLive().workspace?.current.saved);
   const { place } = props.shown;
   const kind = kindOfPlace(place);
   const { artifacts, tokens } = props.data.project;
@@ -91,7 +92,7 @@ function System(props: ListProps & { wall: Wall }) {
         <div className="fb-list-do">
           {kind && total(props.data, kind) > 0 && <ShowAll wall={props.wall} />}
           <SyncButton />
-          {(artifacts.length > 0 || tokens.flat.length > 0) && <IconButton label="Save as a design system" icon={Save} onClick={save} />}
+          {!inside && (artifacts.length > 0 || tokens.flat.length > 0) && <IconButton label="Save as a design system" icon={Save} onClick={save} />}
           {kind === 'component' && <New noun="component" />}
         </div>
         <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }]} />

@@ -13,6 +13,7 @@ import { Search } from '../search/Search';
 import { Closed, DocWait, FolderGone, ListWait, Lost, MainWait, Safe, StopBar, UnreadBar } from './States';
 import { SyncDialog, useSyncNews } from '../sync/Sync';
 import { comesUpItself } from './started';
+import { InsideBar } from '../system/InsideBar';
 import { TitleBar } from './TitleBar';
 import { go, useAddress, useHash } from './useAddress';
 
@@ -188,6 +189,7 @@ function Frame() {
     <>
       <StopBar />
       <UnreadBar off={place.tab === 'tokens' ? ['tokens.json'] : place.tab === 'mood' ? ['board.json'] : []} />
+      <InsideBar />
       <SyncDialog key={workspace?.current.root} />
       {seeking && <Search shown={ready ? shown : null} onFeature={doFeature} onClose={() => setSeeking(false)} />}
       <div className="fb-win" data-drawer={(narrow && drawer) || undefined} data-wall={spread || undefined} data-alone={alone || undefined}>

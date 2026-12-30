@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as S from './store.js';
 import { configDir } from './brand.js';
-import { systemsDir } from './systems/folder.js';
+import { openSystem, systemsDir } from './systems/folder.js';
 import { PROJECT } from './packagePaths.js';
 import { realPath, samePath, staysIn } from './paths.js';
 import { repoGlance } from './scan/repoOverview.js';
@@ -42,6 +42,7 @@ export function moduleBase(root = S.getRoot()) {
 export function workspaceInfo() {
   const repo = S.repoRoot();
   const missing = S.missingWorkspace();
+  const saved = openSystem();
   return {
     current: {
       path: repo,
@@ -50,9 +51,10 @@ export function workspaceInfo() {
       root: S.getRoot(),
       hasRepo: repo ? hasGit(repo) : false,
       base: moduleBase(),
+      ...(saved ? { saved } : {}),
       ...(S.isDirectory(repo ?? S.getRoot()) ? {} : { gone: true }),
     },
-    recent: S.readConfig().recent.map((p) => ({ path: p, name: nameOf(p), exists: S.isDirectory(p) })),
+    recent: S.readConfig().recent.filter((p) => !staysIn(systemsDir(), p)).map((p) => ({ path: p, name: nameOf(p), exists: S.isDirectory(p) })),
     missing: missing ? { path: missing, name: folderName(missing) } : null,
   };
 }
@@ -105,7 +107,7 @@ export function openWorkspace(input) {
     S.init();
     tellListeners();
   }
-  S.rememberWorkspace(repo);
+  S.rememberWorkspace(repo, { listed: !openSystem() });
   return workspaceInfo();
 }
 

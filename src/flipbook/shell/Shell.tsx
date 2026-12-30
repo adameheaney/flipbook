@@ -100,7 +100,7 @@ function Frame() {
 
   useEffect(() => {
     if (place === asked || !ready) return;
-    if (ofProject(asked)) toasts.show({ text: `${ROOM_NAMES[asked.room]} is not part of a saved design system. Go back to your project to open it.` });
+    if (ofProject(asked)) toasts.show({ text: `There is no ${ROOM_NAMES[asked.room]} in a saved design system. Go back to your project for that.` });
     go(place, { replace: true });
   }, [place, asked, ready, toasts]);
   useEffect(() => {

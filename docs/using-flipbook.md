@@ -317,11 +317,11 @@ A tokens round has options for your colors, type or spacing, drawn on your own d
 
 ## Saved design systems
 
-A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved design systems**, in the menu of the workspace button at the bottom left, opens a page with a card for each of yours, in its own colors and type. Search finds it too. Click a card to go inside: you see its components, scenes, app shells and tokens drawn live, and its rules. The rest of Flipbook is put away while you are inside: no left bar, search, Activity, Help or Settings. The bar at the top has a tab for each kind of thing the design system holds, and **Back to**, which returns you to the project you came from. What you change in there changes the saved one ([where it is](workspaces.md#saved-design-systems)), and it never shows among your projects in the workspace menu. While you are inside one, it cannot be replaced, deleted or added to itself.
+A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved design systems**, in the menu of the workspace button at the bottom left, opens a page with a card for each of yours, in its own colors and type. Search finds it too. Click a card to go inside: you see its components, app shells and tokens drawn live, and its rules. The rest of Flipbook is put away while you are inside: no left bar, search, Activity, Scenes, Help or Settings. The bar at the top has a tab for each kind of thing the design system holds, and **Back to**, which returns you to the project you came from. What you change in there changes the saved one ([where it is](workspaces.md#saved-design-systems)), and it never shows among your projects in the workspace menu. While you are inside one, it cannot be replaced, deleted or added to itself.
 
 **Save as a design system** makes one from the open project. Give it a name and pick what goes in:
 
-- **Tokens, rules, components, scenes and app shells.** Only finished designs are offered, not drafts. A design you pick brings the components it uses, and a scene also brings the app shell it is drawn in. A rule made only for designs you did not pick stays out.
+- **Tokens, rules, components and app shells.** Scenes are pages of one product, so they stay in their project. Only finished designs are offered, not drafts. A design you pick brings the components it uses. A rule made only for designs you did not pick stays out.
 - **The product description** goes in only when you switch it on. It is there when you open the design system as a project, and is never added to another project.
 - **Linked components are copied,** with the code and styles they are drawn with, so they work without your app. This is the only time Flipbook copies them: in this project they stay linked. Some cannot be copied. Those are left out, with the reason, and so are the designs that use them ([Known limitations](limitations.md#saved-design-systems)).
 - **A name you used before** asks whether to replace that design system. The tokens, rules, product description and designs in it, also ones you made or changed while it was open as a project, are then only what you save this time. Everything else in its folder stays, such as its design brief, mood board, flows, versions and rounds.
@@ -329,7 +329,7 @@ A saved design system is a copy of what one project has, kept on this computer, 
 **Use in this project** adds a saved design system to the open project, all of it or only what you pick:
 
 - **What you have stays.** Where both have something different under the same name, yours is kept unless you choose the design system's. A design cannot be added when one of another kind has its name, and neither can a design that uses it. A token is left out when its name, or the CSS variable it would write, is taken here.
-- **What a design needs comes along:** the components and app shell it uses, and the tokens it uses that you don't have, also when you add no tokens.
+- **What a design needs comes along:** the components it uses, and the tokens it uses that you don't have, also when you add no tokens.
 - **One Undo** takes it all back, except font files.
 - **Packages** are not installed. Flipbook names the ones that are missing, with the command that installs them.
 - **Adding it again** brings what changed in the design system since. What you edited or deleted here is left alone, unless you pick it, and a component you deleted also comes back when a design being added uses it.

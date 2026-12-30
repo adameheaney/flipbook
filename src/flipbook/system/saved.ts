@@ -32,7 +32,6 @@ export type Mode = 'light' | 'dark';
 const KINDS: { kind: Kind; title: string; one: string; many: string }[] = [
   { kind: 'component', title: 'Components', one: 'component', many: 'components' },
   { kind: 'shell', title: 'App shells', one: 'app shell', many: 'app shells' },
-  { kind: 'page', title: 'Scenes', one: 'scene', many: 'scenes' },
 ];
 
 export const shortCounts = (s: System) => [...countParts(s.items), ...(s.tokens ? [some(s.tokens, 'token')] : []), ...(s.items.length || s.tokens || !s.rules ? [] : [some(s.rules, 'rule')])].slice(0, 3).join(' · ') || 'Nothing in it';

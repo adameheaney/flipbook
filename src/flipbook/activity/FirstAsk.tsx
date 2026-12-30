@@ -31,12 +31,12 @@ const FOR_AN_APP: Record<string, string> = {
 const APP_ASKS: Asks = { title: 'What should we design first?', line: 'Your agent draws it with the components you linked.', ideas: Object.keys(FOR_AN_APP), say: (x) => FOR_AN_APP[x] };
 
 export type FirstKind = 'activity' | 'scenes' | 'components' | 'shells';
-const HELD = { scenes: 'page', components: 'component', shells: 'shell' } as const;
+const HELD = { components: 'component', shells: 'shell' } as const;
 
 export function FirstAsk({ kind, linked }: { kind: FirstKind; linked?: boolean }) {
   const toAgent = useToAgent();
   const { data: saved } = useSystems();
-  const offered = kind !== 'activity' && holding(saved?.systems, HELD[kind]).length > 0;
+  const offered = kind !== 'activity' && kind !== 'scenes' && holding(saved?.systems, HELD[kind]).length > 0;
   const { drafts, live, toasts } = useTools();
   const { runs, project } = useLive();
   const product = useProduct(false);

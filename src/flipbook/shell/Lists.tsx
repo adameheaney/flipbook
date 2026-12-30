@@ -48,10 +48,7 @@ const Designs = memo(function Designs({ shown, data, wall, kind, find = '', skip
 const total = (data: Data, kind: Kind) => data.project.artifacts.filter((a) => a.kind === kind).length;
 const ShowAll = ({ wall }: { wall: Wall }) => <IconButton label={wall.on ? 'Back to the list' : 'Show them all'} icon={LayoutGrid} pressed={wall.on} onClick={() => wall.set(!wall.on)} />;
 
-const useInside = () => Boolean(useLive().workspace?.current.saved);
-
 function Scenes(props: ListProps & { wall: Wall }) {
-  const inside = useInside();
   const flows = props.wall.on ? [] : (props.data.project.flows ?? []);
   const skip = useMemo(() => inFlows(flows), [props.wall.on, props.data.project.flows]);
   return (
@@ -59,7 +56,7 @@ function Scenes(props: ListProps & { wall: Wall }) {
       <Head title="Scenes">
         <div className="fb-list-do">
           {total(props.data, 'page') > 0 && <ShowAll wall={props.wall} />}
-          {!inside && <New noun="scene" />}
+          <New noun="scene" />
         </div>
       </Head>
       {flows.length > 0 && <FlowList flows={flows} shown={props.shown} data={props.data} />}
@@ -80,7 +77,7 @@ const TAB_NAMES: Record<string, string> = { components: 'Components', shells: 'A
 
 function System(props: ListProps & { wall: Wall }) {
   const { doors } = useTools();
-  const inside = useInside();
+  const inside = Boolean(useLive().workspace?.current.saved);
   const { place } = props.shown;
   const kind = kindOfPlace(place);
   const { artifacts, tokens } = props.data.project;

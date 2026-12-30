@@ -30,7 +30,7 @@ A workspace is the folder Flipbook works in.
 
 A [saved design system](using-flipbook.md#saved-design-systems) is a folder of its own in Flipbook's settings folder: `~/.flipbook/systems/<name>/`, or `systems/<name>/` in `FLIPBOOK_CONFIG_DIR` when that is set. The folder is named after the design system ("Night Market" becomes `night-market`), so two names that give the same folder are the same design system. It holds:
 
-- `.flipbook/`, laid out as in any project: `tokens.json`, `standards.json`, `product.md` (only the name, unless you added the description), `components/`, `pages/`, `shells/` and, when the tokens list font files, `fonts/`. The names your app has for the tokens (`from`) are left out. The design brief, mood board, flows, versions and rounds of the project are not copied.
+- `.flipbook/`, laid out as in any project: `tokens.json`, `standards.json`, `product.md` (only the name, unless you added the description), `components/`, `shells/` and, when the tokens list font files, `fonts/`. The names your app has for the tokens (`from`) are left out. The scenes, design brief, mood board, flows, versions and rounds of the project are not copied.
 - `system.json`, beside it: `name`, `savedAt`, and `from`, the `name` and `path` of the project it was saved from.
 
 So **Open another folder** opens it like any project. Replacing one writes only the files listed here, so its own versions, rounds, activity log, design brief and anything else you keep in the folder stay. A new product cannot be made among these folders. These folders are only on this computer, and **Storage** does not count them.

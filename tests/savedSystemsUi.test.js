@@ -20,12 +20,12 @@ const token = (path, state, theirs = '#fff', mine) => ({ key: `token/${path}`, p
 const planOf = (items, tokens = [], rules = []) => ({ id: 'kit', name: 'Kit', items, tokens, rules });
 const sorted = (set) => [...set].sort();
 
-const chain = [item('component/Button', 'new'), item('component/Card', 'new', 'component/Button'), item('page/HomeFeed', 'new', 'component/Card', 'shell/Frame'), item('shell/Frame', 'new')];
+const chain = [item('component/Button', 'new'), item('component/Card', 'new', 'component/Button'), item('shell/HomeFeed', 'new', 'component/Card', 'shell/Frame'), item('shell/Frame', 'new')];
 const all = new Set(chain.map((x) => x.key));
 
 describe('picking designs to save', () => {
   test('a pick brings what it needs all the way down, and says so', () => {
-    const change = toggled(chain, new Set(), 'page/HomeFeed');
+    const change = toggled(chain, new Set(), 'shell/HomeFeed');
     assert.deepEqual(sorted(change.on), sorted(all));
     assert.equal(changeLine(change), 'Also picked Card, Frame and Button, which Home feed needs.');
     assert.equal(bringsLine(chain, 'component/Card'), 'Brings Button');
@@ -36,7 +36,7 @@ describe('picking designs to save', () => {
     const change = toggled(chain, all, 'component/Button');
     assert.deepEqual([...change.on], ['shell/Frame']);
     assert.equal(changeLine(change), 'Also took off Card and Home feed, which need Button.');
-    assert.equal(changeLine(toggled(chain, all, 'page/HomeFeed')), '');
+    assert.equal(changeLine(toggled(chain, all, 'shell/HomeFeed')), '');
   });
 
   test('designs that need each other do not go round forever', () => {
@@ -45,7 +45,7 @@ describe('picking designs to save', () => {
   });
 
   test('designs are grouped by kind, and tokens come along with any design', () => {
-    assert.deepEqual(byKind(chain).map((g) => [g.title, g.items.length]), [['Components', 2], ['App shells', 1], ['Scenes', 1]]);
+    assert.deepEqual(byKind(chain).map((g) => [g.title, g.items.length]), [['Components', 2], ['App shells', 2]]);
     const offer = { name: 'Kit', tokens: 4, rules: 0, product: false, items: [] };
     const choice = { name: ' Kit ', on: new Set(['component/Button']), tokens: false, rules: true, product: false };
     assert.deepEqual(saveRequest(choice, false), { name: 'Kit', items: ['component/Button'], tokens: true, rules: true, product: false, replace: false });
@@ -56,7 +56,7 @@ describe('picking designs to save', () => {
   });
 
   test('what was left out is said with its reason', () => {
-    const saved = { id: 'kit', name: 'Kit', replaced: false, saved: [{ kind: 'component', name: 'Button' }], leftOut: [{ kind: 'page', name: 'HomeFeed', why: "it uses the app's own files." }], lostFonts: ['Inter'], unstyled: [{ name: 'Button', missing: ['--brand'] }] };
+    const saved = { id: 'kit', name: 'Kit', replaced: false, saved: [{ kind: 'component', name: 'Button' }], leftOut: [{ kind: 'shell', name: 'HomeFeed', why: "it uses the app's own files." }], lostFonts: ['Inter'], unstyled: [{ name: 'Button', missing: ['--brand'] }] };
     assert.deepEqual(saveNotes(saved).map((n) => n.title), ['Left out', 'May look different', 'Fonts left out']);
     assert.equal(savedAloud({ ...saved, lostFonts: undefined, unstyled: [] }), "Saved Kit, with 1 component. Left out: Home feed (it uses the app's own files)");
   });
@@ -110,7 +110,7 @@ describe('using a saved design system', () => {
   test('it says what will be added, and what is in the way', () => {
     const plan = planOf([item('component/A', 'same')], [token('color.bg', 'same')]);
     assert.equal(willAdd(plan, startUse(plan)), '');
-    assert.equal(willAdd(planOf([item('page/A', 'new')], [token('a', 'new'), token('b', 'clash')]), { on: new Set(['page/A']), taken: new Set(['token/b']), tokens: true, rules: true }), '1 scene and 2 tokens');
+    assert.equal(willAdd(planOf([item('shell/A', 'new')], [token('a', 'new'), token('b', 'clash')]), { on: new Set(['shell/A']), taken: new Set(['token/b']), tokens: true, rules: true }), '1 app shell and 2 tokens');
     assert.equal(valuesLine([token('a', 'new'), token('b', 'clash'), token('c', 'blocked'), token('d', 'removed')]), '1 new, 1 differs from yours, 1 you deleted here, 1 can’t come along');
   });
 
@@ -142,7 +142,7 @@ test('the lines on a card', () => {
   assert.equal(savedLine({ savedAt: null, from: null }, now), 'Saved');
   assert.equal(usedLine('2026-12-03T09:00:00', now), 'Used in this project, last on Dec 3');
   assert.equal(usedLine(undefined, now), '');
-  assert.equal(countsLine({ items: chain, tokens: 1, rules: 2 }), '2 components, 1 app shell, 1 scene, 1 token and 2 rules');
+  assert.equal(countsLine({ items: chain, tokens: 1, rules: 2 }), '2 components, 2 app shells, 1 token and 2 rules');
   assert.equal(countsLine({ items: [], tokens: 0, rules: 0 }), 'Nothing in it');
 });
 
@@ -163,19 +163,19 @@ describe('inside a saved design system', () => {
   const tabs = (project) => tabsInside(project).map((t) => t.id);
 
   test('there is a tab for each kind of thing it holds, and always one', () => {
-    assert.deepEqual(tabs(holds(['component', 'component', 'shell', 'page'], 2, 1)), ['components', 'shells', 'scenes', 'tokens', 'rules']);
+    assert.deepEqual(tabs(holds(['component', 'component', 'shell', 'page'], 2, 1)), ['components', 'shells', 'tokens', 'rules']);
     assert.deepEqual(tabs(holds([], 3)), ['tokens']);
     assert.deepEqual(tabs(holds([])), ['components']);
   });
 
   test('the rest of the app is out of reach', () => {
-    const project = holds(['page'], 1, 1);
-    for (const at of ['#/scenes/Home', '#/scenes/flow/buy', '#/system/components/Button/round/r1', '#/system/tokens/color', '#/direction/rules']) {
+    const project = holds(['page', 'shell'], 1, 1);
+    for (const at of ['#/system/components/Button/round/r1', '#/system/tokens/color', '#/direction/rules']) {
       const { place } = parsePlace(at);
       assert.equal(placeInside(place, project), place, at);
     }
-    for (const at of ['#/activity', '#/activity/r1', '#/saved', '#/help/keys', '#/settings', '#/direction', '#/direction/mood']) assert.deepEqual(placeInside(parsePlace(at).place, project), placeOf('scenes'), at);
-    assert.deepEqual(['#/activity', '#/saved', '#/settings', '#/direction', '#/direction/rules', '#/scenes'].filter((at) => ofProject(parsePlace(at).place)), ['#/settings', '#/direction']);
+    for (const at of ['#/activity', '#/scenes/Home', '#/activity/r1', '#/saved', '#/help/keys', '#/settings', '#/direction', '#/direction/mood']) assert.deepEqual(placeInside(parsePlace(at).place, project), placeOf('system', { tab: 'shells' }), at);
+    assert.deepEqual(['#/activity', '#/saved', '#/settings', '#/direction', '#/direction/rules', '#/scenes'].filter((at) => ofProject(parsePlace(at).place)), ['#/settings', '#/direction', '#/scenes']);
   });
 });
 

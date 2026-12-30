@@ -13,6 +13,7 @@ import { go } from '../shell/useAddress';
 import { Button, Segments } from '../ui';
 import { NOW, examplesOf, stepCard } from './cards';
 import type { StageProps } from './Flip';
+import { widthIn } from './look';
 import { Pair } from './Pair';
 import { TryIt } from './Side';
 import { Pile, ViewMenu } from './Stage';
@@ -43,6 +44,7 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
   const [wanted, setWanted] = useState('');
   const at = (cards.find((c) => c.id === wanted) ?? cards[0])?.id ?? '';
   useEffect(() => showing(at), [at]);
+  const size = artifact?.spec.size;
   const had = specOf(cards[0]);
   const examples = useMemo(() => inBoth(examplesOf(artifact?.spec ?? null), had && examplesOf(had)), [artifact, had]);
   const [tried, setTried] = useState('');
@@ -89,14 +91,14 @@ export function Compare({ place, artifact, kind, name, tokens, story, onList, de
       <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past('History')} about="Compared with its design" menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} onList={onList} tools={
         <>
           <Segments label="How to compare" value={way} onChange={(to: Way) => setWay(to)} options={[{ id: 'flip', label: 'Flip between them', icon: GalleryHorizontal }, { id: 'side', label: 'Side by side', icon: LayoutGrid }, { id: 'differences', label: 'Only the differences', icon: Blend }]} />
-          <ViewMenu kind={kind} spec={artifact?.spec} one />
+          <ViewMenu kind={kind} size={size} spec={artifact?.spec} one />
         </>
       } />
       <div className="fb-solo">
         {way === 'flip' ? (
           <Pile {...shown} cards={cards} at={at} example={example} epoch={epoch} quick />
         ) : (
-          <Pair {...shown} cards={cards} example={example} epoch={epoch} paper={single} width={kind === 'component' ? look.part : look.scene} over={way === 'differences'} />
+          <Pair {...shown} cards={cards} example={example} epoch={epoch} paper={single} width={widthIn(look, kind, size)} over={way === 'differences'} />
         )}
       </div>
       <Strip {...shown} cards={cards} at={way === 'flip' ? at : ''} example={example} paper={single} questions={[]} picked={none} chosen={() => false} best={() => false} label="The design and your app" where={<span>Design and app</span>} ask={() => {}} choose={show}>

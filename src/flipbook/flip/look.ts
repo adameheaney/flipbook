@@ -1,9 +1,22 @@
-import { deviceOf } from '../../devices.ts';
+import { DEVICE_WIDTHS, deviceOf, deviceWidth, isDevice, type DeviceId } from '../../devices.ts';
+import type { Kind, ScreenSize } from '../../types';
 
 export type Paper = 'light' | 'dark' | 'both';
-export type Look = { paper: Paper; panel: boolean; scene: number; part: number };
+export type Look = { paper: Paper; panel: boolean; scene: number; part: number; sized: Partial<Record<DeviceId, number>> };
 const KEY = 'flipbook.look';
-const FIRST: Kept = { picked: '', panel: true, scene: 1440, part: 0 };
+const FIRST: Kept = { picked: '', panel: true, scene: 1440, part: 0, sized: {} };
+
+const ownSize = (size: ScreenSize | undefined) => (isDevice(size) && size !== 'laptop' ? size : null);
+export function widthIn(look: Pick<Look, 'scene' | 'part' | 'sized'>, kind: Kind, size?: ScreenSize): number {
+  if (kind === 'component') return look.part;
+  const own = ownSize(size);
+  return own ? (look.sized[own] ?? deviceWidth(own)) : look.scene;
+}
+export function pickWidth(kind: Kind, size: ScreenSize | undefined, width: number): Partial<Look> {
+  if (kind === 'component') return { part: width };
+  const own = ownSize(size);
+  return own ? { sized: { [own]: width } } : { scene: width };
+}
 
 export const papersOf = (paper: Paper): ('light' | 'dark')[] => (paper === 'both' ? ['light', 'dark'] : [paper]);
 export const paperDrawn = (paper: Paper, one: boolean): Paper => (one && paper === 'both' ? 'light' : paper);
@@ -42,6 +55,7 @@ function read(store: Pick<Storage, 'getItem'>): Kept {
       panel: typeof kept.panel === 'boolean' ? kept.panel : FIRST.panel,
       scene: [390, 768, 1440, 1920].includes(kept.scene!) ? kept.scene! : FIRST.scene,
       part: [0, 390, 768, 1440, 1920].includes(kept.part!) ? kept.part! : FIRST.part,
+      sized: Object.fromEntries(Object.entries(kept.sized ?? {}).filter(([id, w]) => isDevice(id) && (DEVICE_WIDTHS as readonly unknown[]).includes(w))),
     };
   } catch {
     return FIRST;
@@ -64,7 +78,7 @@ export function createLook(store: Pick<Storage, 'getItem' | 'setItem'>, app: App
   return {
     get: () => now,
     set({ paper, ...next }: Partial<Look>) {
-      kept = { ...kept, ...next, ...(paper && { picked: paper === app.get() ? '' : paper }) };
+      kept = { ...kept, ...next, sized: { ...kept.sized, ...next.sized }, ...(paper && { picked: paper === app.get() ? '' : paper }) };
       now = drawn();
       try {
         store.setItem(KEY, JSON.stringify(kept));

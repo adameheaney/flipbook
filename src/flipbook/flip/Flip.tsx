@@ -44,7 +44,7 @@ import { UseAnyway } from './UseAnyway';
 import { versionTrouble } from './failures';
 import { fixAsk, foundOn, oldLine, problems, rulesAsk, withRules, type ItemChecks, type RulesOn } from './found';
 import { FoundList, FoundMenu } from './FoundList';
-import type { Paper } from './look';
+import { widthIn, type Paper } from './look';
 import { goingSaid } from './going';
 import { TrustNotice, trust, trusted } from './trust';
 import { InScenes } from './InScenes';
@@ -343,7 +343,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
   const newer = newerRound(runs, run);
   const next = waitingRounds(runs).find((r) => r.id !== run?.id && r.id !== newer?.run.id);
   const paper: Paper = board && look.paper === 'both' ? 'light' : look.paper;
-  const width = part ? look.part : look.scene;
+  const width = widthIn(look, kind, card?.size);
   const single = paper === 'dark' ? 'dark' : 'light';
   const href = card?.state === 'ready' ? viewPath({ kind, name, ...(at === NOW ? {} : { runId: run!.id, variant: at }), theme: single, state: example || undefined, width: part ? width || undefined : undefined, vars: tuning(card).vars }) : '';
   const now = at === NOW && Boolean(artifact);
@@ -400,7 +400,7 @@ function Round({ place, run: stored, artifact, kind, name, tokens, story, onList
         tools={card && (
           <>
             {parts && <IconButton label={spotOn ? 'Turn off Spotlight' : 'Spotlight the part in question'} icon={Focus} pressed={spotOn} onClick={() => setSpot(!spotOn)} />}
-            <ViewMenu kind={kind} spec={artifact && (now ? artifact.spec : drawnSpec(artifact.spec, specOf(card)))} board={board} setBoard={several ? (on) => {
+            <ViewMenu kind={kind} size={card?.size} spec={artifact && (now ? artifact.spec : drawnSpec(artifact.spec, specOf(card)))} board={board} setBoard={several ? (on) => {
               setAim(null);
               setWide(on);
             } : undefined} />

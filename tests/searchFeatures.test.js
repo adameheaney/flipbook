@@ -48,6 +48,14 @@ test('a feature acts on the design on screen, and a component uses its own width
   assert.deepEqual(the(part, 'dark').look, { paper: 'dark' });
 });
 
+test('seeing it on a phone changes every design the page may show, whatever screen each is made for', () => {
+  const phone = item('HomeFeed', 'page', { size: 'phone' });
+  assert.deepEqual(the(at('#/scenes/HomeFeed', dataOf([phone])), 'tablet').look, { sized: { phone: 768 } });
+  const round = run('r1', 'HomeFeed', { variants: [{ id: 'a', status: 'ready' }, { id: 'b', status: 'ready', size: 'tablet' }] });
+  assert.deepEqual(the(at('#/scenes/HomeFeed', dataOf([phone], [round])), 'phone').look, { scene: 390, sized: { tablet: 390, phone: 390 } });
+  assert.deepEqual(the(at('#/scenes/HomeFeed/version/v1', dataOf([phone])), 'phone').look, { scene: 390, sized: { phone: 390, tablet: 390, monitor: 390 } });
+});
+
 test('with no design on screen it uses the first scene, and leaves out what has nothing to act on', () => {
   assert.equal(addressOf(the(at('#/direction/brief'), 'share').place), '#/scenes/HomeFeed');
   assert.equal(the(at('#/system/tokens'), 'versions').note, 'Tokens');

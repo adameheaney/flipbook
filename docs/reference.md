@@ -337,6 +337,7 @@ server/                 The local API, run inside the Vite dev server (vite.conf
                         crash during such a write can leave half a file.
                         tokens.css and tokens.ts are always written in place: opening the workspace makes them again, and
                         a replaced file would make every design beside them compile again.
+  screens.js            The screens a design can be made for, and how wide each is.
   text.js, paths.js, mediaTypes.js, fileStamp.js, resolveFile.js  Small helpers several folders share. They import
                         nothing of Flipbook but each other.
   useCases.js, viewAddress.js, tokenRoles.js, contrastPairs.js  Plain modules the app imports too, each with a .d.ts
@@ -559,7 +560,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 | Query | Effect |
 | --- | --- |
 | `theme=dark` | The dark theme. Light by default. |
-| `width=<px>` | The frame width, 200 to 3000. Without it the page fills the window. The usual set passes it: `width=1440` for scenes and app shells, `width=1180` for components (light and dark), and `width=390`. |
+| `width=<px>` | The frame width, 200 to 3000. Without it the page fills the window. The usual set passes it: `width=1440` for scenes and app shells (or the screen their `size` names), `width=1180` for components (light and dark), and `width=390`. |
 | `height=<px>` | Scenes and app shells: the screen height each example is drawn in, one frame per example (200 to 4000). By default it is the device's height at a device width (844 at 390, 1024 at 768, 900 at 1440, 1080 at 1920), and between them the shape of the nearest device (a phone below 600px, a tablet below 1100px, a laptop below 1680px, else a monitor). A longer page grows its frame once, up to 20 screens. |
 | `state=<id>` | Only that example or state, by its id in `spec.json`. By default every one. |
 | `shell=0` | A scene without its app shell. |

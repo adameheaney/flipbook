@@ -1,5 +1,5 @@
 import { KINDS } from './kinds.ts';
-import type { Kind } from './types';
+import type { Kind, ScreenSize } from './types';
 
 export type VersionKind = Kind | 'tokens' | 'rules' | 'product' | 'design-brief';
 export type VersionSource = {
@@ -13,6 +13,7 @@ export type VersionSource = {
 };
 export type Version = {
   id: string;
+  size?: ScreenSize;
   n: number;
   at: string;
   hash: string;

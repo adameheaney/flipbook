@@ -1,6 +1,6 @@
 import { DEVICES } from '../../devices.ts';
-import type { Artifact, Kind, Run } from '../../types';
-import type { Look } from '../flip/look.ts';
+import type { Artifact, Kind, Run, ScreenSize } from '../../types';
+import { pickWidth, type Look } from '../flip/look.ts';
 import { itemPlace, placeOf, type Place } from '../shell/address.ts';
 import type { Door } from '../shell/doors.ts';
 import { itemsOf, spoken, waitingRounds, type Data, type Shown } from '../shell/places.ts';
@@ -27,6 +27,15 @@ function onScreen({ project, runs }: Data, shown: Shown | null): Target | null {
   if (run && !run.dismissed && (drawn(run) || hasCode)) return { name, kind, place, whole: place };
   if (run && drawn(run)) return { name, kind, place, whole: bare };
   return bare && { name, kind, place: bare, whole: bare };
+}
+
+function lookAt({ project, runs }: Data, at: Target, width: number): Partial<Look> {
+  const artifact = project.artifacts.find((a) => same(a, at));
+  const run = at.place.round ? runs.find((r) => r.id === at.place.round) : waitingRounds(runs).find((r) => same(r, at));
+  const sizes: (ScreenSize | undefined)[] = at.place.version ? [undefined, ...DEVICES.map((d) => d.id)] : [...(run?.variants.map((v) => v.size) ?? []), ...(artifact?.hasCode ? [artifact.spec.size] : [])];
+  const picks = (sizes.length ? sizes : [undefined]).map((size) => pickWidth(at.kind, size, width));
+  const sized = Object.assign({}, ...picks.map((p) => p.sized));
+  return { ...Object.assign({}, ...picks), ...(Object.keys(sized).length ? { sized } : {}) };
 }
 
 function firstScene(data: Data): Target | null {
@@ -63,7 +72,7 @@ export function featuresOf(data: Data | null, shown: Shown | null): Feature[] {
     ...(savable ? [feature('save-system', 'Save as a design system', 'To use in other projects', 'reuse export share template kit library', placeOf('saved'), { door: 'save-system' })] : []),
     ...(whole && sharing ? [feature('share', 'Share', spoken(sharing.name), 'export send download save file picture png html developer handoff hand off code build implement', whole, { door: 'share' })] : []),
     ...(past ? [feature('versions', 'Earlier versions', past.name, 'history restore old previous rounds go back changes', past.place, { door: 'history' })] : []),
-    ...(target ? DEVICES.map((d) => feature(d.id, `See it on a ${d.id}`, spoken(target.name), `${SIZES[d.id]} ${SIZED}`, target.place, { door: 'one', look: target.kind === 'component' ? { part: d.width } : { scene: d.width }, told: `Shown on a ${d.id}, ${d.width} wide` })) : []),
+    ...(target ? DEVICES.map((d) => feature(d.id, `See it on a ${d.id}`, spoken(target.name), `${SIZES[d.id]} ${SIZED}`, target.place, { door: 'one', look: lookAt(data, target, d.width), told: `Shown on a ${d.id}, ${d.width} wide` })) : []),
     ...(target ? (['dark', 'light'] as const).map((paper) => feature(paper, `See it in ${paper}`, spoken(target.name), 'theme mode color scheme preview view', target.place, { look: { paper }, told: `Shown in ${paper}` })) : []),
   ];
 }

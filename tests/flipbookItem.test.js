@@ -67,6 +67,8 @@ test('versions line up oldest first, and what you have now is last', () => {
   const cards = versionCards(list, home(), 'page', 'HomeFeed');
   assert.deepEqual(cards.map((c) => [c.id, c.name]), [['v1', 'The calm one'], ['v3', 'Look 3'], [NOW, 'What you have now']]);
   assert.equal(cards[0].dir, 'versions/.view/pages/HomeFeed/v1');
+  const once = versionCards([version(1, { size: 'phone' }), version(2)], home(), 'page', 'HomeFeed');
+  assert.deepEqual(once.map((c) => c.size), ['phone', undefined], 'each at the size it was made for then');
   assert.deepEqual([cardOfVersion(list[0]), cardOfVersion(list[1]), cardOfVersion(undefined)], ['v3', NOW, '']);
   assert.equal(plainLabel('One measure (variant A), tuned Rail width: 4'), 'One measure, tuned Rail width: 4');
   assert.equal(versionTitle(version(1)), 'Look 1');

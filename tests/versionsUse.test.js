@@ -271,3 +271,22 @@ describe('reading a version and its approval from far back', () => {
     assert.deepEqual(S.getTokens().raw, TOKENS);
   });
 });
+
+test('an earlier version keeps the screen it was made for, and restoring its look brings that back', () => {
+  S.createArtifact('page', 'TodayPage', '');
+  const save = (css, size) => {
+    put('pages/TodayPage/TodayPage.tsx', 'export function TodayPage() { return null; }');
+    put('pages/TodayPage/TodayPage.demo.tsx', 'export default function Demo() { return null; }');
+    put('pages/TodayPage/TodayPage.css', css);
+    put('pages/TodayPage/spec.json', { ...SPEC, name: 'TodayPage', kind: 'page', status: 'approved', ...(size ? { size } : {}) });
+    S.forget();
+    V.syncAll();
+  };
+  save('.a{color:red}', 'phone');
+  save('.a{color:blue}');
+  const sizes = () => V.list('page', 'TodayPage').versions.map((v) => v.size);
+  assert.deepEqual(sizes(), [undefined, 'phone']);
+  V.restore('page', 'TodayPage', V.list('page', 'TodayPage').versions.at(-1).id, { part: 'look' });
+  assert.equal(S.readJson(path.join(ROOT, 'pages/TodayPage/spec.json')).size, 'phone');
+  assert.equal(sizes()[0], 'phone');
+});

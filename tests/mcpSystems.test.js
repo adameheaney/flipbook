@@ -241,6 +241,17 @@ test('the runs Flipbook starts itself cannot use it', async () => {
   assert.ok(EDITORS.codex.args(at).includes('--ignore-user-config'));
 });
 
+test('an empty workspace is told about the saved ones, and one with a look is not', async () => {
+  const { overview } = await import('../server/mcp/overview.js');
+  await saveSystem({ name: 'Kit', items: ['component/Button'] });
+  assert.equal(overview().savedSystems, undefined);
+  clean();
+  put('tokens.json', {});
+  const said = overview().savedSystems;
+  assert.ok(said.list.some((x) => x.id === 'kit' && x.name === 'Kit'));
+  assert.match(said.next, /ask whether to start from one of these/);
+});
+
 test('the agent is pointed at it in few words', () => {
   const tool = TOOLS.find((t) => t.name === 'flipbook_systems');
   assert.ok(tool.description.length <= 320);

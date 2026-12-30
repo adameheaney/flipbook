@@ -24,6 +24,16 @@ describe('where you are in Setup', () => {
     assert.equal(lastOpen('app', false), 3);
   });
 
+  test('a new product is asked what to start from only when there is something saved', () => {
+    const at = { ...BEGIN, path: 'new', step: 2 };
+    assert.equal(stepOf(at, true, true).id, 'start');
+    assert.deepEqual(stepOf({ ...at, step: 9 }, true, true), { id: 'product', step: 3 });
+    assert.equal(stepOf(at, true, false).id, 'product');
+    assert.equal(stepOf({ ...at, step: 3 }, false).id, 'feeling');
+    assert.equal(stepOf({ ...at, path: 'app' }, true, true).id, 'folder');
+    assert.equal(lastOpen('app', true, true), 2);
+  });
+
   test('Setup fills the window only on a real first start', () => {
     assert.equal(firstStart(space(), false), true);
     assert.equal(firstStart(space(), true), false);

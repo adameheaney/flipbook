@@ -37,6 +37,12 @@ test('designs that changed come before anything else, and unbuilt ones after the
   assert.equal(look.line, 'The page color changed.');
 });
 
+test('saving it as a design system is suggested until it is saved, and never for the sample', () => {
+  assert.ok(ids({}, { saved: false }).includes('save-system'));
+  assert.ok(!ids({}, { saved: false, sample: true }).includes('save-system'));
+  assert.ok(!ids({ tokens: { flat: [] } }, { saved: false }).includes('save-system'));
+});
+
 test('every idea has exactly one thing its button does', () => {
   const all = nextIdeas({ project: { ...full, designBrief: '', standards: [], product: '', tokens: { flat: [] }, artifacts: [item('shell', 'Frame', { inApp: 'waiting', spec: { link: { file: 'Frame.tsx' } } })] }, runs: [], board: { pins: [] }, hidden: false });
   for (const i of [...all, ...nextIdeas({ project: full, runs: [], board: pinned, hidden: false })]) assert.equal([i.href, i.ask, i.make].filter(Boolean).length, 1, i.id);

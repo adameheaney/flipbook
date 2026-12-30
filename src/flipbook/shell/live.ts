@@ -19,7 +19,7 @@ export type Env = {
   post: <T = unknown>(path: string, body: unknown) => Promise<T>;
   put: <T = unknown>(path: string, body: unknown) => Promise<T>;
   subscribe: (handlers: Handlers) => () => void;
-  leave: () => void;
+  leave: (to?: string) => void;
   redraw?: (data: unknown) => void;
   set?: (fn: () => void, ms: number) => unknown;
   clear?: (id: any) => void;
@@ -184,7 +184,7 @@ export function createLive(env: Env) {
       await queue({ project: true, runs: true });
       return !left && (now.phase === 'gone' || (now.phase === 'ready' && !now.error && !now.stopped));
     },
-    async before<T>(act: () => Promise<T>): Promise<T> {
+    async before<T>(act: () => Promise<T>, to?: string): Promise<T> {
       staying++;
       try {
         return await act();
@@ -192,7 +192,7 @@ export function createLive(env: Env) {
         staying--;
         if (due && !staying) {
           due = false;
-          env.leave();
+          env.leave(to);
         }
       }
     },

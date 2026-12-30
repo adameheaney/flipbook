@@ -2,12 +2,17 @@ import { folderSlug } from '../../../server/folderSlug.js';
 import type { Kind, Token } from '../../types';
 import { dayOf } from '../item/history.ts';
 import { spoken } from '../shell/places.ts';
+import type { Workspace } from '../shell/live.ts';
 import { BEGIN, type Begin } from '../setup/begin.ts';
 
 export type Named = { kind: Kind; name: string };
 export type Color = { name: string; light: string; dark: string };
 export type System = { id: string; name: string; savedAt: string | null; from: { name: string; path?: string } | null; path: string; colors: Color[]; fonts: string[]; items: (Named & { description: string })[]; tokens: number; rules: number; open: boolean; usedHere?: string; broken?: string };
 export type Systems = { systems: System[] };
+export const usable = (systems: System[] | undefined) => (systems ?? []).filter((s) => !s.broken);
+export const holding = (systems: System[] | undefined, kind: Kind) => usable(systems).filter((s) => !s.open && s.items.some((x) => x.kind === kind));
+const plain = (path: string) => path.replace(/\\/g, '/').toLowerCase();
+export const lastProject = (workspace: Workspace | null, systems: System[]) => workspace?.recent.find((x) => x.path && x.exists !== false && x.path !== workspace.current.path && !systems.some((s) => plain(s.path) === plain(x.path!)));
 export type Offer = { name: string; tokens: number; rules: number; product: boolean; items: (Named & { linked: boolean; needs: string[] })[] };
 export type Saved = { id: string; name: string; replaced: boolean; saved: Named[]; leftOut: (Named & { why: string })[]; lostFonts?: string[]; unstyled: { name: string; missing: string[]; byName?: boolean }[] };
 export type State = 'new' | 'same' | 'update' | 'edited' | 'clash' | 'removed' | 'blocked';
@@ -220,7 +225,7 @@ export function addedText(a: Added, most = 1): string {
 
 export type Started = { system?: Added; systemError?: string };
 export function afterStart({ system, systemError }: Started, onward: Partial<Begin>): Partial<Begin> {
-  if (systemError) return { ...onward, told: `Your project is made, but the design system wasn’t added. ${unstopped(systemError)}. You can try again from System, Saved systems`, bad: true };
+  if (systemError) return { ...onward, told: `Your project is made, but the design system wasn’t added. ${unstopped(systemError)}. You can try again from Saved design systems, in the workspace menu`, bad: true };
   if (!system) return onward;
   const settled = system.added.length + system.updated.length + system.tokens > 0;
   return { ...(settled ? BEGIN : onward), told: addedText(system, system.packages.length), bad: false };

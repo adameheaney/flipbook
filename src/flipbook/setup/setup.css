@@ -1,7 +1,6 @@
 .fb-setup-all { flex: 1; min-height: 0; }
 .fb-setup { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; background: var(--color-bg); container: fb-setup / size; }
 .fb-setup-pile { position: relative; width: min(100% - 56px, 820px); height: min(100% - 56px, 540px); margin: auto; }
-.fb-setup-pile:has(.fb-start-from) { height: min(100% - 56px, 640px); }
 .fb-setup-pile[data-wide] { width: min(100% - 56px, 1080px); height: calc(100% - 52px); }
 .fb-setup-pile::before, .fb-setup-pile::after { content: ''; position: absolute; inset: 0; border-radius: var(--surface-radius); background: var(--color-surface); box-shadow: 0 0 0 var(--border-width) var(--color-border); }
 .fb-setup-pile::before { transform: rotate(-1.6deg) translate(-7px, 5px); }

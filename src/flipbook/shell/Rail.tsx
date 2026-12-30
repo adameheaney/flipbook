@@ -3,7 +3,7 @@ import { useAgents } from '../agents/Agents';
 import { noAgent, whyAlone } from '../agents/connect';
 import { FolderDialog } from '../setup/FolderDialog';
 import { useSpaces } from '../setup/useSetup';
-import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plug, Plus, Search, Settings, SwatchBook } from '../icons';
+import { Bell, CircleHelp, Compass, FolderOpen, Frame, Plug, Plus, Save, Search, Settings, SwatchBook } from '../icons';
 import { Dot, Menu, type Icon, type MenuItem } from '../ui';
 import { ROOM_NAMES, addressOf, placeOf, type Room } from './address';
 import { useLive, useTools } from './context';
@@ -31,6 +31,7 @@ function Spaces() {
     ...others.map((x) => ({ id: x.path!, label: x.name, sub: x.exists === false ? 'Its folder isn’t there' : shortPath(x.path!), face: initialsOf(x.name), checked: false, disabled: x.exists === false, run: () => open(x.path, x.name) })),
     ...(current.path === null ? [] : [{ id: 'sample', label: 'Sample workspace', sub: 'A small store to look around in', face: initialsOf('Sample workspace'), checked: false, run: () => open(null, 'the sample') }]),
     { id: 'new', label: 'Start something new', icon: Plus, run: () => void spaces.startNew().then(() => go(placeOf('activity'))) },
+    { id: 'saved', label: 'Saved design systems', icon: Save, run: () => go(placeOf('saved')) },
     { id: 'more', label: 'Open another folder', icon: FolderOpen, run: () => setBrowsing(true) },
   ];
   return (

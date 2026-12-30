@@ -13,7 +13,7 @@ Every screen, and what you can do there. You guide the design in your agent's ch
 - [History](#history)
 - [System: tokens](#system-tokens)
 - [A tokens round](#a-tokens-round)
-- [System: saved systems](#system-saved-systems)
+- [Saved design systems](#saved-design-systems)
 - [Direction](#direction)
 - [Help](#help)
 - [Settings](#settings)
@@ -26,7 +26,7 @@ The bar on the left holds **Search**, the four main rooms (**Activity**, **Scene
 - **Flippy**, the pink note at the top of the bar, and **Booky**, the sleepy one behind him, dark in light mode and white in dark mode, do a trick when you click them, and you see every trick before one comes back. Flippy hops, flips, wiggles, winks or peeks around by himself. Together, Booky pops up over Flippy's head, they bump, Flippy startles Booky awake, they dance, or Flippy hides behind Booky. Click Booky for one of the tricks they do together, or click four times quickly to send them whirling. They also bump when you approve something. They stay still when your computer asks for less motion.
 - **Connect** shows above **Help** only while no agent is connected to this Flipbook, which it needs to design anything. An agent connected to another copy of Flipbook does not count, and pointing at **Connect** says so. An agent you set up by hand counts once Flipbook hears from it. It opens the list of agents in [Settings](#settings).
 - **Search** (Ctrl+K) finds rounds, designs (also by the name of an example or a state), flows, pages, tokens and rules. It also finds things to do by everyday words: **New scene**, **New component**, **New rule**, **Share**, **Earlier versions**, and seeing a design on a phone, tablet, laptop or monitor, in light or in dark. These act on the design on screen, or on your first scene when there is none. It can also undo, redo, sync with your app and switch Flipbook between light and dark. Its last row, **Ask your agent**, copies what you typed as a request for your agent's chat, and opens the app you chose under **Open in**.
-- **Workspaces.** The button with the workspace's initials, at the bottom, lists the workspaces you opened before and the **Sample workspace**. **Start something new** begins [Setup](#setup) for a new product, and **Open another folder** opens a folder of yours. Switching reloads every open Flipbook tab.
+- **Workspaces.** The button with the workspace's initials, at the bottom, lists the workspaces you opened before and the **Sample workspace**. **Start something new** begins [Setup](#setup) for a new product, **Saved design systems** opens [the ones you saved](#saved-design-systems), and **Open another folder** opens a folder of yours. Switching reloads every open Flipbook tab.
 - **Updates.** In the desktop app, **Update to** and a version at the top right means a newer Flipbook is out. Press it to see what is new and download the installer. Flipbook checks it, then **Open the installer** opens it ([Updates](desktop-app.md#updates)).
 - **News.** Now and then one line from Flipbook's maker shows in that same place. The cross closes it for good, and [Settings](#settings) turns news off ([News](desktop-app.md#news)).
 - **Undo and redo.** Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) take back and repeat the changes you make in Flipbook. Most changes also show a message with **Undo**. The cross on a message closes it. In a text field you are typing in, Ctrl+Z takes back what you typed; in the value of a token, that is until it is saved. Your agent's changes are not on this list: ask it to take them back. When a change can't be undone because something else changed since, the message says so and has **Skip this step**: it leaves that change as it is and goes on to the one before it. See [Undo and Redo](workspaces.md#undo-and-redo).
@@ -69,12 +69,12 @@ Turn off **Single-key shortcuts** in **Settings**, **App**, and every key that w
 
 Setup fills the window the first time Flipbook starts, and when you choose **Start something new**. It also shows in Activity while a workspace has no tokens and no designs. You can leave it and come back.
 
-**Start something new** has four steps:
+**Start something new** has four steps, and one more once you have [saved a design system](#saved-design-systems): after **Your agent**, **Starting point** asks whether to start fresh or from one of those. Everything in the one you pick is added to the new product, except its product description. If that goes wrong, the product is still made, and you can add the design system later from that page. A design system that holds tokens or designs finishes setup, as there is no look to pick.
 
 1. **Your agent.** Claude Code, Codex and Antigravity are listed, with whether each is on this computer. For Claude Code and Codex it also says which account is signed in there, when it can tell, so you can tell a work account from your own. To change it, sign in again in the agent. Antigravity does not keep its account where Flipbook can read it. **Connect** adds Flipbook to that agent's own settings; then open a new chat with it. **Use a different agent** shows what to add to any other MCP client. Flipbook is unusable until an agent is connected, and this step says so until one is; you can skip it and connect one later in Settings.
-2. **Your product.** Its name, and what it is and who it is for. A new product gets its own folder, and **Change** picks where. The words go into `product.md`. It can start from one of your [saved design systems](#system-saved-systems): all of it is added to the new product, except its product description. If that goes wrong, the product is still made, and you can add the design system later in System.
+2. **Your product.** Its name, and what it is and who it is for. A new product gets its own folder, and **Change** picks where. The words go into `product.md`.
 3. **The feeling.** Pick up to three flavors, which go on your mood board. **Deal six more** shows others.
-4. **First look.** Copy the request for three looks and paste it in your agent's chat. The looks appear here as they are drawn. **Approve** makes one your tokens; **None of these** dismisses them. When your agent approves one for you, setup closes by itself.
+4. **First look.** Copy the request for three looks and paste it in your agent's chat. The looks appear here as they are drawn. **Approve** makes one your tokens; **None of these** dismisses them. **Use a design system you saved instead** opens your saved ones, when you have any. When your agent approves one for you, setup closes by itself.
 
 **Bring an app I have** has three:
 
@@ -96,7 +96,7 @@ The list has up to seven parts:
 - **This is a sample store.** Only in the sample workspace, above **Your design system**, or below it while you look at a round: **Start something new** gives your own product its own workspace. **Hide this** hides both.
 - **Earlier.** The last seven approved rounds, by you or by your agent when you asked it to. One that had a single design opens the design's own page, and its [history](#history) still has the round. One with several designs opens the round, and so does one whose design was replaced since or has a new round waiting.
 
-Activity opens the first round waiting for you. With nothing waiting it suggests **a good next step**, with a button that starts it, and shows the designs you approved last; click one to open the design. A design worth another look comes first, then what **Your design system** still needs and an empty [Product](#direction) page, then an approved design your linked app doesn’t have yet. After those come ideas for any time: your next page, another component, a new look for a scene you have, or something new for your mood board. Once you chose **Hide this**, it leaves out what is missing, and the sample store never asks for your product. **Show another idea** goes through them all, and with nothing pressing you get a different one each time you come back. A round you already approved opens only when you click it. When your agent dismisses the round you have open there, the page says that it is gone, with a button back to what is waiting. With no designs yet, it asks **What should we design first?**: write what you need or start from a suggestion, then **Copy for your agent**. In a linked app it asks this in place of the next step until you approve your first design, with suggestions for an app that already has screens. While `product.md` says nothing about the product, it also has an optional line for what your app is and who it’s for, saved there when you copy. Scenes, Components and App shells ask the same way while they are empty, and point you to choosing a look first if you have no tokens either.
+Activity opens the first round waiting for you. With nothing waiting it suggests **a good next step**, with a button that starts it, and shows the designs you approved last; click one to open the design. A design worth another look comes first, then what **Your design system** still needs and an empty [Product](#direction) page, then an approved design your linked app doesn’t have yet. After those come ideas for any time: your next page, another component, a new look for a scene you have, saving the project as a design system when you have not yet, or something new for your mood board. Once you chose **Hide this**, it leaves out what is missing, and the sample store never asks for your product. **Show another idea** goes through them all, and with nothing pressing you get a different one each time you come back. A round you already approved opens only when you click it. When your agent dismisses the round you have open there, the page says that it is gone, with a button back to what is waiting. With no designs yet, it asks **What should we design first?**: write what you need or start from a suggestion, then **Copy for your agent**. In a linked app it asks this in place of the next step until you approve your first design, with suggestions for an app that already has screens. While `product.md` says nothing about the product, it also has an optional line for what your app is and who it’s for, saved there when you copy. Scenes, Components and App shells ask the same way while they are empty, and point you to choosing a look first if you have no tokens either. When you have saved a design system, they also offer to add from it.
 
 ## A round
 
@@ -145,7 +145,7 @@ Opening a flow shows all its pages on one canvas, joined by lines that say what 
 
 ## System: components and app shells
 
-System has four tabs: **Components**, **App shells**, [**Tokens**](#system-tokens) and [**Saved systems**](#system-saved-systems). A component is a piece you use again, such as a button. An app shell is the frame around your scenes, such as the header and the menu.
+System has three tabs: **Components**, **App shells** and [**Tokens**](#system-tokens). The button with a disk saves all of it as a [design system](#saved-design-systems) for your other projects. A component is a piece you use again, such as a button. An app shell is the frame around your scenes, such as the header and the menu.
 
 Both lists work like Scenes, except that a [stage](#the-stage-of-a-design) shows only for a design that is **Designing** or **Not built**, since most of a linked app’s components are in it already. Components also has **New component** and **Find a component**. When something changed in a linked app, a notice at the top says so. **Bring up to date** updates the components that changed. When components are only new in the app or gone from it, the notice has **Sync with your app** instead, which opens the same window as the round arrows.
 
@@ -315,9 +315,9 @@ A tokens round has options for your colors, type or spacing, drawn on your own d
 - **N problems** lists the pairs that become **Harder to read than now** and what the checks found in your designs. **Ask it to fix A** copies a request with both lists.
 - **Approve** changes your tokens, and every design that uses them. The options you did not pick stay to look at, without **Use this instead**: go back in the history. **Keep these**, on **Now**, dismisses the round.
 
-## System: saved systems
+## Saved design systems
 
-A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved systems** lists yours.
+A saved design system is a copy of what one project has, kept on this computer, to use in your other projects. **Saved design systems**, in the menu of the workspace button at the bottom left, opens a page with all of yours: the colors, fonts and components of each. Search finds it too. **Look inside** opens one as a project of its own, with everything in it drawn live, to look at it or work on it ([where it is](workspaces.md#saved-design-systems)). While it is open, it cannot be replaced, deleted or added to itself, and its card has a button back to the project you had open before.
 
 **Save as a design system** makes one from the open project. Give it a name and pick what goes in:
 
@@ -334,7 +334,7 @@ A saved design system is a copy of what one project has, kept on this computer, 
 - **Packages** are not installed. Flipbook names the ones that are missing, with the command that installs them.
 - **Adding it again** brings what changed in the design system since. What you edited or deleted here is left alone, unless you pick it, and a component you deleted also comes back when a design being added uses it.
 
-A project never follows a saved design system by itself: nothing changes until you add it again. Deleting one is for good, with no Undo, and projects that use it keep what they have. You can also open a saved design system as a project of its own, to look at it or work on it ([where it is](workspaces.md#saved-design-systems)). While it is open, it cannot be replaced, deleted or added to itself.
+A project never follows a saved design system by itself: nothing changes until you add it again. Deleting one is for good, with no Undo, and projects that use it keep what they have.
 
 ## Direction
 

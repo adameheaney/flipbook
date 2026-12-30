@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { DocHead } from '../direction/Heads';
-import { FolderOpen, Plus, Save, Trash2 } from '../icons';
+import { ArrowLeft, FolderOpen, Plus, Save, Trash2 } from '../icons';
 import { useDoing } from '../item/useDoing';
 import { useSpaces } from '../setup/useSetup';
 import { Blank } from '../shell/Blank';
-import { useDoor, useTools } from '../shell/context';
+import { addressOf, placeOf } from '../shell/address';
+import { useDoor, useLive, useTools } from '../shell/context';
 import { shortPath, spoken } from '../shell/places';
 import { Trouble, TryAgain } from '../shell/States';
 import { Button, Dialog, More } from '../ui';
 import { Colors } from './Colors';
 import { SaveDialog } from './SaveDialog';
 import { UseDialog } from './UseDialog';
-import { byKind, countsLine, listed, savedLine, usedLine, type System } from './saved';
+import { byKind, countsLine, lastProject, listed, savedLine, usedLine, type System } from './saved';
 import { useSystems } from './useSystems';
 
 const WHAT = 'Save this project’s tokens, rules and designs under a name, and use them in your other projects.';
 
-type CardProps = { system: System; at: boolean; busy: string; onUse: () => void; onOpen: () => void; onDelete: () => void };
+type CardProps = { system: System; at: boolean; busy: string; onUse: () => void; onOpen: () => void; onDelete: () => void; back: ReactNode };
 
-function Card({ system: s, at, busy, onUse, onOpen, onDelete }: CardProps) {
+function Card({ system: s, at, busy, onUse, onOpen, onDelete, back }: CardProps) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (at) box.current?.scrollIntoView({ block: 'nearest' });
@@ -44,11 +46,14 @@ function Card({ system: s, at, busy, onUse, onOpen, onDelete }: CardProps) {
         {used && <span>{used}</span>}
       </small>
       {s.open ? (
-        <p className="fb-system-open">This is the project that is open. What you change here is saved in it.</p>
+        <>
+          <p className="fb-system-open">This is the project that is open. What you change here is saved in it.</p>
+          {back}
+        </>
       ) : (
         <div className="fb-doc-do">
           {!s.broken && <Button look="main" icon={Plus} aria-label={`Use in this project: ${s.name}`} onClick={onUse}>Use in this project</Button>}
-          {!s.broken && <Button icon={FolderOpen} busy={busy === `open ${s.id}`} aria-label={`Open ${s.name}`} onClick={onOpen}>Open</Button>}
+          {!s.broken && <Button icon={FolderOpen} busy={busy === `open ${s.id}`} aria-label={`Look inside ${s.name}`} onClick={onOpen}>Look inside</Button>}
           <Button icon={Trash2} look="danger" aria-label={`Delete ${s.name}`} onClick={onDelete}>Delete</Button>
         </div>
       )}
@@ -56,9 +61,10 @@ function Card({ system: s, at, busy, onUse, onOpen, onDelete }: CardProps) {
   );
 }
 
-export function SavedPage({ at, onList }: { at: string; onList?: () => void }) {
+export function SavedPage({ at }: { at: string }) {
   const { api, live, toasts } = useTools();
   const { data, error, load } = useSystems();
+  const { workspace } = useLive();
   const spaces = useSpaces();
   const { busy, doing } = useDoing(load);
   const [saving, setSaving] = useState(false);
@@ -73,9 +79,17 @@ export function SavedPage({ at, onList }: { at: string; onList?: () => void }) {
 
   const open = (s: System) =>
     doing(`open ${s.id}`, async () => {
-      const problem = await spaces.open(s.path);
+      const tab = s.items.some((x) => x.kind === 'component') ? 'components' : 'tokens';
+      const problem = await live.before(() => spaces.open(s.path), addressOf(placeOf('system', { tab })));
       if (problem) throw new Error(problem);
     });
+  const last = lastProject(workspace, data?.systems ?? []);
+  const back = last && (
+    <Button icon={ArrowLeft} busy={busy === 'back'} onClick={() => void doing('back', async () => {
+      const problem = await spaces.open(last.path!);
+      if (problem) throw new Error(problem);
+    })}>Back to {last.name}</Button>
+  );
   const remove = (s: System) =>
     doing('delete', async () => {
       await api.post('systems/delete', { id: s.id });
@@ -115,10 +129,10 @@ export function SavedPage({ at, onList }: { at: string; onList?: () => void }) {
         <Blank kind="tokens" title="No saved design systems yet" line={WHAT}>{save}</Blank>
       ) : (
         <article className="fb-doc" data-ground="panel">
-          <DocHead title="Saved design systems" line={WHAT} onList={onList}>{save}</DocHead>
+          <DocHead title="Saved design systems" line={WHAT}>{save}</DocHead>
           {data ? (
             <div className="fb-systems">
-              {systems.map((s) => <Card key={s.id} system={s} at={at === s.id} busy={busy} onUse={() => setUsing(s)} onOpen={() => void open(s)} onDelete={() => setGoing(s)} />)}
+              {systems.map((s) => <Card key={s.id} system={s} at={at === s.id} busy={busy} onUse={() => setUsing(s)} onOpen={() => void open(s)} onDelete={() => setGoing(s)} back={back} />)}
             </div>
           ) : (
             <p role="status">Looking for your saved design systems.</p>

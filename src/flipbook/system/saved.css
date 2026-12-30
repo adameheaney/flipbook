@@ -20,12 +20,39 @@
 }
 .fb-system-colors { display: flex; flex-wrap: wrap; gap: var(--gap-tight); }
 .fb-system-colors i { width: 28px; height: 28px; border-radius: var(--radius-round); box-shadow: inset 0 0 0 var(--border-width) var(--color-border-strong); }
-.fb-row-face .fb-system-colors { justify-content: center; gap: 2px; width: 34px; }
-.fb-row-face .fb-system-colors i { width: 14px; height: 14px; }
 
-.fb-start-from { display: flex; flex-wrap: wrap; align-items: center; gap: var(--control-gap) var(--gap-related); }
-.fb-start-from .fb-menu-btn { max-width: 100%; }
-.fb-start-from small { flex-basis: 100%; color: var(--color-text-muted); font-size: var(--text-caption-size); }
+.fb-starts {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+
+  & button {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+    padding: 18px 48px 18px 20px;
+    border: 0;
+    border-radius: var(--surface-radius);
+    background: var(--color-surface-sunken);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 var(--border-width) var(--fb-edge);
+  }
+  & button[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--color-selected-edge); }
+  & button:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
+  & b { font: 600 1.1875rem / 1.2 var(--font-family-heading); }
+  & button > span { color: var(--color-text-muted); font-size: var(--text-caption-size); }
+  & button > i { position: absolute; inset: 14px 14px auto auto; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--control-radius-inner); background: var(--color-accent); color: var(--color-on-accent); }
+  & button > i svg { width: 15px; height: 15px; stroke-width: 3; }
+  & .fb-system-colors { margin-block-start: 4px; }
+  & .fb-system-colors i { width: 22px; height: 22px; }
+}
 
 .fb-dialog:has(.fb-picks) { width: min(640px, 100vw - 2 * var(--inset-md)); }
 .fb-dialog:has(.fb-picks) > div { grid-template-columns: minmax(0, 1fr); }

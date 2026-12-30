@@ -56,7 +56,7 @@ export function AgentStep({ none, connected }: { none: boolean; connected: boole
   );
 }
 
-export function ProductStep({ product, making, next }: { product: Product; making: boolean; next: () => void }) {
+export function ProductStep({ product, making, next, onStart }: { product: Product; making: boolean; next: () => void; onStart: () => void }) {
   const { workspace } = useLive();
   const [picking, setPicking] = useState(false);
   const { name, words, parent, error, set } = product;
@@ -66,7 +66,7 @@ export function ProductStep({ product, making, next }: { product: Product; makin
       <p>Say it the way you’d tell a friend. Your agent reads this before it draws anything.</p>
       <Field label="Name" value={name} placeholder="The Margin" maxLength={100} error={error} onChange={(v) => set({ name: v })} onEnter={next} />
       <Field label="What it is, and who it’s for" rows={4} value={words} placeholder="A blog for a small writing collective. People come to read long posts to the end, and stay for the next one." onChange={(v) => set({ words: v })} onEnter={next} />
-      {making && <StartFrom id={product.system} onPick={product.startFrom} />}
+      {making && <StartFrom id={product.system} onChange={onStart} onClear={() => product.startFrom('')} />}
       <small className="fb-setup-where">
         <FolderOpen aria-hidden />
         {making ? (
@@ -226,9 +226,9 @@ export function FolderStep({ making, next }: { making: boolean; next: () => void
   );
 }
 
-type AskProps = { title: string; line: string; ask: string; lands: string; connected: boolean; onCopy: () => void; onConnect: () => void };
+type AskProps = { title: string; line: string; ask: string; lands: string; connected: boolean; onCopy: () => void; onConnect: () => void; onSaved?: () => void };
 
-export function AskStep({ title, line, ask, lands, connected, onCopy, onConnect }: AskProps) {
+export function AskStep({ title, line, ask, lands, connected, onCopy, onConnect, onSaved }: AskProps) {
   const toAgent = useToAgent();
   return (
     <section className="fb-setup-page" data-step="ask" data-ground="panel">
@@ -242,6 +242,7 @@ export function AskStep({ title, line, ask, lands, connected, onCopy, onConnect 
         <i />
         {connected ? <>Paste it in your agent’s chat. {lands}</> : <span>No agent is connected yet, so nobody would answer. <TextLink onClick={onConnect}>Connect one</TextLink></span>}
       </p>
+      {onSaved && <TextLink onClick={onSaved}>Use a design system you saved instead</TextLink>}
     </section>
   );
 }

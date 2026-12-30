@@ -145,16 +145,16 @@ test('the lines on a card', () => {
   assert.equal(countsLine({ items: [], tokens: 0, rules: 0 }), 'Nothing in it');
 });
 
-test('its address is a page of System and never a design', () => {
-  const place = placeOf('system', { tab: 'saved', item: 'night-market' });
-  assert.equal(addressOf(place), '#/system/saved/night-market');
-  assert.deepEqual(parsePlace('#/system/saved/night-market'), { place, unknown: '' });
-  assert.equal(parsePlace('#/system/saved/x/round/r1').unknown, 'system/saved/x/round/r1');
+test('its address is a page of its own and never a design', () => {
+  const place = placeOf('saved', { item: 'night-market' });
+  assert.equal(addressOf(place), '#/saved/night-market');
+  assert.deepEqual(parsePlace('#/saved/night-market'), { place, unknown: '' });
+  assert.equal(parsePlace('#/saved/x/round/r1').unknown, 'saved/x/round/r1');
   assert.equal(kindOfPlace(place), null);
   const shown = shownAt(place, { project: { artifacts: [], flows: [] }, runs: [] });
-  assert.deepEqual([shown.lost, shown.empty, titleOf(shown)], ['', false, 'Saved systems']);
+  assert.deepEqual([shown.lost, shown.empty, titleOf(shown)], ['', false, 'Saved design systems']);
   assert.deepEqual(toldOf(place), { screen: 'saved' });
-  assert.deepEqual(placeOfTarget({ screen: 'saved' }), placeOf('system', { tab: 'saved' }));
+  assert.deepEqual(placeOfTarget({ screen: 'saved' }), placeOf('saved'));
 });
 
 describe('starting a product from one', () => {

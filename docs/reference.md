@@ -568,7 +568,7 @@ Every design has its own page on Flipbook's origin (`http://127.0.0.1:5199` unle
 
 When the page has drawn, it sets `data-ready="1"` on `<html>`; when the design failed to draw it also sets `data-error` to the reason. A variant of a tokens round sets it only when nothing drew: a showcase entry that is gone or fails says so in its own place, beside the others. Over MCP, `flipbook_write_variant`, `flipbook_open` and, for a design, `flipbook_start_round` give the full address, `flipbook_overview` gives its templates, and `flipbook_guide` topic `"screenshots"` tells the agent how to take a screenshot of it with a browser tool it has, or with the Edge or Chrome on the machine, headless.
 
-Flipbook's own screens have addresses after a `#` (`src/flipbook/shell/address.ts`), such as `#/system/tokens` for the tokens and `#/system/saved` for the saved design systems.
+Flipbook's own screens have addresses after a `#` (`src/flipbook/shell/address.ts`), such as `#/system/tokens` for the tokens and `#/saved` for the saved design systems.
 
 ## Tests
 

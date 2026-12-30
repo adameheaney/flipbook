@@ -106,9 +106,11 @@ const familiesOf = (flat) => {
   return [...new Set(flat.filter((t) => t.type === 'fontFamily').map((t) => values[t.name].split(',')[0].trim().replace(/^["']|["']$/g, '')).filter((f) => f && !GENERIC.test(f)))];
 };
 
+export const savedIds = () => S.listDir(systemsDir()).filter(isSaved);
+
 export function listSystems() {
   const used = S.isObject(usedHere()) ? usedHere() : {};
-  return S.listDir(systemsDir()).filter(isSaved).map((id) => {
+  return savedIds().map((id) => {
     let system;
     try {
       system = readSystem(id);

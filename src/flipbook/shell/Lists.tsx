@@ -15,7 +15,6 @@ import { LeftOut } from './LeftOut';
 import { Group, Head, None } from './ListParts';
 import { PAGE_NAMES, itemsOf, kindOfPlace, spoken, type Data, type Shown } from './places';
 import { useTools } from './context';
-import { SavedList } from '../system/SavedList';
 import { SyncButton } from '../sync/Sync';
 import { go } from './useAddress';
 import { isBroken } from '../flip/failures';
@@ -80,7 +79,7 @@ function System(props: ListProps & { wall: Wall }) {
   const kind = kindOfPlace(place);
   const { artifacts, tokens } = props.data.project;
   const save = () => {
-    go(placeOf('system', { tab: 'saved' }));
+    go(placeOf('saved'));
     doors.ask('save-system');
   };
   const [find, setFind] = useState('');
@@ -95,13 +94,11 @@ function System(props: ListProps & { wall: Wall }) {
           {(artifacts.length > 0 || tokens.flat.length > 0) && <IconButton label="Save as a design system" icon={Save} onClick={save} />}
           {kind === 'component' && <New noun="component" />}
         </div>
-        <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }, { id: 'saved', label: 'Saved systems' }]} />
+        <Segments label="System" value={place.tab} onChange={(tab) => go(placeOf('system', { tab }))} options={[{ id: 'components', label: 'Components' }, { id: 'shells', label: 'App shells' }, { id: 'tokens', label: 'Tokens' }]} />
         {searchable && <SearchField label="Find a component" value={find} onChange={setFind} />}
       </Head>
       {kind === 'component' && <LinkedNews linked={linked} again={again} />}
-      {place.tab === 'saved' ? (
-        <SavedList at={place.item} />
-      ) : kind ? (
+      {kind ? (
         <Designs key={kind} {...props} kind={kind} find={kind === 'component' ? find : ''} />
       ) : (
         <Group>

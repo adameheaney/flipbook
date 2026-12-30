@@ -1,17 +1,18 @@
-export type Room = 'activity' | 'scenes' | 'system' | 'direction' | 'help' | 'settings';
+export type Room = 'activity' | 'scenes' | 'system' | 'direction' | 'help' | 'settings' | 'saved';
 export type Place = { room: Room; tab: string; item: string; round: string; version: string; flow: string };
 
 export const TABS: Record<Room, string[]> = {
   activity: [],
   scenes: [],
-  system: ['components', 'shells', 'tokens', 'saved'],
+  system: ['components', 'shells', 'tokens'],
   direction: ['product', 'brief', 'rules', 'mood'],
   help: ['how', 'together', 'told', 'fix', 'words', 'keys'],
   settings: ['agent', 'app', 'space'],
+  saved: [],
 };
-export const ROOM_NAMES: Record<Room, string> = { activity: 'Activity', scenes: 'Scenes', system: 'System', direction: 'Direction', help: 'Help', settings: 'Settings' };
+export const ROOM_NAMES: Record<Room, string> = { activity: 'Activity', scenes: 'Scenes', system: 'System', direction: 'Direction', help: 'Help', settings: 'Settings', saved: 'Saved design systems' };
 const isRoom = (x: string): x is Room => Object.hasOwn(TABS, x);
-const designs = (room: Room, tab: string) => room === 'scenes' || (room === 'system' && tab !== 'tokens' && tab !== 'saved');
+const designs = (room: Room, tab: string) => room === 'scenes' || (room === 'system' && tab !== 'tokens');
 
 export const COMPARE = 'design';
 export const placeOf = (room: Room, more: Partial<Place> = {}): Place => ({ room, tab: TABS[room][0] ?? '', item: '', round: '', version: '', flow: '', ...more });
@@ -91,7 +92,7 @@ export function placeOfTarget(target: unknown): Place | null {
   if (/^[a-z0-9][a-z0-9-]{0,40}$/.test(str(t.flow))) return placeOf('scenes', { flow: str(t.flow) });
   if (typeof t.screen === 'string') {
     if (t.screen === 'tokens') return placeOf('system', { tab: 'tokens', round });
-    if (t.screen === 'saved') return placeOf('system', { tab: 'saved' });
+    if (t.screen === 'saved') return placeOf('saved');
     if (t.screen === 'rules') return placeOf('direction', { tab: 'rules' });
     if (t.screen === 'standards') return placeOf('direction');
     return t.screen === 'home' ? placeOf('activity') : null;
@@ -101,7 +102,7 @@ export function placeOfTarget(target: unknown): Place | null {
 
 export const placeOfRound = (run: { id: string; kind: string; name: string }): Place => (run.kind === 'tokens' ? placeOf('system', { tab: 'tokens', round: run.id }) : itemPlace(run.kind, run.name, run.id) ?? placeOf('activity', { round: run.id }));
 
-const SCREENS: Record<string, string> = { 'direction/product': 'product', 'direction/brief': 'product', 'direction/rules': 'rules', 'direction/mood': 'board', 'system/tokens': 'tokens', 'system/components': 'components', 'system/shells': 'shells', 'system/saved': 'saved' };
+const SCREENS: Record<string, string> = { 'direction/product': 'product', 'direction/brief': 'product', 'direction/rules': 'rules', 'direction/mood': 'board', 'system/tokens': 'tokens', 'system/components': 'components', 'system/shells': 'shells' };
 export type Told = { kind: string; name: string; round?: string } | { screen: string; round?: string } | { flow: string };
 
 export function toldOf(p: Place, run?: { id: string; kind: string; name: string }): Told {

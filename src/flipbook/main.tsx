@@ -15,8 +15,8 @@ startShell({
   put: (path, body) => api('PUT', path, body),
   subscribe: (handlers) => subscribeEvents('app', handlers),
   redraw: announceCompiled,
-  leave: () => {
-    window.history.replaceState(null, '', '#/activity');
+  leave: (to = '#/activity') => {
+    window.history.replaceState(null, '', to);
     window.location.reload();
   },
 });

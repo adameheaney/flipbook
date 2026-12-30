@@ -20,6 +20,8 @@ import { activeCompiler } from '../compile/compiler.js';
 import { onWorkspaceFile } from '../watch.js';
 import { onWorkspaceChange } from '../workspace.js';
 import { INSTALL_STAMPS } from '../compile/packages.js';
+import { isWide } from '../kinds.js';
+import { screenOf } from '../screens.js';
 import { appHash } from '../app/files.js';
 import { alreadyReplaced, appSeedFiles, replacedFrom } from '../app/redesigns.js';
 import { cleanDecisions, optionIds, isDecisionRound } from './decisions.js';
@@ -578,7 +580,7 @@ function storeVariant(run, v, result, { again, keepWords }) {
   S.replaceCode(dir, result.files);
   S.writeJson(path.join(dir, 'spec.json'), { name: run.name, kind: run.kind, status: 'draft', ...result.spec });
   const warnings = [...(result.fixes || []), ...lintFiles(result.files, lintOptionsFor(run))];
-  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, writtenAt: Date.now(), drawnWith: drawnWith(result.files, { ...result.spec, name: run.name, kind: run.kind }), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
+  update(run.id, v.id, { codeHash: S.codeHash(result.files), status: 'ready', error: undefined, notes: keepWords ? v.notes || '' : result.notes || '', warnings, checked: undefined, shape: undefined, contentWidths: undefined, size: isWide(run.kind) ? screenOf(result.spec) : undefined, writtenAt: Date.now(), drawnWith: drawnWith(result.files, { ...result.spec, name: run.name, kind: run.kind }), ...(said ? { said } : { said: undefined }), ...(again ? { agentWrites: (v.agentWrites || 0) + 1 } : {}) });
   const written = S.getRun(run.id).variants.find((x) => x.id === v.id);
   return written;
 }

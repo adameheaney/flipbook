@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NOW, agentsPick, isAgentsPick, approvedName, cardsOf, examplesOf, firstCard, inQuestion, isDone, leftBehind, nextLeft, nextUnpicked, othersReady, pickOf, putAside, questionsOf, recordTitle, roundsOfItem, sameThumb, spokenCard, stepCard, tagOf } from '../src/flipbook/flip/cards.ts';
-import { createLook, followApp, papersOf } from '../src/flipbook/flip/look.ts';
+import { createLook, followApp, papersOf, pickWidth, widthIn } from '../src/flipbook/flip/look.ts';
 import { goesBack, tuck } from '../src/flipbook/flip/tuck.ts';
 import { LEAST, MOST, viewOn, zoomBy } from '../src/flipbook/flip/view.ts';
 
@@ -183,11 +183,30 @@ test('how designs are shown is remembered, and nonsense is ignored', () => {
   const kept = new Map([['flipbook.look', '{"paper":"pink","scene":12,"panel":false}']]);
   const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
   const look = createLook(store);
-  assert.deepEqual(look.get(), { paper: 'light', panel: false, scene: 1440, part: 0 });
+  assert.deepEqual(look.get(), { paper: 'light', panel: false, scene: 1440, part: 0, sized: {} });
   look.set({ paper: 'both' });
   assert.equal(createLook(store).get().paper, 'both');
   assert.deepEqual(papersOf('both'), ['light', 'dark']);
   assert.equal(createLook({ getItem: () => '{', setItem() {} }).get().paper, 'light');
+});
+
+test('a design opens on the screen it is made for, and another size picked is kept for that screen only', () => {
+  const kept = new Map([['flipbook.look', '{"scene":1920,"sized":{"tablet":12,"watch":390}}']]);
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const look = createLook(store);
+  assert.deepEqual(look.get().sized, {});
+  assert.equal(widthIn(look.get(), 'page', 'phone'), 390);
+  assert.equal(widthIn(look.get(), 'shell', 'tablet'), 768);
+  assert.equal(widthIn(look.get(), 'page'), 1920);
+  assert.equal(widthIn(look.get(), 'page', 'laptop'), 1920);
+  assert.equal(widthIn(look.get(), 'component', 'phone'), 0);
+  look.set(pickWidth('page', 'phone', 768));
+  look.set(pickWidth('page', 'tablet', 390));
+  const again = createLook(store).get();
+  assert.equal(widthIn(again, 'page', 'phone'), 768);
+  assert.equal(widthIn(again, 'page', 'tablet'), 390);
+  assert.equal(widthIn(again, 'page'), 1920);
+  assert.deepEqual(pickWidth('component', undefined, 390), { part: 390 });
 });
 
 const themed = (saved = '{}') => {

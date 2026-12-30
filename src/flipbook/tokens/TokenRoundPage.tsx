@@ -16,7 +16,7 @@ import { Exact } from '../shell/PlainLines';
 import { Change } from '../flip/Change';
 import { Blank, Held, Sheet, Thumb } from '../flip/Design';
 import { Deck } from '../flip/Deck';
-import { viewSays } from '../flip/look';
+import { viewSays, widthIn } from '../flip/look';
 import { NewerNotice } from '../flip/NewerNotice';
 import { newerRound } from '../flip/newer';
 import { Side } from '../flip/Side';
@@ -288,7 +288,7 @@ function Round({ place, stored, story, onList, details, history, wants, landed }
             <TextLink onClick={() => setSolo(-1)}>Show all of them</TextLink>
             <b>{labelOf(alone)}</b>
           </div>
-          <Sheet key={`${solo}`} card={alone.card} kind={alone.artifact.kind} name={alone.artifact.name} tokens={tokens.hash} example={alone.view} paper={paper} width={alone.artifact.kind === 'component' ? 0 : look.scene} epoch={epoch} grow={1} onGrow={() => {}} vars={varsOf(card)} />
+          <Sheet key={`${solo}`} card={alone.card} kind={alone.artifact.kind} name={alone.artifact.name} tokens={tokens.hash} example={alone.view} paper={paper} width={alone.artifact.kind === 'component' ? 0 : widthIn(look, alone.artifact.kind, alone.artifact.spec.size)} epoch={epoch} grow={1} onGrow={() => {}} vars={varsOf(card)} />
         </div>
       ) : (
         <Deck cards={cards} at={at} width={0} both={false} draw={(card) => card.state !== 'ready' ? <Held card={card} others={othersReady(cards, card.id)} ask={askFor(run, card, 'the tokens', quiet)} /> : (

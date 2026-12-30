@@ -70,7 +70,7 @@ export function versionCards(versions: Version[], artifact: Artifact | undefined
     .sort((a, b) => Number(a.live) - Number(b.live) || a.n - b.n)
     .flatMap((v) => {
       if (v.live) return now ? [now] : [];
-      return [{ id: v.id, tag: `v${v.n}`, name: versionTitle(v), idea: '', state: 'ready' as const, dir: versionPreviewDir(kind, name, v.id), mark: v.hash, away: '' as const, error: '' }];
+      return [{ id: v.id, tag: `v${v.n}`, name: versionTitle(v), idea: '', state: 'ready' as const, dir: versionPreviewDir(kind, name, v.id), mark: v.hash, away: '' as const, error: '', size: v.size }];
     });
 }
 

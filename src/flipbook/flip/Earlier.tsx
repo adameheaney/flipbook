@@ -118,7 +118,7 @@ export function Earlier({ place, artifact, kind, name, tokens, story, onList, de
         </VersionDetails>,
         details,
       )}
-      <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} spec={artifact?.spec} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
+      <PageHead title={spoken(name)} stage={artifact && <StageChip artifact={artifact} />} past={past(`Version ${version.n}`)} onList={onList} tools={<ViewMenu kind={kind} size={card.size} spec={artifact?.spec} />} menu={<RoundMenu title={spoken(name)} reload={() => setEpoch(epoch + 1)} />} />
       <div className="fb-solo">
         <Pile {...shown} cards={cards} at={at} example={example} epoch={epoch} tokensOf={(c) => tokensOf(c.id)} playedOf={part ? (c) => playing.drawn(specOf(c)) : undefined} />
         {part && (

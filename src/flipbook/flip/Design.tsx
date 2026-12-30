@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { DEFAULT_DEVICE } from '../../devices';
+import { deviceWidth } from '../../devices';
 import { isWide } from '../../kinds';
 import { createAhead } from '../../ahead';
 import { nearOptions, watchFar, watchView } from '../../nearView';
@@ -96,7 +96,7 @@ export const Thumb = memo(function Thumb(p: ThumbProps) {
             layersOf(now).map((version) => (
               <div key={`${place}|${version}`} className="fb-thumb-layer">
                 <Preview
-                  dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} remembers={remembers} frameWidth={width ?? (wide ? DEFAULT_DEVICE : undefined)}
+                  dir={card.dir} name={name} mode="single" state={example} version={version} theme={paper} minHeight={40} fill thumb={!spot} still spotlight={spot} vars={vars} remembers={remembers} frameWidth={width ?? (wide ? deviceWidth(card.size) : undefined)}
                   onWait={(on) => {
                     if (!on) setUp(true);
                     setLayers((l) => layerWaits(l, place, version, on));

@@ -301,7 +301,7 @@ describe('the tools', () => {
     assert.match(text, /full-page screenshot/);
     assert.ok(text.includes(HEADLESS_SHOT));
     assert.match(text, /without it, the page fills the window/);
-    assert.match(text, /width=1440 for scenes and app shells, width=1180 for components \(light and dark\), and width=390/);
+    assert.match(text, /width=1440 for scenes and app shells \(or the screen the size in spec\.json names: phone 390, tablet 768, monitor 1920\), width=1180 for components \(light and dark\), and width=390/);
     assert.doesNotMatch(text, /\u2014/);
   });
 

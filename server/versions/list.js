@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as S from '../store.js';
-import { ITEM_KINDS, kindOfDir } from '../kinds.js';
+import { ITEM_KINDS, isWide, kindOfDir } from '../kinds.js';
+import { screenOf } from '../screens.js';
 import { fontsOf } from '../fonts.js';
 import { removeInside } from '../paths.js';
 import { FOUNDATIONS, indexFile, refuseDamaged, VERSION_PICK, NAME_RE, isItem, checkKind, checkId, kindDir, versionDir, exists, current, blobFile, filesOf, materialize, sweep, parse, readIndex, writeIndex, byId } from './files.js';
@@ -96,6 +97,7 @@ export function list(kind, name) {
       const spec = specOf(v);
       v.view = telling(spec, specOf(byId(index, v.parent)), specOf(index.versions.filter((x) => x.parent === v.id).sort((a, b) => b.n - a.n)[0]));
       v.lookOnly = lookRestorable(v, head);
+      v.size = isWide(kind) ? screenOf(spec) : undefined;
       v.tokensAt = tokensOf(v, tokens);
       v.label = inWords(v.label, spec?.knobs);
       v.changes = (v.changes || []).map((c) => inWords(c, spec?.knobs));
@@ -233,10 +235,10 @@ function restoreLook(kind, name, index, version) {
   const { 'spec.json': _spec, ...code } = files;
   S.replaceCode(dest, code);
   const old = parse(files['spec.json'], {});
-  const { knobs: _knobs, link: _link, replaces: _replaces, builtInApp: _built, ...kept } = now;
+  const { knobs: _knobs, size: _size, link: _link, replaces: _replaces, builtInApp: _built, ...kept } = now;
   const from = version.kept?.approvedFrom;
   const { approvedFrom: _from, ...rest } = kept;
-  S.saveSpec(kind, name, { ...rest, ...(rest.builtAgainst ? { builtAgainst: S.withoutBefore(rest.builtAgainst) } : {}), ...(old.knobs ? { knobs: old.knobs } : {}), ...(old.link ? { link: old.link } : {}), ...(old.replaces ? { replaces: old.replaces } : {}), ...(from ? { approvedFrom: from } : {}), ...(version.kept?.builtInApp ? { builtInApp: version.kept.builtInApp } : {}) });
+  S.saveSpec(kind, name, { ...rest, ...(rest.builtAgainst ? { builtAgainst: S.withoutBefore(rest.builtAgainst) } : {}), ...(old.knobs ? { knobs: old.knobs } : {}), ...(old.size ? { size: old.size } : {}), ...(old.link ? { link: old.link } : {}), ...(old.replaces ? { replaces: old.replaces } : {}), ...(from ? { approvedFrom: from } : {}), ...(version.kept?.builtInApp ? { builtInApp: version.kept.builtInApp } : {}) });
   const written = current(kind, name);
   const title = version.title ? ` (${version.title})` : '';
   const entry = add(kind, name, index, written, { label: `Restored the look of version ${version.n}${title}`, source: { type: 'restore', version: version.id, part: 'look', ...(version.source?.run ? { run: version.source.run, variant: version.source.variant } : {}) }, note: `${version.label}. The examples and states are the ones from before the restore.` });

@@ -24,7 +24,7 @@ export const InScenes = memo(function InScenes({ run, card, name, tokens, paper,
     const mark = itemDrawKey(artifact.spec, shellPreviewKey(artifact.spec, artifacts, 'page'));
     const examples = examplesOf(artifact.spec);
     const shown = { name: s.name, kind: 'page' as const, tokens, paper, example: examples[0]?.id ?? '' };
-    return [{ ...shown, examples, now: { ...now, mark }, tried: { ...card, dir: s.dir, mark: `${s.mark}-${mark}` } }];
+    return [{ ...shown, examples, now: { ...now, mark }, tried: { ...card, dir: s.dir, mark: `${s.mark}-${mark}`, size: now.size } }];
   });
   if (!scenes.length) return null;
   const at = scenes.find((s) => s.name === open);

@@ -19,6 +19,10 @@ export function nearestDevice(n: unknown): DeviceWidth | null {
   return best;
 }
 
+export type DeviceId = Device['id'];
+export const isDevice = (id: unknown): id is DeviceId => DEVICES.some((d) => d.id === id);
+export const deviceWidth = (id: unknown): DeviceWidth => DEVICES.find((d) => d.id === id)?.width ?? DEFAULT_DEVICE;
+
 export const deviceOf = (width: number): Device => DEVICES.find((d) => d.width === (nearestDevice(width) ?? DEFAULT_DEVICE))!;
 
 export function screenHeight(width: number): number {

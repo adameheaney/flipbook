@@ -44,7 +44,7 @@ Options, as query parameters:
 - shell=0: a scene without its app shell.
 - live=0: draw once at the left edge and do not follow the files (needed for a headless screenshot).
 
-The usual set passes width: width=1440 for scenes and app shells, width=1180 for components (light and dark), and width=390. The page has drawn when <html> has data-ready="1". If it also has data-error, the design failed to draw: the attribute says why, and flipbook_checks says more.
+The usual set passes width: width=1440 for scenes and app shells (or the screen the size in spec.json names: phone 390, tablet 768, monitor 1920), width=1180 for components (light and dark), and width=390. The page has drawn when <html> has data-ready="1". If it also has data-error, the design failed to draw: the attribute says why, and flipbook_checks says more.
 
 With a browser tool you have (a browser pane, a Chrome extension, Playwright MCP...): set the viewport to the width you want, open the address, wait for html[data-ready="1"], take a full-page screenshot, then close what you opened.
 

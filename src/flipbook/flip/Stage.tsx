@@ -6,7 +6,7 @@ import { isWide } from '../../kinds';
 import { TokensAtContext } from '../../preview/Preview';
 import { shellOf } from '../../shells';
 import { useShellHidden } from '../../shellView';
-import type { Kind, Spec } from '../../types';
+import type { Kind, ScreenSize, Spec } from '../../types';
 import { Columns2, Laptop, LayoutGrid, Maximize, Monitor, Moon, PanelRightOpen, Smartphone, Sun, Tablet } from '../icons';
 import type { Played } from '../item/play';
 import { useLive, useTools } from '../shell/context';
@@ -15,7 +15,7 @@ import { IconButton, Popover, Segments, Switch } from '../ui';
 import { NOW, type Ask, type Card } from './cards';
 import { Deck } from './Deck';
 import { Held, Sheet } from './Design';
-import { paperDrawn, papersOf, viewSays, type Paper } from './look';
+import { paperDrawn, papersOf, pickWidth, viewSays, widthIn, type Paper } from './look';
 
 const ICONS = { phone: Smartphone, tablet: Tablet, laptop: Laptop, monitor: Monitor };
 const TIGHT = 980;
@@ -53,19 +53,20 @@ export function Room({ children, side }: { children: ReactNode; side: (hide: () 
 type ViewProps = {
   kind: Kind;
   spec?: Spec;
+  size?: ScreenSize;
   board?: boolean;
   one?: boolean;
   setBoard?: (on: boolean) => void;
 };
 
-export function ViewMenu({ kind, spec, board = false, one = board, setBoard }: ViewProps) {
+export function ViewMenu({ kind, spec, size, board = false, one = board, setBoard }: ViewProps) {
   const { look: looks } = useTools();
   const { project } = useLive();
   const [shellOff, setShellOff] = useShellHidden();
   const framed = kind === 'page' && spec && shellOf(spec, project?.artifacts ?? []);
   const look = useSyncExternalStore(looks.subscribe, looks.get);
   const part = kind === 'component';
-  const width = part ? look.part : look.scene;
+  const width = widthIn(look, kind, size);
   const sizes = [...(part ? [{ id: 0, label: 'Fit', icon: Maximize, note: 'Its own size' }] : []), ...DEVICES.map((d) => ({ id: d.width as number, label: d.name, icon: ICONS[d.id], note: `${d.width} wide` }))];
   const face = board ? LayoutGrid : sizes.find((s) => s.id === width)!.icon;
   return (
@@ -92,7 +93,7 @@ export function ViewMenu({ kind, spec, board = false, one = board, setBoard }: V
             <>
               <hr />
               {sizes.map((s) => (
-                <button key={s.id} type="button" aria-pressed={s.id === width} onClick={() => looks.set(part ? { part: s.id } : { scene: s.id })}>
+                <button key={s.id} type="button" aria-pressed={s.id === width} onClick={() => looks.set(pickWidth(kind, size, s.id))}>
                   <s.icon aria-hidden />
                   <span>{s.label}</span>
                   <small>{s.note}</small>
@@ -125,7 +126,7 @@ type PileProps = { cards: Card[]; at: string; kind: Kind; name: string; tokens: 
 export function Pile({ cards, at, kind, name, tokens, example, epoch, quick, spotOn, part, others, ask, varsOf, tokensOf, playedOf }: PileProps) {
   const { look: looks } = useTools();
   const look = useSyncExternalStore(looks.subscribe, looks.get);
-  const width = kind === 'component' ? look.part : look.scene;
+  const width = widthIn(look, kind, cards.find((c) => c.id === at)?.size);
   const papers = quick && look.paper === 'both' ? papersOf('light') : papersOf(look.paper);
   const fitted = `${example}|${width}|${look.paper}`;
   const [grown, setGrown] = useState({ key: '', k: 1 });

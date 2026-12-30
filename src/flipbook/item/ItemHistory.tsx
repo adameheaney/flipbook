@@ -29,7 +29,7 @@ export function ItemHistory({ story, place, kind, name, text, run, at, paper, to
       version={place.version}
       none={{ line: 'Nothing here yet. Ask your agent for a few directions, and they’re kept here.', ask: directionsAsk(kind, name, hasCode) }}
       see={(v) => go({ ...itemPlace(kind, name)!, version: v.id })}
-      face={(v) => <Thumb card={{ state: 'ready', dir: versionPreviewDir(kind, name, v.id), mark: v.hash }} kind={kind} name={name} tokens={tokens} example={v.view ?? ''} paper={paper} />}
+      face={(v) => <Thumb card={{ state: 'ready', dir: versionPreviewDir(kind, name, v.id), mark: v.hash, size: v.size }} kind={kind} name={name} tokens={tokens} example={v.view ?? ''} paper={paper} />}
       picks={(row, close) => (
         <Minis row={row} past={story.past?.rounds ?? []} at={row.run.id === run?.id ? at : ''} name={name} paper={paper} tokens={tokens} land={(id) => {
           close();

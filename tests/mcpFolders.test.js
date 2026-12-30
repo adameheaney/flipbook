@@ -11,6 +11,7 @@ import { sampleFiles } from './fixtures/sample.js';
 import { TOOLS } from '../server/mcp/tools.js';
 import * as V from '../server/versions.js';
 import { setSelection } from '../server/mcp/agentState.js';
+import { setHost } from '../server/host.js';
 
 before(async () => {
   resetRoot();
@@ -371,4 +372,34 @@ describe('what the agent changes is kept as versions, without anything listing t
     assert.notEqual(out.isError, true, textOf(out));
     assert.ok(indexOf('components/Journal').length >= before);
   });
+});
+
+test('a scene made for a phone says so in its spec, and its round keeps the size', async () => {
+  const { runId } = jsonOf(await call('flipbook_start_round', { kind: 'scene', name: 'TodayPage', brief: 'What to water today', count: 2 }));
+  const sized = async (size) => {
+    const { files, spec } = sampleFiles('TodayPage', 0, false, 'page');
+    putFolder(runId, 'a', files, { ...spec, size });
+    const out = await call('flipbook_write_variant', { runId, variant: 'a', notes: NOTE });
+    assert.notEqual(out.isError, true, textOf(out));
+    return S.getRun(runId).variants[0].size;
+  };
+  assert.equal(await sized('phone'), 'phone');
+  const asked = [];
+  setHost({ shoot: async (args) => {
+    asked.push(...(args.shots ?? [args]).map((s) => s.width));
+    return { images: [], places: [], heights: [], errors: [], height: 0 };
+  } });
+  try {
+    const shoot = (more) => call('flipbook_screenshot', { kind: 'scene', name: 'TodayPage', runId, variant: 'a', ...more });
+    await shoot({});
+    await shoot({ width: 768 });
+    await shoot({ shots: [{ state: 'default' }] });
+    await sized(undefined);
+    await shoot({});
+  } finally {
+    setHost(null);
+  }
+  assert.deepEqual(asked, [390, 768, 390, 1440]);
+  assert.equal(await sized('watch'), undefined);
+  assert.equal(await sized(undefined), undefined);
 });

@@ -3,8 +3,9 @@ import path from 'node:path';
 import * as S from './store.js';
 import { flowPath } from './flowPath.js';
 import { folderSlug } from './folderSlug.js';
+import { SCREEN_SIZES } from './screens.js';
 
-export const FLOW_SIZES = ['phone', 'tablet', 'laptop', 'monitor'];
+export const FLOW_SIZES = SCREEN_SIZES;
 export const MOST_PAGES = 24;
 export const MOST_NEXT = 12;
 const MOST_KEPT = 40;

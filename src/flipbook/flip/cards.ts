@@ -1,6 +1,6 @@
 import { canApprove, chosenOf, codeOf, isDecisionRound, orderTiles } from '../../decisions.ts';
 import { recommendedOf, recommendsOf } from '../../recommend.ts';
-import type { Artifact, Decision, Run, Spec, Variant } from '../../types';
+import type { Artifact, Decision, Run, ScreenSize, Spec, Variant } from '../../types';
 import { splitNotes } from '../../variantNotes.ts';
 
 export const NOW = 'now';
@@ -8,7 +8,7 @@ const PUT_AWAY = { '': '', dismissed: 'dismissed', unpicked: 'not picked' };
 export type CardState = 'ready' | 'drawing' | 'broken' | 'cut';
 export type Away = '' | 'dismissed' | 'unpicked';
 export type Found = { text: string; rule?: string; cells?: string[] };
-export type Card = { id: string; tag: string; name: string; idea: string; state: CardState; dir: string; mark: string; away: Away; error: string; found?: Found[] };
+export type Card = { id: string; tag: string; name: string; idea: string; state: CardState; dir: string; mark: string; away: Away; error: string; found?: Found[]; size?: ScreenSize };
 
 export const tagOf = (c: Card) => (c.away === 'unpicked' ? `${c.tag}, not picked` : c.tag);
 export const spokenCard = (c: Card) => [c.id === NOW ? c.name : `${c.tag}, ${c.name}`, PUT_AWAY[c.away]].filter(Boolean).join(', ');
@@ -42,13 +42,14 @@ function cardOf(run: Run, v: Variant, away: Away): Card {
     away,
     error: v.error ?? '',
     found: v.warnings ?? [],
+    size: v.size,
   };
 }
 
 export function nowCard(artifact: Artifact | undefined): Card | null {
   if (!artifact?.hasCode) return null;
   const from = artifact.spec.approvedFrom;
-  return { id: NOW, tag: 'Now', name: 'What you have now', idea: artifact.spec.description ?? '', state: 'ready', dir: artifact.dir, mark: from ? `${from.run}.${from.variant}` : '', away: '', error: '' };
+  return { id: NOW, tag: 'Now', name: 'What you have now', idea: artifact.spec.description ?? '', state: 'ready', dir: artifact.dir, mark: from ? `${from.run}.${from.variant}` : '', away: '', error: '', size: artifact.spec.size };
 }
 
 export function cardsOf(run: Run | undefined, artifact: Artifact | undefined, past: Variant[] = []): Card[] {
@@ -142,14 +143,14 @@ export function othersReady(cards: Card[], id: string): string {
   return tags.length ? `${listed(tags)} ${tags.length > 1 ? 'are' : 'is'} ready to look at.` : '';
 }
 
-export type ThumbCard = Pick<Card, 'dir' | 'mark' | 'state'>;
+export type ThumbCard = Pick<Card, 'dir' | 'mark' | 'state' | 'size'>;
 type Bag = Record<string, unknown>;
 const sameKeys = (a: Bag, b: Bag, same: (key: string) => boolean) => {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(k));
 };
 const sameVars = (a: Bag = {}, b: Bag = {}) => a === b || sameKeys(a, b, (k) => a[k] === b[k]);
-const sameCard = (a: ThumbCard, b: ThumbCard) => a === b || (a.dir === b.dir && a.mark === b.mark && a.state === b.state);
+const sameCard = (a: ThumbCard, b: ThumbCard) => a === b || (a.dir === b.dir && a.mark === b.mark && a.state === b.state && a.size === b.size);
 
 export function sameThumb<P extends { card: ThumbCard; vars?: Record<string, string> }>(a: P, b: P): boolean {
   const [was, now] = [a as unknown as Bag, b as unknown as Bag];

@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { withDerived } from '../rounds/tokenRound.js';
 import { canDraw, hungDesigns } from './agentState.js';
 import { isItemKind, isWide } from '../kinds.js';
+import { drawnWidth } from '../screens.js';
 import { currentFindings } from '../checks/lint.js';
 import { crampedOnPhone } from '../checks/phoneRoom.js';
 import { appReady } from '../app/guide.js';
@@ -56,7 +57,7 @@ const shownIn = (run, id) => {
 function lookAt(run, variants) {
   const drawn = run.import || !isItemKind(run.kind) ? [] : variants.filter((v) => v.checked && v.current && !v.rendered.some((f) => f.rule === 'render-error'));
   if (!drawn.length) return {};
-  const pageOf = (v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.variant, width: isWide(run.kind) ? 1440 : 1180, live: false });
+  const pageOf = (v) => viewUrl({ kind: run.kind, name: run.name, runId: run.id, variant: v.variant, width: drawnWidth(isWide(run.kind), run.variants.find((x) => x.id === v.variant)?.size), live: false });
   const how = canShoot() ? 'call flipbook_screenshot for each (pages has the arguments)' : 'take a screenshot of its page, tall enough for everything it shows,';
   const where = canShoot() ? '' : ' (flipbook_guide topic "screenshots" has a command that needs only a shell)';
   return {

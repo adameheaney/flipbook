@@ -42,25 +42,25 @@
     "tokens": "node scripts/app-tokens.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/figtree": "5.3.1",
-    "@fontsource-variable/outfit": "5.3.1",
+    "@fontsource-variable/figtree": "6.0.0",
+    "@fontsource-variable/outfit": "6.0.0",
     "lightningcss": "^1.33.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
-    "oxc-parser": "^0.164.0",
+    "oxc-parser": "^0.165.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "rolldown": "1.5.1",
+    "rolldown": "1.6.0",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/newsreader": "^6.0.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   }
 }
